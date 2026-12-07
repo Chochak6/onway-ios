@@ -6,6 +6,11 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# git hook 环境写不了 ~/Library 下的 clang ModuleCache（沙箱限制），
+# 显式把模块缓存指到 /tmp 可写目录。
+export CLANG_MODULE_CACHE_PATH="${TMPDIR:-/tmp}/gp08-clang-cache"
+mkdir -p "$CLANG_MODULE_CACHE_PATH" 2>/dev/null || true
+
 FAIL=0
 step() { echo ""; echo "▶ $1"; }
 ok()   { echo "  ✓ $1"; }
