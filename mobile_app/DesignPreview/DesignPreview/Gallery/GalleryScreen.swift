@@ -24,6 +24,8 @@ struct GalleryScreen: View {
                 emptyStateSection
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(GlassBackdrop())
             .navigationTitle("Gallery")
             .searchable(text: searchText, prompt: "Search components")
             .refreshable {

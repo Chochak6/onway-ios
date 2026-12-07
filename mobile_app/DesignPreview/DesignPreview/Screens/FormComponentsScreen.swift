@@ -37,17 +37,20 @@ struct FormComponentsScreen: View {
                 }
 
                 Section("Buttons") {
-                    Button("Glass") { }
-                        .buttonStyle(.glass)
-                        .frame(maxWidth: .infinity)
+                    Button { } label: {
+                        Text("Glass").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glass)
 
-                    Button("Glass Prominent") { }
-                        .buttonStyle(.glassProminent)
-                        .frame(maxWidth: .infinity)
+                    Button { } label: {
+                        Text("Glass Prominent").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassProminent)
 
-                    Button("Bordered Prominent") { }
-                        .buttonStyle(.borderedProminent)
-                        .frame(maxWidth: .infinity)
+                    Button { } label: {
+                        Text("Bordered Prominent").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
 
                     Button(role: .destructive) { } label: {
                         Text("Cancel order").frame(maxWidth: .infinity)
@@ -56,10 +59,11 @@ struct FormComponentsScreen: View {
                 }
 
                 Section("Disabled & loading") {
-                    Button("Disabled action") { }
-                        .buttonStyle(.glass)
-                        .frame(maxWidth: .infinity)
-                        .disabled(true)
+                    Button { } label: {
+                        Text("Disabled action").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glass)
+                    .disabled(true)
 
                     HStack {
                         ProgressView()
@@ -69,9 +73,10 @@ struct FormComponentsScreen: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(GlassBackdrop())
             .navigationTitle("Form Components")
             .navigationBarTitleDisplayMode(.inline)
         }
-        .glassBackdrop()
     }
 }

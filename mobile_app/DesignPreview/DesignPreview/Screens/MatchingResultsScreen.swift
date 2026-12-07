@@ -46,14 +46,16 @@ struct MatchingResultsScreen: View {
 
                     // 底部操作：原生玻璃按钮并排
                     HStack(spacing: 12) {
-                        Button("Back") { }
-                            .buttonStyle(.glass)
-                            .controlSize(.large)
-                            .frame(maxWidth: .infinity)
-                        Button("Confirm carrier") { }
-                            .buttonStyle(.glassProminent)
-                            .controlSize(.large)
-                            .frame(maxWidth: .infinity)
+                        Button { } label: {
+                            Text("Back").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glass)
+                        .controlSize(.large)
+                        Button { } label: {
+                            Text("Confirm carrier").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .controlSize(.large)
                     }
                     .padding(.top, 4)
                 }

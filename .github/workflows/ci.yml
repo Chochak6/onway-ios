@@ -1,18 +1,20 @@
 name: CI
 
+# 成本策略（用户确认）：
+# 日常开发靠本地 pre-push hook（5 秒、零成本、能阻止 push）
+# GitHub Actions 只在「申请合并」时跑一次，作为客观记录与最终把关
+#
+# 因此触发条件只有 pull_request，不在每次 push 都跑。
+# 这能把 macOS runner 额度（10x 计费）用在刀刃上。
+
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
-
-# 成本说明：
-# ubuntu runner 计费 1x，macos runner 计费 10x。
-# 所以能在 ubuntu 跑的绝不放 macos，省 10 倍。
+  workflow_dispatch:   # 支持手动触发（需要时）
 
 jobs:
   # ─────────────────────────────────────────────
-  # 门禁 1：文档完整性（ubuntu，便宜）
+  # 门禁 1：文档完整性（ubuntu，计费 1x）
   # ─────────────────────────────────────────────
   docs:
     name: 文档完整性
@@ -47,7 +49,7 @@ jobs:
           [ "$MISS" -eq 0 ] && echo "✓ 全部截图路径可解析"
 
   # ─────────────────────────────────────────────
-  # 门禁 2：代码规范（ubuntu，静态检查不需要 macOS）
+  # 门禁 2：代码规范（ubuntu，计费 1x，静态检查不需 macOS）
   # ─────────────────────────────────────────────
   gate:
     name: 代码门禁
@@ -57,7 +59,7 @@ jobs:
 
       - name: 禁止类型绕过
         run: |
-          if grep -rn --include="*.swift" -E '\bas!|\btry!|unsafeBitCast' mobile_app/Sources 2>/dev/null | grep -v '^\s*//'; then
+          if grep -rn --include="*.swift" -E '\bas!|\btry!|unsafeBitCast' mobile_app/Sources 2>/dev/null | grep -v ':[0-9]*: *//'; then
             echo "::error::发现类型绕过（as!/try!/unsafeBitCast）"; exit 1
           fi
           echo "✓ 无类型绕过"
@@ -78,14 +80,14 @@ jobs:
 
       - name: 无硬编码颜色与固定字号
         run: |
-          BAD=$(grep -rn --include="*.swift" -E 'Color\(red:|Font\.system\(size:' mobile_app/Sources/GP08UI mobile_app/Sources/GP08UIKit 2>/dev/null | grep -v '^\s*//' || true)
+          BAD=$(grep -rn --include="*.swift" -E 'Color\(red:|Font\.system\(size:' mobile_app/Sources/GP08UI mobile_app/Sources/GP08UIKit 2>/dev/null | grep -v ':[0-9]*: *//' || true)
           if [ -n "$BAD" ]; then
             echo "::error::发现硬编码颜色或固定字号"; echo "$BAD"; exit 1
           fi
           echo "✓ 全部走 token"
 
   # ─────────────────────────────────────────────
-  # 门禁 3：编译与测试（macOS，贵但必须）
+  # 门禁 3：编译与测试（macOS，计费 10x，只在合并请求时跑）
   # ─────────────────────────────────────────────
   test:
     name: 编译与测试
@@ -152,4 +154,4 @@ jobs:
             echo "::error::CI 未全部通过，不允许合并"
             exit 1
           fi
-          echo "✓ 全部门禁通过"
+          echo "✓ 全部门禁通过，可以合并"

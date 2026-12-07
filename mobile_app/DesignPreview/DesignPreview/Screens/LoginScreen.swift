@@ -44,15 +44,17 @@ struct LoginScreen: View {
 
                     // 原生玻璃按钮
                     VStack(spacing: 12) {
-                        Button("Sign In") { }
-                            .buttonStyle(.glassProminent)
-                            .controlSize(.large)
-                            .frame(maxWidth: .infinity)
+                        Button { } label: {
+                            Text("Sign In").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .controlSize(.large)
 
-                        Button("Create Account") { }
-                            .buttonStyle(.glass)
-                            .controlSize(.large)
-                            .frame(maxWidth: .infinity)
+                        Button { } label: {
+                            Text("Create Account").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glass)
+                        .controlSize(.large)
                     }
 
                     Text("New here? Create an account")

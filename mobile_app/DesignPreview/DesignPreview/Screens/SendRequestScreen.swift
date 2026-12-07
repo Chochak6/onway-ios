@@ -62,13 +62,16 @@ struct SendRequestScreen: View {
                 }
 
                 Section {
-                    Button("Review request") { }
-                        .buttonStyle(.glassProminent)
-                        .frame(maxWidth: .infinity)
+                    Button { } label: {
+                        Text("Review request").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassProminent)
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(GlassBackdrop())
             .navigationTitle("New Request")
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -166,6 +169,5 @@ struct SendRequestScreen: View {
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }
-        .glassBackdrop()
     }
 }

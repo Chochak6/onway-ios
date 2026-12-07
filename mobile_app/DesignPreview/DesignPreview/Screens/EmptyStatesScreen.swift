@@ -13,7 +13,7 @@ struct EmptyStatesScreen: View {
                     } description: {
                         Text("Orders you send or carry will appear here.")
                     } actions: {
-                        Button("Create a request") { }
+                        Button { } label: { Text("Create a request") }
                             .buttonStyle(.glassProminent)
                     }
                     .frame(height: 380)
@@ -25,7 +25,7 @@ struct EmptyStatesScreen: View {
                     } description: {
                         Text("No carrier matches this route and time window. Try widening your conditions.")
                     } actions: {
-                        Button("Widen conditions") { }
+                        Button { } label: { Text("Widen conditions") }
                             .buttonStyle(.glassProminent)
                     }
                     .frame(height: 380)
@@ -37,7 +37,7 @@ struct EmptyStatesScreen: View {
                     } description: {
                         Text("This is not a match result. The route service timed out — please retry.")
                     } actions: {
-                        Button("Retry") { }
+                        Button { } label: { Text("Retry") }
                             .buttonStyle(.glass)
                     }
                     .frame(height: 380)
@@ -45,9 +45,9 @@ struct EmptyStatesScreen: View {
                 }
                 .padding(20)
             }
+            .background(GlassBackdrop())
             .navigationTitle("Empty States")
             .navigationBarTitleDisplayMode(.inline)
         }
-        .glassBackdrop()
     }
 }

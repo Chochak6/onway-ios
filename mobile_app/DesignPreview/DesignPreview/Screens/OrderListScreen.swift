@@ -90,6 +90,8 @@ struct OrderListScreen: View {
                 }
             }
             .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(GlassBackdrop())
             .navigationTitle("Orders")
             .searchable(text: .constant(""), prompt: "Search orders")
             .refreshable {
@@ -187,6 +189,5 @@ struct OrderListScreen: View {
                 .font(.caption2)
                 .foregroundStyle(.blue)
         }
-        .glassBackdrop()
     }
 }
