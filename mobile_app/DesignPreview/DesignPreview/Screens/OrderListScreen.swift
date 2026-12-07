@@ -49,7 +49,7 @@ struct OrderListScreen: View {
               addressTitle: "Pavilion KL, Bukit Bintang", addressDetail: "Kuala Lumpur",
               amount: "194.90", isCarrier: false),
         .init(cargo: "Cold Van 4.2m", service: "Express", status: .delivered, hasCandidates: false,
-              subtitle: "Completed Jun 07, 2026 19:50", addressKind: "D",
+              subtitle: "Delivered on Jun 07, 2026 19:50", addressKind: "D",
               addressTitle: "SS2, Petaling Jaya", addressDetail: "Selangor",
               amount: "222.18", isCarrier: false),
         .init(cargo: "Medium Cargo", service: "Scheduled", status: .inTransit, hasCandidates: false,
