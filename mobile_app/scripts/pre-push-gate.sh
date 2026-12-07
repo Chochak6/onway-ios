@@ -29,7 +29,8 @@ fi
 
 step "3/4 测试"
 if swift test --disable-sandbox --scratch-path /tmp/gp08pm --cache-path /tmp/gp08pm/cache --manifest-cache none > /tmp/test-out.txt 2>&1; then
-  COUNT=$(grep -c "Test Case.*passed" /tmp/test-out.txt || echo 0)
+  COUNT=$(grep -c "Test Case.*passed" /tmp/test-out.txt 2>/dev/null | head -1)
+COUNT=${COUNT:-0}
   ok "$COUNT 个测试通过"
 else
   bad "测试失败"
@@ -37,7 +38,8 @@ else
 fi
 
 step "4/4 测试数量断言（防 0 tests 假通过）"
-COUNT=$(grep -c "Test Case.*passed" /tmp/test-out.txt 2>/dev/null || echo 0)
+COUNT=$(grep -c "Test Case.*passed" /tmp/test-out.txt 2>/dev/null | head -1)
+COUNT=${COUNT:-0}
 if [ "$COUNT" -ge 100 ]; then
   ok "测试数量 $COUNT ≥ 100"
 else
