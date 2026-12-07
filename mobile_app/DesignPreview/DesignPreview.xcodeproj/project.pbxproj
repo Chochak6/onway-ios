@@ -1,0 +1,103 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		PBXBuildFile_App = {isa = PBXBuildFile; fileRef = PBXFileRef_App_swift; };
+		PBXBuildFile_Gallery = {isa = PBXBuildFile; fileRef = PBXFileRef_Gallery_swift; };
+		PBXBuildFile_Login = {isa = PBXBuildFile; fileRef = PBXFileRef_Login_swift; };
+		PBXBuildFile_Send = {isa = PBXBuildFile; fileRef = PBXFileRef_Send_swift; };
+		PBXBuildFile_Match = {isa = PBXBuildFile; fileRef = PBXFileRef_Match_swift; };
+		PBXBuildFile_Orders = {isa = PBXBuildFile; fileRef = PBXFileRef_Orders_swift; };
+		PBXBuildFile_Empty = {isa = PBXBuildFile; fileRef = PBXFileRef_Empty_swift; };
+		PBXBuildFile_Form = {isa = PBXBuildFile; fileRef = PBXFileRef_Form_swift; };
+		PBXBuildFile_Backdrop = {isa = PBXBuildFile; fileRef = PBXFileRef_Backdrop_swift; };
+
+		PBXFileRef_App_swift = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignPreviewApp.swift; sourceTree = "<group>"; };
+		PBXFileRef_Gallery_swift = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalleryScreen.swift; sourceTree = "<group>"; };
+		PBXFileRef_Login_swift = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginScreen.swift; sourceTree = "<group>"; };
+		PBXFileRef_Send_swift = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendRequestScreen.swift; sourceTree = "<group>"; };
+		PBXFileRef_Match_swift = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchingResultsScreen.swift; sourceTree = "<group>"; };
+		PBXFileRef_Orders_swift = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrderListScreen.swift; sourceTree = "<group>"; };
+		PBXFileRef_Empty_swift = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyStatesScreen.swift; sourceTree = "<group>"; };
+		PBXFileRef_Form_swift = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormComponentsScreen.swift; sourceTree = "<group>"; };
+		PBXFileRef_Backdrop_swift = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassBackdrop.swift; sourceTree = "<group>"; };
+
+		PBXGroup_Gallery = {isa = PBXGroup; children = (PBXFileRef_Gallery_swift, PBXFileRef_Backdrop_swift); path = Gallery; sourceTree = "<group>"; };
+		PBXGroup_Screens = {isa = PBXGroup; children = (PBXFileRef_Login_swift, PBXFileRef_Send_swift, PBXFileRef_Match_swift, PBXFileRef_Orders_swift, PBXFileRef_Empty_swift, PBXFileRef_Form_swift); path = Screens; sourceTree = "<group>"; };
+		PBXGroup_Src = {isa = PBXGroup; children = (PBXFileRef_App_swift, PBXGroup_Gallery, PBXGroup_Screens); path = DesignPreview; sourceTree = "<group>"; };
+		PBXGroup_Root = {isa = PBXGroup; children = (PBXGroup_Src, PBXGroup_Products); sourceTree = "<group>"; };
+		PBXGroup_Products = {isa = PBXGroup; children = (PBXFileRef_Product); name = Products; sourceTree = "<group>"; };
+		PBXFileRef_Product = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DesignPreview.app; sourceTree = BUILT_PRODUCTS_DIR; };
+
+		PBXNativeTarget_1 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = PBXConfigList_Target;
+			buildPhases = (PBXSources_1, PBXFrameworks_1, PBXResources_1);
+			buildRules = ();
+			dependencies = ();
+			name = DesignPreview;
+			productName = DesignPreview;
+			productReference = PBXFileRef_Product;
+			productType = "com.apple.product-type.application";
+		};
+		PBXSources_1 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (PBXBuildFile_App, PBXBuildFile_Gallery, PBXBuildFile_Backdrop, PBXBuildFile_Login, PBXBuildFile_Send, PBXBuildFile_Match, PBXBuildFile_Orders, PBXBuildFile_Empty, PBXBuildFile_Form); runOnlyForDeploymentPostprocessing = 0; };
+		PBXFrameworks_1 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		PBXResources_1 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+
+		PBXProject_1 = {
+			isa = PBXProject;
+			attributes = {LastSwiftUpdateCheck = 1600; LastUpgradeCheck = 1600; };
+			buildConfigurationList = PBXConfigList_Project;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = PBXGroup_Root;
+			productRefGroup = PBXGroup_Products;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (PBXNativeTarget_1);
+		};
+		PBXConfigList_Project = {isa = XCConfigurationList; buildConfigurations = (PBXConf_Debug_P, PBXConf_Release_P); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		PBXConfigList_Target = {isa = XCConfigurationList; buildConfigurations = (PBXConf_Debug_T, PBXConf_Release_T); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+
+		PBXConf_Debug_P = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 26.0; }; name = Debug; };
+		PBXConf_Release_P = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 26.0; }; name = Release; };
+		PBXConf_Debug_T = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gp08.designpreview;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		PBXConf_Release_T = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gp08.designpreview;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+	};
+	rootObject = PBXProject_1;
+}

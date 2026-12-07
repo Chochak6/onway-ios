@@ -2,38 +2,99 @@ name: CI
 
 on:
   push:
-    branches: [main, master, 'feature/**', 'fix/**']
+    branches: [main]
   pull_request:
-    branches: [main, master]
+    branches: [main]
+
+# 成本说明：
+# ubuntu runner 计费 1x，macos runner 计费 10x。
+# 所以能在 ubuntu 跑的绝不放 macos，省 10 倍。
 
 jobs:
   # ─────────────────────────────────────────────
-  # 门禁 1：代码规范与架构分层
+  # 门禁 1：文档完整性（ubuntu，便宜）
   # ─────────────────────────────────────────────
-  gate:
-    name: 代码门禁
-    runs-on: macos-latest
+  docs:
+    name: 文档完整性
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: 检查分层依赖方向
+      - name: 必需文档存在
         run: |
-          cd mobile_app && ./scripts/gate.sh
+          set -e
+          for f in docs/SOP.md docs/product/PRODUCT.md docs/api/BACKEND-SPEC.md docs/design/COMPONENTS.md; do
+            [ -f "$f" ] || { echo "::error::缺少必需文档: $f"; exit 1; }
+            echo "✓ $f"
+          done
+
+      - name: 模块文档齐全（12 份）
+        run: |
+          COUNT=$(ls docs/product/MODULES/*.md 2>/dev/null | wc -l | tr -d ' ')
+          echo "模块文档数: $COUNT"
+          [ "$COUNT" -ge 12 ] || { echo "::error::模块文档不足 12 份（当前 $COUNT）"; exit 1; }
+
+      - name: 截图路径可解析
+        run: |
+          cd docs/product/MODULES
+          MISS=0
+          for f in *.md; do
+            while IFS= read -r p; do
+              R="${p%)}"; R="${R#](}"
+              [ -f "$R" ] || { echo "::error::$f 引用的图片不存在: $R"; MISS=1; }
+            done < <(grep -o "](\.\./assets/figures/[^)]*)" "$f" || true)
+          done
+          [ "$MISS" -eq 0 ] && echo "✓ 全部截图路径可解析"
 
   # ─────────────────────────────────────────────
-  # 门禁 2：编译 + 全部测试
+  # 门禁 2：代码规范（ubuntu，静态检查不需要 macOS）
+  # ─────────────────────────────────────────────
+  gate:
+    name: 代码门禁
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 禁止类型绕过
+        run: |
+          if grep -rn --include="*.swift" -E '\bas!|\btry!|unsafeBitCast' mobile_app/Sources 2>/dev/null | grep -v '^\s*//'; then
+            echo "::error::发现类型绕过（as!/try!/unsafeBitCast）"; exit 1
+          fi
+          echo "✓ 无类型绕过"
+
+      - name: 禁止废弃状态词
+        run: |
+          if grep -rn --include="*.swift" -E '"(MATCHED|COMPLETED)"' mobile_app/Sources 2>/dev/null; then
+            echo "::error::发现废弃状态词 MATCHED/COMPLETED"; exit 1
+          fi
+          echo "✓ 无废弃状态词"
+
+      - name: Domain 层不得依赖 UI
+        run: |
+          if grep -rn --include="*.swift" -E 'import (SwiftUI|UIKit)' mobile_app/Sources/GP08Domain 2>/dev/null; then
+            echo "::error::Domain 层不能 import UI 框架"; exit 1
+          fi
+          echo "✓ Domain 层纯净"
+
+      - name: 无硬编码颜色与固定字号
+        run: |
+          BAD=$(grep -rn --include="*.swift" -E 'Color\(red:|Font\.system\(size:' mobile_app/Sources/GP08UI mobile_app/Sources/GP08UIKit 2>/dev/null | grep -v '^\s*//' || true)
+          if [ -n "$BAD" ]; then
+            echo "::error::发现硬编码颜色或固定字号"; echo "$BAD"; exit 1
+          fi
+          echo "✓ 全部走 token"
+
+  # ─────────────────────────────────────────────
+  # 门禁 3：编译与测试（macOS，贵但必须）
   # ─────────────────────────────────────────────
   test:
     name: 编译与测试
     runs-on: macos-latest
-    needs: gate
+    needs: [docs, gate]
     steps:
       - uses: actions/checkout@v4
 
-      - name: 选择 Xcode
-        run: sudo xcode-select -s /Applications/Xcode_15.4.app || true
-
-      - name: 显示 Swift 版本
+      - name: Swift 版本
         run: swift --version
 
       - name: 编译
@@ -41,17 +102,17 @@ jobs:
           cd mobile_app
           swift build --disable-sandbox
 
-      - name: 跑全部测试
+      - name: 跑测试
         run: |
           cd mobile_app
           swift test --disable-sandbox 2>&1 | tee /tmp/test-output.txt
 
-      - name: 断言测试确实跑过（防止 0 tests 假通过）
+      - name: 断言真的跑了测试（防 0 tests 假通过）
         run: |
           COUNT=$(grep -c "Test Case.*passed" /tmp/test-output.txt || echo 0)
-          echo "通过的测试数: $COUNT"
+          echo "通过测试数: $COUNT"
           if [ "$COUNT" -lt 100 ]; then
-            echo "::error::测试数量异常偏低（$COUNT < 100），可能没真正跑起来"
+            echo "::error::测试数量异常（$COUNT < 100），可能没真正跑起来"
             exit 1
           fi
 
@@ -61,6 +122,7 @@ jobs:
             echo "::error::存在失败测试"
             exit 1
           fi
+          echo "✓ 全部通过"
 
       - name: 上传测试输出
         if: always()
@@ -68,61 +130,26 @@ jobs:
         with:
           name: test-output
           path: /tmp/test-output.txt
+          retention-days: 7
 
   # ─────────────────────────────────────────────
-  # 门禁 3：文档完整性
+  # 汇总
   # ─────────────────────────────────────────────
-  docs:
-    name: 文档完整性
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: 必需文档存在
-        run: |
-          set -e
-          for f in docs/SOP.md docs/product/PRODUCT.md docs/api/BACKEND-SPEC.md docs/design/COMPONENTS.md; do
-            if [ ! -f "$f" ]; then
-              echo "::error::缺少必需文档: $f"
-              exit 1
-            fi
-            echo "✓ $f"
-          done
-
-      - name: 模块文档齐全
-        run: |
-          COUNT=$(ls docs/product/MODULES/*.md 2>/dev/null | wc -l | tr -d ' ')
-          echo "模块文档数: $COUNT"
-          if [ "$COUNT" -lt 12 ]; then
-            echo "::error::模块文档不足 12 份（当前 $COUNT）"
-            exit 1
-          fi
-
-      - name: 无未完成标记
-        run: |
-          if grep -rn "TBD\|TODO:\|待补\|??? " docs/ --include="*.md" 2>/dev/null | grep -v "TODO 位置\|TODO:\`\|待补充说明" | head -5; then
-            echo "::warning::文档中存在未完成标记"
-          fi
-
-  # ─────────────────────────────────────────────
-  # 汇总：所有门禁通过才算 CI 绿
-  # ─────────────────────────────────────────────
-  ci-summary:
+  ci:
     name: CI 汇总
-    runs-on: macos-latest
-    needs: [gate, test, docs]
+    runs-on: ubuntu-latest
+    needs: [docs, gate, test]
     if: always()
     steps:
-      - name: 检查上游结果
+      - name: 检查上游
         run: |
-          echo "gate:   ${{ needs.gate.result }}"
-          echo "test:   ${{ needs.test.result }}"
-          echo "docs:   ${{ needs.docs.result }}"
-
-          if [ "${{ needs.gate.result }}" != "success" ] || \
-             [ "${{ needs.test.result }}" != "success" ] || \
-             [ "${{ needs.docs.result }}" != "success" ]; then
+          echo "docs: ${{ needs.docs.result }}"
+          echo "gate: ${{ needs.gate.result }}"
+          echo "test: ${{ needs.test.result }}"
+          if [ "${{ needs.docs.result }}" != "success" ] || \
+             [ "${{ needs.gate.result }}" != "success" ] || \
+             [ "${{ needs.test.result }}" != "success" ]; then
             echo "::error::CI 未全部通过，不允许合并"
             exit 1
           fi
-          echo "✓ 全部门禁通过，可以申请 Merge Request"
+          echo "✓ 全部门禁通过"
