@@ -12,7 +12,7 @@ jobs:
   # ─────────────────────────────────────────────
   gate:
     name: 代码门禁
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -25,7 +25,7 @@ jobs:
   # ─────────────────────────────────────────────
   test:
     name: 编译与测试
-    runs-on: macos-14
+    runs-on: macos-latest
     needs: gate
     steps:
       - uses: actions/checkout@v4
@@ -74,7 +74,7 @@ jobs:
   # ─────────────────────────────────────────────
   docs:
     name: 文档完整性
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -109,7 +109,7 @@ jobs:
   # ─────────────────────────────────────────────
   ci-summary:
     name: CI 汇总
-    runs-on: macos-14
+    runs-on: macos-latest
     needs: [gate, test, docs]
     if: always()
     steps:
