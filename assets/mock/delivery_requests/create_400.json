@@ -1,0 +1,23 @@
+{
+  "status": 400,
+  "code": "VALIDATION_FAILED",
+  "message": "One or more fields are invalid.",
+  "fieldErrors": [
+    {
+      "field": "parcelName",
+      "message": "Parcel name must not be empty."
+    },
+    {
+      "field": "weightKg",
+      "message": "Weight must be greater than 0."
+    },
+    {
+      "field": "expectedPickupWindow.start",
+      "message": "Pickup window cannot start in the past."
+    },
+    {
+      "field": "pickup.latitude",
+      "message": "Latitude must be between -90 and 90."
+    }
+  ]
+}

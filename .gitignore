@@ -1,0 +1,17 @@
+# 团队工作区（不提交，不推送）
+.team/
+
+# 临时文件
+.tmp/
+.DS_Store
+*.swp
+
+# Swift 构建产物
+.build/
+.swiftpm/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+
+# 测试快照的临时差异图
+**/__Snapshots__/__diff__/

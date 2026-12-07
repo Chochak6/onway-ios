@@ -1,0 +1,6 @@
+{
+  "status": 409,
+  "code": "ILLEGAL_STATUS_TRANSITION",
+  "message": "Cannot move from ACCEPTED directly to DELIVERED.",
+  "currentState": "ACCEPTED"
+}

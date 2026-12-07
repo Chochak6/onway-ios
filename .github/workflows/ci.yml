@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master, 'feature/**', 'fix/**']
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  # ─────────────────────────────────────────────
+  # 门禁 1：代码规范与架构分层
+  # ─────────────────────────────────────────────
+  gate:
+    name: 代码门禁
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 检查分层依赖方向
+        run: |
+          cd mobile_app && ./scripts/gate.sh
+
+  # ─────────────────────────────────────────────
+  # 门禁 2：编译 + 全部测试
+  # ─────────────────────────────────────────────
+  test:
+    name: 编译与测试
+    runs-on: macos-14
+    needs: gate
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 选择 Xcode
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app || true
+
+      - name: 显示 Swift 版本
+        run: swift --version
+
+      - name: 编译
+        run: |
+          cd mobile_app
+          swift build --disable-sandbox
+
+      - name: 跑全部测试
+        run: |
+          cd mobile_app
+          swift test --disable-sandbox 2>&1 | tee /tmp/test-output.txt
+
+      - name: 断言测试确实跑过（防止 0 tests 假通过）
+        run: |
+          COUNT=$(grep -c "Test Case.*passed" /tmp/test-output.txt || echo 0)
+          echo "通过的测试数: $COUNT"
+          if [ "$COUNT" -lt 100 ]; then
+            echo "::error::测试数量异常偏低（$COUNT < 100），可能没真正跑起来"
+            exit 1
+          fi
+
+      - name: 断言零失败
+        run: |
+          if grep -q "with [1-9][0-9]* failures" /tmp/test-output.txt; then
+            echo "::error::存在失败测试"
+            exit 1
+          fi
+
+      - name: 上传测试输出
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: /tmp/test-output.txt
+
+  # ─────────────────────────────────────────────
+  # 门禁 3：文档完整性
+  # ─────────────────────────────────────────────
+  docs:
+    name: 文档完整性
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 必需文档存在
+        run: |
+          set -e
+          for f in docs/SOP.md docs/product/PRODUCT.md docs/api/BACKEND-SPEC.md docs/design/COMPONENTS.md; do
+            if [ ! -f "$f" ]; then
+              echo "::error::缺少必需文档: $f"
+              exit 1
+            fi
+            echo "✓ $f"
+          done
+
+      - name: 模块文档齐全
+        run: |
+          COUNT=$(ls docs/product/MODULES/*.md 2>/dev/null | wc -l | tr -d ' ')
+          echo "模块文档数: $COUNT"
+          if [ "$COUNT" -lt 12 ]; then
+            echo "::error::模块文档不足 12 份（当前 $COUNT）"
+            exit 1
+          fi
+
+      - name: 无未完成标记
+        run: |
+          if grep -rn "TBD\|TODO:\|待补\|??? " docs/ --include="*.md" 2>/dev/null | grep -v "TODO 位置\|TODO:\`\|待补充说明" | head -5; then
+            echo "::warning::文档中存在未完成标记"
+          fi
+
+  # ─────────────────────────────────────────────
+  # 汇总：所有门禁通过才算 CI 绿
+  # ─────────────────────────────────────────────
+  ci-summary:
+    name: CI 汇总
+    runs-on: macos-14
+    needs: [gate, test, docs]
+    if: always()
+    steps:
+      - name: 检查上游结果
+        run: |
+          echo "gate:   ${{ needs.gate.result }}"
+          echo "test:   ${{ needs.test.result }}"
+          echo "docs:   ${{ needs.docs.result }}"
+
+          if [ "${{ needs.gate.result }}" != "success" ] || \
+             [ "${{ needs.test.result }}" != "success" ] || \
+             [ "${{ needs.docs.result }}" != "success" ]; then
+            echo "::error::CI 未全部通过，不允许合并"
+            exit 1
+          fi
+          echo "✓ 全部门禁通过，可以申请 Merge Request"

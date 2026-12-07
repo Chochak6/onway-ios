@@ -1,0 +1,299 @@
+{
+  "items": [
+    {
+      "orderId": "ORD-20261201-0001",
+      "requestId": "REQ-20261201-0001",
+      "status": "PENDING",
+      "hasCandidates": true,
+      "carrierId": null,
+      "senderId": "U-0001",
+      "createdAt": "2026-12-01T02:15:00Z",
+      "suggestedPrice": {
+        "cents": 1850,
+        "currencyCode": "MYR"
+      },
+      "request": {
+        "requestId": "REQ-20261201-0001",
+        "parcelName": "Contract envelope",
+        "parcelType": "DOCUMENT",
+        "weightKg": 1,
+        "dimensionsCm": {
+          "length": 30,
+          "width": 22,
+          "height": 3
+        },
+        "specialHandling": [
+          "NO_FRAGILE"
+        ],
+        "pickup": {
+          "latitude": 3.139,
+          "longitude": 101.6869,
+          "label": "KL Sentral"
+        },
+        "destination": {
+          "latitude": 3.1073,
+          "longitude": 101.6649,
+          "label": "Bangsar South"
+        },
+        "expectedPickupWindow": {
+          "start": "2026-12-02T08:00:00Z",
+          "end": "2026-12-02T12:00:00Z"
+        },
+        "createdAt": "2026-12-01T02:15:00Z"
+      }
+    },
+    {
+      "orderId": "ORD-20261201-0002",
+      "requestId": "REQ-20261201-0002",
+      "status": "ACCEPTED",
+      "hasCandidates": true,
+      "carrierId": "U-0002",
+      "senderId": "U-0001",
+      "createdAt": "2026-12-01T03:40:00Z",
+      "suggestedPrice": {
+        "cents": 2400,
+        "currencyCode": "MYR"
+      },
+      "request": {
+        "requestId": "REQ-20261201-0002",
+        "parcelName": "Laptop charger",
+        "parcelType": "ELECTRONICS",
+        "weightKg": 2,
+        "dimensionsCm": {
+          "length": 20,
+          "width": 15,
+          "height": 8
+        },
+        "specialHandling": [],
+        "pickup": {
+          "latitude": 3.139,
+          "longitude": 101.6869,
+          "label": "KL Sentral"
+        },
+        "destination": {
+          "latitude": 2.7456,
+          "longitude": 101.7072,
+          "label": "KLIA Terminal 1"
+        },
+        "expectedPickupWindow": {
+          "start": "2026-12-02T09:00:00Z",
+          "end": "2026-12-02T15:00:00Z"
+        },
+        "createdAt": "2026-12-01T03:40:00Z"
+      }
+    },
+    {
+      "orderId": "ORD-20261201-0003",
+      "requestId": "REQ-20261201-0003",
+      "status": "PICKED_UP",
+      "hasCandidates": true,
+      "carrierId": "U-0003",
+      "senderId": "U-0001",
+      "createdAt": "2026-12-01T04:05:00Z",
+      "suggestedPrice": {
+        "cents": 1500,
+        "currencyCode": "MYR"
+      },
+      "request": {
+        "requestId": "REQ-20261201-0003",
+        "parcelName": "Birthday cake box",
+        "parcelType": "FOOD",
+        "weightKg": 3,
+        "dimensionsCm": {
+          "length": 35,
+          "width": 35,
+          "height": 20
+        },
+        "specialHandling": [
+          "NO_HEAT",
+          "KEEP_UPRIGHT"
+        ],
+        "pickup": {
+          "latitude": 3.0738,
+          "longitude": 101.5183,
+          "label": "Sunway Pyramid"
+        },
+        "destination": {
+          "latitude": 3.0738,
+          "longitude": 101.5183,
+          "label": "Sunway Pyramid"
+        },
+        "expectedPickupWindow": {
+          "start": "2026-12-02T10:00:00Z",
+          "end": "2026-12-02T13:00:00Z"
+        },
+        "createdAt": "2026-12-01T04:05:00Z"
+      }
+    },
+    {
+      "orderId": "ORD-20261201-0004",
+      "requestId": "REQ-20261201-0004",
+      "status": "IN_TRANSIT",
+      "hasCandidates": true,
+      "carrierId": "U-0002",
+      "senderId": "U-0001",
+      "createdAt": "2026-12-01T05:20:00Z",
+      "suggestedPrice": {
+        "cents": 1650,
+        "currencyCode": "MYR"
+      },
+      "request": {
+        "requestId": "REQ-20261201-0004",
+        "parcelName": "Bundle of documents",
+        "parcelType": "DOCUMENT",
+        "weightKg": 1,
+        "dimensionsCm": {
+          "length": 32,
+          "width": 25,
+          "height": 5
+        },
+        "specialHandling": [
+          "NO_FRAGILE"
+        ],
+        "pickup": {
+          "latitude": 3.1577,
+          "longitude": 101.7116,
+          "label": "Setiawangsa"
+        },
+        "destination": {
+          "latitude": 3.1073,
+          "longitude": 101.6649,
+          "label": "Bangsar South"
+        },
+        "expectedPickupWindow": {
+          "start": "2026-12-02T07:00:00Z",
+          "end": "2026-12-02T11:00:00Z"
+        },
+        "createdAt": "2026-12-01T05:20:00Z"
+      }
+    },
+    {
+      "orderId": "ORD-20261201-0005",
+      "requestId": "REQ-20261201-0005",
+      "status": "DELIVERED",
+      "hasCandidates": true,
+      "carrierId": "U-0003",
+      "senderId": "U-0001",
+      "createdAt": "2026-11-30T23:10:00Z",
+      "suggestedPrice": {
+        "cents": 3200,
+        "currencyCode": "MYR"
+      },
+      "request": {
+        "requestId": "REQ-20261201-0005",
+        "parcelName": "Small monitor",
+        "parcelType": "ELECTRONICS",
+        "weightKg": 5,
+        "dimensionsCm": {
+          "length": 60,
+          "width": 40,
+          "height": 12
+        },
+        "specialHandling": [
+          "NO_FRAGILE",
+          "KEEP_UPRIGHT"
+        ],
+        "pickup": {
+          "latitude": 3.139,
+          "longitude": 101.6869,
+          "label": "KL Sentral"
+        },
+        "destination": {
+          "latitude": 2.7456,
+          "longitude": 101.7072,
+          "label": "KLIA Terminal 1"
+        },
+        "expectedPickupWindow": {
+          "start": "2026-12-01T08:00:00Z",
+          "end": "2026-12-01T12:00:00Z"
+        },
+        "createdAt": "2026-11-30T23:10:00Z"
+      }
+    },
+    {
+      "orderId": "ORD-20261201-0006",
+      "requestId": "REQ-20261201-0006",
+      "status": "CANCELLED",
+      "hasCandidates": false,
+      "carrierId": "U-0002",
+      "senderId": "U-0001",
+      "createdAt": "2026-12-01T06:00:00Z",
+      "suggestedPrice": {
+        "cents": 1200,
+        "currencyCode": "MYR"
+      },
+      "request": {
+        "requestId": "REQ-20261201-0006",
+        "parcelName": "Sports shoes",
+        "parcelType": "APPAREL",
+        "weightKg": 2,
+        "dimensionsCm": {
+          "length": 35,
+          "width": 25,
+          "height": 15
+        },
+        "specialHandling": [],
+        "pickup": {
+          "latitude": 3.1577,
+          "longitude": 101.7116,
+          "label": "Setiawangsa"
+        },
+        "destination": {
+          "latitude": 3.0738,
+          "longitude": 101.5183,
+          "label": "Sunway Pyramid"
+        },
+        "expectedPickupWindow": {
+          "start": "2026-12-02T14:00:00Z",
+          "end": "2026-12-02T18:00:00Z"
+        },
+        "createdAt": "2026-12-01T06:00:00Z"
+      }
+    },
+    {
+      "orderId": "ORD-20261201-0007",
+      "requestId": "REQ-20261201-0007",
+      "status": "PENDING",
+      "hasCandidates": false,
+      "carrierId": null,
+      "senderId": "U-0001",
+      "createdAt": "2026-12-01T07:30:00Z",
+      "suggestedPrice": {
+        "cents": 2900,
+        "currencyCode": "MYR"
+      },
+      "request": {
+        "requestId": "REQ-20261201-0007",
+        "parcelName": "Boxed books",
+        "parcelType": "GENERAL",
+        "weightKg": 8,
+        "dimensionsCm": {
+          "length": 45,
+          "width": 35,
+          "height": 30
+        },
+        "specialHandling": [
+          "NO_LIQUID"
+        ],
+        "pickup": {
+          "latitude": 3.0738,
+          "longitude": 101.5183,
+          "label": "Sunway Pyramid"
+        },
+        "destination": {
+          "latitude": 3.1073,
+          "longitude": 101.6649,
+          "label": "Bangsar South"
+        },
+        "expectedPickupWindow": {
+          "start": "2026-12-03T09:00:00Z",
+          "end": "2026-12-03T13:00:00Z"
+        },
+        "createdAt": "2026-12-01T07:30:00Z"
+      }
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "total": 7
+}

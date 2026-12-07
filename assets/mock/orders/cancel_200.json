@@ -1,0 +1,23 @@
+{
+  "order": {
+    "orderId": "ORD-20261201-0001",
+    "requestId": "REQ-20261201-0001",
+    "status": "CANCELLED",
+    "hasCandidates": true,
+    "carrierId": null,
+    "senderId": "U-0001",
+    "createdAt": "2026-12-01T02:15:00Z",
+    "suggestedPrice": {
+      "cents": 1850,
+      "currencyCode": "MYR"
+    }
+  },
+  "historyEvent": {
+    "orderId": "ORD-20261201-0001",
+    "fromStatus": "PENDING",
+    "toStatus": "CANCELLED",
+    "actorId": "U-0001",
+    "at": "2026-12-01T10:12:00Z",
+    "note": "Sender cancelled before carrier pickup"
+  }
+}

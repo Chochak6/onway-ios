@@ -1,0 +1,338 @@
+import Foundation
+
+// MARK: - 订单摘要
+//
+// 来源：W1 §8 契约 + W6 §1.2
+// hasCandidates 是派生标志，不是状态。
+
+public struct OrderSummary: Equatable, Sendable {
+    public let orderId: String
+    public let requestId: String
+    public let status: OrderStatus
+    /// 有候选但订单仍是 PENDING。只读、只用于显示，不参与流转判断。
+    public let hasCandidates: Bool
+    public let carrierId: String?
+    public let senderId: String
+    public let createdAt: Date
+    /// 建议价（Q-04 裁定：嵌入式，随创建响应返回）
+    public let suggestedPrice: Money?
+
+    public init(
+        orderId: String,
+        requestId: String,
+        status: OrderStatus,
+        hasCandidates: Bool,
+        carrierId: String?,
+        senderId: String,
+        createdAt: Date,
+        suggestedPrice: Money?
+    ) {
+        self.orderId = orderId
+        self.requestId = requestId
+        self.status = status
+        self.hasCandidates = hasCandidates
+        self.carrierId = carrierId
+        self.senderId = senderId
+        self.createdAt = createdAt
+        self.suggestedPrice = suggestedPrice
+    }
+}
+
+// MARK: - 金额（MYR，W7 §3 裁定）
+//
+// 用整数分存储，杜绝浮点误差。这是涉及钱的地方必须做的事。
+
+public struct Money: Equatable, Sendable, Codable {
+    /// 以「分」为单位
+    public let cents: Int
+    public let currencyCode: String
+
+    public init?(cents: Int, currencyCode: String = "MYR") {
+        guard cents >= 0 else { return nil }
+        guard !currencyCode.isEmpty else { return nil }
+        self.cents = cents
+        self.currencyCode = currencyCode
+    }
+
+    /// 展示用。`RM 12.50`
+    public var displayString: String {
+        let whole = cents / 100
+        let frac = cents % 100
+        return String(format: "RM %d.%02d", whole, frac)
+    }
+}
+
+// MARK: - 订单列表查询参数
+//
+// O1 统一订单列表用。relationship × group 两个维度（W7 §1 批准）。
+
+public enum OrderRelationship: String, Sendable, CaseIterable {
+    case sent, carried, all
+}
+
+public enum OrderGroup: String, Sendable, CaseIterable {
+    case pending, active, completed
+}
+
+public struct OrderQuery: Equatable, Sendable {
+    public let relationship: OrderRelationship
+    public let group: OrderGroup
+    public let page: PositiveInt
+    public let pageSize: PositiveInt
+
+    public init(
+        relationship: OrderRelationship = .all,
+        group: OrderGroup = .pending,
+        page: PositiveInt,
+        pageSize: PositiveInt
+    ) {
+        self.relationship = relationship
+        self.group = group
+        self.page = page
+        self.pageSize = pageSize
+    }
+}
+
+// MARK: - 分页容器（NFR-04 有界）
+
+public struct Page<T: Equatable & Sendable>: Equatable, Sendable {
+    public let items: [T]
+    public let page: PositiveInt
+    public let total: Int?
+
+    public init(items: [T], page: PositiveInt, total: Int? = nil) {
+        self.items = items
+        self.page = page
+        self.total = total
+    }
+}
+
+// MARK: - Repository 协议
+//
+// **这是 mock 与真实实现的互换点。** UI 只依赖这组协议，不依赖具体实现。
+// 本期用 Mock 实现，后端就绪后换 Live 实现，UI 一行不用改。
+
+public protocol OrderRepository: Sendable {
+    /// `GET /orders/mine`
+    func fetchOrders(_ query: OrderQuery) async throws -> Page<OrderSummary>
+
+    /// `GET /delivery-requests/{id}`（W3 核实：正文有定义，未进汇总表）
+    func fetchOrderDetail(id: String) async throws -> OrderSummary
+
+    /// `POST /orders/{id}/cancel`（W3 核实：正文有定义）
+    /// 非法状态 → 抛 AppError.conflict；非本人 → 抛 AppError.forbidden
+    func cancelOrder(id: String, reason: String?) async throws -> OrderSummary
+
+    /// `PATCH /orders/{id}/status`
+    ///
+    /// 承运方推进状态用：ACCEPTED → PICKED_UP → IN_TRANSIT → DELIVERED。
+    /// 非法流转 → 抛 AppError.conflict；
+    /// 非被指派的承运方 → 抛 AppError.forbidden。
+    ///
+    /// 实现必须先调 `OrderStateMachine.validate(from:to:)` 做本地预检，
+    /// 再发请求——服务端仍会再查一次，但本地预检能拦住明显非法的按钮点击。
+    func updateStatus(
+        id: String,
+        to: OrderStatus,
+        remark: String?
+    ) async throws -> StatusUpdateResult
+}
+
+// MARK: - 状态更新结果
+//
+// 对应 mock `orders/status_200.json` 的 { order, historyEvent } 结构。
+
+public struct StatusUpdateResult: Equatable, Sendable {
+    public let order: OrderSummary
+    /// 本次流转追加的历史事件。取消与状态更新都会产生。
+    public let historyEvent: StatusHistoryEvent
+
+    public init(order: OrderSummary, historyEvent: StatusHistoryEvent) {
+        self.order = order
+        self.historyEvent = historyEvent
+    }
+}
+
+// MARK: - 状态历史事件
+//
+// 铁律：每次状态变更**追加**一条，绝不修改或删除已有记录（W4 §3.6）。
+// 取消也是写一条 history，不是删记录。
+
+public struct StatusHistoryEvent: Equatable, Sendable {
+    public let orderId: String
+    public let fromStatus: OrderStatus
+    public let toStatus: OrderStatus
+    public let actorId: String
+    public let at: Date
+    public let note: String?
+
+    public init(
+        orderId: String,
+        fromStatus: OrderStatus,
+        toStatus: OrderStatus,
+        actorId: String,
+        at: Date,
+        note: String? = nil
+    ) {
+        self.orderId = orderId
+        self.fromStatus = fromStatus
+        self.toStatus = toStatus
+        self.actorId = actorId
+        self.at = at
+        self.note = note
+    }
+}
+
+public protocol RequestRepository: Sendable {
+    /// `POST /delivery-requests`
+    /// 注意：请求体**不含** senderUserId（安全铁律，W1 §8.1）
+    func createRequest(_ draft: RequestDraft) async throws -> OrderSummary
+
+    /// `GET /delivery-requests/available`
+    func fetchAvailableRequests(_ query: OrderQuery) async throws -> Page<OrderSummary>
+
+    /// `POST /delivery-requests/{id}/accept`
+    /// 已被别人接受 → 抛 AppError.conflict
+    func acceptRequest(id: String) async throws -> AcceptedOrder
+}
+
+public protocol RouteRepository: Sendable {
+    /// `POST /routes`
+    func publishRoute(_ draft: RouteDraft) async throws -> RouteSummary
+
+    /// 匹配候选。返回值必须是 MatchResult 四态，不得退化成数组。
+    func matchCandidates(requestId: String) async throws -> MatchResult
+}
+
+public protocol AuthRepository: Sendable {
+    /// `POST /auth/register`
+    func register(_ draft: RegistrationDraft) async throws -> RegistrationResult
+
+    /// `POST /auth/login`
+    func login(email: String, password: String) async throws -> LoginResult
+}
+
+// MARK: - 草稿类型
+//
+// 关键：这些类型里**没有** userId 字段。
+// 客户端不可能提交身份——这是编译期防线，不是靠 code review 提醒。
+
+public struct RequestDraft: Equatable, Sendable {
+    public var parcelName: String
+    public var parcelType: String
+    public var weightKg: PositiveInt
+    public var pickup: GeoPoint
+    public var destination: GeoPoint
+    public var expectedPickupWindow: DateInterval
+    public var userOfferedPrice: Money?
+
+    public init(
+        parcelName: String,
+        parcelType: String,
+        weightKg: PositiveInt,
+        pickup: GeoPoint,
+        destination: GeoPoint,
+        expectedPickupWindow: DateInterval,
+        userOfferedPrice: Money? = nil
+    ) {
+        self.parcelName = parcelName
+        self.parcelType = parcelType
+        self.weightKg = weightKg
+        self.pickup = pickup
+        self.destination = destination
+        self.expectedPickupWindow = expectedPickupWindow
+        self.userOfferedPrice = userOfferedPrice
+    }
+}
+
+public struct RouteDraft: Equatable, Sendable {
+    public var origin: GeoPoint
+    public var destination: GeoPoint
+    public var departureTime: Date
+    public var transportMode: TransportMode
+    public var capacityLiters: PositiveInt
+    public var restrictions: [String]
+
+    public init(
+        origin: GeoPoint,
+        destination: GeoPoint,
+        departureTime: Date,
+        transportMode: TransportMode,
+        capacityLiters: PositiveInt,
+        restrictions: [String] = []
+    ) {
+        self.origin = origin
+        self.destination = destination
+        self.departureTime = departureTime
+        self.transportMode = transportMode
+        self.capacityLiters = capacityLiters
+        self.restrictions = restrictions
+    }
+}
+
+public enum TransportMode: String, Sendable, CaseIterable, Codable {
+    case car, motorcycle, van, bicycle, walking
+}
+
+public struct RouteSummary: Equatable, Sendable {
+    public let routeId: String
+    public let origin: GeoPoint
+    public let destination: GeoPoint
+    public let departureTime: Date
+    public let transportMode: TransportMode
+    public let capacityLiters: PositiveInt
+
+    public init(
+        routeId: String,
+        origin: GeoPoint,
+        destination: GeoPoint,
+        departureTime: Date,
+        transportMode: TransportMode,
+        capacityLiters: PositiveInt
+    ) {
+        self.routeId = routeId
+        self.origin = origin
+        self.destination = destination
+        self.departureTime = departureTime
+        self.transportMode = transportMode
+        self.capacityLiters = capacityLiters
+    }
+}
+
+public struct RegistrationDraft: Equatable, Sendable {
+    public var displayName: String
+    public var email: String
+    public var password: String
+
+    public init(displayName: String, email: String, password: String) {
+        self.displayName = displayName
+        self.email = email
+        self.password = password
+    }
+}
+
+/// 注册成功返回的安全用户投影。
+/// **不含密码、不含哈希、不含 token 以外的内部字段**（NFR-13）。
+public struct RegistrationResult: Equatable, Sendable {
+    public let userId: UserId
+    public let displayName: String
+    public let email: String
+
+    public init(userId: UserId, displayName: String, email: String) {
+        self.userId = userId
+        self.displayName = displayName
+        self.email = email
+    }
+}
+
+public struct LoginResult: Equatable, Sendable {
+    public let userId: UserId
+    public let displayName: String
+    public let token: String
+
+    public init(userId: UserId, displayName: String, token: String) {
+        self.userId = userId
+        self.displayName = displayName
+        self.token = token
+    }
+}

@@ -1,0 +1,5 @@
+{
+  "status": 401,
+  "code": "UNAUTHENTICATED",
+  "message": "Missing or invalid authentication token."
+}

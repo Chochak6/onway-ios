@@ -1,0 +1,5 @@
+{
+  "status": 403,
+  "code": "CANNOT_ACCEPT_OWN_REQUEST",
+  "message": "This request was created by you. You cannot carry your own parcel."
+}

@@ -1,0 +1,11 @@
+{
+  "status": 400,
+  "code": "VALIDATION_FAILED",
+  "message": "One or more fields are invalid.",
+  "fieldErrors": [
+    {
+      "field": "status",
+      "message": "Status must be one of PENDING, ACCEPTED, PICKED_UP, IN_TRANSIT, DELIVERED, CANCELLED."
+    }
+  ]
+}

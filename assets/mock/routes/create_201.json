@@ -1,0 +1,24 @@
+{
+  "routeId": "RTE-20261201-0001",
+  "origin": {
+    "latitude": 3.139,
+    "longitude": 101.6869,
+    "label": "KL Sentral"
+  },
+  "destination": {
+    "latitude": 2.7456,
+    "longitude": 101.7072,
+    "label": "KLIA Terminal 1"
+  },
+  "departureTime": "2026-12-02T08:30:00Z",
+  "arrivalWindow": {
+    "start": "2026-12-02T09:15:00Z",
+    "end": "2026-12-02T10:30:00Z"
+  },
+  "transportMode": "car",
+  "capacityLiters": 120,
+  "restrictions": [
+    "NO_FRAGILE",
+    "NO_LIQUID"
+  ]
+}

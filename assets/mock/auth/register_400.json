@@ -1,0 +1,19 @@
+{
+  "status": 400,
+  "code": "VALIDATION_FAILED",
+  "message": "One or more fields are invalid.",
+  "fieldErrors": [
+    {
+      "field": "email",
+      "message": "Email format is invalid."
+    },
+    {
+      "field": "password",
+      "message": "Password must be at least 8 characters."
+    },
+    {
+      "field": "displayName",
+      "message": "Display name must not be empty."
+    }
+  ]
+}

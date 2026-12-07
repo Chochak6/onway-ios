@@ -1,0 +1,6 @@
+{
+  "status": 409,
+  "code": "CANCELLATION_NOT_ALLOWED",
+  "message": "This parcel has already been picked up, so it can no longer be cancelled.",
+  "currentState": "PICKED_UP"
+}

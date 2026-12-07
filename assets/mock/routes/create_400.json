@@ -1,0 +1,19 @@
+{
+  "status": 400,
+  "code": "VALIDATION_FAILED",
+  "message": "One or more fields are invalid.",
+  "fieldErrors": [
+    {
+      "field": "capacityLiters",
+      "message": "Capacity must be greater than 0."
+    },
+    {
+      "field": "departureTime",
+      "message": "Departure time must be earlier than arrival time."
+    },
+    {
+      "field": "destination.longitude",
+      "message": "Longitude must be between -180 and 180."
+    }
+  ]
+}

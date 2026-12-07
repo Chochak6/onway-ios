@@ -1,0 +1,87 @@
+{
+  "request": {
+    "requestId": "REQ-20261201-0001",
+    "parcelName": "Contract envelope",
+    "parcelType": "DOCUMENT",
+    "weightKg": 1,
+    "dimensionsCm": {
+      "length": 30,
+      "width": 22,
+      "height": 3
+    },
+    "specialHandling": [
+      "NO_FRAGILE"
+    ],
+    "pickup": {
+      "latitude": 3.139,
+      "longitude": 101.6869,
+      "label": "KL Sentral"
+    },
+    "destination": {
+      "latitude": 3.1073,
+      "longitude": 101.6649,
+      "label": "Bangsar South"
+    },
+    "expectedPickupWindow": {
+      "start": "2026-12-02T08:00:00Z",
+      "end": "2026-12-02T12:00:00Z"
+    },
+    "createdAt": "2026-12-01T02:15:00Z"
+  },
+  "order": {
+    "orderId": "ORD-20261201-0001",
+    "requestId": "REQ-20261201-0001",
+    "status": "PENDING",
+    "hasCandidates": true,
+    "carrierId": null,
+    "senderId": "U-0001",
+    "createdAt": "2026-12-01T02:15:00Z",
+    "suggestedPrice": {
+      "cents": 1850,
+      "currencyCode": "MYR"
+    }
+  },
+  "matchResult": {
+    "type": "CANDIDATES",
+    "evaluatedAt": "2026-12-01T02:16:10Z",
+    "candidates": [
+      {
+        "requestId": "REQ-20261201-0001",
+        "carrierId": "U-0002",
+        "score": 0.87,
+        "detour": {
+          "meters": 1200
+        },
+        "timeWindowFit": 0.92
+      },
+      {
+        "requestId": "REQ-20261201-0001",
+        "carrierId": "U-0003",
+        "score": 0.74,
+        "detour": {
+          "meters": 3100
+        },
+        "timeWindowFit": 0.81
+      },
+      {
+        "requestId": "REQ-20261201-0001",
+        "carrierId": "U-0004",
+        "score": 0.62,
+        "detour": {
+          "meters": 5400
+        },
+        "timeWindowFit": 0.7
+      }
+    ],
+    "candidateLimit": 20
+  },
+  "routeStatus": {
+    "result": "OK",
+    "distance": {
+      "meters": 8450
+    },
+    "duration": {
+      "seconds": 1620
+    }
+  }
+}

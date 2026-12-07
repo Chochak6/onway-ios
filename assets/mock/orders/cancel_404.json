@@ -1,0 +1,5 @@
+{
+  "status": 404,
+  "code": "ORDER_NOT_FOUND",
+  "message": "This order no longer exists."
+}

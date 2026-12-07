@@ -1,0 +1,173 @@
+{
+  "items": [
+    {
+      "orderId": "ORD-20261201-0001",
+      "requestId": "REQ-20261201-0001",
+      "status": "PENDING",
+      "hasCandidates": true,
+      "carrierId": null,
+      "senderId": "U-0001",
+      "createdAt": "2026-12-01T02:15:00Z",
+      "suggestedPrice": {
+        "cents": 1850,
+        "currencyCode": "MYR"
+      },
+      "request": {
+        "requestId": "REQ-20261201-0001",
+        "parcelName": "Contract envelope",
+        "parcelType": "DOCUMENT",
+        "weightKg": 1,
+        "dimensionsCm": {
+          "length": 30,
+          "width": 22,
+          "height": 3
+        },
+        "specialHandling": [
+          "NO_FRAGILE"
+        ],
+        "pickup": {
+          "latitude": 3.139,
+          "longitude": 101.6869,
+          "label": "KL Sentral"
+        },
+        "destination": {
+          "latitude": 3.1073,
+          "longitude": 101.6649,
+          "label": "Bangsar South"
+        },
+        "expectedPickupWindow": {
+          "start": "2026-12-02T08:00:00Z",
+          "end": "2026-12-02T12:00:00Z"
+        },
+        "createdAt": "2026-12-01T02:15:00Z"
+      }
+    },
+    {
+      "orderId": "ORD-20261201-0007",
+      "requestId": "REQ-20261201-0007",
+      "status": "PENDING",
+      "hasCandidates": false,
+      "carrierId": null,
+      "senderId": "U-0001",
+      "createdAt": "2026-12-01T07:30:00Z",
+      "suggestedPrice": {
+        "cents": 2900,
+        "currencyCode": "MYR"
+      },
+      "request": {
+        "requestId": "REQ-20261201-0007",
+        "parcelName": "Boxed books",
+        "parcelType": "GENERAL",
+        "weightKg": 8,
+        "dimensionsCm": {
+          "length": 45,
+          "width": 35,
+          "height": 30
+        },
+        "specialHandling": [
+          "NO_LIQUID"
+        ],
+        "pickup": {
+          "latitude": 3.0738,
+          "longitude": 101.5183,
+          "label": "Sunway Pyramid"
+        },
+        "destination": {
+          "latitude": 3.1073,
+          "longitude": 101.6649,
+          "label": "Bangsar South"
+        },
+        "expectedPickupWindow": {
+          "start": "2026-12-03T09:00:00Z",
+          "end": "2026-12-03T13:00:00Z"
+        },
+        "createdAt": "2026-12-01T07:30:00Z"
+      }
+    },
+    {
+      "orderId": "ORD-20261201-0009",
+      "requestId": "REQ-20261201-0009",
+      "status": "PENDING",
+      "hasCandidates": true,
+      "carrierId": null,
+      "senderId": "U-0003",
+      "createdAt": "2026-12-01T08:30:00Z",
+      "suggestedPrice": {
+        "cents": 1750,
+        "currencyCode": "MYR"
+      },
+      "request": {
+        "requestId": "REQ-20261201-0009",
+        "parcelName": "Hair dryer",
+        "parcelType": "ELECTRONICS",
+        "weightKg": 2,
+        "dimensionsCm": {
+          "length": 25,
+          "width": 20,
+          "height": 12
+        },
+        "specialHandling": [],
+        "pickup": {
+          "latitude": 3.0738,
+          "longitude": 101.5183,
+          "label": "Sunway Pyramid"
+        },
+        "destination": {
+          "latitude": 2.7456,
+          "longitude": 101.7072,
+          "label": "KLIA Terminal 1"
+        },
+        "expectedPickupWindow": {
+          "start": "2026-12-02T11:00:00Z",
+          "end": "2026-12-02T17:00:00Z"
+        },
+        "createdAt": "2026-12-01T08:30:00Z"
+      }
+    },
+    {
+      "orderId": "ORD-20261201-0010",
+      "requestId": "REQ-20261201-0010",
+      "status": "PENDING",
+      "hasCandidates": false,
+      "carrierId": null,
+      "senderId": "U-0003",
+      "createdAt": "2026-12-01T09:00:00Z",
+      "suggestedPrice": {
+        "cents": 2650,
+        "currencyCode": "MYR"
+      },
+      "request": {
+        "requestId": "REQ-20261201-0010",
+        "parcelName": "Textbooks bundle",
+        "parcelType": "GENERAL",
+        "weightKg": 6,
+        "dimensionsCm": {
+          "length": 40,
+          "width": 30,
+          "height": 25
+        },
+        "specialHandling": [
+          "NO_LIQUID"
+        ],
+        "pickup": {
+          "latitude": 3.1577,
+          "longitude": 101.7116,
+          "label": "Setiawangsa"
+        },
+        "destination": {
+          "latitude": 2.7456,
+          "longitude": 101.7072,
+          "label": "KLIA Terminal 1"
+        },
+        "expectedPickupWindow": {
+          "start": "2026-12-02T13:00:00Z",
+          "end": "2026-12-02T19:00:00Z"
+        },
+        "createdAt": "2026-12-01T09:00:00Z"
+      }
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "total": 4
+}

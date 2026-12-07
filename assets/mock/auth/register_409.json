@@ -1,0 +1,11 @@
+{
+  "status": 409,
+  "code": "EMAIL_ALREADY_REGISTERED",
+  "message": "This email is already registered. Try signing in instead.",
+  "fieldErrors": [
+    {
+      "field": "email",
+      "message": "Email already in use."
+    }
+  ]
+}

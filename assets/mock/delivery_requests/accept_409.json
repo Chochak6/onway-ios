@@ -1,0 +1,6 @@
+{
+  "status": 409,
+  "code": "ORDER_ALREADY_ACCEPTED",
+  "message": "Another carrier has already accepted this request.",
+  "currentState": "ACCEPTED"
+}

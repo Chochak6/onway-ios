@@ -1,0 +1,46 @@
+{
+  "request": {
+    "requestId": "REQ-20261201-0007",
+    "parcelName": "Boxed books",
+    "parcelType": "GENERAL",
+    "weightKg": 8,
+    "dimensionsCm": {
+      "length": 45,
+      "width": 35,
+      "height": 30
+    },
+    "specialHandling": [
+      "NO_LIQUID"
+    ],
+    "pickup": {
+      "latitude": 3.0738,
+      "longitude": 101.5183,
+      "label": "Sunway Pyramid"
+    },
+    "destination": {
+      "latitude": 3.1073,
+      "longitude": 101.6649,
+      "label": "Bangsar South"
+    },
+    "expectedPickupWindow": {
+      "start": "2026-12-03T09:00:00Z",
+      "end": "2026-12-03T13:00:00Z"
+    },
+    "createdAt": "2026-12-01T07:30:00Z"
+  },
+  "order": {
+    "orderId": "ORD-20261201-0007",
+    "requestId": "REQ-20261201-0007",
+    "status": "PENDING",
+    "hasCandidates": false,
+    "carrierId": null,
+    "senderId": "U-0001",
+    "createdAt": "2026-12-01T07:30:00Z",
+    "suggestedPrice": null
+  },
+  "routeStatus": {
+    "result": "FAILED",
+    "reason": "TIMEOUT",
+    "retryable": true
+  }
+}

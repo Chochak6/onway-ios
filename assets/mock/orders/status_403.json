@@ -1,0 +1,5 @@
+{
+  "status": 403,
+  "code": "NOT_ASSIGNED_CARRIER",
+  "message": "Only the carrier assigned to this order can update its status."
+}

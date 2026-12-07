@@ -1,0 +1,5 @@
+{
+  "status": 503,
+  "code": "ROUTE_SERVICE_UNAVAILABLE",
+  "message": "Route calculation is temporarily unavailable. Please retry."
+}

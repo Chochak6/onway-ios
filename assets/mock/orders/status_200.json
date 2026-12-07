@@ -1,0 +1,23 @@
+{
+  "order": {
+    "orderId": "ORD-20261201-0002",
+    "requestId": "REQ-20261201-0002",
+    "status": "PICKED_UP",
+    "hasCandidates": true,
+    "carrierId": "U-0002",
+    "senderId": "U-0001",
+    "createdAt": "2026-12-01T03:40:00Z",
+    "suggestedPrice": {
+      "cents": 2400,
+      "currencyCode": "MYR"
+    }
+  },
+  "historyEvent": {
+    "orderId": "ORD-20261201-0002",
+    "fromStatus": "ACCEPTED",
+    "toStatus": "PICKED_UP",
+    "actorId": "U-0002",
+    "at": "2026-12-02T09:05:00Z",
+    "note": "Picked up at KL Sentral locker"
+  }
+}
