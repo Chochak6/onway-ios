@@ -1,0 +1,169 @@
+name: 同组 approve 检查
+
+# ─────────────────────────────────────────────────────────────────────
+# 一个必须先读的现实限制
+#
+# **这个仓库没有分支保护。** 私有免费仓，GitHub 对
+# `GET /repos/{owner}/{repo}/branches/{branch}/protection` 返回 403
+# （Upgrade to GitHub Pro or make this repository public）。实测：
+#
+#   $ gh api repos/Chochak6/onway-ios/branches/onway-ios/protection
+#   {"message":"Upgrade to GitHub Pro or make this repository public to
+#    enable this feature.","status":403}
+#
+# 意思是：**GitHub 物理上拦不住「没批准就合并」。** 这条 check 变红时，
+# 网页上的 Merge 按钮依然是绿的（可点的），`gh pr merge` 也照样能成功。
+#
+# 所以这套机制的真实定位是：
+#
+#   让「没批准就合并」这件事**必须经过一道会报错的检查**，
+#   而不是「让 GitHub 拒绝合并」。
+#
+# 它防的是「忘了走流程」，不防「有人故意绕过」。
+# 故意绕过的人只要无视这条红叉就行 —— 写在这里，是为了不让下一个人
+# 误以为这里有保护，那是比没有保护更危险的状态。
+#
+# 真要物理拦截需要：升级付费套餐开启 branch protection / rulesets，
+# 或改成公开仓库。
+# ─────────────────────────────────────────────────────────────────────
+
+on:
+  pull_request:
+    # 三类事件都能改变判定结果：
+    #   opened      —— 新 PR，可能作者已预先拉了 approve
+    #   synchronize —— 推了新提交，head sha 变了，既有 approve 会过期（规则 5）
+    #   edited      —— 改了 PR 描述，作者身份表可能变（规则 3/4 的输入）
+    #
+    # 为什么没有评论事件（issue_comment / pull_request_review_comment）：
+    #   `pull_request` 事件类型里**没有**「有新评论」这一类。
+    #   评论由 `issue_comment` 事件触发，但它只针对 issue/PR 号，
+    #   拿不到完整的 pull_request payload，需要额外 API 反查。
+    #
+    #   这是一个**真实局限**，必须写明白：
+    #   **有人刚贴上 approve 评论时，这条 check 不会立刻变绿。**
+    #   要等下一次 opened/synchronize/edited 才会重新判定。
+    #
+    #   缓解办法（人工）：
+    #     · 评审人贴完 approve 评论后，在 PR 上点一次「Edit」再「Save」
+    #       （不改内容也行）→ 触发 edited → 重新判定
+    #     · 或在 Actions 页面手动 re-run 这条 workflow
+    #     · 或用 `gh workflow run` 手动触发（本 workflow 未加 workflow_dispatch，
+    #       需要时可加）
+    types: [opened, synchronize, edited]
+
+# 只读即可：这个 job 只读取 PR 与评论，不写任何东西。
+# 对比 ci.yml 那类需要发评论的 workflow，这里不需要 write。
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  approval:
+    name: 同组 approve
+    runs-on: ubuntu-latest
+
+    steps:
+      # fetch-depth: 0 是必需的：下面要用 `git show origin/<base>` 取 base 分支的
+      # 判定脚本，而 checkout 默认是深度 1 浅克隆，浅克隆里没有完整历史，
+      # `git show` 会报 "unknown revision"。这个参数漏了，第二步就必然失败。
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # ── 先摸清环境：token 与 gh 到底在不在 ──
+      #
+      # 为什么要打这行日志（PR #14 复审要求）：
+      #   第三步要读 PR 评论，必须联网 + 凭据。而**第一步跑自测**曾经也联网
+      #   （新加的「换目录」夹具用了真 PR 号），第一步没有 env: GH_TOKEN，
+      #   在干净环境里直接 `No such file or directory: 'gh'` → job 红。
+      #
+      #   当时的疑问是：GitHub Actions 会不会把 GITHUB_TOKEN **隐式注入**到
+      #   所有 step 的环境变量里？如果会，那条阻塞就不成立。
+      #   谁也不能凭空断定 —— 打一行日志，下次不用猜。
+      #
+      #   注意 sed 把值抹成 <set>：日志要能在公开的 Actions 页面看，
+      #   不能把 token 本体打出来。
+      - name: 探明环境（token / gh 是否存在）
+        run: |
+          echo "── GH_* / GITHUB_* 环境变量（值已抹掉）──"
+          env | grep -iE '^(GH_|GITHUB_)' | sed 's/=.*/=<set>/' || echo "no GH_*/GITHUB_* env"
+          echo "── gh 是否可用 ──"
+          if command -v gh >/dev/null 2>&1; then
+            gh --version | head -1
+          else
+            echo "gh 不存在（本步不失败：只用来探明环境，判定在第三步）"
+          fi
+          echo "── 自测是否需要联网 ──"
+          echo "（自测所有用例都用 --data 本地夹具，不读 PR、不调 gh）"
+
+      - name: 装 gh（用于取 PR 评论）
+        run: |
+          # ubuntu-latest 自带 gh，但保险起见确认一次
+          gh --version || {
+            echo "::error::runner 上没有 gh，需要改用 curl + GITHUB_TOKEN"
+            exit 1
+          }
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # 直接复用仓库里的判定脚本，而不是在 YAML 里重写一遍判定逻辑。
+      #
+      # 为什么这很重要：如果 workflow 里再抄一份六条规则，
+      # 那么本地脚本和云端就会变成两份真相 —— 改了一边忘了另一边，
+      # 而这正是我在 T39 里刚修过的那类问题（ci-parity 检查器 vs ci.yml）。
+      # 一份实现、两个入口，从结构上消灭不同步。
+      # ── 第一道：先跑自测 ──
+      #
+      # 为什么自测必须先进 CI（PR #14 评审阻塞 1）：
+      #   之前「有锁，但没人上锁」——自测脚本躺在那儿，ci.yml 和 gate.sh
+      #   都没引用它。评审实测：把 check-approval.py 改成 sys.exit(0)，
+      #   自测能抓（1 通过 7 失败），但 CI 从不跑自测，所以永远绿。
+      #
+      #   ⚠️ 注意这里跑的是 **PR head 的**自测，也就是说：
+      #   如果一个 PR 同时改坏了脚本 **和** 自测，这一关也会被绕过。
+      #   真正兜底的是下面「用 base 的脚本判定」那一步。
+      #   这一步的价值是：抓「改了脚本但忘了同步自测」这类**意外**。
+      - name: 跑判定脚本的自测
+        run: |
+          cd mobile_app
+          bash scripts/check-approval-selftest.sh
+
+      # ── 第二道：用 base 分支的脚本做判定 ──
+      #
+      # 这是 PR #14 评审阻塞 1 的**根本修法**：
+      #   `actions/checkout@v4` 默认检出 PR head，于是任何 PR 都能把自己的
+      #   裁判改成 `sys.exit(0)` —— PR 给自己发绿灯，检查毫无意义。
+      #
+      #   修法：把 base 分支的 check-approval.py 取出来，放到**另一个目录**，
+      #   用**它**来判定这个 PR。这样 PR 改自己那份脚本不影响判定。
+      #
+      #   为什么选这个而不是「只把自测加进 ci.yml」：
+      #   只加自测挡得住「改了脚本忘改自测」，挡不住「两样一起改」。
+      #   用 base 的脚本是**结构性**修法 —— 裁判不在 PR 手里。
+      #
+      # 局限（必须写明）：这仍然依赖 base 分支上的脚本本身是好的。
+      #   如果某个 PR 先把脚本改坏并合并进 base，之后所有 PR 都用坏脚本判定。
+      #   那种情况只能靠 review 把关 —— 见脚本 docstring 的定位说明。
+      - name: 取出 base 分支的判定脚本
+        run: |
+          mkdir -p .trusted
+          git show "origin/${{ github.event.pull_request.base.ref }}:mobile_app/scripts/check-approval.py" \
+            > .trusted/check-approval.py
+          echo "已取出 base（${{ github.event.pull_request.base.ref }}）的判定脚本："
+          wc -l .trusted/check-approval.py
+          # 完整性检查：文件不能是空的或被截断
+          test -s .trusted/check-approval.py || {
+            echo "::error::从 base 取出的判定脚本为空，拒绝继续"
+            exit 1
+          }
+
+      # ⚠️ 若这一步报 `Resource not accessible by integration` 或 403：
+      #   是 `pull-requests: read` 不足以读 **issue 评论**端点。
+      #   补一行 `issues: read` 到上面的 permissions 即可，逻辑不用改。
+      #   为什么提示写在这里：这个仓是私有的，本地拿不到「只有 pull-requests: read」
+      #   的受限 token，所以合并前谁也没法验证 —— 只能让首次真跑的人知道去哪改。
+      - name: 六条规则判定（用 base 的脚本）
+        run: |
+          python3 .trusted/check-approval.py "${{ github.event.pull_request.number }}"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
