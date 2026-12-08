@@ -137,9 +137,9 @@ public struct CardContainer<Content: View>: View {
 //      注意 `glassEffect` 在 macOS 26 SDK 里**同样存在**，所以技术上完全可以把
 //      `#if os(iOS)` + `#available` 合并成 `#available(iOS 26.0, macOS 26.0, *)`。
 //      **千万别这么改。** 合并之后快照测试（跑在 macOS 宿主上）会渲染真玻璃，
-//      而 CI 宿主升级 macOS 的那天，81 张组件基线会**整批变红**——并且看起来
+//      而 CI 宿主升级 macOS 的那天，81 张快照基线会**整批变红**——并且看起来
 //      像「有人改了代码」，排查成本极高。现在这个 `#else` 把 macOS 钉死在 material，
-//      基线就不随宿主 OS 漂移。
+//      快照基线就不随宿主 OS 漂移。
 //
 // 二、iOS 17–25 的回退分支**刻意与 macOS 分支不同**：它多了 1pt 发丝描边。
 //     原因：`material` 是均匀半透明，**没有玻璃的边缘高光**，浅色下卡片与背景
