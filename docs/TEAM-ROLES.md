@@ -82,6 +82,62 @@ python3 -c "import json;print(json.load(open('.team/tasks/<TASK>/task.json'))['a
 以前要求「不要提 PR、等 Lead 提」，导致每个 PR 都要我转手一遍，白耗一轮。
 现在执行者提到 PR 就停，把审核和合并留给我和测试侧。
 
+### 3.1 批准协议（机器可判定）
+
+评审人在 PR 评论里发这段，脚本据此判定：
+
+```
+<!-- ONWAY-APPROVE -->
+APPROVER: Lead 移动端开发 @ bot_mxdg5ce1tmwxq
+REVIEWED-COMMIT: ca57349ea341d66af2922a7378dbb2c9367e09b1
+VERDICT: approve
+```
+
+`VERDICT: request-changes` 一律不放行。
+
+### 六条判定规则
+
+| # | 规则 | 拒绝理由 |
+|---|---|---|
+| 1 | 存在 `<!-- ONWAY-APPROVE -->` 标记 | 没有同组 approve |
+| 2 | `APPROVER` 的 bot_id 在 `docs/team/roles.json` 里 | 未知角色（**不许静默通过**） |
+| 3 | 批准人 ≠ PR 作者 | 不能自审 |
+| 4 | 批准人与作者**同组** | 跨组批准无效 |
+| 5 | `REVIEWED-COMMIT` == 当前 head sha | 审的是旧代码，批准已过期 |
+| 6 | `VERDICT == approve` | 评审结论是需要修改 |
+
+### 作者身份从哪来
+
+PR 描述顶部的「身份信息」表格：
+
+```markdown
+| **职业 ID** | Lead 移动端开发 @ `bot_mxdg5ce1tmwxq` |
+```
+
+从 PR body 抓 `bot_[a-z0-9]+`。**抓不到按失败处理**——说明身份信息没填，违反模板。
+
+**这就是当初强制写身份信息的回报**：那条规则写的时候只为了追责，现在变成了判定的输入。
+
+### 第 5 条最容易被忽略
+
+批准之后作者又推了新提交 → **那条批准过期**。他改的东西没人看过。
+
+所以必须比对 `REVIEWED-COMMIT` 与 PR 当前 `headRefOid`。不一致就要求重新评审。
+
+### 一个现实限制（必须知道）
+
+**这个仓没有分支保护**（私有免费仓，GitHub 返回 403 Upgrade to Pro），所以 GitHub **物理上拦不住**合并。
+
+这套机制的真实定位是：**让「没批准就合并」必须经过一道会报错的脚本**，而不是「让 GitHub 拒绝合并」。
+
+```bash
+python3 scripts/check-approval.py <PR号>   # 退出码 0 才允许合并
+```
+
+**我承诺只通过它检查过再合并。** 这条承诺没有机器强制——但它至少留下了可查的记录。
+
+---
+
 ### 三条不会变
 
 - **合并只有 Lead 能做**
@@ -116,6 +172,64 @@ fix(T39): ci-parity 检查器的两处假红
 | 末尾 | 测试范围（含「没覆盖到的部分」，不许写「无」） |
 
 **合并时要把身份信息一并写进 commit message**——GitHub 默认用分支提交信息做 squash 消息，那样仓库历史里就看不到谁做的。合并时显式传 `commit_message`。
+
+## 3.6 每个任务一个 worktree（隔离提交与工作区）
+
+### 为什么只开分支不够
+
+branch 只是**一个指针**，它改的是 HEAD。**未提交的改动属于整个工作区，不分分支。**
+
+所以「开个新分支再干活」解决不了这三件真实事故：
+
+| 事故 | 只开分支能防吗 |
+|---|---|
+| 子 Agent 切分支，我的提交落到它的分支 | ❌ 分支本身就在共享工作区里切 |
+| 我 `git add -A` 把它未完成的文件扫进提交 | ❌ 未提交文件跟着分支走，照样被扫 |
+| 两个人同时改同一批文件 | ⚠️ 部分（靠占用锁，不是靠分支 |
+
+**验证过的结论**：2026-12-08 探针测试，主工作树当时正停在 `chore/t51-merge-notify`（别人的分支）上——风险是活的。
+
+### worktree 才是真隔离
+
+`git worktree` 用同一个 `.git`，但开出**独立的目录和独立的工作区**，未提交改动互不可见。
+
+```bash
+# 任务开始时
+cd /Users/Chochak/Documents/FinalProject
+git worktree add ../wt-T53 -b feat/T53
+ln -sfn /Users/Chochak/Documents/FinalProject/.team ../wt-T53/.team
+cd ../wt-T53
+```
+
+**为什么要有那个符号链接**：`.team` 在 `.gitignore` 里，worktree 里没有它，`node .team/t.mjs` 会报 `NO_TEAM_DIR`。链过去之后团队工具照常可用（已验证）。
+
+**为什么 `.team` 不进 git**：它就是工作区的运行时数据，不该被版本管理。链接是每个 worktree 建一次。
+
+### 实测结论（探针）
+
+| 项 | 结果 |
+|---|---|
+| 构建 | `Build complete!`，10.9 秒首次 |
+| 团队工具 | `t.mjs board` / `whoami` 正常 |
+| 提交隔离 | worktree 里的提交不落到 `onway-ios` |
+| 主工作树影响 | 零 |
+
+### 三条配套纪律（不依赖 worktree 也立刻生效）
+
+1. **永不 `git add -A`** —— 只 add 明确路径
+2. **永不裸 `git push`** —— 永远 `git push origin <明确分支>`
+3. **提交前必看 `git status`** —— 确认没有别人的东西
+
+第 1 条是真实事故的直接原因：2026-12-08 我用 `git add -A`，把另一个任务未完成的 20 张截图扫进了自己的提交。
+
+### 收尾
+
+```bash
+git worktree remove ../wt-T53      # 任务完成后
+git branch -d feat/T53             # 合并后
+```
+
+---
 
 ## 4. Lead 不做什么
 
