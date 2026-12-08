@@ -93,9 +93,26 @@ AUTHOR_MOBILE = """## 身份信息
 |---|---|
 | **职业 ID** | Lead 移动端开发 @ `bot_mxdg5ce1tmwxq` |"""
 
-def block(approver_name, bot, commit, verdict):
+def identity_header(name, bot):
+    """身份头三行（与 post-review.py 生成的格式一致）。
+
+    规则 7 要求评论带这个头，所以**除了专门测规则 7 的那个夹具**，
+    其余夹具都必须带上 —— 否则它们会被规则 7 先挡掉，
+    导致「看起来 PASS、其实是因为别的原因被拒」的假通过。
+    """
     return (
-        "<!-- ONWAY-APPROVE -->\n"
+        "| 项 | 值 |\n"
+        "|---|---|\n"
+        f"| **职业 ID** | {name} @ `{bot}` |\n"
+        "| **主 Agent ID** | `lead` @ `session-28d6a169-c0bb-46d1-99e2-b7e534b37255` |\n"
+        "| **类型** | review |"
+    )
+
+def block(approver_name, bot, commit, verdict, with_identity=True):
+    head = identity_header(approver_name, bot) + "\n\n---\n\n" if with_identity else ""
+    return (
+        head
+        + "<!-- ONWAY-APPROVE -->\n"
         f"APPROVER: {approver_name} @ {bot}\n"
         f"REVIEWED-COMMIT: {commit}\n"
         f"VERDICT: {verdict}"
@@ -142,6 +159,16 @@ cases = {
         "body": "## 这个 PR 没有填身份信息",
         "comments": [block("Senior 移动端开发 1", SENIOR_MOBILE, HEAD, "approve")],
     },
+    # 9. 有 ONWAY-APPROVE 标记，但评论缺身份头 → 拒绝（规则 7）
+    #
+    # 这是 T54 新增的一条。它要挡的是最容易的伪造路径：
+    # 贴一个标记 + 一个名字就走。没有身份头，就无法确认发言者身份，
+    # 而 APPROVER 那行的 bot_id 本来就是自证的。
+    "09-no-identity.json": {
+        "body": AUTHOR_MOBILE,
+        "comments": [block("Senior 移动端开发 1", SENIOR_MOBILE, HEAD, "approve",
+                           with_identity=False)],
+    },
 }
 
 for name, data in cases.items():
@@ -167,6 +194,7 @@ assert_case "合法（同组+非作者+commit匹配）→ 通过"        "$FIXTU
 assert_case "未知角色（不在 roles.json）→ 拒绝（规则2）"  "$FIXTURES/06-unknown-role.json"     1
 assert_case "VERDICT=request-changes → 拒绝（规则6）"     "$FIXTURES/07-request-changes.json"  1
 assert_case "PR 未填身份信息 → 拒绝"                      "$FIXTURES/08-no-author.json"        1
+assert_case "有标记但缺身份头 → 拒绝（规则7）"            "$FIXTURES/09-no-identity.json"      1
 
 # ── 清理：送进废纸篓，不用 rm。清理失败不影响测试结论 ──
 if command -v trash >/dev/null 2>&1; then

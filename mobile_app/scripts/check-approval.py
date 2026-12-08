@@ -59,6 +59,10 @@ from pathlib import Path
 # 协议标记与字段（与 docs/TEAM-ROLES.md §3.1 严格一致）
 APPROVE_MARKER = "<!-- ONWAY-APPROVE -->"
 
+# 身份头里的字段名（规则 7 靠它识别「这条评论有没有写身份」）。
+# 与 post-review.py 生成的身份头、以及 PR 描述模板保持同一个词。
+IDENTITY_FIELD = "职业 ID"
+
 # 项目根：脚本在 <根>/mobile_app/scripts/ 下，所以要上溯三级才到仓库根。
 #   在自测里复制脚本到别处跑变异测试时才需要覆盖，
 #   否则「脚本位于哪个目录」会被当成「仓库在哪里」，路径一挪就找不到 roles.json。
@@ -99,7 +103,7 @@ def parse_author_id(pr_body: str) -> str:
     """
     body = pr_body or ""
     for line in body.splitlines():
-        if "职业 ID" in line:
+        if IDENTITY_FIELD in line:
             m = re.search(r"(bot_[a-z0-9]+)", line)
             if m:
                 return m.group(1)
@@ -107,10 +111,45 @@ def parse_author_id(pr_body: str) -> str:
     return m.group(1) if m else ""
 
 
+def has_identity_header(text: str, expected_bot_id: str = "") -> bool:
+    """这条评论里有没有「身份头」，且身份头里的 bot_id 与批准人一致。
+
+    为什么要这一条（规则 7）：
+        光有 `<!-- ONWAY-APPROVE -->` 标记，不足以证明发言者身份。
+        任何人不写身份头也能贴一个标记 + 一个 APPROVER 名字，
+        那时规则 2 只能靠 APPROVER 那行里自报的 bot_id 去查 —— 而那是**自证的**。
+        身份头让「身份」在评论里显式出现一次，且要求它与 APPROVER 一致，
+        把「贴个标记就走」这条捷径堵掉。
+
+    判据（三行都要有）：
+        · 「职业 ID」行，且其中出现 expected_bot_id
+        · 「主 Agent ID」行
+        · 「类型」行
+
+    为什么还要求 bot_id 一致：
+        否则可以复制别人的身份头贴上来，再配一个自己的 APPROVER —— 两头都不算了。
+    """
+    body = text or ""
+    if IDENTITY_FIELD not in body:
+        return False
+    has_lead = "主 Agent ID" in body
+    # 「类型」用加粗形式匹配，避免正文里随便一句「类型：xxx」误判
+    has_kind = "**类型**" in body or "| 类型 |" in body
+    if not (has_lead and has_kind):
+        return False
+    if expected_bot_id:
+        # 身份头里的职业 ID 行必须就是这个批准人
+        for line in body.splitlines():
+            if IDENTITY_FIELD in line and expected_bot_id in line:
+                return True
+        return False
+    return True
+
+
 def parse_approval_blocks(text: str):
     """从一段评论文本里解析所有 approve 块。
 
-    返回 list[dict]，每项 {approver_id, reviewed_commit, verdict}。
+    返回 list[dict]，每项 {approver_id, reviewed_commit, verdict, has_identity}。
     一段评论里可以有多个块（不同人各发一条），全部收集，由调用方挑。
 
     格式（允许字段顺序变化、允许行首空白）：
@@ -135,11 +174,14 @@ def parse_approval_blocks(text: str):
                 reviewed = stripped[len("REVIEWED-COMMIT:"):].strip()
             elif stripped.startswith("VERDICT:"):
                 verdict = stripped[len("VERDICT:"):].strip().lower()
+        approver_id = parse_approver_id(approver)
         blocks.append({
-            "approver_id": parse_approver_id(approver),
+            "approver_id": approver_id,
             "approver_raw": approver,
             "reviewed_commit": reviewed,
             "verdict": verdict,
+            # 规则 7 的输入：身份头存在且指向同一个 bot_id
+            "has_identity": has_identity_header(text, approver_id),
         })
     return blocks
 
@@ -216,6 +258,31 @@ def evaluate(pr: dict, roles_doc: dict) -> dict:
     failures = []
     for b in all_blocks:
         approver_id = b["approver_id"]
+
+        # ── 规则 7：评论必须有身份头，否则标记无效 ──
+        #
+        # 为什么单独立一条，而不是塞进规则 2：
+        #   规则 2 查的是「APPROVER 那行自报的 bot_id 在不在 roles.json」。
+        #   但那个 bot_id 是**自证的** —— 谁都能写别人的名字。
+        #   身份头要求评论里显式带出「职业 ID / 主 Agent ID / 类型」三行，
+        #   且职业 ID 行里的 bot_id 必须与 APPROVER 一致。
+        #   这样「贴一个标记 + 一个名字」这条最省事的伪造路径就断了。
+        #
+        # 顺序放在规则 2 之前：缺身份头是「这条评论不合格」，
+        # 比「这个人认不认识」更先决。否则会先报「未知角色」，
+        # 让人误以为是 bot_id 写错了，实际上是整条评论格式就不对。
+        if not b.get("has_identity"):
+            failures.append(reject(
+                7,
+                "评论没有身份头：虽然有 `<!-- ONWAY-APPROVE -->` 标记，"
+                "但缺少「职业 ID / 主 Agent ID / 类型」这三行身份信息"
+                "（或身份头里的 bot_id 与 APPROVER 不一致）。\n"
+                "  为什么拒绝：APPROVER 那行的 bot_id 是自证的，谁都能写。\n"
+                "  身份头让「谁在发言」显式出现一次并可与 APPROVER 互相校验 ——\n"
+                "  没有它，任何人不写明身份也能贴一个标记。\n"
+                "  该怎么做：用 `scripts/post-review.py` 发评论，身份头会自动生成。",
+            ))
+            continue
 
         # ── 规则 2：批准人必须在 roles.json 里（未知角色不许静默通过）──
         if not approver_id or approver_id not in by_bot:
