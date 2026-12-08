@@ -1,4 +1,4 @@
-# GP08 组件库规格 COMPONENTS v1.0
+# Onway 组件库规格 COMPONENTS v1.0
 
 | 项 | 值 |
 |---|---|
@@ -7,7 +7,7 @@
 | 日期 | 2026-12-08 |
 | 状态 | **冻结**。组件代码实现的唯一依据 |
 | 平台 | iOS 16+ / SwiftUI（W5） |
-| 落地模块 | `GP08UIKit`（W16） |
+| 落地模块 | `OnwayUIKit`（W16） |
 | 上游依据 | `DESIGN-SYSTEM.md` v1.0（token / 9 档字号 / 12 原生组件 / 状态胶囊）、W4（状态机）、W5（框架）、W9（iOS 字号）、W16（组件架构） |
 | 本文件效力 | 组件的**视觉与行为**以本文件为准；token 数值以 `DESIGN-SYSTEM.md` 为准 |
 
@@ -37,9 +37,9 @@ Layer 0  设计 token     Color / Font / Spacing / Radius（DESIGN-SYSTEM.md）
 
 | 层 | 目录 | 命名 |
 |---|---|---|
-| token | `GP08UIKit/Tokens/` | `Color+Tokens.swift`、`Font+Tokens.swift` |
-| 原语 | `GP08UIKit/Primitives/` | `App*` 前缀（`AppButton`、`AppTextField`） |
-| 业务 | `GP08UIKit/Components/` | 语义名，无 `App` 前缀（`CandidateCard`） |
+| token | `OnwayUIKit/Tokens/` | `Color+Tokens.swift`、`Font+Tokens.swift` |
+| 原语 | `OnwayUIKit/Primitives/` | `App*` 前缀（`AppButton`、`AppTextField`） |
+| 业务 | `OnwayUIKit/Components/` | 语义名，无 `App` 前缀（`CandidateCard`） |
 
 ---
 
@@ -114,7 +114,7 @@ W16 §5.1 列了 **10 个基础原语**，其中 `AppAlert / AppSheet` 合并在
 
 | 编号 | 检查 |
 |---|---|
-| G-13 | `GP08UI/Screens/` 不得出现 `Color(` / `Font.system(size:` / 裸数值间距 |
+| G-13 | `OnwayUI/Screens/` 不得出现 `Color(` / `Font.system(size:` / 裸数值间距 |
 | G-14 | 页面不得直接 `Button(...)`，必须用 `AppButton` |
 | G-15 | 每个业务组件必须有 snapshot 基线 |
 

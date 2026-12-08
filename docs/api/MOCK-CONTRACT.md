@@ -1,8 +1,8 @@
-# GP08 Mock 数据契约（v1.0）
+# Onway Mock 数据契约（v1.0）
 
 > 负责人：Lead 后端开发。本项目本期**没有真实后端**，移动端全部页面都靠这份 mock 渲染。
 > 权威来源：`W1 §8`（REST 契约）+ `W3`（Table 3.6 为准，3.10 作废）+ `W7`（cancel / detail 按正文实现）+ `W4`（六状态裁定）。
-> 实现对象：`mobile_app/GP08Domain/Sources/GP08Domain/Repositories.swift` 里的五个 Repository 协议。
+> 实现对象：`mobile_app/OnwayDomain/Sources/OnwayDomain/Repositories.swift` 里的五个 Repository 协议。
 > 落地位置：`assets/mock/**`，共 37 个 JSON 文件。
 
 ---
@@ -550,4 +550,4 @@ mock 里的表达：`ORD-20261201-0001` 是 `PENDING` + `hasCandidates: true` + 
 6. **`routeStatus.result === "FAILED"` 时距离字段不存在**，UI 不得渲染 0 km。
 7. **500 响应体里的字段一个都不许渲染到界面**，只显示通用提示 + 重试。
 
-**关于 `MockRepository` 骨架**：本任务的 allowed_files 只有 `docs/api/MOCK-CONTRACT.md` 与 `assets/mock/**`，`mobile_app/` 属移动端 Lead 的占用范围，后端侧**不越界写**。若移动端需要 `MockRepository` 骨架（实现 GP08Domain 的五个协议 + 读这批 JSON），需要另开工单派给能写 `mobile_app/` 的角色。本文 §6 的 Repository 映射表已给出每个方法该读哪个文件，照表填即可。
+**关于 `MockRepository` 骨架**：本任务的 allowed_files 只有 `docs/api/MOCK-CONTRACT.md` 与 `assets/mock/**`，`mobile_app/` 属移动端 Lead 的占用范围，后端侧**不越界写**。若移动端需要 `MockRepository` 骨架（实现 OnwayDomain 的五个协议 + 读这批 JSON），需要另开工单派给能写 `mobile_app/` 的角色。本文 §6 的 Repository 映射表已给出每个方法该读哪个文件，照表填即可。

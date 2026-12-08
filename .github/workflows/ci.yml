@@ -73,18 +73,24 @@ jobs:
 
       - name: Domain 层不得依赖 UI
         run: |
-          if grep -rn --include="*.swift" -E 'import (SwiftUI|UIKit)' mobile_app/Sources/GP08Domain 2>/dev/null; then
+          if grep -rn --include="*.swift" -E 'import (SwiftUI|UIKit)' mobile_app/Sources/OnwayDomain 2>/dev/null; then
             echo "::error::Domain 层不能 import UI 框架"; exit 1
           fi
           echo "✓ Domain 层纯净"
 
       - name: 无硬编码颜色与固定字号
         run: |
-          BAD=$(grep -rn --include="*.swift" -E 'Color\(red:|Font\.system\(size:' mobile_app/Sources/GP08UI mobile_app/Sources/GP08UIKit 2>/dev/null | grep -v ':[0-9]*: *//' || true)
+          # Tokens/ 是 token 定义处，必须构造具体颜色，豁免检查。
+          # 只查使用方（Primitives/Components/UI），不查定义方。
+          BAD=$(grep -rn --include="*.swift" -E 'Color\(red:|Font\.system\(size:' \
+                  mobile_app/Sources/OnwayUIKit/Primitives \
+                  mobile_app/Sources/OnwayUIKit/Components \
+                  mobile_app/Sources/OnwayUI 2>/dev/null \
+                | grep -v ':[0-9]*: *//' || true)
           if [ -n "$BAD" ]; then
             echo "::error::发现硬编码颜色或固定字号"; echo "$BAD"; exit 1
           fi
-          echo "✓ 全部走 token"
+          echo "✓ 使用方全部走 token（Tokens/ 定义处豁免）"
 
   # ─────────────────────────────────────────────
   # 门禁 3：编译与测试（macOS，计费 10x，只在合并请求时跑）
@@ -105,16 +111,35 @@ jobs:
           swift build --disable-sandbox
 
       - name: 跑测试
+        shell: bash
         run: |
+          set -o pipefail          # 关键：否则 tee 会吞掉 swift test 的失败退出码
           cd mobile_app
           swift test --disable-sandbox 2>&1 | tee /tmp/test-output.txt
 
       - name: 断言真的跑了测试（防 0 tests 假通过）
         run: |
-          COUNT=$(grep -c "Test Case.*passed" /tmp/test-output.txt || echo 0)
+          # 注意：grep -c 零匹配时输出 "0" 且退出码 1，用 || echo 0 会变成 "0\n0"
+          # 导致整数比较报 integer expression expected 但不 fail —— 这就是假通过
+          COUNT=$(grep -c "Test Case.*passed" /tmp/test-output.txt 2>/dev/null | head -1)
+          COUNT=${COUNT:-0}
           echo "通过测试数: $COUNT"
           if [ "$COUNT" -lt 100 ]; then
             echo "::error::测试数量异常（$COUNT < 100），可能没真正跑起来"
+            exit 1
+          fi
+
+      - name: 集成测试必须存在且通过（用户硬规则）
+        shell: bash
+        run: |
+          set -o pipefail
+          cd mobile_app
+          swift test --disable-sandbox --filter OnwayIntegrationTests 2>&1 | tee /tmp/it-output.txt
+          IT=$(grep -c "Test Case.*passed" /tmp/it-output.txt 2>/dev/null | head -1)
+          IT=${IT:-0}
+          echo "集成测试数: $IT"
+          if [ "$IT" -lt 3 ]; then
+            echo "::error::集成测试不足 3 个（当前 $IT），涉及交互的功能必须有 Integration Test"
             exit 1
           fi
 

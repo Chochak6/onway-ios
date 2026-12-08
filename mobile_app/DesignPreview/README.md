@@ -81,7 +81,7 @@ mobile_app/DesignPreview/
 
 **处理**：设计预览统一用 `.constant(...)` 绑定。静态预览本来就不需要真实交互状态，输入框里的值、开关的开合、选中的车型都只需要展示「填好之后长什么样」。
 
-**将来**：真实实现（`GP08UI`）在正常 Xcode 环境里用 `@State` / `@Observable` 即可，不受此限制。
+**将来**：真实实现（`OnwayUI`）在正常 Xcode 环境里用 `@State` / `@Observable` 即可，不受此限制。
 
 ---
 
@@ -125,7 +125,7 @@ xcrun simctl boot "iPhone 17 Pro"
 ./capture.sh both
 
 # 只验某一屏（手动）
-xcrun simctl launch <UDID> com.gp08.designpreview --screen match
+xcrun simctl launch <UDID> com.onway.designpreview --screen match
 sleep 3
 xcrun simctl io <UDID> screenshot out.png
 ```

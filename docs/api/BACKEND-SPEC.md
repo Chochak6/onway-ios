@@ -5,7 +5,7 @@
 | 文档版本 | 1.0 |
 | 状态 | 交付实现（Implementation-ready） |
 | 读者 | 后端实现团队、后端测试团队 |
-| 适用系统 | GP08 共享配送平台（Crowdshipping Platform） |
+| 适用系统 | Onway 共享配送平台（Crowdshipping Platform） |
 | 契约版本 | `api-v1` |
 
 ---

@@ -9,9 +9,17 @@ struct DesignPreviewApp: App {
     }
 }
 
-/// 截图时用 launch argument 直接跳到某一屏：
-///   xcrun simctl launch <udid> com.gp08.designpreview --screen login
-/// 不带参数时进 Gallery 总览。
+// ═══════════════════════════════════════════════════════════════════════════
+// 路由：截图时用 launch argument 直接跳到某一屏
+//   xcrun simctl launch <udid> com.onway.designpreview --screen b1
+// 不带参数时进四个根 Tab。
+//
+// 注意：这是一个 switch，**同一个字符串出现两次时只有第一个生效**，
+// 而且编译器只给 warning 不报错。之前 "send" 同时指向旧 SendRequestScreen
+// 与新 SendHomeScreen，截图抓到的是旧页——一整轮截图白做。
+// 所以下面每个 key 只允许出现一次，新增页面前先搜一遍。
+// ═══════════════════════════════════════════════════════════════════════════
+
 struct RootView: View {
     private var requestedScreen: String? {
         let args = ProcessInfo.processInfo.arguments
@@ -23,26 +31,71 @@ struct RootView: View {
 
     var body: some View {
         switch requestedScreen {
-        case "login":    LoginScreen()
-        case "send":     SendRequestScreen()
-        case "match":    MatchingResultsScreen()
-        case "orders":   OrderListScreen()
-        case "empty":    EmptyStatesScreen()
-        case "form":     FormComponentsScreen()
-        default:         MainTabView()
+        // —— 认证 ——
+        case "a1":      A1WelcomeScreen()
+        case "a2":      nav(A2RegisterScreen())
+        case "a3":      nav(A3LoginScreen())
+
+        // —— 寄件流程 ——
+        case "send":    nav(SendHomeScreen())
+        case "b1":      nav(B1ParcelScreen())
+        case "b2":      nav(B2PlacesScreen())
+        case "b3":      nav(B3TimeScreen())
+        case "b4":      nav(B4ReviewScreen())
+
+        // —— 匹配 ——
+        case "b5":      nav(B5MatchesScreen())
+        case "b6":      nav(B6CandidateDetailScreen())
+
+        // —— 订单 ——
+        case "b9":      nav(B9OrderDetailScreen())
+        case "b10":     B10CancelScreen()
+        case "b11":     nav(B11TimelineScreen())
+
+        // —— 承运 ——
+        case "carry":   nav(CarryHomeScreen())
+        case "c1":      nav(C1RouteScreen())
+        case "c2":      nav(C2CapacityScreen())
+        case "c3":      nav(C3RestrictionsScreen())
+        case "c4":      nav(C4AvailableJobsScreen())
+        case "c5":      nav(C5TaskDetailScreen())
+        case "c8":      nav(C8ProgressScreen())
+        case "c9":      nav(C9CompleteScreen())
+
+        // —— 其它 ——
+        case "o1":      nav(O1OrderListScreen())
+        case "d1":      nav(D1ProfileScreen())
+        case "states":  nav(StateGalleryScreen())
+
+        // —— 整体 ——
+        case "tabs":    MainTabView()
+        default:        MainTabView()
         }
+    }
+
+    private func nav<V: View>(_ view: V) -> some View {
+        NavigationStack { view }
     }
 }
 
+/// 四个根 Tab：Send / Carry / Orders / Me（SCREENS.md A-01 裁定，不是三 Tab）
+/// 形态交给系统的 TabView，不自定义、不做胶囊容器。
 struct MainTabView: View {
     var body: some View {
         TabView {
-            Tab("Gallery", systemImage: "square.grid.2x2") {
-                GalleryScreen()
+            Tab("Send", systemImage: DKIcon.Nav.send) {
+                NavigationStack { SendHomeScreen() }
             }
-            Tab("Screens", systemImage: "rectangle.on.rectangle") {
-                ScreensIndex()
+            Tab("Carry", systemImage: DKIcon.Nav.carry) {
+                NavigationStack { CarryHomeScreen() }
+            }
+            Tab("Orders", systemImage: DKIcon.Nav.orders) {
+                NavigationStack { O1OrderListScreen() }
+            }
+            Tab("Me", systemImage: DKIcon.Nav.me) {
+                NavigationStack { D1ProfileScreen() }
             }
         }
+        .tint(DK.Color2.accent)
     }
 }

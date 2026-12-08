@@ -1,5 +1,5 @@
 #!/bin/bash
-# GP08 全量构建与测试
+# Onway 全量构建与测试
 #
 # 为什么需要脚本：SwiftPM 在本机沙箱下有三个坑，不能直接 `swift test`。
 # 1. 必须 --disable-sandbox，否则 manifest 编译被 sandbox-apply 挡住
@@ -15,7 +15,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRATCH="${TMPDIR:-/tmp}/gp08pm"
+SCRATCH="${TMPDIR:-/tmp}/onwaypm"
 
 cd "$ROOT"
 
@@ -31,7 +31,7 @@ case "${1:-test}" in
     swift build "${COMMON[@]}"
     ;;
   domain)
-    swift test "${COMMON[@]}" --filter GP08DomainTests
+    swift test "${COMMON[@]}" --filter OnwayDomainTests
     ;;
   *)
     swift test "${COMMON[@]}"

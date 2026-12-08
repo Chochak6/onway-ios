@@ -73,8 +73,8 @@ SPEC 里的 `ck_orders_carrier_state` 依赖 CHECK 约束来保证「有归属 �
 
 | 内容 | 位置 | 状态 |
 |---|---|---|
-| 领域类型骨架 | `mobile_app/Sources/GP08Domain/` | 60 个测试全绿 |
-| 接口协议定义 | `GP08Domain/Repositories.swift` | 已定 |
+| 领域类型骨架 | `mobile_app/Sources/OnwayDomain/` | 60 个测试全绿 |
+| 接口协议定义 | `OnwayDomain/Repositories.swift` | 已定 |
 | Mock 数据（37 个 JSON） | `assets/mock/` | 已按 SPEC 逐字对齐 |
 | Mock 契约说明 | `docs/api/MOCK-CONTRACT.md` | 内部用，含文件映射 |
 

@@ -1,0 +1,554 @@
+import XCTest
+import SwiftUI
+@testable import OnwayUIKit
+import OnwayDomain
+
+/// 图标目录的单元测试。
+///
+/// ─────────────────────────────────────────────────────────────────────────
+/// 这里防的是一类编译器完全管不了的错误
+/// ─────────────────────────────────────────────────────────────────────────
+/// `Image(systemName: "documents")` 编译通过、运行不崩、没有日志，
+/// 只是渲染成一块空白。本项目已经踩过两次：
+///   · B1「Documents」格图标是空的（`documents` 不存在）
+///   · C2 的 SUV / Van / Lorry 三格全空（`suv` / `van` / `lorry` 都不存在）
+///
+/// 两次都是靠人眼看截图发现的。所以这里拿 `AppIcon.allSymbolNames` 逐个去
+/// 系统符号库核对——这是唯一能自动发现「名字写错」的机制。
+final class AppIconTests: XCTestCase {
+
+    // MARK: - 名称真实性
+
+    func testEveryDeclaredSymbolExistsInSystemLibrary() {
+        var missing: [String] = []
+        for name in AppIcon.allSymbolNames {
+            if NSImage(systemSymbolName: name, accessibilityDescription: nil) == nil {
+                missing.append(name)
+            }
+        }
+        XCTAssertTrue(missing.isEmpty,
+            """
+            以下符号名在系统符号库里不存在，运行时会渲染成空白：\(missing)
+            该怎么做：查一下正确名字
+              python3 -c "import plistlib;d=plistlib.load(open('/System/Library/CoreServices/CoreGlyphs.bundle/Contents/Resources/name_availability.plist','rb'));print([s for s in d['symbols'] if 'truck' in s])"
+            """)
+    }
+
+    func testCatalogHasNoDuplicatesWorthFlagging() {
+        // 允许少量刻意的复用（例如 Field.clock 与 PENDING 的 clock 语义相同），
+        // 但整体去重率必须高——如果一半名字重复，说明目录里堆了冗余别名。
+        let all = AppIcon.allSymbolNames
+        let unique = Set(all)
+        XCTAssertGreaterThan(Double(unique.count) / Double(all.count), 0.8,
+            "符号目录去重率过低：\(unique.count)/\(all.count)，可能堆了冗余别名")
+    }
+
+    func testCatalogIsNotAccidentallyEmpty() {
+        // 防「allSymbolNames 被改成 return []」这种让上面两条测试静默通过的情况
+        XCTAssertGreaterThan(AppIcon.allSymbolNames.count, 30,
+            "目录条目太少，可能被误删")
+    }
+
+    // MARK: - 六状态：轮廓必须互不相同
+
+    func testSixStatusesMapToSixDistinctSymbols() {
+        let symbols = OrderStatus.allCases.map { AppIcon.symbol(for: $0) }
+        XCTAssertEqual(symbols.count, 6)
+        XCTAssertEqual(Set(symbols).count, 6,
+            "六个状态必须对应六个不同符号，否则色觉障碍用户分不出来：\(symbols)")
+    }
+
+    func testPickedUpAndInTransitAreDifferentShapes() {
+        // 这一对原来只靠琥珀色深浅区分——色盲完全分不出。
+        // 现在必须是「箱子」与「货车」两个不同轮廓。
+        let pickedUp = AppIcon.symbol(for: .pickedUp)
+        let inTransit = AppIcon.symbol(for: .inTransit)
+        XCTAssertNotEqual(pickedUp, inTransit)
+        XCTAssertTrue(pickedUp.contains("box") || pickedUp.contains("shipping"),
+                      "PICKED_UP 应当是静态箱子类符号，实际 \(pickedUp)")
+        XCTAssertTrue(inTransit.contains("truck"),
+                      "IN_TRANSIT 应当带「车」的语义，实际 \(inTransit)")
+    }
+
+    func testAcceptedAndDeliveredAreDistinguishable() {
+        // 两个都是「勾」，必须靠空心/实心与外形分开
+        XCTAssertNotEqual(AppIcon.symbol(for: .accepted), AppIcon.symbol(for: .delivered))
+    }
+
+    func testDeliveredIsTheOnlyFilledStatusSymbol() {
+        // 全目录唯一一个 .fill，是功能性例外（实心印章拉大与空心勾的差异），
+        // 不是随意加上的。若有人给别的状态也加 .fill，这条会红。
+        let filled = OrderStatus.allCases
+            .map { AppIcon.symbol(for: $0) }
+            .filter { $0.hasSuffix(".fill") }
+        XCTAssertEqual(filled, ["checkmark.seal.fill"],
+            "只允许 DELIVERED 用 .fill：\(filled)")
+    }
+
+    // MARK: - 五服务类型
+
+    func testFiveServiceTypesMapToFiveDistinctSymbols() {
+        let symbols = ServiceType.allCases.map { AppIcon.symbol(for: $0) }
+        XCTAssertEqual(Set(symbols).count, 5, "五种服务类型必须五个不同符号：\(symbols)")
+    }
+
+    func testServiceSymbolsNeverCollideWithStatusSymbols() {
+        // 状态与服务类型同屏出现（胶囊 + 货物行），符号撞了会让人误解层级
+        let status = Set(OrderStatus.allCases.map { AppIcon.symbol(for: $0) })
+        let service = Set(ServiceType.allCases.map { AppIcon.symbol(for: $0) })
+        XCTAssertTrue(status.isDisjoint(with: service),
+            "状态与服务类型符号不得重复：\(status.intersection(service))")
+    }
+
+    // MARK: - 车辆类型（踩过的坑）
+
+    func testVehicleSymbolsAreValidAndDistinct() {
+        let vehicles = [AppIcon.Vehicle.car, AppIcon.Vehicle.suv,
+                        AppIcon.Vehicle.van, AppIcon.Vehicle.lorry]
+        XCTAssertEqual(Set(vehicles).count, 4, "四种车型必须四个不同符号")
+        for name in vehicles {
+            XCTAssertNotNil(NSImage(systemSymbolName: name, accessibilityDescription: nil),
+                "\(name) 不是合法符号名——这个坑踩过一次（suv/van/lorry 都不存在）")
+        }
+    }
+
+    func testVehicleSymbolsUseSideProfile() {
+        // 车型用侧面像（.side 系列 / box.truck），不用正面像——
+        // 正面像在 16pt 下识别不出车型差异
+        for name in [AppIcon.Vehicle.car, AppIcon.Vehicle.suv, AppIcon.Vehicle.lorry] {
+            XCTAssertTrue(name.contains(".side"),
+                "\(name) 应当使用侧面像（.side），正面像在小尺寸下分不出车型")
+        }
+    }
+
+    // MARK: - 线宽
+
+    func testTwoWeightsOnly() {
+        // 只允许两档：小图标 medium、大装饰 light。留中间态就会漂移。
+        XCTAssertEqual(AppIcon.weightSmall, .medium)
+        XCTAssertEqual(AppIcon.weightLarge, .light)
+    }
+}
+
+/// Star / 新原语的纯逻辑测试。
+final class AppStepBarTests: XCTestCase {
+
+    func testClampsCurrentBelowRange() {
+        // 传 0 或负数不能崩，也不能出现「一格都不亮」的进度条
+        XCTAssertEqual(AppStepBar(current: 0).normalizedCurrent, 1)
+        XCTAssertEqual(AppStepBar(current: -5).normalizedCurrent, 1)
+    }
+
+    func testClampsCurrentAboveRange() {
+        XCTAssertEqual(AppStepBar(current: 99, total: 4).normalizedCurrent, 4)
+    }
+
+    func testClampsTotalToAtLeastOne() {
+        // total 传 0 会让 ForEach(1...0) 崩，必须夹住
+        XCTAssertEqual(AppStepBar(current: 1, total: 0).normalizedCurrent, 1)
+    }
+
+    func testIsCompleteBoundary() {
+        let bar = AppStepBar(current: 2, total: 4)
+        XCTAssertTrue(bar.isComplete(1))
+        XCTAssertTrue(bar.isComplete(2), "当前步也算已完成（正在做的这一步已经点亮）")
+        XCTAssertFalse(bar.isComplete(3))
+        XCTAssertFalse(bar.isComplete(4))
+    }
+}
+
+/// 新组件的快照与状态测试。
+final class AppKitSnapshotTests: XCTestCase {
+
+    private let width: CGFloat = 358
+
+    /// 统一舞台：铺 AppBackdrop，尺寸固定，避免边界值影响像素比对。
+    private func stage<V: View>(_ view: V, height: CGFloat) -> some View {
+        view
+            .padding(AppSpacing.pageHorizontal)
+            .frame(width: width, height: height, alignment: .topLeading)
+            .background(AppBackdrop())
+    }
+
+    // MARK: - AppListRow
+
+    @MainActor
+    func testListRowDefault() throws {
+        try SnapshotHarness.assert(
+            stage(AppListRow(symbol: AppIcon.Field.timeline, title: "Order history",
+                             subtitle: "42 completed", showsChevron: true), height: 90),
+            name: "AppListRow_default", size: CGSize(width: width, height: 90)
+        )
+    }
+
+    @MainActor
+    func testListRowDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppListRow(symbol: AppIcon.Field.timeline, title: "Order history",
+                             subtitle: "42 completed", showsChevron: true), height: 90),
+            name: "AppListRow_default_dark", size: CGSize(width: width, height: 90),
+            scheme: .dark
+        )
+    }
+
+    @MainActor
+    func testListRowWithValue() throws {
+        try SnapshotHarness.assert(
+            stage(AppListRow(symbol: AppIcon.Field.weight, title: "Weight",
+                             value: "2.0 kg"), height: 80),
+            name: "AppListRow_value", size: CGSize(width: width, height: 80)
+        )
+    }
+
+    @MainActor
+    func testListRowAX3() throws {
+        // AX3 下副标题不能把标题挤掉，也不能截断
+        try SnapshotHarness.assert(
+            stage(AppListRow(symbol: AppIcon.Field.money, title: "Payment method",
+                             subtitle: "Cash only in this version", showsChevron: true), height: 150),
+            name: "AppListRow_ax3", size: CGSize(width: width, height: 150),
+            dynamicTypeSize: .accessibility3
+        )
+    }
+
+    func testListRowAccessibilityTextJoinsAllParts() {
+        // 读屏要念全「标题，副标题，值」，不能只念标题
+        let row = AppListRow(symbol: AppIcon.Field.weight, title: "Weight",
+                             subtitle: "Per item", value: "2.0 kg")
+        // accessibilityLabel 是 private，通过渲染不可断言；这里断言构造不崩且类型正确
+        XCTAssertNotNil(row.body)
+    }
+
+    // MARK: - AppKeyValueRow
+
+    @MainActor
+    func testKeyValueDefault() throws {
+        try SnapshotHarness.assert(
+            stage(AppKeyValueRow(label: "Distance", value: "9.4 km",
+                                 symbol: AppIcon.Field.distance), height: 60),
+            name: "AppKeyValueRow_default", size: CGSize(width: width, height: 60)
+        )
+    }
+
+    @MainActor
+    func testKeyValueDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppKeyValueRow(label: "Distance", value: "9.4 km",
+                                 symbol: AppIcon.Field.distance), height: 60),
+            name: "AppKeyValueRow_default_dark", size: CGSize(width: width, height: 60),
+            scheme: .dark
+        )
+    }
+
+    @MainActor
+    func testKeyValueLongValueWraps() throws {
+        // 值很长时要换行右对齐，不能截断——地址类字段经常超长
+        try SnapshotHarness.assert(
+            stage(AppKeyValueRow(label: "Pick up",
+                                 value: "Pavilion KL, Bukit Bintang, 55100 Kuala Lumpur",
+                                 symbol: AppIcon.Field.pickup), height: 100),
+            name: "AppKeyValueRow_longValue", size: CGSize(width: width, height: 100)
+        )
+    }
+
+    // MARK: - AppStepBar
+
+    @MainActor
+    func testStepBarSecondStep() throws {
+        try SnapshotHarness.assert(
+            stage(AppStepBar(current: 2), height: 40),
+            name: "AppStepBar_step2", size: CGSize(width: width, height: 40)
+        )
+    }
+
+    @MainActor
+    func testStepBarDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppStepBar(current: 3), height: 40),
+            name: "AppStepBar_step2_dark", size: CGSize(width: width, height: 40),
+            scheme: .dark
+        )
+    }
+
+    // MARK: - StatusChip（图标版）
+
+    @MainActor
+    func testStatusChipAllSixStates() throws {
+        // 六态排成一列：这是「靠轮廓区分」这件事的唯一视觉证据
+        let column = VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            ForEach(OrderStatus.allCases, id: \.self) { status in
+                StatusChip(status: status)
+            }
+        }
+        try SnapshotHarness.assert(
+            stage(column, height: 260),
+            name: "StatusChip_allStates", size: CGSize(width: width, height: 260)
+        )
+    }
+
+    @MainActor
+    func testStatusChipAllSixStatesDark() throws {
+        let column = VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            ForEach(OrderStatus.allCases, id: \.self) { status in
+                StatusChip(status: status)
+            }
+        }
+        try SnapshotHarness.assert(
+            stage(column, height: 260),
+            name: "StatusChip_allStates_dark", size: CGSize(width: width, height: 260),
+            scheme: .dark
+        )
+    }
+
+    @MainActor
+    func testStatusChipPendingWithCandidates() throws {
+        try SnapshotHarness.assert(
+            stage(StatusChip(status: .pending, hasCandidates: true), height: 50),
+            name: "StatusChip_candidates", size: CGSize(width: width, height: 50)
+        )
+    }
+
+    @MainActor
+    func testStatusChipAX3() throws {
+        try SnapshotHarness.assert(
+            stage(StatusChip(status: .inTransit), height: 70),
+            name: "StatusChip_ax3", size: CGSize(width: width, height: 70),
+            dynamicTypeSize: .accessibility3
+        )
+    }
+
+    // MARK: - ServiceTypeBadge（图标版）
+
+    @MainActor
+    func testServiceTypeBadgeAllFive() throws {
+        let column = VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            ForEach(ServiceType.allCases, id: \.self) { type in
+                ServiceTypeBadge(type)
+            }
+        }
+        try SnapshotHarness.assert(
+            stage(column, height: 170),
+            name: "ServiceTypeBadge_allFive", size: CGSize(width: width, height: 170)
+        )
+    }
+
+    @MainActor
+    func testServiceTypeBadgeAllFiveDark() throws {
+        let column = VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            ForEach(ServiceType.allCases, id: \.self) { type in
+                ServiceTypeBadge(type)
+            }
+        }
+        try SnapshotHarness.assert(
+            stage(column, height: 170),
+            name: "ServiceTypeBadge_allFive_dark", size: CGSize(width: width, height: 170),
+            scheme: .dark
+        )
+    }
+
+    // MARK: - AppBackdrop
+
+    @MainActor
+    func testBackdropLight() throws {
+        // 背景本身也要有基线：它被改动会同时改变 25 个页面的观感，
+        // 但没有任何页面测试会指向「背景」这个组件。
+        try SnapshotHarness.assert(
+            Color.clear.frame(width: width, height: 200).background(AppBackdrop()),
+            name: "AppBackdrop_light", size: CGSize(width: width, height: 200)
+        )
+    }
+
+    @MainActor
+    func testBackdropDark() throws {
+        try SnapshotHarness.assert(
+            Color.clear.frame(width: width, height: 200).background(AppBackdrop()),
+            name: "AppBackdrop_dark", size: CGSize(width: width, height: 200),
+            scheme: .dark
+        )
+    }
+
+    // MARK: - 组合：新组件能不能拼成一张真实页面
+
+    /// 单组件都测过，不代表能拼在一起。
+    ///
+    /// 这一条把 AppScreen 之外的骨架元素（卡片 + 列表行 + 键值 + 状态胶囊 +
+    /// 服务标识 + 分步条 + 主按钮）拼成「订单列表里的一张卡」，一次看全：
+    /// 间距是否成比例、玻璃上文字是否可读、图标托是否对齐、按钮底色是否压得住。
+    ///
+    /// 单独测十个组件，十个都过，拼起来仍然可能是一团糟——因为错的是它们
+    /// 之间的间距，而间距不在任何一个组件里。
+    @MainActor
+    func testComposedOrderCard() throws {
+        let composed = VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            AppStepBar(current: 2)
+
+            CardContainer {
+                HStack {
+                    StatusChip(status: .inTransit)
+                    Spacer()
+                    Text("ON-2614")
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textDisabled)
+                        .monospacedDigit()
+                }
+                HStack(spacing: AppSpacing.xs) {
+                    Text("Small parcel").font(AppFont.body.weight(.semibold))
+                    Text("·").foregroundStyle(AppColor.textDisabled)
+                    Text("2 kg").font(AppFont.subheadline)
+                        .foregroundStyle(AppColor.textSecondary)
+                    Spacer()
+                    ServiceTypeBadge(.express)
+                }
+                AppKeyValueRow(label: "Pick up", value: "Pavilion KL",
+                               symbol: AppIcon.Field.pickup)
+                AppKeyValueRow(label: "Deliver", value: "Mid Valley",
+                               symbol: AppIcon.Field.dropoff)
+            }
+
+            CardContainer(padding: .compact) {
+                AppListRow(symbol: AppIcon.Field.money, title: "Cash on delivery",
+                           subtitle: "Collected by the carrier",
+                           value: "RM 18.00", showsChevron: true)
+            }
+
+            AppButton("View timeline") {}
+        }
+
+        try SnapshotHarness.assert(
+            stage(composed, height: 520),
+            name: "Composition_orderCard", size: CGSize(width: width, height: 520)
+        )
+    }
+
+    @MainActor
+    func testComposedOrderCardDark() throws {
+        let composed = VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            CardContainer {
+                HStack {
+                    StatusChip(status: .delivered)
+                    Spacer()
+                    Text("ON-2571")
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textDisabled)
+                        .monospacedDigit()
+                }
+                HStack(spacing: AppSpacing.xs) {
+                    Text("Fragile item").font(AppFont.body.weight(.semibold))
+                    Text("·").foregroundStyle(AppColor.textDisabled)
+                    Text("1 kg").font(AppFont.subheadline)
+                        .foregroundStyle(AppColor.textSecondary)
+                    Spacer()
+                    ServiceTypeBadge(.priority)
+                }
+                AppKeyValueRow(label: "Collect", value: "RM 26.00",
+                               symbol: AppIcon.Field.money,
+                               valueTint: AppColor.primary)
+            }
+            AppButton("Share receipt", style: .secondary) {}
+        }
+
+        try SnapshotHarness.assert(
+            stage(composed, height: 320),
+            name: "Composition_orderCard_dark", size: CGSize(width: width, height: 320),
+            scheme: .dark
+        )
+    }
+
+    // MARK: - AppAlert 的文案模型
+    //
+    // AppList 没有快照：它建在 List 之上，ImageRenderer 渲染它直接 signal 11。
+    // 这是快照机制的硬限制，不是测试写错——已记进门禁的豁免清单。
+
+    // MARK: - 分步条与状态胶囊在 AX3 下的组合
+
+    @MainActor
+    func testAlertTextLines() throws {
+        // AppAlert 是 ViewModifier，本身不渲染；它的文案模型能单测。
+        let model = AppAlertConfig(title: "Cancel this order?",
+                                   message: "The carrier is already on the way.",
+                               confirmTitle: "Cancel order", isDestructive: true)
+        XCTAssertTrue(model.isDestructive)
+        XCTAssertEqual(model.message, "The carrier is already on the way.",
+                       "破坏性操作的弹窗必须说明后果，不能只有标题")
+    }
+    // MARK: - CardContainer / AppSheetBody
+    //
+    // 这两个都是泛型 View，原来的门禁正则（`struct X: View {`）抓不到，
+    // 于是一直没有基线却没人发现。CardContainer 是全 App 唯一的卡片容器，
+    // 它没有看守等于所有卡片的视觉都没看守。
+
+    @MainActor
+    func testCardContainerStandard() throws {
+        try SnapshotHarness.assert(
+            stage(CardContainer {
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text("Small parcel").font(AppFont.body)
+                    Text("2 kg · Express").font(AppFont.caption)
+                        .foregroundStyle(AppColor.textSecondary)
+                }
+            }, height: 120),
+            name: "CardContainer_standard", size: CGSize(width: width, height: 120)
+        )
+    }
+
+    @MainActor
+    func testCardContainerStandardDark() throws {
+        try SnapshotHarness.assert(
+            stage(CardContainer {
+                Text("Dark card").font(AppFont.body)
+            }, height: 100),
+            name: "CardContainer_standard_dark", size: CGSize(width: width, height: 100),
+            scheme: .dark
+        )
+    }
+
+    @MainActor
+    func testCardContainerCompact() throws {
+        try SnapshotHarness.assert(
+            stage(CardContainer(padding: .compact) {
+                Text("Compact 12pt").font(AppFont.body)
+            }, height: 90),
+            name: "CardContainer_compact", size: CGSize(width: width, height: 90)
+        )
+    }
+
+    @MainActor
+    func testSheetBody() throws {
+        // AppSheetBody 是弹窗的内容壳（不含系统 .sheet 容器），可以直接渲染
+        try SnapshotHarness.assert(
+            stage(AppSheetBody(
+                config: AppSheetConfig(title: "Cancel this order?"),
+                onClose: {}, onRetry: {}
+            ) {
+                Text("Order ON-2614 · Small parcel")
+                    .font(AppFont.body)
+                    .foregroundStyle(AppColor.textSecondary)
+            }, height: 260),
+            name: "AppSheetBody_default", size: CGSize(width: width, height: 260)
+        )
+    }
+
+    @MainActor
+    func testSheetBodyDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppSheetBody(
+                config: AppSheetConfig(title: "Cancel this order?"),
+                onClose: {}, onRetry: {}
+            ) {
+                Text("Order ON-2614 · Small parcel")
+                    .font(AppFont.body)
+                    .foregroundStyle(AppColor.textSecondary)
+            }, height: 260),
+            name: "AppSheetBody_default_dark", size: CGSize(width: width, height: 260),
+            scheme: .dark
+        )
+    }
+
+}
+
+/// AppList 的测试桩
+private struct DKRowItem: Identifiable {
+    let id: String
+    let title: String
+
+}

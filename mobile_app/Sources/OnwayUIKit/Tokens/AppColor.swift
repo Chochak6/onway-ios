@@ -1,0 +1,146 @@
+// OnwayUIKit —— 设计 token：颜色
+//
+// 全项目颜色的**唯一来源**。页面与组件不得直接写 Color(hex:) 或 Color.red。
+// 来源：DESIGN-SYSTEM.md v1.0 §1（13 token，对比度已实测达 AA）
+//
+// 用代码定义而非 Assets.xcassets 的原因：
+// 1. SPM 包内读资源需要 Bundle.module + 资源声明，引入构建复杂度
+// 2. 代码定义可以在单元测试里验证值，资源文件不行
+// 3. 深色模式用 SwiftUI 的 UIColor 动态颜色实现，效果等价
+
+import SwiftUI
+
+#if canImport(UIKit)
+import UIKit
+
+private func dynamic(
+    light: UInt32, dark: UInt32,
+    lightAlpha: Double = 1, darkAlpha: Double = 1
+) -> Color {
+    Color(UIColor { traits in
+        let isDark = traits.userInterfaceStyle == .dark
+        let hex = isDark ? dark : light
+        return UIColor(
+            red:   CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue:  CGFloat(hex & 0xFF) / 255,
+            alpha: CGFloat(isDark ? darkAlpha : lightAlpha)
+        )
+    })
+}
+#elseif canImport(AppKit)
+import AppKit
+
+/// macOS 宿主（`swift test` 在 Mac 上跑）没有 UIKit，但**必须有真实的深浅切换**。
+///
+/// 为什么这个分支不能省：快照测试跑在 macOS 宿主上，如果这里只返回浅色值，
+/// 所有 `_dark` 基线都会静默渲染成浅色——深色测试就变成了形式测试，
+/// 深色下的对比度问题永远发现不了。用 `NSColor` 的动态 provider 才能让
+/// `ImageRenderer` 在强制 `colorScheme` 下取到正确的深色值。
+private func dynamic(
+    light: UInt32, dark: UInt32,
+    lightAlpha: Double = 1, darkAlpha: Double = 1
+) -> Color {
+    Color(nsColor: NSColor(name: nil) { appearance in
+        let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let hex = isDark ? dark : light
+        return NSColor(
+            srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+            green:   CGFloat((hex >> 8) & 0xFF) / 255,
+            blue:    CGFloat(hex & 0xFF) / 255,
+            alpha:   CGFloat(isDark ? darkAlpha : lightAlpha)
+        )
+    })
+}
+#else
+private func dynamic(
+    light: UInt32, dark: UInt32,
+    lightAlpha: Double = 1, darkAlpha: Double = 1
+) -> Color {
+    Color(red: Double((light >> 16) & 0xFF) / 255,
+          green: Double((light >> 8) & 0xFF) / 255,
+          blue: Double(light & 0xFF) / 255,
+          opacity: lightAlpha)
+}
+#endif
+
+public enum AppColor {
+
+    // MARK: - 品牌与背景
+
+    /// 主品牌色。浅 #0F766E / 深 #5EEAD4
+    ///
+    /// **全 App 只有这一个品牌色。** 只用于「可点的文字」与选中态，
+    /// 不用于大面积填充、不用于区分状态（T31 七产品调研的结论）。
+    public static let primary = dynamic(light: 0x0F766E, dark: 0x5EEAD4)
+
+    /// 主色之上的文字。深色下必须用深色字——白字对 #2DD4BF 只有 1.86:1，不可读
+    public static let onPrimary = dynamic(light: 0xFFFFFF, dark: 0x04211D)
+
+    /// 页面背景
+    public static let background = dynamic(light: 0xF8FAFC, dark: 0x0B1220)
+
+    /// 卡片/容器背景
+    public static let surface = dynamic(light: 0xFFFFFF, dark: 0x111827)
+
+    /// 分割线与边框
+    public static let border = dynamic(light: 0xE2E8F0, dark: 0x1F2937)
+
+    // MARK: - 文字
+
+    /// 主文字
+    public static let textPrimary = dynamic(light: 0x0F172A, dark: 0xF1F5F9)
+
+    /// 次要文字（实测 4.83:1，达 AA）
+    public static let textSecondary = dynamic(light: 0x6B7280, dark: 0x9CA3AF)
+
+    /// 禁用态文字
+    public static let textDisabled = dynamic(light: 0x9CA3AF, dark: 0x4B5563)
+
+    // MARK: - 图标托底色
+    //
+    // 列表行左侧的方形图标底、状态胶囊底、选中格底都用它。
+    // 极淡中性色，不给任何色相——它只是让图标有个落点，不参与信息表达。
+
+    /// 图标托 / 胶囊底 / 选中格底。浅 4.5% 黑 / 深 8% 白
+    public static let tileFill = dynamic(
+        light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.045, darkAlpha: 0.08
+    )
+
+    /// 玻璃卡片背后的极淡底。没有它，纯白页面上玻璃会退化成普通圆角矩形。
+    public static let canvas = dynamic(light: 0xF2F7F6, dark: 0x0A1210)
+
+    // MARK: - 通用
+
+    /// 危险动作（取消按钮等）
+    public static let danger = dynamic(light: 0xB91C1C, dark: 0xF87171)
+
+    // MARK: - 强调容器与描边（DESIGN-SYSTEM v1.0 §1.1 / §1.2）
+    //
+    // COMPONENTS.md 的原语大量引用这三个 token：选中 chip 底、卡片/输入框描边、
+    // EmptyState 插图圆底。此前 Tokens 未实现，按 DESIGN-SYSTEM 权威数值补齐。
+    //
+    // 为什么不复用已有的 `border`：`border` 是另一组数值（#E2E8F0 系），与
+    // DESIGN-SYSTEM 的 `outline`（#E5E7EB / #3A3A3C）不是同一个 token。
+
+    /// 浅底强调块、选中 chip 底、空态插图圆底。浅 #CCFBF1 / 深 #0B3B36
+    public static let primaryContainer = dynamic(light: 0xCCFBF1, dark: 0x0B3B36)
+
+    /// 分割线、输入框描边、chip 默认描边。浅 #E5E7EB / 深 #3A3A3C
+    public static let outline = dynamic(light: 0xE5E7EB, dark: 0x3A3A3C)
+
+    // MARK: - 语义色（DESIGN-SYSTEM §1.1 / §1.2）
+    //
+    // 与上面 `statusXxx` 那组的区别：那组按**状态名**取色，这组按**语义**取色。
+    // 组件层只认语义名（hasCandidates 用 info、DELIVERED 用 success），
+    // 「状态 → 语义」的映射集中在 StatusChip 一处完成，不要散落到各组件。
+
+    /// 已完成 / DELIVERED。浅 #15803D / 深 #4ADE80
+    public static let success = dynamic(light: 0x15803D, dark: 0x4ADE80)
+
+    /// 进行中 / PICKED_UP / IN_TRANSIT。浅 #B45309 / 深 #FBBF24
+    public static let progress = dynamic(light: 0xB45309, dark: 0xFBBF24)
+
+    /// 提示、可重试、`hasCandidates` 标记。浅 #1D4ED8 / 深 #60A5FA
+    public static let info = dynamic(light: 0x1D4ED8, dark: 0x60A5FA)
+}
