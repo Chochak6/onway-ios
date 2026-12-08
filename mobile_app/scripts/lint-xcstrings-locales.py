@@ -28,7 +28,7 @@ import json
 import sys
 from pathlib import Path
 
-DEFAULT_CATALOG = Path("Sources/OnwayLocalization/Resources/Localizable.xcstrings")
+DEFAULT_CATALOG = Path("localization/Localizable.xcstrings")
 
 # 源语言：可以缺省（Xcode 以 key 本身作为源语言文案时允许不写），
 # 其余 locale 一律必须显式给译文。

@@ -127,7 +127,15 @@ def mask_preview_blocks(code: str) -> str:
 def load_defined_keys(sources_root: Path) -> tuple[set[str], list[Path]]:
     defined: set[str] = set()
     catalogs: list[Path] = []
-    for path in sorted(sources_root.rglob("*.xcstrings")):
+    # 源 catalog 现在住在仓库根的 localization/（不在 Sources/ 里），
+    # 所以两处都要找。**只认 `.xcstrings`**——`.lproj/*.strings` 是生成物，
+    # 里面没有 key 定义，扫进去只会让「已定义 key」计数虚高。
+    roots = [sources_root, sources_root.parent / "localization"]
+    candidates = []
+    for root in roots:
+        if root.is_dir():
+            candidates.extend(sorted(root.rglob("*.xcstrings")))
+    for path in candidates:
         catalogs.append(path)
         try:
             doc = json.loads(path.read_text(encoding="utf-8"))

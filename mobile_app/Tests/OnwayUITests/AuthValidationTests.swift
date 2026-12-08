@@ -404,7 +404,7 @@ final class AuthValidationTests: XCTestCase {
     /// 从 String Catalog 读取某 key 在某 locale 下的值。
     private func catalogValue(forKey key: String, locale: String) throws -> String {
         let url = packageRoot
-            .appendingPathComponent("Sources/OnwayLocalization/Resources/Localizable.xcstrings")
+            .appendingPathComponent("localization/Localizable.xcstrings")
         let data = try Data(contentsOf: url)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let strings = root["strings"] as? [String: Any],

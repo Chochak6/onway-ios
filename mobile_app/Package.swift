@@ -16,6 +16,9 @@ import PackageDescription
 
 let package = Package(
     name: "Onway",
+    // 本地化资源的源语言。有 `.lproj` 资源时 SPM 要求显式声明，
+    // 否则报 "manifest property 'defaultLocalization' not set"。
+    defaultLocalization: "en",
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
         .library(name: "OnwayCore", targets: ["OnwayCore"]),

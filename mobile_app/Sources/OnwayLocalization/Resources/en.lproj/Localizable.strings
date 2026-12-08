@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>a11y.button.loading</key>
+	<string>%@, loading</string>
+	<key>a11y.button.loadingHint</key>
+	<string>Please wait for the current action to finish</string>
+	<key>a11y.candidate.priceEta</key>
+	<string>%1$@, %2$@</string>
+	<key>a11y.candidate.requestFailed</key>
+	<string>Request failed, %@</string>
+	<key>a11y.candidate.requesting</key>
+	<string>Request, in progress</string>
+	<key>a11y.candidate.unavailable</key>
+	<string>Request unavailable, %@</string>
+	<key>a11y.close</key>
+	<string>Close</string>
+	<key>a11y.list.loading</key>
+	<string>Loading list</string>
+	<key>auth.login.createAccountAction</key>
+	<string>Create an account</string>
+	<key>auth.login.createAccountPrompt</key>
+	<string>New to Onway?</string>
+	<key>auth.login.emailLabel</key>
+	<string>Email</string>
+	<key>auth.login.emailPlaceholder</key>
+	<string>you@example.com</string>
+	<key>auth.login.passwordLabel</key>
+	<string>Password</string>
+	<key>auth.login.submitTitle</key>
+	<string>Sign in</string>
+	<key>auth.login.subtitle</key>
+	<string>Sign in with the email you registered.</string>
+	<key>auth.login.title</key>
+	<string>Welcome back</string>
+	<key>auth.register.accountCreatedMessage</key>
+	<string>Your account is ready, but we could not sign you in automatically. Please sign in.</string>
+	<key>auth.register.accountCreatedTitle</key>
+	<string>Account created</string>
+	<key>auth.register.confirmPasswordLabel</key>
+	<string>Confirm password</string>
+	<key>auth.register.confirmPasswordPlaceholder</key>
+	<string>Re-enter your password</string>
+	<key>auth.register.displayNameLabel</key>
+	<string>Display name</string>
+	<key>auth.register.displayNamePlaceholder</key>
+	<string>Your name</string>
+	<key>auth.register.emailImmutableNote</key>
+	<string>Email cannot be changed after account creation.</string>
+	<key>auth.register.emailLabel</key>
+	<string>Email</string>
+	<key>auth.register.emailPlaceholder</key>
+	<string>you@example.com</string>
+	<key>auth.register.emailReminderStrong</key>
+	<string>Remember this email — it cannot be changed, and there is no password recovery.</string>
+	<key>auth.register.passwordHint</key>
+	<string>8–64 characters, and at most 72 bytes (UTF-8).</string>
+	<key>auth.register.passwordLabel</key>
+	<string>Password</string>
+	<key>auth.register.signInAction</key>
+	<string>Sign in</string>
+	<key>auth.register.signInPrompt</key>
+	<string>Already have an account?</string>
+	<key>auth.register.submitTitle</key>
+	<string>Create account</string>
+	<key>auth.register.title</key>
+	<string>Create account</string>
+	<key>common.loadFailed</key>
+	<string>Couldn’t load</string>
+	<key>common.loading</key>
+	<string>Loading…</string>
+	<key>common.noOptions</key>
+	<string>No options available</string>
+	<key>common.notEditable</key>
+	<string>Not editable</string>
+	<key>common.processing</key>
+	<string>Processing…</string>
+	<key>error.auth.emailAlreadyRegistered</key>
+	<string>This email is already registered.</string>
+	<key>error.auth.networkOffline</key>
+	<string>Network unavailable. Please check your connection.</string>
+	<key>error.auth.networkRetryable</key>
+	<string>Network error. Please try again.</string>
+	<key>error.auth.unexpected</key>
+	<string>Something went wrong. Please try again later.</string>
+	<key>error.credentials.invalid</key>
+	<string>Incorrect email or password.</string>
+	<key>error.field.alreadyRegistered</key>
+	<string>This email is already registered.</string>
+	<key>error.field.invalidFormat</key>
+	<string>Enter a valid value.</string>
+	<key>error.field.mismatch</key>
+	<string>Values do not match.</string>
+	<key>error.field.required</key>
+	<string>%@ is required.</string>
+	<key>error.field.tooLong</key>
+	<string>Must be at most %@ characters.</string>
+	<key>error.field.tooLongBytes</key>
+	<string>Too long (%@ bytes maximum).</string>
+	<key>error.field.tooShort</key>
+	<string>Must be at least %@ characters.</string>
+	<key>field.confirmation</key>
+	<string>Confirm password</string>
+	<key>field.displayName</key>
+	<string>Display name</string>
+	<key>field.email</key>
+	<string>Email</string>
+	<key>field.password</key>
+	<string>Password</string>
+</dict>
+</plist>
