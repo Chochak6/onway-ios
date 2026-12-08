@@ -138,26 +138,19 @@
 
 ---
 
-## 九、职业 ID 对照表（PR 描述必填）
-> 提交 PR 时必须在描述顶部写明「执行者角色 @ bot id」与「主 Agent ID」。
-> 原因：所有 Bot 的 commit author 都是同一个人，光看 git 分不出是谁干的活。
+## 九、职业 ID
 
-| 职业 ID | 角色 |
-|---|---|
-| `bot_mxdg5ce1rnyjj` | 产品经理 |
-| `bot_mxdkfddeu6xz9` | 产品经理 2 |
-| `bot_mxdg5ce1h54yl` | Lead 设计 |
-| `bot_mxdg5ce15e0qc` | 交互设计师 |
-| `bot_mxdg5ce13gn6u` | 视觉设计师 |
-| `bot_mxdg5ce1tmwxq` | Lead 移动端开发 |
-| `bot_mxdg5ce1cl6ex` | Senior 移动端开发 1 |
-| `bot_mxdg5ce1m3snk` | Senior 移动端开发 2 |
-| `bot_mxdg5z8e2alww` | Junior 移动端开发 1 |
-| `bot_mxdg5z8e8begh` | Lead 后端开发 |
-| `bot_mxdlu5av99ny2` | 自动化测试工程师 1 |
-| `bot_mxdlu5avenk1h` | 自动化测试工程师 2 |
+**唯一的 ID 数据源是 [`docs/team/roles.json`](team/roles.json)，不在本文里重复。**
 
-**主 Agent**：`lead @ session-28d6a169-c0bb-46d1-99e2-b7e534b37255`
+本文只讲「谁负责什么」，不讲「它的 id 是什么」——两份手写数据必然漂移。
 
-> 其余 12 个角色尚未派过任务，因此没有登记到 Bot ID。
-> 派第一个任务时从 Bot 面板取 ID 补进上表。
+```bash
+# 查某个角色的 id
+python3 -c "import json;d=json.load(open('docs/team/roles.json'));print(d['roles']['Lead 移动端开发'])"
+```
+
+发评论、写 PR 时**不要手打 id**，用脚本：
+
+```bash
+python3 scripts/post-review.py <PR> --as "Senior 移动端开发 1" --type review ...
+```
