@@ -552,3 +552,67 @@ private struct DKRowItem: Identifiable {
     let title: String
 
 }
+
+/// 快照环境指纹的完整性检查。
+///
+/// 「跳过」如果看不见，就会演变成形式测试：某天所有基线都在别处录的，
+/// 全部跳过、测试全绿、门禁全绿，而视觉回归一个都没看守。
+/// 所以这里断言的是**清单本身的完整性**，不是"跳过数是多少"
+/// ——数量依赖跑在哪台机器，断言它没有意义。
+final class SnapshotEnvironmentTests: XCTestCase {
+
+    func testEnvironmentFingerprintIsNotEmpty() {
+        let fp = SnapshotHarness.environmentFingerprint
+        XCTAssertTrue(fp.contains("macOS"), "指纹必须含系统版本：\(fp)")
+        XCTAssertTrue(fp.contains("arm64") || fp.contains("x86_64"), "指纹必须含架构：\(fp)")
+    }
+
+    /// 每张基线都必须登记过自己是在哪个环境录的。
+    ///
+    /// 漏登记会导致那张基线在任何环境都参与比对 → 换台机器就红，
+    /// 而红的原因是"没登记"，不是产品改坏了。
+    func testEveryBaselineHasEnvironmentFingerprint() throws {
+        let dir = SnapshotHarness.baselineDirectory
+        guard FileManager.default.fileExists(atPath: dir.path) else {
+            throw XCTSkip("基线目录还不存在（首次录制前）")
+        }
+
+        let pngNames = try FileManager.default
+            .contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "png" }
+            .map { $0.deletingPathExtension().lastPathComponent }
+
+        XCTAssertFalse(pngNames.isEmpty, "基线目录里一张图都没有")
+
+        let envURL = dir.appendingPathComponent("__environment.json")
+        let data = try Data(contentsOf: envURL)
+        let map = try JSONDecoder().decode([String: String].self, from: data)
+
+        let missing = pngNames.filter { map[$0] == nil }.sorted()
+        XCTAssertTrue(missing.isEmpty,
+            """
+            以下基线没有登记环境指纹：\(missing)
+            该怎么做：在该环境跑一次 UPDATE_SNAPSHOTS=1，会自动补登记。
+            为什么必须挡：没登记的基线换台机器就会红，而根因不是产品坏了，
+            是"没登记"——这种红会训练人忽略快照失败。
+            """)
+
+        let orphaned = map.keys.filter { !pngNames.contains($0) }.sorted()
+        XCTAssertTrue(orphaned.isEmpty, "环境指纹里有已删除基线的残留：\(orphaned)")
+    }
+
+    /// 本次运行若发生跨环境跳过，把它打印出来。
+    ///
+    /// 打印而不是断言：跳过数量取决于跑在哪台机器，不是产品属性。
+    /// 但**必须可见**——否则"全部跳过"会静默退化成形式测试。
+    func testPrintCrossEnvironmentSkips() {
+        let skipped = SnapshotHarness.skippedCrossEnvironment
+        guard !skipped.isEmpty else { return }
+        print("""
+        ⚠️ 本环境（\(SnapshotHarness.environmentFingerprint)）有 \(skipped.count) 张基线
+           是在别的环境录制的，已跳过像素比对。
+           这些基线的视觉回归在本环境**不受看守**。
+           要恢复看守：在本机跑 UPDATE_SNAPSHOTS=1 重录。
+        """)
+    }
+}
