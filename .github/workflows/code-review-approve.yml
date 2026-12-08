@@ -1,0 +1,442 @@
+name: 审批可见性
+
+# ─────────────────────────────────────────────────────────────────────
+# 这个 workflow 是什么（先读这段）
+#
+# **定位：CI 可见层。只负责在 PR 页面显示红/绿，不参与合并裁决。**
+#
+# 唯一的裁决方是仓库外的 `wf merge`（/Users/Chochak/Documents/wf/lib/gate.mjs
+# 的九条规则）。本文件是它的**语义副本**，存在理由只有一个：
+#
+#   T94 拦下了 PR #19（删旧检查器），理由是删掉后 PR 页面没有任何审批状态
+#   显示，可见性从「公开事实」变成「私有事实」。Owner 裁决的补救就是本卡：
+#   先把可见层建起来，再让旧检查器退役。
+#
+# ── 语义唯一来源与漂移风险（必须知道）──────────────────────────────
+#
+#   唯一来源：/Users/Chochak/Documents/wf/lib/gate.mjs
+#   本文件：  CI 可见层副本（仓库内不留独立工具文件，是 Owner 的约束）
+#
+#   **改 gate.mjs 时必须同步改本文件。** 两边语义漂移是已知风险：
+#   漂移后会出现「PR 页显示绿、wf merge 拒绝」或反过来 —— 那时以 wf 为准，
+#   并开卡查因（见 wf/REMOVAL-PLAN.md 的归属裁决）。
+#
+#   退役时间：见 /Users/Chochak/Documents/wf/REMOVAL-PLAN.md。
+#   本文件不是长期资产，是过渡期的可见性补丁。
+#
+# ── 两条刚修过的 P0，本文件不得复刻（都写在下面的实现注释里）──
+#
+#   P0-1：失败块累积不清 → 打回→改→批准的标准循环永久无法合并。
+#         本文件按「每个评审人只取其时间最新的一块」判定。
+#   P0-2：子串匹配当结构解析 → 正文引用标记字符串即可伪造门 B。
+#         本文件要求标记**独占一行**，且 lead 块必须有 DECISION: merge。
+#
+# ── 不阻塞合并（这一点必须写清）──
+#
+#   本仓库没有分支保护（私有免费仓，403 Upgrade to Pro），所以这条 check
+#   变红时 Merge 按钮依然可点。它提供的是**可见性**，不是强制力。
+# ─────────────────────────────────────────────────────────────────────
+
+on:
+  pull_request:
+    types: [opened, synchronize, edited, reopened]
+  issue_comment:
+    # 评审人贴批准块是发 issue comment，这类事件不会触发 pull_request 系列
+    types: [created, edited]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+# 只读即可：本 job 只读 PR / 评论 / 角色表，然后写一条 check 结论。
+# 写 check run 需要 checks: write（GitHub 的 check 结论不走 pull-requests 权限）。
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+  checks: write
+
+concurrency:
+  group: approval-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  approval:
+    name: 同组 approve + 主 Agent approve
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ───────────────────────────────────────────────────────────────
+      # 判定逻辑全部内联在这个 run 块里。
+      #
+      # 为什么不抽成仓库里的 .mjs/.py 文件：
+      #   Owner 裁决「app 仓库只留 app 代码」。检查逻辑属于团队流程，
+      #   不随 app 一起走。所以这里内联，接受「和 gate.mjs 重复」的代价，
+      #   并用文件头的漂移警告兜住。
+      #
+      # 为什么用 node 而不是 bash：
+      #   bash 里做「按人分组取最新」「多行结构解析」会很难读且易错，
+      #   runner 自带 node，内联 node 更贴近 gate.mjs 的原语义。
+      # ───────────────────────────────────────────────────────────────
+      - name: 判定审批状态
+        id: gate
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+
+            // ── 常量（与 gate.mjs 保持一致）──
+            const MARKER_REVIEW = '<!-- ONWAY-APPROVE -->';
+            const MARKER_LEAD = '<!-- ONWAY-LEAD-APPROVE -->';
+            const HEADER_FIELDS = ['职业 ID', '主 Agent ID', '类型'];
+
+            const { owner, repo } = context.repo;
+            const pr = context.payload.pull_request;
+            if (!pr) {
+              core.info('非 PR 事件，跳过。');
+              return;
+            }
+            const prNumber = pr.number;
+            const headSha = pr.head?.sha;
+            const authorLogin = pr.user?.login;
+
+            // ── 角色表 ──
+            // 路径固定 docs/team/roles.json（仓库内，checkout 后就有）。
+            const rolesDoc = JSON.parse(
+              fs.readFileSync('docs/team/roles.json', 'utf8')
+            );
+            const byBotId = {};
+            for (const [name, info] of Object.entries(rolesDoc.roles ?? {})) {
+              if (info?.bot_id) byBotId[info.bot_id] = { name, ...info };
+            }
+            const leadSession = rolesDoc._主Agent?.session ?? null;
+            const leadName = rolesDoc._主Agent?.name ?? null;
+
+            // ── 收集候选文本 ──
+            // reviews 与 issue comments 都要读：wf 的批准可能发在
+            // pull request review 里（wf approve），也可能是手贴的 issue comment。
+            // 旧检查器只读 issue comments，导致 wf 协议的 PR 永远红 —— 别复刻。
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              { owner, repo, issue_number: prNumber, per_page: 100 }
+            );
+            const reviews = await github.paginate(
+              github.rest.pulls.listReviews,
+              { owner, repo, pull_number: prNumber, per_page: 100 }
+            );
+
+            const candidates = [
+              ...comments.map((c) => ({ body: c.body ?? '', createdAt: c.created_at ?? null, idx: 0 })),
+              ...reviews.map((r) => ({ body: r.body ?? '', createdAt: r.submitted_at ?? null, idx: 0 })),
+            ].map((c, i) => ({ ...c, idx: i }));
+
+            // ── 时间戳解析（P0-1 的坑，别复刻）──
+            // gate.mjs 里第一版直接 Date.parse，遇到非法时间返回 NaN，
+            // 而 NaN 参与比较恒为 false → 分组永远保留第一条，修了等于没修。
+            // 这里把非法值退化为 -Infinity，让出现顺序成为兜底依据。
+            const ts = (c) => {
+              if (!c?.createdAt) return -Infinity;
+              const v = Date.parse(c.createdAt);
+              return Number.isNaN(v) ? -Infinity : v;
+            };
+
+            const pickBotId = (s) => {
+              const m = String(s ?? '').match(/bot_[a-z0-9_]+/i);
+              return m ? m[0] : null;
+            };
+            const pickSession = (s) => {
+              const m = String(s ?? '').match(/session-[a-z0-9_-]+/i);
+              return m ? m[0] : null;
+            };
+
+            // ── 解析一个块（对应 gate.mjs 的 parseApprovalBlock）──
+            function parseBlock(text) {
+              const body = typeof text === 'string' ? text : '';
+
+              // P0-2：标记必须**独占一行**。
+              // 用「整行 trim 后完全等于」而不是行首匹配 ——
+              // 行首匹配会放过 `<!-- MARKER --> 这是格式示例`，
+              // 而那正是「正文引用标记」最常见的写法。
+              const markerLineSet = new Set(
+                body.split(/\r?\n/).map((l) => l.trim())
+              );
+              const isReview = markerLineSet.has(MARKER_REVIEW);
+              const isLead = markerLineSet.has(MARKER_LEAD);
+              const hasMarker = isReview || isLead;
+
+              const out = {
+                hasMarker,
+                isLeadApproval: isLead,
+                hasIdentityHeader: false,
+                hasDecisionMerge: false,
+                approver: null,
+                botId: null,
+                reviewedCommit: null,
+                verdict: null,
+                leadSession: null,
+                roleName: null,
+              };
+              if (!hasMarker) return out;
+
+              // 身份头三行齐全。**冒号与表格两种分隔符都要认** ——
+              // 只认一种会让「生成器发表格、解析器认冒号」的主路径 100% 不通
+              // （gate.mjs 的主路径死锁就是这么来的）。
+              const headerHits = HEADER_FIELDS.filter((f) => {
+                const re = new RegExp(`(\\*\\*)?${f}(\\*\\*)?\\s*[:：|]`);
+                return re.test(body);
+              });
+              out.hasIdentityHeader = headerHits.length === HEADER_FIELDS.length;
+
+              // 身份头里的 bot_id / session
+              const headerBotId = (() => {
+                for (const line of body.split(/\r?\n/)) {
+                  if (/职业\s*ID/i.test(line)) {
+                    const id = pickBotId(line);
+                    if (id) return id;
+                  }
+                }
+                return null;
+              })();
+              const headerSession = (() => {
+                for (const line of body.split(/\r?\n/)) {
+                  if (/主\s*Agent\s*ID/i.test(line) || /职业\s*ID/i.test(line)) {
+                    const s = pickSession(line);
+                    if (s) return s;
+                  }
+                }
+                return null;
+              })();
+
+              // 字段先到先得；带 `>` 引述前缀的行不算字段。
+              for (const rawLine of body.split(/\r?\n/)) {
+                const line = rawLine.trim();
+                if (line.startsWith('>')) continue;
+
+                if (out.approver === null && /^APPROVER\s*:/.test(line)) {
+                  const value = line.replace(/^APPROVER\s*:/, '').trim();
+                  out.approver = pickBotId(value) ?? value;
+                  const namePart = value.split('@')[0].trim();
+                  if (namePart) out.roleName = namePart;
+                  continue;
+                }
+                if (out.reviewedCommit === null && /^REVIEWED-COMMIT\s*:/.test(line)) {
+                  const value = line.replace(/^REVIEWED-COMMIT\s*:/, '').trim();
+                  out.reviewedCommit = value.replace(/^`(.*)`$/, '$1').trim();
+                  continue;
+                }
+                if (out.verdict === null && /^VERDICT\s*:/.test(line)) {
+                  out.verdict = line.replace(/^VERDICT\s*:/, '').trim().toLowerCase();
+                  continue;
+                }
+                if (out.leadSession === null && /^LEAD\s*:/.test(line)) {
+                  const value = line.replace(/^LEAD\s*:/, '').trim();
+                  out.leadSession = pickSession(value);
+                  if (out.roleName === null) {
+                    const namePart = value.split('@')[0].trim();
+                    if (namePart) out.roleName = namePart;
+                  }
+                  continue;
+                }
+                if (/^DECISION\s*:/.test(line)) {
+                  const value = line.replace(/^DECISION\s*:/, '').trim().toLowerCase();
+                  if (out.verdict === null) out.verdict = value;
+                  if (!out.hasDecisionMerge) out.hasDecisionMerge = value === 'merge';
+                  continue;
+                }
+              }
+
+              if (out.isLeadApproval && out.leadSession === null) {
+                out.leadSession = headerSession;
+              }
+              out.botId = out.approver ?? headerBotId;
+              out.identityMatchesApprover = Boolean(
+                headerBotId && out.botId && headerBotId === out.botId
+              );
+              return out;
+            }
+
+            const parsed = candidates.map((c) => ({ ...c, ...parseBlock(c.body) }));
+
+            // ── 分组：每个评审人只取时间最新的一块（P0-1）──
+            //
+            // 旧实现「任意一条合法就放行 + 失败累积不清」会让
+            // 打回→改→批准 的标准循环永久卡死（历史 RC 块一直贡献失败）。
+            // 按人取最新才是直觉：每个人对**当前代码**的最终态度。
+            const groupLatest = (blocks) => {
+              const by = new Map();
+              for (const b of blocks) {
+                const id = b.botId ?? b.approver ?? '(unknown)';
+                const prev = by.get(id);
+                const t = ts(b);
+                const pt = prev ? ts(prev) : -Infinity;
+                if (!prev || t > pt || (t === pt && b.idx > prev.idx)) by.set(id, b);
+              }
+              return [...by.values()];
+            };
+
+            // 作者身份：从 PR 描述的身份表里抓（与 gate.mjs 同逻辑）。
+            const authorBotId = (() => {
+              const body = pr.body ?? '';
+              for (const line of body.split('\n')) {
+                if (line.includes('职业 ID')) {
+                  const id = pickBotId(line);
+                  if (id) return id;
+                }
+              }
+              return null;
+            })();
+
+            const failures = [];
+
+            // ══ 门 A：同组 approve ══
+            const reviewBlocks = parsed.filter((p) => p.hasMarker && !p.isLeadApproval);
+            if (reviewBlocks.length === 0) {
+              failures.push('门 A：PR 上找不到任何 `<!-- ONWAY-APPROVE -->` 标记 —— 还没有同组评审。');
+            } else {
+              const withHeader = reviewBlocks.filter(
+                (b) => b.hasIdentityHeader && b.identityMatchesApprover
+              );
+              if (withHeader.length === 0) {
+                failures.push(
+                  '门 A：有评审标记但没有合格的身份头 —— 需要「职业 ID / 主 Agent ID / 类型」三行齐全，且职业 ID 里的 bot_id 与 APPROVER 一致。'
+                );
+              } else {
+                let passed = null;
+                for (const b of groupLatest(withHeader)) {
+                  const approverId = b.botId ?? b.approver;
+                  const approverInfo = byBotId[approverId];
+                  if (!approverInfo) {
+                    failures.push(`门 A：批准人 ${approverId} 不在角色表里（未知角色不许静默通过）。`);
+                    continue;
+                  }
+                  if (approverId && authorBotId && approverId === authorBotId) {
+                    failures.push(`门 A：不能自审 —— ${approverInfo.name} 就是 PR 作者。`);
+                    continue;
+                  }
+                  const authorInfo = byBotId[authorBotId];
+                  if (!authorInfo) {
+                    failures.push(`门 A：无法判断作者 ${authorBotId ?? '(未知)'} 属哪个组（PR 描述里没填身份表？）。`);
+                    continue;
+                  }
+                  if (approverInfo.group !== authorInfo.group) {
+                    failures.push(
+                      `门 A：跨组批准无效 —— 作者属「${authorInfo.group}」，` +
+                      `批准人 ${approverInfo.name} 属「${approverInfo.group}」。请同组成员评审。`
+                    );
+                    continue;
+                  }
+                  if (!b.reviewedCommit || b.reviewedCommit !== headSha) {
+                    failures.push(
+                      `门 A：审的是旧代码 —— REVIEWED-COMMIT=${b.reviewedCommit ?? '(空)'}，` +
+                      `当前 head=${headSha ?? '(空)'}。请对当前版本重新评审。`
+                    );
+                    continue;
+                  }
+                  if (b.verdict !== 'approve') {
+                    failures.push(`门 A：最新结论是「${b.verdict ?? '(空)'}」，不是 approve。`);
+                    continue;
+                  }
+                  passed = approverInfo.name;
+                  break;
+                }
+                if (!passed && failures.length === 0) {
+                  failures.push('门 A：没有合格的同组 approve。');
+                }
+              }
+            }
+
+            // ══ 门 B：主 Agent approve ══
+            const leadBlocks = parsed.filter((p) => p.isLeadApproval && p.hasMarker);
+            if (leadBlocks.length === 0) {
+              failures.push(
+                '门 B：PR 上找不到独占一行的 `<!-- ONWAY-LEAD-APPROVE -->` 标记 —— 还没有 Lead 裁决。'
+              );
+            } else {
+              const decided = leadBlocks.filter((p) => p.hasDecisionMerge);
+              if (decided.length === 0) {
+                failures.push(
+                  '门 B：有 Lead 标记但缺少 `DECISION: merge` —— 只贴标记不写结论不算批准。'
+                );
+              } else {
+                let leadPassed = null;
+                for (const b of groupLatest(decided)) {
+                  const session = b.leadSession;
+                  if (!leadSession) {
+                    failures.push('门 B：角色表里没有 _主Agent.session，无法核对主 Agent 身份。');
+                    continue;
+                  }
+                  if (!session || session !== leadSession) {
+                    failures.push(
+                      `门 B：主 Agent session 不匹配 —— LEAD 行给的是 ${session ?? '(空)'}，` +
+                      `角色表是 ${leadSession}。`
+                    );
+                    continue;
+                  }
+                  if (!b.reviewedCommit || b.reviewedCommit !== headSha) {
+                    failures.push(
+                      `门 B：Lead 审的是旧代码 —— REVIEWED-COMMIT=${b.reviewedCommit ?? '(空)'}，` +
+                      `当前 head=${headSha ?? '(空)'}。`
+                    );
+                    continue;
+                  }
+                  leadPassed = leadName ?? 'lead';
+                  break;
+                }
+                if (!leadPassed && failures.length === 0) {
+                  failures.push('门 B：没有合格的 Lead 批准。');
+                }
+              }
+            }
+
+            // ── 输出结论 ──
+            const ok = failures.length === 0;
+            core.info(`PR #${prNumber} head=${headSha}`);
+            core.info(`作者 login=${authorLogin}，作者 bot_id=${authorBotId ?? '(未知)'}`);
+            core.info(`门 A 候选 ${reviewBlocks.length} 块，门 B 候选 ${leadBlocks.length} 块`);
+            for (const f of failures) core.info(`✗ ${f}`);
+
+            if (ok) {
+              await github.rest.checks.create({
+                owner, repo,
+                name: '审批状态',
+                head_sha: headSha,
+                status: 'completed',
+                conclusion: 'success',
+                output: {
+                  title: '✓ 两道门齐全，可以合并',
+                  summary: [
+                    '| 门 | 状态 |',
+                    '|---|---|',
+                    '| A 同组 approve | ✓ 通过 |',
+                    '| B 主 Agent approve | ✓ 通过 |',
+                    '',
+                    `> 本 check 只是**可见性**，不参与合并裁决。`,
+                    `> 唯一裁决方是 \`wf merge\`（gate.mjs 九条）。`,
+                  ].join('\n'),
+                },
+              });
+            } else {
+              await github.rest.checks.create({
+                owner, repo,
+                name: '审批状态',
+                head_sha: headSha,
+                status: 'completed',
+                conclusion: 'failure',
+                output: {
+                  title: `✗ 还缺 ${failures.length} 项`,
+                  summary: [
+                    '### 缺什么',
+                    '',
+                    ...failures.map((f) => `- ${f}`),
+                    '',
+                    '---',
+                    '',
+                    '怎么补：用 `wf review` / `wf approve` 发批准（会自动带身份头与标记），',
+                    '或手贴协议块（格式见 wf 的 README）。',
+                    '',
+                    `> 本 check 只是**可见性**，不参与合并裁决。`,
+                  ].join('\n'),
+                },
+              });
+            }
+
+            if (!ok) core.setFailed(`${failures.length} 项未满足`);

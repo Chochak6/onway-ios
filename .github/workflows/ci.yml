@@ -15,6 +15,24 @@ on:
     branches: [onway-ios, main]
   workflow_dispatch:   # 支持手动触发（需要时）
 
+# 同一分支的新 push 取消旧的 run。
+#
+# 为什么需要（PR #16 实测）：macOS runner 在免费档并发只有 1，
+# 多个 PR 同时排队时后面的要等十几分钟，而且经常等到被 cancel ——
+# 白排一场。同一分支连续 push 时，旧 run 的结论本来就已经过时了
+# （代码已经变了），取消它既省排队也不丢信息。
+#
+# group 用 head_ref（源分支名）而不是 ref：
+#   ref 在 PR 上下文里是 refs/pull/N/merge，同一个 PR 每次 synchronize
+#   都会生成新的 merge ref，那样 cancel 不掉上一轮。
+#   head_ref 是「同一个分支」，语义正是我们想要的。
+#
+# 注意：cancel-in-progress 会中断正在跑的 macOS job。这没问题 ——
+# 被取消的那一轮对应的代码已经被新 commit 取代，结论无意义。
+concurrency:
+  group: ci-${{ github.head_ref }}
+  cancel-in-progress: true
+
 jobs:
   # ─────────────────────────────────────────────
   # 门禁 1：文档完整性（ubuntu，计费 1x）
