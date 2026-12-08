@@ -21,6 +21,7 @@
 // AX3：`.medium` detent 可能装不下 → 自动切 `.large`（规格 §2.9.7）。
 
 import SwiftUI
+import OnwayLocalization
 
 /// 抽屉配置。与视图分离，便于单测与预览。
 public struct AppSheetConfig {
@@ -132,7 +133,7 @@ public struct AppSheetModifier<SheetContent: View>: ViewModifier {
                         .foregroundStyle(AppColor.textSecondary)
                 }
                 // 关闭按钮始终可用——包括 disabled 态（规格 §2.9.4：不许把用户关在里面）
-                .accessibilityLabel("关闭")
+                .accessibilityLabel(L10n.text("a11y.close"))
             }
         }
     }
@@ -275,7 +276,7 @@ public struct AppSheetBody<Content: View>: View {
                         .font(AppFont.subheadline)
                         .foregroundStyle(AppColor.textSecondary)
                 }
-                .accessibilityLabel("关闭")
+                .accessibilityLabel(L10n.text("a11y.close"))
             }
         }
     }

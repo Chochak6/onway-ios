@@ -17,6 +17,7 @@
 // 骨架屏用 outline 色块 + 微光动画；深色下必须用 outline(深)，不能沿用浅色值。
 
 import SwiftUI
+import OnwayLocalization
 
 public struct LoadingIndicator: View {
 
@@ -60,7 +61,7 @@ public struct LoadingIndicator: View {
             .progressViewStyle(.circular)
             .controlSize(.small)
             .tint(AppColor.primary)
-            .accessibilityLabel(label ?? "加载中")
+            .accessibilityLabel(label ?? L10n.text("common.loading"))
     }
 
     private var centeredBody: some View {
@@ -81,7 +82,7 @@ public struct LoadingIndicator: View {
         .frame(maxWidth: .infinity)
         .padding(AppSpacing.lg)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(label ?? "加载中")
+        .accessibilityLabel(label ?? L10n.text("common.loading"))
     }
 
     private var skeletonBody: some View {
@@ -91,7 +92,7 @@ public struct LoadingIndicator: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("正在加载列表")
+        .accessibilityLabel(L10n.text("a11y.list.loading"))
     }
 
     /// 一条骨架轮廓：模拟「左信息 + 右块」的卡片形状。

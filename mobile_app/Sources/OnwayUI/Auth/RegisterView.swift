@@ -27,6 +27,7 @@
 import SwiftUI
 import OnwayDomain
 import OnwayUIKit
+import OnwayLocalization
 // 只给 Preview 的 ViewModel 工厂用（AuthRepositoryMock）。页面本身只依赖
 // AuthViewModel，不直接碰 Repository 实现——那层由外壳注入。
 import OnwayData
@@ -39,43 +40,35 @@ import OnwayData
 /// 若字符串直接写在 `body` 里，测试只能靠源码 grep，改一个字就漏。
 public enum RegisterCopy {
 
-    public static let title = "Create account"
+    public static var title: String { L10n.text("auth.register.title") }
 
     // 表单
-    public static let displayNameLabel = "Display name"
-    public static let displayNamePlaceholder = "Your name"
-    public static let emailLabel = "Email"
-    public static let emailPlaceholder = "you@example.com"
+    public static var displayNameLabel: String { L10n.text("auth.register.displayNameLabel") }
+    public static var displayNamePlaceholder: String { L10n.text("auth.register.displayNamePlaceholder") }
+    public static var emailLabel: String { L10n.text("auth.register.emailLabel") }
+    public static var emailPlaceholder: String { L10n.text("auth.register.emailPlaceholder") }
 
-    /// 决策 4 的免责文案。**验收会 grep `cannot be changed`**，改写前先看决定记录。
-    public static let emailImmutableNote = "Email cannot be changed after account creation."
+    /// 决策 4 的免责文案。**验收会 grep `cannot be changed`**（英文源语言里）
+    public static var emailImmutableNote: String { L10n.text("auth.register.emailImmutableNote") }
 
-    public static let passwordLabel = "Password"
+    public static var passwordLabel: String { L10n.text("auth.register.passwordLabel") }
     /// 两层规则都要写给用户看：只写 8–64 字符，用户不知道还有字节上限。
-    public static let passwordHint = "8–64 characters, and at most 72 bytes (UTF-8)."
-    public static let confirmPasswordLabel = "Confirm password"
-    public static let confirmPasswordPlaceholder = "Re-enter your password"
+    public static var passwordHint: String { L10n.text("auth.register.passwordHint") }
+    public static var confirmPasswordLabel: String { L10n.text("auth.register.confirmPasswordLabel") }
+    public static var confirmPasswordPlaceholder: String { L10n.text("auth.register.confirmPasswordPlaceholder") }
 
     // 操作
-    public static let submitTitle = "Create account"
-    public static let signInPrompt = "Already have an account?"
-    public static let signInAction = "Sign in"
+    public static var submitTitle: String { L10n.text("auth.register.submitTitle") }
+    public static var signInPrompt: String { L10n.text("auth.register.signInPrompt") }
+    public static var signInAction: String { L10n.text("auth.register.signInAction") }
 
     // 账号已创建（自动登录失败）
-    public static let accountCreatedTitle = "Account created"
-    public static let accountCreatedMessage =
-        "Your account is ready, but we could not sign you in automatically. Please sign in."
-    /// 决策 4 要求的「注册成功后强化一次」。英文为产品 UI 语言。
-    public static let emailReminderStrong =
-        "Remember this email — it cannot be changed, and there is no password recovery."
+    public static var accountCreatedTitle: String { L10n.text("auth.register.accountCreatedTitle") }
+    public static var accountCreatedMessage: String { L10n.text("auth.register.accountCreatedMessage") }
+    /// 决策 4 要求的「注册成功后强化一次」。
+    public static var emailReminderStrong: String { L10n.text("auth.register.emailReminderStrong") }
 
-    // 整页错误
-    public static let errorAlreadyRegistered = "This email is already registered."
-    public static let errorNetworkRetryable = "Network error. Please try again."
-    public static let errorNetworkOffline = "Network unavailable. Please check your connection."
-    public static let errorGeneric = "Something went wrong. Please try again later."
-
-    /// 渲染顺序即清单顺序。快照测试按此顺序比对，顺序变化等同于文案变化。
+    /// 渲染顺序即清单顺序。快照/文案测试按此顺序比对，顺序变化等同于文案变化。
     public static var allStrings: [String] {
         [
             title,
@@ -86,7 +79,6 @@ public enum RegisterCopy {
             submitTitle,
             signInPrompt, signInAction,
             accountCreatedTitle, accountCreatedMessage, emailReminderStrong,
-            errorAlreadyRegistered, errorNetworkRetryable, errorNetworkOffline, errorGeneric,
         ]
     }
 }

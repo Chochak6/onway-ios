@@ -40,10 +40,22 @@ let package = Package(
         // UIKit：组件库。设计 token + 基础原语 + 业务组件。
         // **页面必须在其中选组件，不得自己画样式**（门禁 G-13/G-14 强制）。
         // 依赖 Domain 是因为业务组件需要 OrderStatus 等类型；Domain 不反向依赖它。
-        .target(name: "OnwayUIKit", dependencies: ["OnwayDomain"]),
+        .target(name: "OnwayUIKit", dependencies: ["OnwayDomain", "OnwayLocalization"]),
+
+        // Localization：全项目唯一的 catalog 与查表入口。
+        // **无依赖**——它必须能被 OnwayUIKit 与 OnwayUI 同时依赖，
+        // 而 OnwayUIKit 不能依赖 OnwayUI（方向反了）。
+        .target(
+            name: "OnwayLocalization",
+            resources: [.process("Resources")]
+        ),
 
         // UI：表现层。页面 + MVVM ViewModel，只做编排与绑定。
-        .target(name: "OnwayUI", dependencies: ["OnwayDomain", "OnwayData", "OnwayUIKit"]),
+        // 文案取自 OnwayLocalization（全项目唯一 catalog），本 target 不再声明 Resources。
+        .target(
+            name: "OnwayUI",
+            dependencies: ["OnwayDomain", "OnwayData", "OnwayUIKit", "OnwayLocalization"]
+        ),
 
         // SnapshotSupport：快照测试基础设施。
         //

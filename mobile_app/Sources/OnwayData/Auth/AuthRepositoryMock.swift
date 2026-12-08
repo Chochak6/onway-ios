@@ -206,19 +206,19 @@ public final class AuthRepositoryMock: AuthRepository, @unchecked Sendable {
 
         let name = draft.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         if name.isEmpty || name.count > 80 {
-            errors.append(FieldError(field: "displayName", message: "显示名需为 1–80 个字符"))
+            errors.append(FieldError(field: "displayName", code: .tooLong, arguments: ["80"]))
         }
 
         if draft.email.isEmpty || !draft.email.contains("@") || !draft.email.contains(".") {
-            errors.append(FieldError(field: "email", message: "邮箱格式不正确"))
+            errors.append(FieldError(field: "email", code: .invalidFormat))
         }
 
         let byteCount = draft.password.utf8.count
         if draft.password.count < 8 || draft.password.count > 64 {
-            errors.append(FieldError(field: "password", message: "密码需为 8–64 个字符"))
+            errors.append(FieldError(field: "password", code: .tooShort, arguments: ["8"]))
         } else if byteCount > 72 {
             // 决策 2：必须显式校验，不能指望 BCrypt 抛错（不同实现行为不一致）
-            errors.append(FieldError(field: "password", message: "密码过长（UTF-8 不超过 72 字节）"))
+            errors.append(FieldError(field: "password", code: .tooLongBytes, arguments: ["72"]))
         }
 
         return errors

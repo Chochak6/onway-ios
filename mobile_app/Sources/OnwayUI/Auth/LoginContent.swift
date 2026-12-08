@@ -134,16 +134,17 @@ public struct LoginContent: View {
     // MARK: - 行内错误
 
     private func inlineError(field: String, text: String, local: FieldError?) -> String? {
-        if let serverMessage = serverFieldMessages[field] {
-            return serverMessage
+        if let serverError = serverFieldErrors[field] {
+            return FieldErrorText.text(for: serverError)
         }
         guard hasAttemptedSubmit || !text.isEmpty else { return nil }
-        return local?.message
+        guard let local else { return nil }
+        return FieldErrorText.text(for: local)
     }
 
-    private var serverFieldMessages: [String: String] {
+    private var serverFieldErrors: [String: FieldError] {
         if case .loginFailed(.validation(let errors)) = viewModel.phase {
-            return AuthValidation.messagesByField(errors)
+            return AuthValidation.codesByField(errors)
         }
         return [:]
     }
@@ -153,7 +154,7 @@ public struct LoginContent: View {
     @ViewBuilder
     private var failureSection: some View {
         if case .loginFailed(let failure) = viewModel.phase,
-           let message = AuthFailureCopy.loginMessage(for: failure) {
+           let message = FieldErrorText.text(forLogin: failure) {
             CardContainer(padding: .compact) {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
                     Image(systemName: AppIcon.Field.warning)

@@ -17,6 +17,7 @@
 // 深色/AX3 由系统自动处理，不干预（规格 §2.8.6/§2.8.7：不限制 message 行数）。
 
 import SwiftUI
+import OnwayLocalization
 
 /// 弹窗配置。与 `AppAlert` 分离，便于 ViewModel 持有一份可测试的描述。
 ///
@@ -107,7 +108,7 @@ public struct AppAlert: ViewModifier {
                         // 规格 §2.8.4：loading 时 alert 保持打开并显示进行中提示
                         HStack(spacing: AppSpacing.xs) {
                             ProgressView().controlSize(.small)
-                            Text("处理中…")
+                            Text(L10n.text("common.processing"))
                         }
                         .font(AppFont.caption)
                     case .error(let message):
@@ -152,66 +153,32 @@ extension View {
 // 因此这里的 Preview 展示「触发 alert 的页面态 + 配置」，弹窗本体由系统负责。
 // snapshot 基线同理——只拍可渲染的宿主内容，不假装拍得到系统弹窗。
 
-private let cancelConfig = AppAlertConfig(
-    title: "Cancel this order?",
-    message: "取消后承运方将看到该订单已取消，已产生的状态记录不会被删除。",
-    confirmTitle: "Confirm",
-    cancelTitle: "Keep it",
-    isDestructive: true
-)
 
 #Preview("Default") {
-    AlertHost(config: cancelConfig, phase: .idle)
+    AppAlertPreviewHost(config: appAlertPreviewCancelConfig, phase: .idle)
 }
 
 #Preview("Destructive") {
-    AlertHost(config: cancelConfig, phase: .idle)
+    AppAlertPreviewHost(config: appAlertPreviewCancelConfig, phase: .idle)
 }
 
 #Preview("Loading") {
-    AlertHost(config: cancelConfig, phase: .loading)
+    AppAlertPreviewHost(config: appAlertPreviewCancelConfig, phase: .loading)
 }
 
 #Preview("Error") {
-    AlertHost(config: cancelConfig, phase: .error("取消失败：订单状态已变化，请刷新后重试。"))
+    AppAlertPreviewHost(
+        config: appAlertPreviewCancelConfig,
+        phase: .error("取消失败：订单状态已变化，请刷新后重试。")
+    )
 }
 
 #Preview("Dark") {
-    AlertHost(config: cancelConfig, phase: .idle)
+    AppAlertPreviewHost(config: appAlertPreviewCancelConfig, phase: .idle)
         .preferredColorScheme(.dark)
 }
 
 #Preview("AX3") {
-    AlertHost(config: cancelConfig, phase: .idle)
+    AppAlertPreviewHost(config: appAlertPreviewCancelConfig, phase: .idle)
         .environment(\.dynamicTypeSize, .accessibility3)
-}
-
-/// 预览宿主：展示配置与当前 phase，证明 modifier 接线正确。
-private struct AlertHost: View {
-    let config: AppAlertConfig
-    let phase: AppAlert.Phase
-
-    @State private var isPresented = false
-
-    var body: some View {
-        VStack(spacing: AppSpacing.md) {
-            Text(config.title).font(AppFont.headline)
-            Text("phase: \(String(describing: phase))")
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
-
-            AppButton("显示确认弹窗", style: .danger) {
-                isPresented = true
-            }
-        }
-        .padding(AppSpacing.pageHorizontal)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppColor.background)
-        .appAlert(
-            isPresented: $isPresented,
-            config: config,
-            phase: phase,
-            onConfirm: {}
-        )
-    }
 }

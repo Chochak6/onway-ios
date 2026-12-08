@@ -153,13 +153,13 @@ public final class AuthViewModel {
         // 前端拦截：不满足条件时不发请求（function.md §4 / §2.1）
         var fieldErrors: [FieldError] = []
         if normalizedEmail.isEmpty {
-            fieldErrors.append(FieldError(field: "email", message: "请输入邮箱"))
+            fieldErrors.append(FieldError(field: AuthValidation.Field.email, code: .required))
         }
         if password.isEmpty {
-            fieldErrors.append(FieldError(field: "password", message: "请输入密码"))
+            fieldErrors.append(FieldError(field: AuthValidation.Field.password, code: .required))
         }
         if displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            fieldErrors.append(FieldError(field: "displayName", message: "请输入显示名"))
+            fieldErrors.append(FieldError(field: AuthValidation.Field.displayName, code: .required))
         }
         guard fieldErrors.isEmpty else {
             phase = .registrationFailed(.validation(fieldErrors))
@@ -167,7 +167,7 @@ public final class AuthViewModel {
         }
         guard password == confirmation else {
             phase = .registrationFailed(.validation([
-                FieldError(field: "confirmation", message: "两次输入的密码不一致")
+                FieldError(field: AuthValidation.Field.confirmation, code: .mismatch)
             ]))
             return
         }
@@ -222,10 +222,10 @@ public final class AuthViewModel {
 
         var fieldErrors: [FieldError] = []
         if normalizedEmail.isEmpty {
-            fieldErrors.append(FieldError(field: "email", message: "请输入邮箱"))
+            fieldErrors.append(FieldError(field: AuthValidation.Field.email, code: .required))
         }
         if password.isEmpty {
-            fieldErrors.append(FieldError(field: "password", message: "请输入密码"))
+            fieldErrors.append(FieldError(field: AuthValidation.Field.password, code: .required))
         }
         guard fieldErrors.isEmpty else {
             phase = .loginFailed(.validation(fieldErrors))

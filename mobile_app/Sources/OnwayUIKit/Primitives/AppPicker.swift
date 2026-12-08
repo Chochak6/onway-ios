@@ -15,6 +15,7 @@
 // style 选择规则（规格 §2.3.2）：≤5 项用 .menu，>5 项用 .navigationLink。
 
 import SwiftUI
+import OnwayLocalization
 
 // MARK: - 样式（顶层定义，见文件末尾的类型收敛说明）
 
@@ -147,7 +148,7 @@ public struct AppPicker<Value: Hashable>: View {
     }
 
     private var placeholderText: String {
-        isLoading ? "加载中…" : "无可用选项"
+        isLoading ? L10n.text("common.loading") : L10n.text("common.noOptions")
     }
 }
 

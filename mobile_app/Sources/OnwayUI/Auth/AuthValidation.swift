@@ -81,16 +81,17 @@ public enum AuthValidation {
         let candidate = raw.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if candidate.isEmpty {
-            return FieldError(field: Field.email, message: "Email is required.")
+            return FieldError(field: Field.email, code: .required)
         }
         if candidate.count > emailMaxLength {
             return FieldError(
                 field: Field.email,
-                message: "Email must be at most \(emailMaxLength) characters."
+                code: .tooLong,
+                arguments: ["\(emailMaxLength)"]
             )
         }
         guard isValidEmail(candidate) else {
-            return FieldError(field: Field.email, message: "Enter a valid email address.")
+            return FieldError(field: Field.email, code: .invalidFormat)
         }
         return nil
     }
@@ -170,7 +171,7 @@ public enum AuthValidation {
     /// （65 字节还没到 72）。先判字符数，用户得到的提示才是他真正要改的那一条。
     public static func passwordError(_ password: String) -> FieldError? {
         if password.isEmpty {
-            return FieldError(field: Field.password, message: "Password is required.")
+            return FieldError(field: Field.password, code: .required)
         }
 
         // 守卫 1：字符数（用户能数的那个数）
@@ -178,13 +179,15 @@ public enum AuthValidation {
         if characterCount < passwordMinCharacters {
             return FieldError(
                 field: Field.password,
-                message: "Password must be at least \(passwordMinCharacters) characters."
+                code: .tooShort,
+                arguments: ["\(passwordMinCharacters)"]
             )
         }
         if characterCount > passwordMaxCharacters {
             return FieldError(
                 field: Field.password,
-                message: "Password must be at most \(passwordMaxCharacters) characters."
+                code: .tooLong,
+                arguments: ["\(passwordMaxCharacters)"]
             )
         }
 
@@ -196,7 +199,8 @@ public enum AuthValidation {
         if byteCount > bcryptMaxBytes {
             return FieldError(
                 field: Field.password,
-                message: "Password is too long (UTF-8 must not exceed \(bcryptMaxBytes) bytes)."
+                code: .tooLongBytes,
+                arguments: ["\(bcryptMaxBytes)"]
             )
         }
 
@@ -214,10 +218,10 @@ public enum AuthValidation {
     /// 空格是合法密码字符，`" pass "` 与 `"pass "` 是两个不同密码（AC-F01-18）。
     public static func confirmationError(_ confirmation: String, password: String) -> FieldError? {
         if confirmation.isEmpty {
-            return FieldError(field: Field.confirmation, message: "Confirm your password.")
+            return FieldError(field: Field.confirmation, code: .required)
         }
         if confirmation != password {
-            return FieldError(field: Field.confirmation, message: "Passwords do not match.")
+            return FieldError(field: Field.confirmation, code: .mismatch)
         }
         return nil
     }
@@ -233,12 +237,13 @@ public enum AuthValidation {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if trimmed.isEmpty {
-            return FieldError(field: Field.displayName, message: "Display name is required.")
+            return FieldError(field: Field.displayName, code: .required)
         }
         if trimmed.count > displayNameMaxCharacters {
             return FieldError(
                 field: Field.displayName,
-                message: "Display name must be at most \(displayNameMaxCharacters) characters."
+                code: .tooLong,
+                arguments: ["\(displayNameMaxCharacters)"]
             )
         }
         return nil
@@ -270,7 +275,7 @@ public enum AuthValidation {
     /// 直接挡在门外，连 401 都收不到——用户永远查不出原因。
     public static func loginPasswordError(_ password: String) -> FieldError? {
         password.isEmpty
-            ? FieldError(field: Field.password, message: "Password is required.")
+            ? FieldError(field: Field.password, code: .required)
             : nil
     }
 
@@ -286,10 +291,10 @@ public enum AuthValidation {
     ///
     /// 同字段多条时**保留第一条**：一个输入框只有一行位置，
     /// 后到的错误覆盖先到的会让提示在用户眼前跳变。
-    public static func messagesByField(_ errors: [FieldError]) -> [String: String] {
-        var result: [String: String] = [:]
+    public static func codesByField(_ errors: [FieldError]) -> [String: FieldError] {
+        var result: [String: FieldError] = [:]
         for error in errors where result[error.field] == nil {
-            result[error.field] = error.message
+            result[error.field] = error
         }
         return result
     }
@@ -301,47 +306,51 @@ public enum AuthValidation {
 // 尤其 401 那句——写成「该邮箱未注册」就等于给攻击者一个邮箱枚举接口
 // （AC-F01-5 / function.md §2.2）。放在纯逻辑层，测试才能逐条钉住。
 
-/// 认证失败 → 用户可读文案。
+/// 认证失败 → 本地化 key。
+///
+/// 这里只产出 **key**，不产出文案：文案在 String Catalog 里，
+/// 由视图层的本地化查表解析（见 FieldErrorText.swift）。逻辑层一旦写死某种语言，
+/// 就又回到「领域/逻辑层替产品决定语言」的老路。
+///
+/// 为什么 key 的选择要放在这里而不是 View 里：key 的选择本身就是契约——
+/// 尤其 401 必须落到 `error.credentials.invalid`，绝不能落到任何暗示
+/// 「邮箱未注册」的条目上（AC-F01-5 / function.md §2.2）。
 public enum AuthFailureCopy {
 
-    /// 注册页的整页提示。逐字段错误返回 `nil`（由输入框行内承担）。
-    public static func registrationMessage(for failure: AuthFailure) -> String? {
+    /// 注册页的整页提示 key。逐字段错误返回 `nil`（由输入框行内承担）。
+    public static func registrationKey(for failure: AuthFailure) -> String? {
         switch failure {
         case .validation:
             return nil
         case .emailAlreadyRegistered:
-            return "This email is already registered."
+            return "error.auth.emailAlreadyRegistered"
         case .credentialsInvalid:
             // 注册场景不该出现 401；真出现按未知处理，不泄露任何账号信息
-            return "Something went wrong. Please try again later."
+            return "error.auth.unexpected"
         case .network(let retryable):
-            return retryable
-                ? "Network error. Please try again."
-                : "Network unavailable. Please check your connection."
+            return retryable ? "error.auth.networkRetryable" : "error.auth.networkOffline"
         case .unexpected:
-            return "Something went wrong. Please try again later."
+            return "error.auth.unexpected"
         }
     }
 
-    /// 登录页的整页提示。
+    /// 登录页的整页提示 key。
     ///
     /// 401 只说「邮箱或密码不对」，**绝不**区分是哪一项错——
     /// 否则任何人都能拿登录接口枚举已注册邮箱（AC-F01-5）。
-    public static func loginMessage(for failure: AuthFailure) -> String? {
+    public static func loginKey(for failure: AuthFailure) -> String? {
         switch failure {
         case .validation:
             return nil
         case .credentialsInvalid:
-            return "Incorrect email or password."
+            return "error.credentials.invalid"
         case .emailAlreadyRegistered:
             // 登录页不该出现 409。若出现，仍不能泄露，按未知处理
-            return "Something went wrong. Please try again later."
+            return "error.auth.unexpected"
         case .network(let retryable):
-            return retryable
-                ? "Network error. Please try again."
-                : "Network unavailable. Please check your connection."
+            return retryable ? "error.auth.networkRetryable" : "error.auth.networkOffline"
         case .unexpected:
-            return "Something went wrong. Please try again later."
+            return "error.auth.unexpected"
         }
     }
 }

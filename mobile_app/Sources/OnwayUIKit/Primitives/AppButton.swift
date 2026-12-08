@@ -14,6 +14,7 @@
 // 5 态：default / pressed / disabled / loading / error（error 由外层行内提示承载）
 
 import SwiftUI
+import OnwayLocalization
 
 public struct AppButton: View {
 
@@ -88,10 +89,10 @@ public struct AppButton: View {
             )
             // 无障碍：自绘按钮必须显式声明这些，系统 Button 会自动给
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(isLoading ? "\(title)，加载中" : title)
+            .accessibilityLabel(isLoading ? L10n.text("a11y.button.loading", [title]) : title)
             .accessibilityAddTraits(.isButton)
             .accessibilityAddTraits(effectivelyEnabled ? [] : [.isStaticText])
-            .accessibilityHint(isLoading ? "请等待当前操作完成" : "")
+            .accessibilityHint(isLoading ? L10n.text("a11y.button.loadingHint") : "")
             .allowsHitTesting(effectivelyEnabled)
     }
 

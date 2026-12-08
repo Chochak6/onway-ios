@@ -215,17 +215,20 @@ public struct RegisterContent: View {
     /// 服务端说的是这次请求的最终裁决，本地规则再对也不该盖掉它。
     /// 本地错误只在「用户已经开始输入」或「点过提交」后展示。
     private func inlineError(field: String, text: String, local: FieldError?) -> String? {
-        if let serverMessage = serverFieldMessages[field] {
-            return serverMessage
+        // 服务端给的 FieldError 与本地产生的走同一条渲染路径：
+        // 两者都只带 code，文案在 `FieldErrorText` 里统一由 catalog 解析。
+        if let serverError = serverFieldErrors[field] {
+            return FieldErrorText.text(for: serverError)
         }
         guard hasAttemptedSubmit || !text.isEmpty else { return nil }
-        return local?.message
+        guard let local else { return nil }
+        return FieldErrorText.text(for: local)
     }
 
-    /// 服务端 400 的逐字段错误。
-    private var serverFieldMessages: [String: String] {
+    /// 服务端 400 的逐字段错误（原样保留 code，不在这里转文案）。
+    private var serverFieldErrors: [String: FieldError] {
         if case .registrationFailed(.validation(let errors)) = viewModel.phase {
-            return AuthValidation.messagesByField(errors)
+            return AuthValidation.codesByField(errors)
         }
         return [:]
     }
@@ -286,7 +289,7 @@ public struct RegisterContent: View {
     @ViewBuilder
     private func failureSection(_ failure: AuthFailure) -> some View {
         // 逐字段错误由输入框行内承担，这里不再重复一遍
-        if let message = AuthFailureCopy.registrationMessage(for: failure) {
+        if let message = FieldErrorText.text(forRegistration: failure) {
             CardContainer(padding: .compact) {
                 VStack(alignment: .leading, spacing: AppSpacing.sm) {
                     HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {

@@ -87,8 +87,8 @@ final class AuthRepositoryMockTests: XCTestCase {
                 return XCTFail("应为 .validation")
             }
             XCTAssertEqual(errors.first?.field, "password")
-            XCTAssertTrue(errors.contains { $0.message.contains("72") },
-                          "文案要指出字节上限，不要只说「格式错误」")
+            XCTAssertEqual(errors.first?.code, .tooLongBytes,
+                          "必须给出字节上限专属的错误码，不能笼统报「格式错误」")
         } catch {
             XCTFail("应抛 AppError.validation")
         }
