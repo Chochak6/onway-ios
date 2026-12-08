@@ -288,7 +288,26 @@ jobs:
                 const pt = prev ? ts(prev) : -Infinity;
                 if (!prev || t > pt || (t === pt && b.idx > prev.idx)) by.set(id, b);
               }
-              return [...by.values()];
+              // 出口必须排序（gate.mjs:191-197 同款：ts 升序，平票按 idx）。
+              //
+              // 为什么不能直接 `[...by.values()]`（T123 实测的假绿）：
+              //   candidates 是 [...comments, ...reviews] 拼接后重新编号的，
+              //   comment 永远拿到更小的 idx —— 数组序与时间序**脱钩**。
+              //   Map 的迭代顺序 = 插入顺序 = 通道顺序，不是时间顺序。
+              //   门 A 循环命中第一个合格评审人就 break，于是「谁的块排在前面」
+              //   决定了判定结果：甲的 RC 在 reviews、乙更晚的 approve 在
+              //   comments 时，循环先吃到乙就 break，甲的 RC 根本没被看到 →
+              //   workflow 绿而 wf merge 拒（gate.mjs 按时间排序会先吃到甲的 RC）。
+              //   wf 侧 fetchComments(github.mjs:511) 合并两通道后按 created_at
+              //   升序排过，所以它的 idx 就是时间序 —— 本文件没有这一步，
+              //   只能靠这里补排序对齐。
+              // 排序也让报错信息稳定，不依赖 Map 迭代顺序（gate.mjs 原注释）。
+              return [...by.values()].sort((a, b) => {
+                const ta = ts(a);
+                const tb = ts(b);
+                if (ta !== tb) return ta - tb;
+                return a.idx - b.idx;
+              });
             };
 
             // 作者身份：从 PR 描述的身份表里抓（与 gate.mjs 同逻辑）。
