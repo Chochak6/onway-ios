@@ -129,5 +129,3 @@ public enum SessionState: Equatable, Sendable {
         return false
     }
 }
-
-// T107 探测器验证：临时注释，用于确认 filter 在 app 代码改动时判 true
