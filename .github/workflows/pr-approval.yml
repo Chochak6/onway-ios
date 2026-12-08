@@ -1,0 +1,88 @@
+name: 同组 approve 检查
+
+# ─────────────────────────────────────────────────────────────────────
+# 一个必须先读的现实限制
+#
+# **这个仓库没有分支保护。** 私有免费仓，GitHub 对
+# `GET /repos/{owner}/{repo}/branches/{branch}/protection` 返回 403
+# （Upgrade to GitHub Pro or make this repository public）。实测：
+#
+#   $ gh api repos/Chochak6/onway-ios/branches/onway-ios/protection
+#   {"message":"Upgrade to GitHub Pro or make this repository public to
+#    enable this feature.","status":403}
+#
+# 意思是：**GitHub 物理上拦不住「没批准就合并」。** 这条 check 变红时，
+# 网页上的 Merge 按钮依然是绿的（可点的），`gh pr merge` 也照样能成功。
+#
+# 所以这套机制的真实定位是：
+#
+#   让「没批准就合并」这件事**必须经过一道会报错的检查**，
+#   而不是「让 GitHub 拒绝合并」。
+#
+# 它防的是「忘了走流程」，不防「有人故意绕过」。
+# 故意绕过的人只要无视这条红叉就行 —— 写在这里，是为了不让下一个人
+# 误以为这里有保护，那是比没有保护更危险的状态。
+#
+# 真要物理拦截需要：升级付费套餐开启 branch protection / rulesets，
+# 或改成公开仓库。
+# ─────────────────────────────────────────────────────────────────────
+
+on:
+  pull_request:
+    # 三类事件都能改变判定结果：
+    #   opened      —— 新 PR，可能作者已预先拉了 approve
+    #   synchronize —— 推了新提交，head sha 变了，既有 approve 会过期（规则 5）
+    #   edited      —— 改了 PR 描述，作者身份表可能变（规则 3/4 的输入）
+    #
+    # 为什么没有评论事件（issue_comment / pull_request_review_comment）：
+    #   `pull_request` 事件类型里**没有**「有新评论」这一类。
+    #   评论由 `issue_comment` 事件触发，但它只针对 issue/PR 号，
+    #   拿不到完整的 pull_request payload，需要额外 API 反查。
+    #
+    #   这是一个**真实局限**，必须写明白：
+    #   **有人刚贴上 approve 评论时，这条 check 不会立刻变绿。**
+    #   要等下一次 opened/synchronize/edited 才会重新判定。
+    #
+    #   缓解办法（人工）：
+    #     · 评审人贴完 approve 评论后，在 PR 上点一次「Edit」再「Save」
+    #       （不改内容也行）→ 触发 edited → 重新判定
+    #     · 或在 Actions 页面手动 re-run 这条 workflow
+    #     · 或用 `gh workflow run` 手动触发（本 workflow 未加 workflow_dispatch，
+    #       需要时可加）
+    types: [opened, synchronize, edited]
+
+# 只读即可：这个 job 只读取 PR 与评论，不写任何东西。
+# 对比 ci.yml 那类需要发评论的 workflow，这里不需要 write。
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  approval:
+    name: 同组 approve
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 装 gh（用于取 PR 评论）
+        run: |
+          # ubuntu-latest 自带 gh，但保险起见确认一次
+          gh --version || {
+            echo "::error::runner 上没有 gh，需要改用 curl + GITHUB_TOKEN"
+            exit 1
+          }
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # 直接复用仓库里的判定脚本，而不是在 YAML 里重写一遍判定逻辑。
+      #
+      # 为什么这很重要：如果 workflow 里再抄一份六条规则，
+      # 那么本地脚本和云端就会变成两份真相 —— 改了一边忘了另一边，
+      # 而这正是我在 T39 里刚修过的那类问题（ci-parity 检查器 vs ci.yml）。
+      # 一份实现、两个入口，从结构上消灭不同步。
+      - name: 六条规则判定
+        run: |
+          python3 mobile_app/scripts/check-approval.py "${{ github.event.pull_request.number }}"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
