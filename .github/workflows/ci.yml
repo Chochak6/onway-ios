@@ -9,7 +9,10 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    # 默认分支已从 main 改名为 onway-ios。
+    # 两个都列着是为了兼容改名过渡期：改名后 main 不再存在，这一项自动失效，
+    # 但保留它不会有害——**漏掉 onway-ios 才会让 CI 静默停跑**。
+    branches: [onway-ios, main]
   workflow_dispatch:   # 支持手动触发（需要时）
 
 jobs:
