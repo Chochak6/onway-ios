@@ -1,0 +1,179 @@
+name: 合并成功通知
+
+# ─────────────────────────────────────────────────────────────────────
+# 为什么需要这条 workflow
+#
+# owner 反馈：CI 失败有邮件，合并成功没有邮件。
+#
+# 根因不是配置错误，是 GitHub 的一个默认行为：
+#   Settings → Notifications → 「Your own updates」
+#   默认**不通知**你自己开 PR / 评论 / 关 issue。
+#   这个项目里 PR 作者是 owner、合并的人也是 owner（API 用的是他的 token），
+#   于是「合并」这个动作被判定为「自己的操作」→ 静默。
+#
+# 为什么不去打开那个开关：
+#   打开后他自己开 PR、评论、关 issue 全都会发邮件。
+#   为了一个合并通知换来一堆噪音，不划算。
+#
+# 所以这里用机器人评论绕过：
+#   评论者身份是 github-actions，属于「他人的动作」，
+#   必定触发邮件，且不受上面那条「自己的更新」限制。
+#
+# 代价说明（写在明处）：这会给 PR 增加一条机器人评论。
+# 若哪天 GitHub 改了通知策略，这条 workflow 可能变成纯噪音，届时应当删除。
+# ─────────────────────────────────────────────────────────────────────
+
+on:
+  pull_request:
+    types: [closed]
+
+# 权限最小化：只给发评论必需的写权限，绝不用 write-all。
+# 为什么是这三个：
+#   pull-requests: write  —— 发 PR 评论（GitHub 允许 Issues 或 Pull requests 任一 write）
+#   checks: read          —— 读 CI 结果，就是模板里的「CI 结果：4/4 通过」
+#   contents: read        —— 读合并提交的父提交数，用来判定合并方式（squash/merge/rebase）
+# 三个里只有第一个是写权限。
+permissions:
+  pull-requests: write
+  checks: read
+  contents: read
+
+jobs:
+  notify:
+    name: 在 PR 上留言合并小结
+    runs-on: ubuntu-latest
+
+    # 两条守卫，缺一不可：
+    #
+    # ① merged == true
+    #    pull_request: closed 这个事件在「关闭但没合并」时同样触发。
+    #    不判 merged 就会把「这个 PR 被放弃了」写成「已合并」——发出去的错消息收不回来。
+    #
+    # ② head.repo.full_name == github.repository
+    #    挡掉 fork 来的 PR。fork 的 PR 由外部作者控制内容，
+    #    若用本仓库 token 去它上面留评论，就是把仓库写权限暴露给外人。
+    #    （fork 的 head.repo.full_name 是「别人/fork名」，与本仓库不同，因此被挡。）
+    #    head.repo 在 fork 被删除后可能为 null，此时比较结果为 false，同样被挡。
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository
+
+    steps:
+      - name: 取真实数据并留言
+        uses: actions/github-script@v7
+        with:
+          script: |
+            // 幂等标记：隐藏注释，渲染时不可见，只用于识别「这条评论是本 workflow 发的」。
+            // 用它而不是比对评论文本，是因为文本会随模板调整而变，标记不会。
+            const MARKER = '<!-- merge-notify -->';
+
+            const { owner, repo } = context.repo;
+            const pr = context.payload.pull_request;
+
+            // ── 幂等检查 ──
+            // 同一条 PR 只留一条小结。重复评论等于制造噪音，
+            // 而这整条 workflow 的初衷就是「减少噪音、只给有用的通知」。
+            // 用 paginate 而不是只取第一页：老 PR 可能已有 30+ 条评论。
+            const existing = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number: pr.number, per_page: 100,
+            });
+            const mine = existing.find((c) => (c.body || '').includes(MARKER));
+            if (mine) {
+              core.info(`已存在合并小结（comment ${mine.id}），跳过，避免重复评论。`);
+              return;
+            }
+
+            // ── 数据全部来自 API，不写死 ──
+            // changed_files / additions / deletions / commits 都是 pulls.get 的真实字段，
+            // 已用 `gh api repos/Chochak6/onway-ios/pulls/11` 核对过字段名存在。
+            const data = (await github.rest.pulls.get({
+              owner, repo, pull_number: pr.number,
+            })).data;
+
+            // ── 合并方式：API 不给 merge_method，只能从合并提交的结构推断 ──
+            // PR 对象只有 merged / merge_commit_sha，没有 merge_method 字段（已核对 keys）。
+            // 所以用「合并提交的父提交数」判定，并如实标注这是推断：
+            //   1 个父提交 → squash（把整个 PR 压成一个提交）
+            //   2 个父提交 → merge commit（真正的两线合并）
+            //   merge_commit_sha == head.sha → rebase（没有产生新提交）
+            // 取不到就写「未标注」，绝不猜。
+            let mergeMethod = '未标注';
+            try {
+              const sha = data.merge_commit_sha;
+              if (sha) {
+                if (sha === data.head.sha) {
+                  mergeMethod = 'rebase（推断）';
+                } else {
+                  const commit = (await github.rest.repos.getCommit({
+                    owner, repo, ref: sha,
+                  })).data;
+                  const parents = (commit.parents || []).length;
+                  if (parents === 1) mergeMethod = 'squash（推断）';
+                  else if (parents === 2) mergeMethod = 'merge commit（推断）';
+                  else if (parents > 2) mergeMethod = `octopus ${parents} 父提交（推断）`;
+                }
+              }
+            } catch (e) {
+              core.info(`合并方式推断失败，标注「未标注」：${e.message}`);
+            }
+
+            // ── 关联任务：从标题抓 (T\d+)，抓不到就写「未标注」 ──
+            // 标题形如 `feat(T49): iOS App 外壳与启动`。
+            // 不用 body 里的「任务卡」字段：那是人写的，格式不固定；
+            // 标题里的 (Txx) 是团队约定的固定位置，可靠性更高。
+            const taskMatch = /\((T\d+)\)/.exec(data.title || '');
+            const task = taskMatch ? taskMatch[1] : '未标注';
+
+            // ── CI 结果：读该 PR head 提交的 check-runs ──
+            // 注意 ref 用 data.head.sha 而不是合并后的 sha：
+            // 合并后 merge_commit 上的检查通常是空的（没有人给它跑 CI），
+            // 真正跑过 CI 的是 PR 的 head 提交。
+            let ciText = '未能读取';
+            try {
+              const runs = (await github.rest.checks.listForRef({
+                owner, repo, ref: data.head.sha, per_page: 100,
+              })).data;
+              const total = runs.total_count || 0;
+              if (total === 0) {
+                ciText = '无记录';
+              } else {
+                const passed = runs.check_runs.filter(
+                  (r) => r.conclusion === 'success'
+                ).length;
+                const failed = runs.check_runs
+                  .filter((r) => ['failure', 'timed_out', 'cancelled'].includes(r.conclusion))
+                  .map((r) => r.name);
+                if (failed.length > 0) {
+                  ciText = `${passed}/${total} 通过（失败：${failed.join('、')}）`;
+                } else {
+                  ciText = `${passed}/${total} 通过`;
+                }
+              }
+            } catch (e) {
+              core.info(`CI 结果读取失败：${e.message}`);
+            }
+
+            const n = (v) => Number(v ?? 0).toLocaleString('en-US');
+            const body = [
+              MARKER,
+              '## ✅ 已合并',
+              '',
+              '| 项 | 值 |',
+              '|---|---|',
+              `| 文件 | ${n(data.changed_files)} 个 · +${n(data.additions)} / −${n(data.deletions)} |`,
+              `| 提交 | ${n(data.commits)} |`,
+              `| 合并方式 | ${mergeMethod} |`,
+              `| 关联任务 | ${task} |`,
+              '',
+              `CI 结果：${ciText}`,
+              '',
+              '---',
+              `合并由 @${(data.merged_by?.login) || '未知'} 完成 · [${data.base.ref}..${data.head.ref}](${data.html_url})`,
+              '',
+              '<sub>本评论由 merge-notify workflow 自动生成。合并是「你自己的操作」，GitHub 默认不发通知，所以用机器人评论触发邮件。</sub>',
+            ].join('\n');
+
+            await github.rest.issues.createComment({
+              owner, repo, issue_number: pr.number, body,
+            });
+            core.info(`已在 PR #${pr.number} 留言合并小结。`);
