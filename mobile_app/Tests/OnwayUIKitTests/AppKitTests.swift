@@ -1,6 +1,7 @@
 import XCTest
 import SwiftUI
 @testable import OnwayUIKit
+import OnwaySnapshotSupport
 import OnwayDomain
 
 /// 图标目录的单元测试。

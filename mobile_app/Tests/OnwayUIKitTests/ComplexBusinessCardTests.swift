@@ -1,6 +1,7 @@
 import XCTest
 import SwiftUI
 @testable import OnwayUIKit
+import OnwaySnapshotSupport
 import OnwayDomain
 
 /// CandidateCard / OrderCard / VehicleSpecCard 的单元测试与快照测试。

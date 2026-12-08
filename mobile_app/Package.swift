@@ -45,13 +45,24 @@ let package = Package(
         // UI：表现层。页面 + MVVM ViewModel，只做编排与绑定。
         .target(name: "OnwayUI", dependencies: ["OnwayDomain", "OnwayData", "OnwayUIKit"]),
 
+        // SnapshotSupport：快照测试基础设施。
+        //
+        // 为什么必须是 library target 而不是留在测试目录里：
+        // SPM 的 testTarget **不能被别的 target 依赖**。harness 原来住在
+        // Tests/OnwayUIKitTests/，于是只有那个测试 target 能用它，
+        // OnwayUITests 拿不到 —— 页面写出来就没法拍快照，
+        // 而「UI 必须有 Snapshot Test」是用户硬规则。
+        //
+        // 依赖 OnwayUIKit 是因为空白检测要用 AppBackdrop 渲染「只有背景」的对照图。
+        .target(name: "OnwaySnapshotSupport", dependencies: ["OnwayUIKit"]),
+
         // 测试分层与源分层一致
         .testTarget(name: "OnwayCoreTests", dependencies: ["OnwayCore"]),
         .testTarget(name: "OnwayDomainTests", dependencies: ["OnwayDomain"]),
         .testTarget(name: "OnwayDataTests", dependencies: ["OnwayData", "OnwayDomain", "OnwayCore"]),
         .testTarget(
             name: "OnwayUIKitTests",
-            dependencies: ["OnwayUIKit", "OnwayDomain"],
+            dependencies: ["OnwayUIKit", "OnwayDomain", "OnwaySnapshotSupport"],
             // 快照基线是测试数据，必须声明为 resource。
             // 不声明时 swift test 每次刷 73 行 "found N file(s) which are unhandled"，
             // 真警告会被淹掉。
@@ -73,6 +84,10 @@ let package = Package(
             dependencies: ["OnwayUIKit"],
             path: "Sources/PreviewRenderer"
         ),
-        .testTarget(name: "OnwayUITests", dependencies: ["OnwayUI", "OnwayDomain", "OnwayData", "OnwayUIKit"]),
+        // OnwayUITests 依赖 OnwaySnapshotSupport：页面快照测试要用同一个 harness。
+        .testTarget(
+            name: "OnwayUITests",
+            dependencies: ["OnwayUI", "OnwayDomain", "OnwayData", "OnwayUIKit", "OnwaySnapshotSupport"]
+        ),
     ]
 )

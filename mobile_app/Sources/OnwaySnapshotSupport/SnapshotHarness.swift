@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 import CoreGraphics
 import AppKit
-@testable import OnwayUIKit
+import OnwayUIKit
 
 /// 快照（snapshot）测试基础设施。
 ///
@@ -18,19 +18,61 @@ import AppKit
 /// 2. 后续运行 → 逐像素比对，差异比例超过容差即失败
 /// 3. `UPDATE_SNAPSHOTS=1` 环境变量 → 强制重写基线
 ///
-/// 基线目录：`Tests/OnwayUIKitTests/__Snapshots__/`（与测试文件同级，入库）
-enum SnapshotHarness {
+/// 基线目录：`Tests/OnwayUIKitTests/__Snapshots__/`
+///
+/// 注意它**不再**与 harness 源文件同级。harness 已从 `Tests/OnwayUIKitTests/` 搬到
+/// `Sources/OnwaySnapshotSupport/`，若沿用「本文件所在目录」的算法，基线目录会跟着
+/// 跑到 Sources 下，77 张基线全部判为缺失。所以改成按包根定位，见 `baselineDirectory`。
+public enum SnapshotHarness {
 
-    /// 基线根目录。用 `#filePath` 定位到本测试文件所在目录，避免依赖工作目录。
-    static let baselineDirectory: URL = {
-        let thisFile = URL(fileURLWithPath: #filePath)
-        return thisFile
-            .deletingLastPathComponent()
-            .appendingPathComponent("__Snapshots__", isDirectory: true)
+    /// 基线根目录。
+    ///
+    /// 为什么算法要改（这轮搬家唯一必要的「逻辑」改动）：
+    /// 原实现是「`#filePath` 所在目录 + `__Snapshots__`」。harness 搬到
+    /// `Sources/OnwaySnapshotSupport/` 之后，同一段代码会解析成
+    /// `Sources/OnwaySnapshotSupport/__Snapshots__`——77 张基线一张也对不上，
+    /// 每张都会走「基线缺失 → 写出新基线 → 测试失败」，git 里就是 77 删 + 77 增，
+    /// 历史彻底断掉。
+    ///
+    /// 新算法：从本文件向上找到含 `Package.swift` 的**包根**，再拼固定的
+    /// `Tests/OnwayUIKitTests/__Snapshots__`。这样**基线位置与源文件位置解耦**，
+    /// harness 以后再搬也不会牵动基线。
+    ///
+    /// 可用环境变量 `ONWAY_SNAPSHOT_DIR` 覆盖整个路径（CI 或需要独立基线目录时）。
+    public static let baselineDirectory: URL = {
+        if let override = ProcessInfo.processInfo.environment["ONWAY_SNAPSHOT_DIR"],
+           !override.isEmpty {
+            return URL(fileURLWithPath: override, isDirectory: true)
+        }
+        return packageRoot.appendingPathComponent(
+            "Tests/OnwayUIKitTests/__Snapshots__",
+            isDirectory: true
+        )
     }()
 
+    /// 包根目录：从本文件所在目录向上，找到第一个含 `Package.swift` 的目录。
+    ///
+    /// 为什么不用 `FileManager.currentDirectoryPath` 直接拼：`swift test` 通常在包根
+    /// 运行，但 Xcode 或别的调用方式不保证。向上找 `Package.swift` 是唯一不依赖
+    /// 调用方式的做法。找不到时退回当前工作目录。
+    private static var packageRoot: URL {
+        let fileManager = FileManager.default
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+
+        while directory.path != "/" {
+            if fileManager.fileExists(
+                atPath: directory.appendingPathComponent("Package.swift").path
+            ) {
+                return directory
+            }
+            directory = directory.deletingLastPathComponent()
+        }
+
+        return URL(fileURLWithPath: fileManager.currentDirectoryPath, isDirectory: true)
+    }
+
     /// 是否强制重写基线。
-    static var isUpdateMode: Bool {
+    public static var isUpdateMode: Bool {
         ProcessInfo.processInfo.environment["UPDATE_SNAPSHOTS"] == "1"
     }
 
@@ -38,14 +80,14 @@ enum SnapshotHarness {
     ///
     /// 为什么不是 0：SwiftUI 在不同宿主上做文字抗锯齿会产生极少量差异。
     /// 但 0.5% 是**上限**，不是掩盖回归的借口——真正的视觉改动远超这个量级。
-    static let defaultTolerance: Double = 0.005
+    public static let defaultTolerance: Double = 0.005
 
-    enum Failure: Error, CustomStringConvertible {
+    public enum Failure: Error, CustomStringConvertible {
         case missingBaseline(String, URL)
         case sizeMismatch(name: String, expected: (Int, Int), actual: (Int, Int))
         case pixelDiff(name: String, ratio: Double, tolerance: Double, diffPath: URL?)
 
-        var description: String {
+        public var description: String {
             switch self {
             case .missingBaseline(let name, let url):
                 return """
@@ -77,7 +119,7 @@ enum SnapshotHarness {
     ///   - scheme: 强制配色（深/浅色基线靠它区分）
     ///   - dynamicTypeSize: 强制字号档（AX3 基线靠它驱动布局分支）
     @MainActor
-    static func render<V: View>(
+    public static func render<V: View>(
         _ view: V,
         size: CGSize,
         scheme: ColorScheme = .light,
@@ -96,7 +138,7 @@ enum SnapshotHarness {
 
     /// 比对/记录快照。
     @MainActor
-    static func assert<V: View>(
+    public static func assert<V: View>(
         _ view: V,
         name: String,
         size: CGSize,
@@ -236,9 +278,9 @@ enum SnapshotHarness {
     /// 本轮因环境指纹不同而跳过比对的基线名。
     /// 测试类可以在 tearDown 里打印出来——**「跳过」必须看得见**，
     /// 否则哪天全部跳过，门禁仍是绿的，就退化成了形式测试。
-    nonisolated(unsafe) static var skippedCrossEnvironment: [String] = []
+    nonisolated(unsafe) public static var skippedCrossEnvironment: [String] = []
 
-    static var environmentFingerprint: String {
+    public static var environmentFingerprint: String {
         let v = ProcessInfo.processInfo.operatingSystemVersion
         #if arch(arm64)
         let arch = "arm64"
@@ -279,7 +321,7 @@ enum SnapshotHarness {
     /// AppList 的空白基线有 18865 字节、81 种颜色，比很多正常基线还"丰富"，
     /// 因为背景本身就有渐变。只有「和纯背景比」才判得准。
     @MainActor
-    static func similarity(
+    public static func similarity(
         _ a: CGImage, _ b: CGImage
     ) -> Double {
         let pa = pixels(a), pb = pixels(b)
@@ -305,7 +347,7 @@ enum SnapshotHarness {
 
     /// 渲染一张「只有背景」的图，返回相似度（无内容时接近 1）。
     @MainActor
-    static func backdropSimilarity(
+    public static func backdropSimilarity(
         image: CGImage,
         size: CGSize,
         scheme: ColorScheme,
@@ -320,7 +362,7 @@ enum SnapshotHarness {
         return similarity(image, blank)
     }
 
-    static func writePNG(_ image: CGImage, to url: URL) throws {
+    public static func writePNG(_ image: CGImage, to url: URL) throws {
         guard let dest = CGImageDestinationCreateWithURL(
             url as CFURL,
             UTType.png.identifier as CFString,
@@ -335,7 +377,7 @@ enum SnapshotHarness {
         }
     }
 
-    static func loadPNG(from url: URL) -> CGImage? {
+    public static func loadPNG(from url: URL) -> CGImage? {
         #if canImport(ImageIO)
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
@@ -347,13 +389,13 @@ enum SnapshotHarness {
     // MARK: - 像素比对
 
     /// 取 RGBA 字节。
-    static func pixels(_ image: CGImage) -> (bytes: [UInt8], bytesPerRow: Int, bpp: Int) {
+    public static func pixels(_ image: CGImage) -> (bytes: [UInt8], bytesPerRow: Int, bpp: Int) {
         let data = image.dataProvider?.data as Data? ?? Data()
         return ([UInt8](data), image.bytesPerRow, image.bitsPerPixel / 8)
     }
 
     /// 差异像素占比。
-    static func pixelDifferenceRatio(_ a: CGImage, _ b: CGImage) -> Double {
+    public static func pixelDifferenceRatio(_ a: CGImage, _ b: CGImage) -> Double {
         let pa = pixels(a), pb = pixels(b)
         guard pa.bpp > 0, pb.bpp > 0 else { return 1.0 }
 
@@ -383,7 +425,7 @@ enum SnapshotHarness {
     }
 
     /// 写差异图，便于人工定位（红点标出不同像素）。
-    static func writeDiff(_ a: CGImage, _ b: CGImage, name: String) throws -> URL {
+    public static func writeDiff(_ a: CGImage, _ b: CGImage, name: String) throws -> URL {
         let pa = pixels(a), pb = pixels(b)
         guard pa.bpp > 0, pb.bpp > 0 else { throw CocoaError(.featureUnsupported) }
 

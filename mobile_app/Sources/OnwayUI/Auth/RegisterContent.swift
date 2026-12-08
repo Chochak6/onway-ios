@@ -1,0 +1,314 @@
+// OnwayUI —— F-01 认证：注册页「可离屏渲染的内容层」
+//
+// 为什么要有这一层（这是全项目 25 个页面都要遵守的约定）：
+//
+// `AppScreen` 的 body 是 `ScrollView`。`ImageRenderer` 没有滚动宿主，
+// **不布局 scroll content**，于是整页渲染出来只剩背景——像素基线拿不到，
+// 门禁 G-16 判「0 张基线」，用户「UI 必须有 Snapshot Test」的硬规则在页面上不可执行。
+//
+// 拆法：
+//   RegisterContent  ← 纯内容（本文件）：无 AppScreen、无 ScrollView、无导航，可离屏渲染
+//   RegisterView     ← 外壳（RegisterView.swift）：AppScreen(title:) { RegisterContent() } + 导航
+//
+// 于是快照测试拍 `RegisterContent`，看守布局/标签/边框/错误文案/深色 token；
+// 外壳那层只是导航容器，不承载视觉信息，不需要像素基线。
+//
+// 本文件**不得**出现：AppScreen、ScrollView、navigationTitle、toolbar。
+// 一旦出现，页面就退回「拍不出基线」的状态，G-16 会重新报 0 张。
+
+import SwiftUI
+import OnwayDomain
+import OnwayUIKit
+
+// MARK: - 注册页内容
+
+/// 注册表单的全部视觉内容。**不含任何导航或滚动容器。**
+///
+/// 文案统一取自 `RegisterCopy`（在 RegisterView.swift），本文件不写字面量——
+/// 否则快照测试比对的字符串会与实际渲染的字符串分叉。
+public struct RegisterContent: View {
+
+    // MARK: 依赖
+
+    private let viewModel: AuthViewModel
+    private let onSignIn: () -> Void
+
+    // MARK: 表单草稿
+    //
+    // 草稿存在 @State 里，**任何失败都不清空**（function.md §4.1 / NFR-11）。
+    // 清空表单是用户暴怒的头号原因，所以这些字段没有「重置」入口。
+
+    @State private var displayName = ""
+    @State private var email = ""
+    @State private var password = ""
+    @State private var confirmation = ""
+
+    /// 是否已经尝试提交过。
+    ///
+    /// 用途：空字段的「必填」提示不能在页面刚打开时就红一片——
+    /// 用户还没动手，先被指责一遍。点了提交之后才展示必填类错误。
+    @State private var hasAttemptedSubmit = false
+
+    // MARK: 初始化
+
+    /// - Parameters:
+    ///   - viewModel: 认证状态机（归一化、请求编排、phase 都在它里面）
+    ///   - onSignIn: 跳到登录页（409 的提示里必须带可点的登录入口，AC-F01-19）
+    public init(
+        viewModel: AuthViewModel,
+        onSignIn: @escaping () -> Void = {}
+    ) {
+        self.viewModel = viewModel
+        self.onSignIn = onSignIn
+    }
+
+    // MARK: - Body
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            formCard
+            submitButton
+            signInRow
+            phaseSection
+        }
+    }
+
+    // MARK: - 表单
+
+    private var formCard: some View {
+        CardContainer {
+            VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                AppTextField(
+                    label: RegisterCopy.displayNameLabel,
+                    text: $displayName,
+                    errorMessage: inlineError(
+                        field: AuthValidation.Field.displayName,
+                        text: displayName,
+                        local: AuthValidation.displayNameError(displayName)
+                    ),
+                    placeholder: RegisterCopy.displayNamePlaceholder
+                )
+
+                emailSection
+
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    AppTextField(
+                        label: RegisterCopy.passwordLabel,
+                        text: $password,
+                        kind: .secure,
+                        errorMessage: inlineError(
+                            field: AuthValidation.Field.password,
+                            text: password,
+                            local: AuthValidation.passwordError(password)
+                        )
+                    )
+                    // 规则写在字段下方：用户不必点提交才知道有字节上限。
+                    hint(RegisterCopy.passwordHint, symbol: AppIcon.Field.lock)
+                }
+
+                AppTextField(
+                    label: RegisterCopy.confirmPasswordLabel,
+                    text: $confirmation,
+                    kind: .secure,
+                    errorMessage: inlineError(
+                        field: AuthValidation.Field.confirmation,
+                        text: confirmation,
+                        local: AuthValidation.confirmationError(
+                            confirmation,
+                            password: password
+                        )
+                    ),
+                    placeholder: RegisterCopy.confirmPasswordPlaceholder
+                )
+            }
+        }
+    }
+
+    /// 邮箱字段 + **常驻**「不可更改」提示（decisions.md 决策 4）。
+    private var emailSection: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            AppTextField(
+                label: RegisterCopy.emailLabel,
+                text: $email,
+                errorMessage: inlineError(
+                    field: AuthValidation.Field.email,
+                    text: email,
+                    local: AuthValidation.emailError(email)
+                ),
+                placeholder: RegisterCopy.emailPlaceholder
+            )
+            hint(RegisterCopy.emailImmutableNote, symbol: AppIcon.Field.info)
+        }
+    }
+
+    /// 字段下方的说明行。图标纯装饰（同一句话已由文字表达），对 VoiceOver 隐藏。
+    private func hint(_ text: String, symbol: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+            Image(systemName: symbol)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    // MARK: - 操作
+
+    private var submitButton: some View {
+        AppButton(
+            RegisterCopy.submitTitle,
+            isLoading: viewModel.phase.isSubmitting,
+            isEnabled: !viewModel.phase.isSubmitting
+        ) {
+            submit()
+        }
+    }
+
+    private var signInRow: some View {
+        // 上下排而不是左右排：AppButton 自身是 maxWidth: .infinity，
+        // 塞进 HStack 会把左侧文案挤成两三个字一行。
+        VStack(spacing: AppSpacing.xs) {
+            Text(RegisterCopy.signInPrompt)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
+            AppButton(RegisterCopy.signInAction, style: .text) {
+                onSignIn()
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - 提交
+
+    private func submit() {
+        hasAttemptedSubmit = true
+
+        // 前端拦截：不通过就不发请求（AC-F01-1 / AC-F01-2）
+        let issues = AuthValidation.registerIssues(
+            displayName: displayName,
+            email: email,
+            password: password,
+            confirmation: confirmation
+        )
+        guard issues.isEmpty else { return }
+
+        // 归一化（trim / NFC / POSIX 小写）由 AuthViewModel 做，这里传原始输入。
+        // 页面再归一化一次 = 两处规则，将来必然改漏一处。
+        Task {
+            await viewModel.register(
+                displayName: displayName,
+                email: email,
+                password: password,
+                confirmation: confirmation
+            )
+        }
+    }
+
+    // MARK: - 行内错误
+
+    /// 某字段此刻该显示的错误文案。
+    ///
+    /// 优先级：**服务端逐字段错误 > 本地校验错误**。
+    /// 服务端说的是这次请求的最终裁决，本地规则再对也不该盖掉它。
+    /// 本地错误只在「用户已经开始输入」或「点过提交」后展示。
+    private func inlineError(field: String, text: String, local: FieldError?) -> String? {
+        if let serverMessage = serverFieldMessages[field] {
+            return serverMessage
+        }
+        guard hasAttemptedSubmit || !text.isEmpty else { return nil }
+        return local?.message
+    }
+
+    /// 服务端 400 的逐字段错误。
+    private var serverFieldMessages: [String: String] {
+        if case .registrationFailed(.validation(let errors)) = viewModel.phase {
+            return AuthValidation.messagesByField(errors)
+        }
+        return [:]
+    }
+
+    // MARK: - 阶段提示
+
+    @ViewBuilder
+    private var phaseSection: some View {
+        switch viewModel.phase {
+        case .registeredButLoginFailed(let createdEmail):
+            accountCreatedSection(email: createdEmail)
+        case .registrationFailed(let failure):
+            failureSection(failure)
+        case .idle, .submitting, .succeeded, .loginFailed:
+            EmptyView()
+        }
+    }
+
+    /// 账号已创建、但自动登录失败。**不是错误**——账号是真的建好了。
+    private func accountCreatedSection(email createdEmail: String) -> some View {
+        CardContainer {
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+                    Image(systemName: AppIcon.Field.confirm)
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.success)
+                        .accessibilityHidden(true)
+                    Text(RegisterCopy.accountCreatedTitle)
+                        .font(AppFont.headline)
+                        .foregroundStyle(AppColor.textPrimary)
+                }
+
+                Text(RegisterCopy.accountCreatedMessage)
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                // 决策 4：注册成功后强化一次。此刻账号确实已建，
+                // 是唯一还能把这句话递到用户眼前的时机（成功后页面就跳走了）。
+                Text(RegisterCopy.emailReminderStrong)
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                // 已建账号的邮箱直接展示，避免用户去登录页凭记忆重打一遍
+                Text(createdEmail)
+                    .font(AppFont.callout)
+                    .foregroundStyle(AppColor.primary)
+                    .textSelection(.enabled)
+
+                AppButton(RegisterCopy.signInAction, style: .secondary) {
+                    onSignIn()
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func failureSection(_ failure: AuthFailure) -> some View {
+        // 逐字段错误由输入框行内承担，这里不再重复一遍
+        if let message = AuthFailureCopy.registrationMessage(for: failure) {
+            CardContainer(padding: .compact) {
+                VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                    HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+                        Image(systemName: AppIcon.Field.warning)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.danger)
+                            .accessibilityHidden(true)
+                        Text(message)
+                            .font(AppFont.subheadline)
+                            .foregroundStyle(AppColor.danger)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    // AC-F01-19：409 的提示里必须带可点的登录入口。
+                    // 场景是真实的：超时重试后收到的 409，那个账号其实是自己刚建的。
+                    if failure == .emailAlreadyRegistered {
+                        AppButton(RegisterCopy.signInAction, style: .secondary) {
+                            onSignIn()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
