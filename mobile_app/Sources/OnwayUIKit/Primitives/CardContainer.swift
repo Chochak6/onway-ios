@@ -134,7 +134,13 @@ public struct CardContainer<Content: View>: View {
 private struct GlassCardSurface: ViewModifier {
     func body(content: Content) -> some View {
         #if os(iOS)
-        content.glassEffect(.regular, in: .rect(cornerRadius: AppRadius.card))
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: .rect(cornerRadius: AppRadius.card))
+        } else {
+            content
+                .background(.regularMaterial)
+                .clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+        }
         #else
         content
             .background(.regularMaterial)
