@@ -32,7 +32,7 @@ wf —— 多 Agent 的 PR 流程工具
   prompt --lead        打印主 Agent 提示词（含全部人员名单）
   prompt --check       自检：提示词里的命令是否都实现了
   board                全部 PR 状态 + 该派谁
-  start --task T60     开工
+  start --task T60 --type chore   开工（--type 必填：feat/fix/test/chore/refactor）
   submit --task T60    交 PR
   peers                同组名单
   pending              我该审的
@@ -238,7 +238,22 @@ async function main() {
 
     case 'start': {
       if (!args.task) {
-        fail('✗ 缺 --task\n\n用法：wf start --task T60\n为什么必须：分支名、工作区目录、身份都从任务卡推出来。');
+        fail('✗ 缺 --task\n\n用法：wf start --task T60 --type chore\n为什么必须：分支名、工作区目录、身份都从任务卡推出来。');
+      }
+      // --type 必填：分支名由类型拼成，猜错要删工作区重建。
+      // 这里先拦一道，报错比留到 prepareWorkspace 里更靠近用户的操作。
+      if (!args.type) {
+        const choices = Array.isArray(cfg.types) && cfg.types.length
+          ? cfg.types
+          : ['feat', 'fix', 'test', 'chore', 'refactor'];
+        fail(
+          '✗ 缺 --type\n\n' +
+          '可选的 ' + choices.length + ' 种：\n' +
+          choices.map((t) => '    ' + t).join('\n') +
+          '\n\n用法：wf start --task ' + args.task + ' --type <类型>\n\n' +
+          '为什么要你指定：分支名由类型拼成（' + (cfg?.branch?.pattern ?? '{type}/T{task}') + '），\n' +
+          '猜错就得删工作区重建——宁可多打一个词，也不要一个错的分支名。'
+        );
       }
       let card;
       try {

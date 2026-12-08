@@ -352,29 +352,6 @@ export function dirtyCount(dir) {
     return name;
   }
 
-/**
- * 从任务卡的 goal 猜分支类型。猜不到用 feat。
- *
- * 这明确是**猜测**，所以只在卡上没有更权威信息时使用；
- * 调用方传 opts.type 就完全绕过它。关键词按"越具体越先判"排序。
- */
-function guessType(cfg, card) {
-  const allowed = Array.isArray(cfg.types) && cfg.types.length ? cfg.types : ['feat'];
-  const text = `${card?.goal ?? ''} ${card?.title ?? ''} ${card?.id ?? ''}`;
-
-  const rules = [
-    ['fix', /修复|修 ?bug|bug|缺陷|故障|报错|错误|崩溃|fix/i],
-    ['refactor', /重构|重写|refactor|整理代码/i],
-    ['test', /测试|用例|夹具|test|coverage/i],
-    ['chore', /文档|依赖|配置|升级|清理|脚手架|chore|docs?/i],
-  ];
-
-  for (const [type, re] of rules) {
-    if (allowed.includes(type) && re.test(text)) return type;
-  }
-  return allowed.includes('feat') ? 'feat' : allowed[0];
-}
-
 // ─────────────────────────────────────────────────────────────
 // .team 软链
 // ─────────────────────────────────────────────────────────────
@@ -557,13 +534,37 @@ export async function prepareWorkspace(cfg, roles, card, opts = {}) {
 
   const taskId = String(card.id);
   const base = resolveBaseName(cfg);
-  const type = opts.type ?? guessType(cfg, card);
+
+  // ── 分支类型：必须显式给，不做任何猜测 ──
+  //
+  // 为什么不猜：曾经按 goal 关键词猜，T79 的 goal 里有「测试」两个字，
+  // 就被猜成 test/T79，而实际该是 chore/T79——分支名一错，
+  // 验收命令、CI 的分支匹配、别人的 wf start 全都对不上，
+  // 只能删工作区重建。关键词匹配永远猜不准，而这个代价太高。
+  //
+  // 宁可让调用方多打四个字，也不让工具替他做一个可能错的决定。
+  const allowedTypes = Array.isArray(cfg.types) && cfg.types.length ? cfg.types : ['feat', 'fix', 'test', 'chore', 'refactor'];
+  const type = opts.type;
+  if (!type) {
+    throw new Error(
+      `✗ 缺 --type，wf start 需要你明确指定分支类型。\n\n` +
+      `  可选的 ${allowedTypes.length} 种（来自 wf.config.json 的 types）：\n` +
+      allowedTypes.map((t) => `    ${t}`).join('\n') +
+      `\n\n  用法：wf start --task ${taskId} --type <类型>\n` +
+      `  为什么要你指定：分支名由类型拼成（${cfg?.branch?.pattern ?? '{type}/T{task}'}），\n` +
+      `  猜错就要删工作区重建，比让你多打一个词贵得多。`
+    );
+  }
+  if (!allowedTypes.includes(type)) {
+    throw new Error(
+      `✗ 未知的分支类型「${type}」。\n\n` +
+      `  可选的 ${allowedTypes.length} 种：\n` +
+      allowedTypes.map((t) => `    ${t}`).join('\n')
+    );
+  }
+
   const branch = branchNameFor(cfg, type, taskId);
   const workspaceDir = worktreeDirFor(cfg, taskId);
-
-  if (opts.type && Array.isArray(cfg.types) && cfg.types.length && !cfg.types.includes(opts.type)) {
-    notes.push(`分支类型 "${opts.type}" 不在配置的 types 白名单（${cfg.types.join(' / ')}）里，仍按传入值使用`);
-  }
 
   // 分支名生成后立刻自检：反解不回来就是配置和卡号对不上，早报错比晚报错清楚
   const selfCheck = parseBranchForTask(cfg, branch, taskId);

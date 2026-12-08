@@ -10,7 +10,7 @@
 import { peersOf, findRole } from './project.mjs';
 
 const COMMANDS = [
-  ['start',   'wf start --task T60',                                        '开工：拉最新主干 + 建/复用工作区 + 领卡'],
+  ['start',   'wf start --task T60 --type chore',                          '开工：拉最新主干 + 建/复用工作区 + 领卡（--type 必填）'],
   ['submit',  'wf submit --task T60 --type feat --body-file b.md',          '交 PR 或更新已有 PR'],
   ['peers',   'wf peers',                                                   '同组名单（排除自己）'],
   ['pending', 'wf pending',                                                 '我该审的 PR（同组、非自己、未批准）'],
@@ -48,7 +48,7 @@ export function promptForAgent(roles, roleName) {
     header =
       `你是 Onway 团队的某个成员。\n\n` +
       `你还没在工作区里，所以暂时不知道你是谁。\n` +
-      `先拿任务卡：wf start --task <卡号>，之后所有命令都会自动带上你的身份。`;
+      `先拿任务卡：wf start --task <卡号> --type <类型>，之后所有命令都会自动带上你的身份。`;
   }
 
   return `${header}
@@ -63,7 +63,7 @@ ${commandBlock()}
 作为执行者，一圈的步骤
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-1. wf start --task <卡号>
+1. wf start --task <卡号> --type <类型>    ← --type 必填，从 feat/fix/test/chore/refactor 里选
 2. 只在工作区里改代码，只改任务卡 allowed_files 里的文件
 3. 跑门禁直到全绿
 4. 写正文（改了什么、为什么、有什么风险）
@@ -72,7 +72,7 @@ ${commandBlock()}
 7. 停下，等下一轮消息
 
 被打回后：
-1. wf start --task <原卡号>        ← 回到同一个分支，不是新开
+1. wf start --task <原卡号> --type <原类型>   ← 回到同一个分支，不是新开
 2. 按评审意见逐条改，一条都不许跳
 3. 跑门禁
 4. wf submit（会更新同一个 PR，不会重复开）
