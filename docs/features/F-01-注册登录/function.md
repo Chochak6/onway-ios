@@ -157,7 +157,7 @@ App 启动时**先在本地判断，再决定显示哪一页**：
 
 | 字段 | 类型 | 来源 | 说明 |
 |---|---|---|---|
-| displayName | String | 用户输入 | 1~50 字符 |
+| displayName | String | 用户输入 | 1~80 字符（以 BACKEND-SPEC 为准；后端不得改成 50，否则拒绝合法输入） |
 | email | String | 用户输入 | 邮箱格式校验 |
 | password | String | 用户输入 | 前端仅校验非空与长度，强度规则不在本期 |
 | token | String | 200 响应 | 存 Keychain，不落 UserDefaults |

@@ -65,9 +65,10 @@
 | D-1 | register 201 **只返回用户 JSON，不返回 token**；token 仅在 login 签发 | 注册成功后必须自动调一次 login，否则用户要重输密码 |
 | D-2 | JWT 有效期 24h，**无 refresh 接口** | 到点掉线。不做临过期提示（提示了也无法续期），但掉线不能丢草稿 |
 | D-3 | **无 logout 接口**，服务端 token 到 exp 前仍有效 | 公共设备登出后存在 ≤24h 窗口。本期接受，下期补 jti 黑名单 |
-| D-4 | 邮箱小写归一化只在**存储侧**规定，login 侧未规定 | 客户端注册与登录都做 trim + lowercased，避免「注册成功却登录不上」 |
+| D-4 | 邮箱小写**两侧都已规定**（login 是「转小写后查库」）。真正没规定的是 **trim**、**Unicode NFC/NFD**、**`toLowerCase` 用哪个 Locale** | 客户端三步都做：trim → NFC → en_US_POSIX 转小写；服务端也必须做一遍 |
 
 > 详细推导与 22 条衍生场景见 [derived-cases.md](derived-cases.md)。
+> 后端工程约束见 [engineering-backend.md](engineering-backend.md)（508 行，含四项安全决策）。
 
 ## 4. 验收标准
 
@@ -89,7 +90,7 @@
 | AC-F01-14 | 登录成功后会话可持久化，杀进程重启仍是已登录 | 自动 |
 | AC-F01-15 | 本地 token 已过期时冷启动**直接进登录页**，不先显示首页 | 自动 |
 | AC-F01-16 | 会话过期被踢回登录页后，之前填写的表单内容仍在 | 自动 |
-| AC-F01-17 | 邮箱发请求前已 trim + 小写；`" Foo@X.com "` 与 `"foo@x.com"` 视为同一账号 | 自动 |
+| AC-F01-17 | 邮箱发请求前已 trim + NFC 正规化 + 按 POSIX Locale 转小写；`" Foo@X.com "` 与 `"foo@x.com"` 视为同一账号 | 自动 |
 | AC-F01-18 | 密码**不** trim；`" pass "` 与 `"pass "` 是不同密码 | 自动 |
 | AC-F01-19 | 409 提示里带可点的登录入口 | 自动（快照检索） |
 | AC-F01-20 | 密码字段有可见性切换，切换后内容不丢失 | 人工 |
