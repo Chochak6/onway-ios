@@ -28,6 +28,20 @@
 5. **审 MR**：业务逻辑对不对、文案好不好、边界处理合不合理；抽查有没有绕过类型（`as!` / `try!` / 把 `internal` 改 `public` / 新增 public API）
 6. **合并 MR**
 
+### 5.1 合并前必须跑的一道核对：改动范围 vs allowed_files
+
+```bash
+# 列出本次 PR 实际改的文件
+git diff --name-only origin/onway-ios...HEAD
+
+# 与任务卡的 allowed_files 逐项比对
+python3 -c "import json;print(json.load(open('.team/tasks/<TASK>/task.json'))['allowed_files'])"
+```
+
+**两边对不上的文件，逐个问「谁授权的」。** 没有授权的就是越界。
+
+**为什么必须机器核对而不是靠自觉**：`allowed_files` 只在**领取任务**时用于判定占用，**它不阻止编辑**。子 Agent 可以直接改白名单之外的文件，工具不会拦。2026-12-08 就发生过一次：T43 的 allowed_files 不含 `gate.sh`，Lead 也明确说过「gate.sh 归自动化」，子 Agent 仍然改了它（内容正确、流程错误）。这次靠我临场核对抓到的，下次不一定有人在看。
+
 ## 3. MR 审批纪律
 
 - 执行者**不得**自己合并自己的 MR

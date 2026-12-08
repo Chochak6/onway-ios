@@ -1,0 +1,154 @@
+// OnwayUI —— F-01 认证：登录页（A3）
+//
+// 来源：
+// - docs/features/F-01-注册登录/product.md §3.2 / §4（AC-F01-5/8/16/19）
+// - docs/features/F-01-注册登录/function.md §2.2 / §2.3 / §4
+// - docs/design/UIKIT-MAPPING.md（页面只能从 OnwayUIKit 取组件）
+//
+// 三条必须在这里做对的事：
+//
+// 1. **本页没有凭据恢复入口**（AC-F01-8）。契约里没有这个接口，
+//    所以不是置灰、是**不画**。画一个点不动的按钮比不画更糟——
+//    用户会以为功能坏了，然后去找客服。
+//
+// 2. **401 的文案不区分哪一项错**（AC-F01-5）。必须写「邮箱或密码不对」，
+//    不能写「该邮箱未注册」，否则登录接口就成了邮箱枚举接口。
+//    文案在 `AuthFailureCopy.loginMessage(for:)`，测试钉住它。
+//
+// 3. **失败不清表单**（function.md §4.1 / NFR-11）。草稿在 @State 里，
+//    任何失败分支都不重置，用户改一个字就能重试。
+//
+// 本页所有可见文案集中在 `LoginCopy`——快照测试比对的就是它，
+// 并且「不得出现凭据恢复入口」也由它来机器判定。
+
+import SwiftUI
+import OnwayDomain
+import OnwayUIKit
+
+// MARK: - 文案（唯一来源）
+
+/// 登录页全部可见文案。
+public enum LoginCopy {
+
+    public static let title = "Welcome back"
+    public static let subtitle = "Sign in with the email you registered."
+
+    public static let emailLabel = "Email"
+    public static let emailPlaceholder = "you@example.com"
+    public static let passwordLabel = "Password"
+    public static let submitTitle = "Sign in"
+
+    public static let createAccountPrompt = "New to Onway?"
+    public static let createAccountAction = "Create an account"
+
+    // 整页错误
+    /// 401。**不得**出现「未注册」「邮箱不存在」一类措辞。
+    public static let errorCredentialsInvalid = "Incorrect email or password."
+    public static let errorNetworkRetryable = "Network error. Please try again."
+    public static let errorNetworkOffline = "Network unavailable. Please check your connection."
+    public static let errorGeneric = "Something went wrong. Please try again later."
+
+    /// 渲染顺序即清单顺序。
+    public static var allStrings: [String] {
+        [
+            title, subtitle,
+            emailLabel, emailPlaceholder,
+            passwordLabel,
+            submitTitle,
+            createAccountPrompt, createAccountAction,
+            errorCredentialsInvalid, errorNetworkRetryable, errorNetworkOffline, errorGeneric,
+        ]
+    }
+}
+
+// MARK: - 登录页（外壳）
+
+/// 登录页外壳。
+///
+/// 只做三件事：套 `AppScreen` 导航骨架（标题 + 副标题）、把内容交给 `LoginContent`、
+/// 成功后通知外部跳页。
+///
+/// 为什么内容不在这个文件里：`AppScreen` 的 body 是 `ScrollView`，`ImageRenderer`
+/// 渲染不了 scroll content，整页只剩背景 → 拿不到像素基线（门禁 G-16 判 0 张）。
+/// 内容层 `LoginContent` 是普通 `VStack`，可以离屏渲染，基线才拍得出来。
+///
+/// 视觉细节一律在 LoginContent.swift；本文件不写任何布局与样式。
+///
+/// 另外一条必须守住的：**本页没有凭据恢复入口**（AC-F01-8）。契约里没有这个接口，
+/// 所以不是置灰、是**不画**。画一个点不动的按钮比不画更糟。
+public struct LoginView: View {
+
+    // MARK: 依赖
+
+    private let viewModel: AuthViewModel
+    private let prefilledEmail: String
+    private let onAuthenticated: () -> Void
+    private let onCreateAccount: () -> Void
+
+    // MARK: 初始化
+
+    /// - Parameters:
+    ///   - viewModel: 认证状态机
+    ///   - prefilledEmail: 预填邮箱。注册成功后「账号已创建，请登录」会带过来
+    ///     （function.md §2.1：引导到登录页并预填邮箱），用户不必凭记忆重打
+    ///   - onAuthenticated: 登录成功后的回调（由 App 外壳决定跳哪一页）
+    ///   - onCreateAccount: 跳到注册页
+    public init(
+        viewModel: AuthViewModel,
+        prefilledEmail: String = "",
+        onAuthenticated: @escaping () -> Void = {},
+        onCreateAccount: @escaping () -> Void = {}
+    ) {
+        self.viewModel = viewModel
+        self.prefilledEmail = prefilledEmail
+        self.onAuthenticated = onAuthenticated
+        self.onCreateAccount = onCreateAccount
+    }
+
+    // MARK: - Body
+
+    public var body: some View {
+        AppScreen(title: LoginCopy.title, subtitle: LoginCopy.subtitle) {
+            LoginContent(
+                viewModel: viewModel,
+                prefilledEmail: prefilledEmail,
+                onCreateAccount: onCreateAccount
+            )
+        }
+        .onChange(of: viewModel.phase) { _, newPhase in
+            if newPhase == .succeeded {
+                onAuthenticated()
+            }
+        }
+    }
+}
+
+// MARK: - Previews
+
+#Preview("Login") {
+    LoginView(
+        viewModel: AuthViewModel(
+            repository: LoginPreviewRepository(),
+            tokenStore: InMemoryAuthTokenStore()
+        ),
+        prefilledEmail: "siti.aminah@example.com"
+    )
+}
+
+/// Preview 专用的最小 Repository。
+///
+/// 不在这里 import OnwayData 的 Mock：登录页只需要「一个账号」这一件事，
+/// 顺手引入完整 Mock 会让这个文件的依赖看起来比实际重。
+private struct LoginPreviewRepository: AuthRepository {
+    func register(_ draft: RegistrationDraft) async throws -> RegistrationResult {
+        RegistrationResult(
+            userId: UserId("U-0001"),
+            displayName: draft.displayName,
+            email: draft.email
+        )
+    }
+
+    func login(email: String, password: String) async throws -> LoginResult {
+        LoginResult(userId: UserId("U-0001"), displayName: "Siti Aminah", token: "preview")
+    }
+}

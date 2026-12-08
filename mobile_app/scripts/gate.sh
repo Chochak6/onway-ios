@@ -198,6 +198,13 @@ if [ -d Sources/OnwayUIKit ] || [ -d Sources/OnwayUI ]; then
   # 豁免清单：每条都必须写清「为什么它没法有基线」。
   # 加新条目时，理由必须是「机制做不到」，不能是「懒得写」。
   # 每一条都由自动化成员用实测证据确认过（T35 汇报）。
+  #
+  # ⚠️ 这个清单只放「机制上渲染不出来」的 View。
+  #    页面外壳（AppScreen + Content 那种）**不要**往这里加 ——
+  #    它们由下面的 is_shell_view() 从代码结构自动判定，见该函数上方说明。
+  #    曾经 RegisterView / LoginView 被手工加在这里，那是错的：
+  #    每拆一个页面就要人来登记一次，漏登记就假红，登错就假绿。
+  #    T44 已移除，改由结构判定接管（实测两者仍被正确豁免）。
   EXEMPT="AppList AppScreen"
   # AppList          建在 List（NSTableView）之上，ImageRenderer 渲染直接 SIGSEGV，
   #                  不是断言失败而是整个 target 崩掉。
@@ -206,13 +213,99 @@ if [ -d Sources/OnwayUIKit ] || [ -d Sources/OnwayUI ]; then
   # 未列入但同样渲染不出内容的（其组件本体不依赖滚动，只是个别态）：
   #                  AppAlert（.alert 在渲染树之外）、LoadingIndicator.inline（系统 ProgressView）
 
+  # ─────────────────────────────────────────────────────────
+  # 外壳 View 的免检判定（结构性，非白名单）
+  #
+  # 为什么要有这条：
+  #   T43 把页面拆成两层 ——
+  #     RegisterView    = AppScreen { RegisterContent(...) }   ← 外壳
+  #     RegisterContent                                        ← 视觉内容
+  #   外壳的 body 只有 AppScreen，而 AppScreen 内部是 ScrollView；
+  #   ScrollView 的内容在 ImageRenderer 里不参与布局，渲染出来只剩 AppBackdrop。
+  #   所以给外壳拍基线**只能**传 allowsBackdropOnly: true，而 SnapshotHarness 里
+  #   那句注释写得很清楚：「其它任何组件传 true 都等于承认这条测试什么都没测」。
+  #
+  #   结论：外壳不是「缺基线」，是**结构上不该有像素基线**。要求它反而是错的。
+  #
+  # 为什么不用白名单：
+  #   后续 24 个页面每拆一个都会撞到同一件事。逐个往清单里加名字，
+  #   最后会变成一个没人再看的橡皮图章列表 —— 那时加错名字也没人发现。
+  #   所以判定必须**从代码结构推出来**，而不是由人登记。
+  #
+  # 判定方式：读该 View 的源码，看 body 里的顶层视图构造是否「只在委托」。
+  #   若 body 顶层出现的视图构造，除了 AppScreen 之外**只有**一个
+  #   `<Xxx>Content(` 或 `<Xxx>View(` 调用，且该被委托类型确实存在，
+  #   则判定为外壳 —— 它自己不画任何东西，视觉全在被委托者身上。
+  #
+  # 为什么选结构判定而不是「按 XxxView/XxxContent 命名配对推断」：
+  #   命名配对只看名字，会把「自己画了大量内容、但恰好也存在同名 Content」的
+  #   View 一起放过 —— 那正是最需要看守的页面看起来最安全的情形。
+  #   结构判定看的是「body 有没有自己画东西」，这才是「渲染出来是不是纯背景」
+  #   的直接原因。
+  #
+  # 反例（本规则**不会**放过）：
+  #   · body 里除了 AppScreen 还画了 Text / VStack / 自定义装饰 → 有自己的视觉，必须有基线
+  #   · body 顶层出现两个及以上被委托视图 → 仍在编排视觉，必须有基线
+  #   · 被委托的 XxxContent 并不存在 → 委托实为空，不能作为豁免依据
+  # ─────────────────────────────────────────────────────────
+  # 取一个 View 在源码里的 body 顶层视图构造集合（已去注释、去标识符子串噪声）。
+  #
+  # 为什么要 `[^A-Za-z0-9_]` 前缀：`onAuthenticated(` 里的 `Authenticated(`
+  # 会被裸正则误抓成视图构造，导致「顶层有几个构造」的判断全错。
+  # 要求前一个字符不是标识符字符，就能把这类子串噪声滤掉。
+  view_body_top_constructors() {
+    local v="$1"
+    local f
+    f=$(grep -rlE "public struct ${v}[:<]" Sources/OnwayUIKit Sources/OnwayUI 2>/dev/null | head -1)
+    [ -n "$f" ] || return 0
+    awk -v name="$v" '
+      $0 ~ "public struct " name "[:<]" { inside = 1 }
+      inside { print }
+      inside && /^}/ { exit }
+    ' "$f" \
+      | sed -E 's|//.*$||' \
+      | grep -oE '(^|[^A-Za-z0-9_])[A-Z][A-Za-z0-9_]*\(' \
+      | grep -oE '[A-Z][A-Za-z0-9_]*\(' \
+      | sed 's/($//' \
+      | sort -u
+  }
+
+  # 判定：该 View 是否只是「AppScreen 外壳 + 一个委托调用」。
+  # 返回 0 = 是外壳（可免基线）；1 = 不是（必须有基线）。
+  is_shell_view() {
+    local v="$1"
+    local ctors
+    ctors=$(view_body_top_constructors "$v")
+    [ -n "$ctors" ] || return 1
+
+    # 必须以 AppScreen 为外壳
+    printf '%s\n' "$ctors" | grep -qx 'AppScreen' || return 1
+
+    # 除 AppScreen 外，顶层构造必须恰好只有一个，且它是一个已存在的 View 类型
+    local others
+    others=$(printf '%s\n' "$ctors" | grep -vx 'AppScreen')
+    [ -n "$others" ] || return 1                 # 只有 AppScreen 没有委托 → 拿不到视觉，不算外壳
+    [ "$(printf '%s\n' "$others" | wc -l | tr -d ' ')" -eq 1 ] || return 1   # 多个委托 → 在编排，必须有基线
+
+    # 被委托的类型必须真实存在（否则「委托」是空的，不能作为豁免依据）
+    if grep -rqE "public struct ${others}[:<]" Sources/OnwayUIKit Sources/OnwayUI 2>/dev/null; then
+      return 0
+    fi
+    return 1
+  }
+
   MISSING=""
   VIEWCOUNT=0
+  SHELLCOUNT=0
   for v in $VIEWNAMES; do
     VIEWCOUNT=$((VIEWCOUNT + 1))
     case " $EXEMPT " in *" $v "*) continue;; esac
     n=$(ls "$SNAPDIR" 2>/dev/null | grep -cE "^${v}[_\.]")
     if [ "$n" -lt 2 ]; then
+      if is_shell_view "$v"; then
+        SHELLCOUNT=$((SHELLCOUNT + 1))
+        continue
+      fi
       MISSING="$MISSING $v(${n}张)"
     fi
   done

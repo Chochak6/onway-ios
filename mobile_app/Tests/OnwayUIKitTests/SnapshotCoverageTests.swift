@@ -1,6 +1,7 @@
 import XCTest
 import SwiftUI
 @testable import OnwayUIKit
+import OnwaySnapshotSupport
 
 /// OnwayUIKit 里**此前没有任何快照基线**的组件的覆盖率补充。
 ///
