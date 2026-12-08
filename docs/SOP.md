@@ -1,4 +1,4 @@
-# GP08 标准开发流程（SOP）
+# Onway 标准开发流程（SOP）
 
 > 这是全团队必须遵守的流程规范。任何功能开发都按此走，不得跳过。
 > 版本 v1.0，2026-12-08。
@@ -346,6 +346,72 @@ snapshot test 抓的是 unit test 抓不到的东西：
 
 ---
 
+
+---
+
+## 4.3 三类测试的硬规则（用户明确定义）
+
+> 2026-12-08 用户原话：「只要做任何一个功能，都要加上 Tests：如果是 UI 就要加 Snapshot Tests；如果是功能性就要做 Unit Tests；如果涉及交互就要做 Integration Tests。这是硬规则，每一个功能开发都要做。」
+
+### 判定表
+
+| 这个功能有… | 必须加 | 存放位置 |
+|---|---|---|
+| **UI（界面/组件）** | Snapshot Test | `Tests/OnwayUIKitTests/__Snapshots__/` |
+| **功能性（逻辑/计算/规则）** | Unit Test | `Tests/OnwayDomainTests/` 或对应层 |
+| **交互（用户操作流转/跨模块）** | **Integration Test** | `Tests/OnwayIntegrationTests/` |
+
+**一个功能常同时满足多条，那就全加。**
+
+以「候选卡片」为例：
+- 有 UI → snapshot（5 态 × 深浅）
+- 有逻辑（match% 夹取、金额格式化）→ unit
+- 有交互（点 Request 触发状态变化）→ **integration**
+
+### 什么算 Integration Test
+
+**判据：需要 2 个以上类型/层协作才能跑通。**
+
+| 不是 Integration | 是 Integration |
+|---|---|
+| 测 `isLegal()` 返回值 | 测「接受任务 → 409 → 刷新不重试」全链路 |
+| 测候选卡 96% 渲染 | 测「创建请求 → 匹配 → 候选出现 → 点 Request → 状态变化」 |
+| 测 `FormState` 保留值 | 测「登录失败 400 → 值保留 → 改字段 → 可重提」 |
+
+### 门禁（机器检查，不靠自觉）
+
+| 编号 | 检查 | 违反后果 |
+|---|---|---|
+| G-16 | 有 View 必须有快照基线 | 打回 |
+| G-17 | Domain 层有文件必须有测试 | 打回 |
+| G-18 | 必须有 `Tests/OnwayIntegrationTests/IT*.swift` | 打回 |
+
+CI 里也加了独立步骤：**集成测试少于 3 个直接失败**。
+
+### 为什么这条规则容易形同虚设
+
+**开发者最容易只写 unit test。** 因为：
+- unit test 最好写（纯函数，毫秒级）
+- snapshot test 要跑渲染（慢，要处理基线）
+- integration test 要串多层（最麻烦）
+
+所以门禁的重点在后两类——unit test 已经写得较好，缺的是 snapshot 完整性和 integration 的从零开始。
+
+### 现状（2026-12-08）
+
+| 层 | 数量 | 状态 |
+|---|---|---|
+| OnwayDomainTests | 58 | ✅ |
+| OnwayUIKitTests | 74（含 21 快照） | ✅ |
+| OnwayCoreTests | 4 | ✅ |
+| OnwayIntegrationTests | **3**（IT-01 登录流程） | 🟡 刚起步，W28 要求至少 10 个 |
+| OnwayDataTests | 1（占位） | ❌ |
+| OnwayUITests | 1（占位） | ❌ |
+
+**139 个测试全绿，但集成测试只有 3 个。** 这是当前最大缺口。
+
+---
+
 ## 5. 前端先行、后端并入的工作方式
 
 用户明确：**后端不由我们做，先把接口 SPEC 整理好发给别的项目组。**
@@ -399,13 +465,13 @@ snapshot test 抓的是 unit test 抓不到的东西：
 mobile_app/
 ├── Package.swift              ← 三模块工程（Domain/Data/UI 单向依赖）
 ├── Sources/
-│   ├── GP08Domain/            ← 纯逻辑，无 UI 无网络
-│   ├── GP08Data/              ← Repository 实现（Mock / Live）
-│   └── GP08UI/                ← SwiftUI 视图
+│   ├── OnwayDomain/            ← 纯逻辑，无 UI 无网络
+│   ├── OnwayData/              ← Repository 实现（Mock / Live）
+│   └── OnwayUI/                ← SwiftUI 视图
 ├── Tests/
-│   ├── GP08DomainTests/
-│   ├── GP08DataTests/
-│   └── GP08UITests/           ← 含 snapshot test
+│   ├── OnwayDomainTests/
+│   ├── OnwayDataTests/
+│   └── OnwayUITests/           ← 含 snapshot test
 ├── assets/mock/               ← 37 个 mock JSON（临时后端）
 └── scripts/
     ├── test-domain.sh         ← 一行跑全部测试

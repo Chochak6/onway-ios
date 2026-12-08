@@ -1,4 +1,4 @@
-# GP08 移动端架构方案
+# Onway 移动端架构方案
 
 > 项目：AI-Driven Shared Delivery Platform for Intelligent Route Mapping
 > 文档负责人：Lead 移动端开发
@@ -520,10 +520,10 @@ mobile_app/
 
 ```
 mobile_app/
-  GP08App.xcodeproj
-  GP08App/
+  OnwayApp.xcodeproj
+  OnwayApp/
     App/
-      GP08App.swift
+      OnwayApp.swift
       AppRouter.swift            ← 类型化 enum Route + NavigationStack
       AppEnvironment.swift       ← baseUrl、mock 开关（#if DEV_MOCK）
     Core/
@@ -554,12 +554,12 @@ mobile_app/
     Resources/
       Assets.xcassets
       Mock/                       ← §5 的 mock JSON（bundle 资源）
-  GP08AppTests/
+  OnwayAppTests/
     DomainTests/
     DataTests/                    ← 含契约测试
     PresentationTests/
     __Snapshots__/                ← 快照基线
-  GP08AppUITests/                 ← 端到端（可选）
+  OnwayAppUITests/                 ← 端到端（可选）
 ```
 
 > 两条路线的**结构是完全同构的**：`core / domain / data / presentation` 四层、同样的分层规则、同样的测试分层。这不是巧合——正因为同构，框架切换才只影响语法，不影响设计与评审标准。

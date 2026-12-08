@@ -23,7 +23,7 @@ fail() {
   FAIL=1
 }
 
-echo "=== GP08 代码门禁 ==="
+echo "=== Onway 代码门禁 ==="
 echo ""
 
 # ─────────────────────────────────────────────────────────
@@ -61,7 +61,12 @@ fi
 # G-04 禁止硬编码匹配权重
 # PRD AC-NFR-08-1 要求权重不硬编码，由服务端下发
 # ─────────────────────────────────────────────────────────
-if grep -rn --include="*.swift" -E '\b0\.40?\b|\b0\.30?\b' "$SOURCES_DIR" 2>/dev/null | grep -vE '^[^:]+:[0-9]+:\s*//' | grep -iv 'weight\|test'; then
+# 只匹配「权重语义」的行，避免误伤 disabledSaturation = 0.4 这类普通常量。
+# 判据：同一行必须同时出现 weight / routeSimilarity / capacityMatch / timeCompatibility
+WEIGHT_HITS=$(grep -rn --include="*.swift" -E '\b0\.40?\b|\b0\.30?\b' "$SOURCES_DIR" 2>/dev/null \
+  | grep -vE '^[^:]+:[0-9]+:\s*//' \
+  | grep -iE 'weight|routeSimilarity|capacityMatch|timeCompatibility' || true)
+if [ -n "$WEIGHT_HITS" ]; then
   fail "禁止硬编码匹配权重 0.40 / 0.30" \
        "权重是可调规划参数，硬编码后无法按真实数据调优（PRD AC-NFR-08-1）" \
        "用 MatchWeights 类型，值从服务端响应读取"
@@ -101,23 +106,23 @@ fi
 # G-10 分层依赖方向：Domain 不得 import UI / 网络
 # 历史上 Domain 层混进了 HTTP 状态码判断，导致业务模型依赖协议细节
 # ─────────────────────────────────────────────────────────
-if grep -rn --include="*.swift" -E 'import (SwiftUI|UIKit|Combine|Observation)' Sources/GP08Domain/ 2>/dev/null; then
+if grep -rn --include="*.swift" -E 'import (SwiftUI|UIKit|Combine|Observation)' Sources/OnwayDomain/ 2>/dev/null; then
   fail "Domain 层不得 import UI 框架" \
        "Domain 必须能纯单测（不启模拟器、不依赖 UI），这是测试能跑 0.005 秒的前提" \
-       "把 UI 相关代码移到 GP08UI；Domain 只留实体、状态机、仓库协议"
+       "把 UI 相关代码移到 OnwayUI；Domain 只留实体、状态机、仓库协议"
 fi
 
-if grep -rn --include="*.swift" -E 'URLSession|HTTPErrorMapper|statusCode' Sources/GP08Domain/ 2>/dev/null | grep -v '^[^:]*:[0-9]*: *//'; then
+if grep -rn --include="*.swift" -E 'URLSession|HTTPErrorMapper|statusCode' Sources/OnwayDomain/ 2>/dev/null | grep -v '^[^:]*:[0-9]*: *//'; then
   fail "Domain 层不得出现 HTTP 概念（URLSession / statusCode / HTTPErrorMapper）" \
-       "Domain 定义业务错误语义，不该知道「400 代表什么」；这属于 GP08Core" \
-       "用 AppError 的语义 case；HTTP 码翻译放在 GP08Core/Error/HTTPErrorMapper"
+       "Domain 定义业务错误语义，不该知道「400 代表什么」；这属于 OnwayCore" \
+       "用 AppError 的语义 case；HTTP 码翻译放在 OnwayCore/Error/HTTPErrorMapper"
 fi
 
 # ─────────────────────────────────────────────────────────
 # G-11 UI 层不得直接调网络（必须走 Repository）
 # 历史上 UI 直接调接口导致后端接入时改几十个文件
 # ─────────────────────────────────────────────────────────
-if grep -rn --include="*.swift" -E 'URLSession|HTTPErrorMapper' Sources/GP08UI/ 2>/dev/null | grep -v '^[^:]*:[0-9]*: *//'; then
+if grep -rn --include="*.swift" -E 'URLSession|HTTPErrorMapper' Sources/OnwayUI/ 2>/dev/null | grep -v '^[^:]*:[0-9]*: *//'; then
   fail "UI 层不得直接使用 URLSession 或 HTTP 状态码映射" \
        "UI 直接调网络会让后端接入时改几十个文件，且每处都可能引 bug" \
        "通过 Repository 协议取数据；UI 只消费 AppError 语义类型"
@@ -127,7 +132,7 @@ fi
 # G-12 ViewModel 不得 import SwiftUI（保证可单测）
 # 这是 MVVM 能脱离 UI 测试的前提
 # ─────────────────────────────────────────────────────────
-if grep -rln --include="*ViewModel.swift" 'import SwiftUI' Sources/GP08UI/ 2>/dev/null; then
+if grep -rln --include="*ViewModel.swift" 'import SwiftUI' Sources/OnwayUI/ 2>/dev/null; then
   fail "ViewModel 不得 import SwiftUI" \
        "import 了 SwiftUI 就只能跑 UI 测试，无法在毫秒级单测里验证状态逻辑" \
        "ViewModel 用 import Observation（@Observable）；SwiftUI 类型留给 View"
@@ -137,25 +142,116 @@ fi
 # G-13 页面层不得自己画样式（防「每个模块重新组一套 UI」）
 # 用户明确要求：大家只在框架里改，不要每模块重建一套
 # ─────────────────────────────────────────────────────────
-if [ -d Sources/GP08UI ]; then
-  if grep -rn --include="*.swift" -E 'Color\(|Font\.system\(size:' Sources/GP08UI/ 2>/dev/null | grep -v '^[^:]*:[0-9]*: *//'; then
+if [ -d Sources/OnwayUI ]; then
+  if grep -rn --include="*.swift" -E 'Color\(|Font\.system\(size:' Sources/OnwayUI/ 2>/dev/null | grep -v '^[^:]*:[0-9]*: *//'; then
     fail "页面层不得直接写 Color(...) 或 Font.system(size:)" \
          "每个模块自己画样式会导致圆角/字号/间距逐页漂移——这正是要避免的" \
-         "用 GP08UIKit 的 AppColor / AppFont / AppSpacing token"
+         "用 OnwayUIKit 的 AppColor / AppFont / AppSpacing token"
   fi
 
   # G-14 页面不得直接写 Button / TextField，必须用 AppButton / AppTextField
-  if grep -rn --include="*.swift" -E '^[^/]*\b(Button|TextField|SecureField)\s*\(' Sources/GP08UI/ 2>/dev/null | grep -v '^[^:]*:[0-9]*: *//' | grep -v 'AppButton\|AppTextField'; then
+  if grep -rn --include="*.swift" -E '^[^/]*\b(Button|TextField|SecureField)\s*\(' Sources/OnwayUI/ 2>/dev/null | grep -v '^[^:]*:[0-9]*: *//' | grep -v 'AppButton\|AppTextField'; then
     fail "页面层不得直接使用 Button / TextField 原生构造" \
          "各页自己写按钮会让禁用态、加载态、触控高度不一致" \
-         "用 GP08UIKit 的 AppButton / AppTextField"
+         "用 OnwayUIKit 的 AppButton / AppTextField"
   fi
 
   # G-15 裸数值间距
-  if grep -rn --include="*.swift" -E '\.padding\([0-9]+\)|\.frame\(height: [0-9]+\)' Sources/GP08UI/ 2>/dev/null | grep -v '^[^:]*:[0-9]*: *//'; then
+  if grep -rn --include="*.swift" -E '\.padding\([0-9]+\)|\.frame\(height: [0-9]+\)' Sources/OnwayUI/ 2>/dev/null | grep -v '^[^:]*:[0-9]*: *//'; then
     fail "页面层不得使用裸数值间距" \
          "4pt 网格是设计体系的基础，裸数值会破坏节奏" \
          "用 AppSpacing.xs/sm/md/lg/xl 或 AppRadius.*"
+  fi
+fi
+
+# ─────────────────────────────────────────────────────────
+# G-16 UI 必须有 Snapshot Test（用户硬规则 W28）
+# 有 View 却没有快照基线 = 界面视觉回归无人看守
+#
+# ⚠️ 这一条**曾经按总数判断**，被绕过一次：
+#     74 张基线看起来"够多"，但全集中在 10 个组件上，
+#     另外 14 个组件一张都没有——其中 AppList 是泛型，
+#     `grep "struct X: View"` 根本抓不到它，一直没人发现。
+#   现在改成**逐组件核对**：每个 View 至少要 2 张基线。
+# ─────────────────────────────────────────────────────────
+if [ -d Sources/OnwayUIKit ] || [ -d Sources/OnwayUI ]; then
+  SNAPDIR="Tests/OnwayUIKitTests/__Snapshots__"
+
+  # 只算真正的 View：排除 ViewModifier（AppAlert / AppToastModifier），
+  # 它们不直接渲染，没有基线是正常的。
+  # 泛型 View（AppList<...> / AppScreen<...>）要单独抓：
+  #   · `public struct AppList<Item: Identifiable, Row: View, EmptyContent: View>: View {`
+  #     —— 名字后面跟的是 `<` 不是 `:`，前一个模式漏掉它
+  # 这个洞被真实利用过一次：AppScreen 一张基线都没有，门禁却是绿的。
+  VIEWNAMES=$(
+    {
+      grep -rhoE "public struct [A-Za-z0-9]+: View \{" Sources/OnwayUIKit Sources/OnwayUI 2>/dev/null \
+        | sed -E 's/public struct ([A-Za-z0-9]+): View \{/\1/'
+      # 泛型 View 要排除 ViewModifier：`<...>: ViewModifier` 也会被上面匹配到，
+      # 但它不直接渲染，不该要求基线。
+      grep -rhoE "public struct [A-Za-z0-9]+<[^>]*>: View[ {]" Sources/OnwayUIKit Sources/OnwayUI 2>/dev/null \
+        | grep -v "ViewModifier" \
+        | sed -E 's/public struct ([A-Za-z0-9]+)<.*/\1/'
+    } | grep -v '^$' | sort -u
+  )
+
+  # 豁免清单：每条都必须写清「为什么它没法有基线」。
+  # 加新条目时，理由必须是「机制做不到」，不能是「懒得写」。
+  # 每一条都由自动化成员用实测证据确认过（T35 汇报）。
+  EXEMPT="AppList AppScreen"
+  # AppList          建在 List（NSTableView）之上，ImageRenderer 渲染直接 SIGSEGV，
+  #                  不是断言失败而是整个 target 崩掉。
+  # AppScreen        body 是 ScrollView，渲染出来只剩 AppBackdrop，内容全丢。
+  #                  ScrollView 的内容在 ImageRenderer 里不参与布局。
+  # 未列入但同样渲染不出内容的（其组件本体不依赖滚动，只是个别态）：
+  #                  AppAlert（.alert 在渲染树之外）、LoadingIndicator.inline（系统 ProgressView）
+
+  MISSING=""
+  VIEWCOUNT=0
+  for v in $VIEWNAMES; do
+    VIEWCOUNT=$((VIEWCOUNT + 1))
+    case " $EXEMPT " in *" $v "*) continue;; esac
+    n=$(ls "$SNAPDIR" 2>/dev/null | grep -cE "^${v}[_\.]")
+    if [ "$n" -lt 2 ]; then
+      MISSING="$MISSING $v(${n}张)"
+    fi
+  done
+
+  if [ -n "$MISSING" ]; then
+    fail "以下 View 的快照基线不足（每个至少需 2 张：默认态 + 深色态）：$MISSING" \
+         "用户硬规则 UI 必须加 Snapshot Test（W28）。按总数判断会被绕过：基线全堆在少数组件上，其余组件无人看守" \
+         "为这些组件补 SnapshotHarness.assert（name 用 \"组件名_default\" / \"组件名_default_dark\"）。若确实渲染不出来（如建在 List 上的组件会让 ImageRenderer 崩溃），把它加进本段 EXEMPT 并写明原因"
+  fi
+fi
+
+# ─────────────────────────────────────────────────────────
+# G-17 功能性代码必须有 Unit Test（用户硬规则 W28）
+# ─────────────────────────────────────────────────────────
+if [ -d Sources/OnwayDomain ]; then
+  LOGICFILES=$(find Sources/OnwayDomain -name "*.swift" 2>/dev/null | wc -l | tr -d ' ')
+  DOMAINTESTS=$(find Tests/OnwayDomainTests -name "*.swift" 2>/dev/null | wc -l | tr -d ' ')
+  if [ "$LOGICFILES" -gt 0 ] && [ "$DOMAINTESTS" -eq 0 ]; then
+    fail "Domain 层有 $LOGICFILES 个文件但零测试" \
+         "用户硬规则：功能性必须加 Unit Test（W28）" \
+         "在 Tests/OnwayDomainTests/ 下补对应测试"
+  fi
+fi
+
+# ─────────────────────────────────────────────────────────
+# G-18 交互流程必须有 Integration Test（用户硬规则 W28）
+# 这条是最容易被跳过的一类，必须机器检查
+# ─────────────────────────────────────────────────────────
+INTDIR="Tests/OnwayIntegrationTests"
+if [ ! -d "$INTDIR" ]; then
+  fail "缺少 Integration Tests 目录" \
+       "用户硬规则：涉及交互的功能必须加 Integration Test（W28）" \
+       "创建 Tests/OnwayIntegrationTests/ 并在 Package.swift 加 testTarget"
+else
+  INTFILES=$(find "$INTDIR" -name "IT*.swift" 2>/dev/null | wc -l | tr -d ' ')
+  if [ "$INTFILES" -eq 0 ]; then
+    fail "Integration Tests 目录存在但没有任何 IT*.swift" \
+         "跨层协作（ViewModel + Repository + Domain）必须有集成测试" \
+         "按 W28 的 IT-01~IT-10 场景补齐，命名 IT<n>_<场景>Tests.swift"
   fi
 fi
 
@@ -164,18 +260,18 @@ fi
 # ─────────────────────────────────────────────────────────
 echo ""
 echo "--- 测试覆盖检查 ---"
-for f in "$SOURCES_DIR"/GP08Domain/*.swift "$SOURCES_DIR"/GP08Core/Error/*.swift; do
+for f in "$SOURCES_DIR"/OnwayDomain/*.swift "$SOURCES_DIR"/OnwayCore/Error/*.swift; do
   [ -e "$f" ] || continue
   base=$(basename "$f" .swift)
   # Repositories.swift 是纯协议定义，无逻辑可测
   if [ "$base" = "Repositories" ]; then continue; fi
 
-  if ! ls Tests/GP08DomainTests/ 2>/dev/null | grep -qi "$base"; then
+  if ! ls Tests/OnwayDomainTests/ 2>/dev/null | grep -qi "$base"; then
     # 退化检查：是否有任何测试文件引用该类型
     if ! grep -rq "$base" Tests/ 2>/dev/null; then
       fail "源文件 $base.swift 没有对应测试" \
            "用户明确要求任何功能必须带 unit test，缺测试的提交一律打回" \
-           "在 Tests/GP08DomainTests/ 下创建 ${base}Tests.swift"
+           "在 Tests/OnwayDomainTests/ 下创建 ${base}Tests.swift"
     fi
   fi
 done
@@ -185,13 +281,15 @@ done
 # ─────────────────────────────────────────────────────────
 echo ""
 echo "--- 断言质量检查 ---"
-TESTDIR="Tests/GP08DomainTests"
-if [ -d "$TESTDIR" ]; then
-  # 找只有 XCTAssertTrue(true) 或 XCTAssertNoThrow 没有具体值的测试
-  if grep -rn --include="*.swift" 'XCTAssertTrue(true' "$TESTDIR" 2>/dev/null | grep -v 'fileprivate 保护'; then
+# 扫描全部测试目录，不只 Domain。之前的豁免词 'fileprivate 保护' 过宽，
+# 恰好放过了 AppErrorTests 里的空断言。
+if [ -d Tests ]; then
+  EMPTY_ASSERTS=$(grep -rn --include="*.swift" 'XCTAssertTrue(true' Tests/ 2>/dev/null \
+    | grep -v ':[0-9]*: *//' || true)
+  if [ -n "$EMPTY_ASSERTS" ]; then
     fail "禁止 XCTAssertTrue(true) 这种空断言" \
          "空断言让测试永远通过，等于没测（形式测试）" \
-         "断言到具体的值、类型或错误，例如 XCTAssertEqual(result, .expected)"
+         "断言到具体的值、类型或错误。若确实无可断言，删除该测试而不是保留空壳"
   fi
 fi
 

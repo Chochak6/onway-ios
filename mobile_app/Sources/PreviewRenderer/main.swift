@@ -1,4 +1,4 @@
-// GP08UIKit —— 组件画廊渲染器
+// OnwayUIKit —— 组件画廊渲染器
 //
 // 用途：把全部组件 × 全部态渲染成 PNG，供设计评审看实物。
 // 这不是设计稿，是真实 SwiftUI 代码的渲染结果——看到什么就是 App 里长什么样。
@@ -7,8 +7,8 @@
 
 import SwiftUI
 import AppKit
-import GP08UIKit
-import GP08Domain
+import OnwayUIKit
+import OnwayDomain
 
 // MARK: - 渲染工具
 
@@ -86,7 +86,7 @@ struct Page<Content: View>: View {
 
 @MainActor
 func renderAll() {
-    print("=== GP08 组件画廊渲染 ===")
+    print("=== Onway 组件画廊渲染 ===")
 
     let money = Money(cents: 18900)!
 
@@ -387,13 +387,13 @@ func renderAll() {
             }
             HStack(spacing: AppSpacing.sm) {
                 Swatch("danger", AppColor.danger)
-                Swatch("statusPending", AppColor.statusPending)
-                Swatch("statusActive", AppColor.statusActive)
+                Swatch("success", AppColor.success)
+                Swatch("tileFill", AppColor.tileFill)
             }
             HStack(spacing: AppSpacing.sm) {
-                Swatch("statusSuccess", AppColor.statusSuccess)
-                Swatch("statusDanger", AppColor.statusDanger)
+                Swatch("canvas", AppColor.canvas)
                 Swatch("background", AppColor.background)
+                Swatch("primary", AppColor.primary)
             }
         }
     }
