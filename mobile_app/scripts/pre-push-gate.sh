@@ -41,7 +41,8 @@ cd "$ROOT"
 #   $$ 是 shell 的 PID，同一台机器上会复用（进程结束后 PID 可能被新进程拿到）。
 #   mktemp -d 由内核保证唯一，且能顺手拿到 700 权限，不会和别人的残留目录混。
 #
-# 清理：trap EXIT 兜底，正常退出 / 出错 / Ctrl-C 都会清掉自己那份。
+# 清理：EXIT / INT / TERM 三条路径都挂 trap，正常退出、出错、Ctrl-C 都会清掉
+# 自己那份；信号路径清完直接 exit 对应码（130 / 143），见下方 cleanup。
 # 只清自己 mktemp 出来的目录 —— 不去动别人正在用的。
 # ─────────────────────────────────────────────────────────────────────
 SCRATCH_DIR="$(mktemp -d "${TMPDIR:-/tmp}/onway-gate.XXXXXX")" || {
@@ -54,20 +55,43 @@ SCRATCH_DIR="$(mktemp -d "${TMPDIR:-/tmp}/onway-gate.XXXXXX")" || {
 LOG_DIR="$SCRATCH_DIR/logs"
 mkdir -p "$LOG_DIR" 2>/dev/null || true
 
+# ─────────────────────────────────────────────────────────────────────
+# 清理：直接删除，**不进废纸篓** —— Lead 裁决，别改回可恢复删除
+# ─────────────────────────────────────────────────────────────────────
+#
+# 为什么不进废纸篓（下一个人一定会想「为了安全改成可恢复删除」）：
+#   $SCRATCH_DIR 是 mktemp 建在 $TMPDIR 下的**一次构建缓存**，
+#   属于 AGENTS.md 1.3 定义的「会话产物」（scratch 根下、本进程刚创建、
+#   非用户资产、不是交付物）。1.3 允许会话产物直接清除，不进废纸篓。
+#   实测代价：每次门禁约 285M，且因 mktemp 每次新名字，废纸篓里**永不覆盖、
+#   只累积** —— 6 次 push 攒了 1.9G（废纸篓 2.9G 里 1.9G 来自这里）。
+#   把它当「用户资产」扔进废纸篓，既脏又放错了可恢复性语义：
+#   它本来就没有恢复价值，恢复回来也只是编译中间产物。
+#   所以这里用 shutil.rmtree 直接删。（仍然不用 `rm` 命令本身。）
+#
+# 幂等：INT/TERM 触发一次后，EXIT 还会再触发一次，用 CLEANED 标志挡住重复清理。
+# 退出码：信号路径必须自己 exit，否则 cleanup 返回后脚本会继续往下跑，
+#   在已删除的目录上重定向失败，把一次「用户主动中止」误报成「禁止 push」。
+#   EXIT 路径不需要 exit —— 它会保留脚本原本的退出码（实测 exit 7 不被覆盖）。
+CLEANED=0
 cleanup() {
-  # 只清自己那份。trash 不可用时（CI/Linux 没有）退化为 Python shutil.rmtree，
-  # 不用 rm —— 这是本项目「删除走废纸篓」的规矩。
-  if [ -n "${SCRATCH_DIR:-}" ] && [ -d "$SCRATCH_DIR" ]; then
-    if command -v trash >/dev/null 2>&1; then
-      trash "$SCRATCH_DIR" >/dev/null 2>&1 || true
-    fi
-    if [ -d "$SCRATCH_DIR" ]; then
+  local sig="${1:-EXIT}"
+  if [ "$CLEANED" -eq 0 ]; then
+    CLEANED=1
+    # 只清自己那份（SCRATCH_DIR 来自 mktemp -d，不会碰到别人的）。
+    if [ -n "${SCRATCH_DIR:-}" ] && [ -d "$SCRATCH_DIR" ]; then
       python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1], ignore_errors=True)" \
         "$SCRATCH_DIR" 2>/dev/null || true
     fi
   fi
+  case "$sig" in
+    INT)  exit 130 ;;   # 128 + SIGINT(2)
+    TERM) exit 143 ;;   # 128 + SIGTERM(15)
+  esac
 }
-trap cleanup EXIT INT TERM
+trap 'cleanup EXIT' EXIT
+trap 'cleanup INT' INT
+trap 'cleanup TERM' TERM
 
 # git hook 环境写不了 ~/Library 下的 clang ModuleCache（沙箱限制），
 # 显式把模块缓存指到可写目录。
@@ -158,7 +182,10 @@ if ./scripts/ci-parity-check.sh > "$PARITY_LOG" 2>&1; then
     ok "云端与本地一致"
   fi
 else
-  echo "  ⚠ 云端有硬失败风险，PR 会红（详见 $PARITY_LOG）"
+  # 注意：变量必须写成 ${PARITY_LOG}。bash 3.2 会把后面全角「）」的前导字节
+  # 并进变量名，解析成 PARITY_LOG\xef\xbc，在 set -u 下直接 unbound variable，
+  # 让这一步从「不阻断」变成整体中断（P0 回归，评审 T92）。
+  echo "  ⚠ 云端有硬失败风险，PR 会红（详见 ${PARITY_LOG}）"
   grep -E '✗' "$PARITY_LOG" | head -3
   echo "  处理建议见 docs/AUTOMATION-STATUS.md"
 fi
