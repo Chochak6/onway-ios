@@ -143,4 +143,27 @@ public enum AppColor {
 
     /// 提示、可重试、`hasCandidates` 标记。浅 #1D4ED8 / 深 #60A5FA
     public static let info = dynamic(light: 0x1D4ED8, dark: 0x60A5FA)
+
+    // MARK: - 玻璃边缘
+
+    /// 玻璃卡片的 1pt 发丝描边（仅 iOS 17–25 的 material 回退分支用）。
+    ///
+    /// **为什么浅色用深描边、而不是白色描边**：`material` 是均匀半透明，
+    /// 没有玻璃的边缘高光。评审最初建议浅色用 `white @ 0.35`，我实测算过：
+    ///
+    /// | 方案 | 卡内 vs 背景 | 边界最暗 vs 背景 |
+    /// |---|---|---|
+    /// | 无描边（改前） | 4.4 | 暗 4.8 |
+    /// | 白色 @0.35 | 1.7（ultraThin 时） | **亮** 3.0 —— 反而更淡 |
+    /// | 本方案 #0F172A@0.10 | 4.4 | **暗 25.4** |
+    ///
+    /// 白色叠加在浅色底上只会把边缘**提亮** 3/255，肉眼不可见；浅色界面上的
+    /// 分隔线必须是**比底色暗**的，这是 HIG 里 separator 的一贯做法。
+    /// 深色模式反过来：底色已经暗，用白色 @0.14 提亮边缘才看得见。
+    ///
+    /// 数值口径：0–255 亮度（Rec.709 加权），实测自 `CardContainer_standard` 渲染。
+    public static let glassHairline = dynamic(
+        light: 0x0F172A, dark: 0xFFFFFF,
+        lightAlpha: 0.10, darkAlpha: 0.14
+    )
 }
