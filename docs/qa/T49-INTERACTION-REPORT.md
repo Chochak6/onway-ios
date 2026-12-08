@@ -96,10 +96,29 @@
 | 轮次 | 做法 | 实际看到什么 | 结论 |
 |---|---|---|---|
 | C-1 正式包（零延迟） | 表单填满，同一位置连点 5 次（间隔约 0.1–0.2s，键盘处于弹出状态） | 5 次点击后**没有任何可见变化**：没有 409、没有 error 卡片、表单原样（`c-rapid5-after.png`） | **不能判断**：可能被拦住、可能点击没落到按钮上、也可能 409 已经发生但被键盘盖住（`ios27-04-409-hidden-by-keyboard.png` 证明这条路存在）。零延迟 Mock 下按钮的 submitting 窗口小于一帧，这一轮**不作为结论** |
-| C-2 变体包（注入 2000ms 延迟） | 填满后连点 5 次 | 第 1 次点击后按钮变成 **spinner + 半透明禁用**（`qa-rapid5-latency-loading.png`）；日志只有一行 `register #1`；完成后页面回到同一表单 | **提交期间禁用生效**：5 次点击 = **1 次请求**，无重复提交 |
+| C-2 变体包（注入延迟） | 填满后连点 5 次 | 第 1 次点击后按钮变成 **spinner + 半透明禁用**（`qa-rapid5-v2-spinner-simctl.png`，密码仍是 12 个圆点）；日志只有一行 `register #1`；完成后页面回到同一表单 | **提交期间禁用生效**：5 次点击 = **1 次请求**，无重复提交。⚠️ 第一版用的是 DeviceKit 快照（`qa-rapid5-latency-loading.png`），它**不渲染 secure 文本与系统键盘**，所以密码看起来是空的——这是取数方式的问题，不是 App 行为，勘误见本节下方「C-2 取数勘误」 |
 | C-3 对照实验（关键） | 先提交一次成功，等 3 秒让按钮恢复，再连点 5 次 | 日志出现 `register #2`（`register #1` 之后第 2 次请求真的发出去了），第二个请求同样要等 2 秒；其余 3 次点击被提交中的禁用吃掉 | **成功后按钮立刻恢复可用，页面没有跳页保护**：用户完全可能再提交一次，收到 409 |
 
 - **C 的最终答案**：提交**过程中**不会重复提交（禁用有效，5 次 = 1 次请求，有日志）；但**提交成功后**按钮马上恢复可点、页面又停在原地，第二次点击会真的再发一次请求（409）。**这不是「防重复提交」问题，是「成功后不给出口」问题**，属于 §0 的阻断项 1。
+
+### C-2 取数勘误（评审提出，已用同一次提交复验）
+
+评审指出的矛盾是真的：`qa-rapid5-latency-loading.png` / `-instant.png` 里密码框空白，而 `RegisterContent.submit()` 在密码为空时直接 return，不可能出现 spinner。**结论：不是时机错、不是拼接，是两种截图方式的渲染差异 + 我的文件时间戳失真。** 三件事分开说清：
+
+1. **根因（取数方式）**：这两张是 `mobile_save_screenshot`（DeviceKit runner）的快照，它**不合成 secure 输入框的文字，也不合成系统键盘**；同一时刻用 `xcrun simctl io screenshot` 拍的全屏图是正常的。评审算出的「密码区深色像素 0」正是这个原因。
+2. **时间戳失真（我的错）**：`qa-rapid5-latency-loading.png` 的 mtime 是 15:27:31，那是我 `cp` 到仓库的时间，**不是拍摄时间**；原图在 `/tmp` 里拍于点击后约 0.4s（约 15:27:15），被我覆盖后无法再自证。评审看到的「16 秒差」由此而来——这一点是我的记录方式有问题。
+3. **`-before` / `-after` 字节完全相同**：不是复用帧。两张都是 `simctl` 全屏图，拍摄时间 15:27:07 与 15:27:34，中间确实连点了 5 次；像素完全相同恰好是 §0 阻断项 1 的直接证据——**成功后页面没有任何变化**。
+
+**同一次提交内的复验（可复核）**：变体包注入 20000ms 延迟，点一次 Create account，然后在**同一次请求的 submitting 窗口内**分别用两种方式抓帧：
+
+| 帧 | 拍摄时刻 | 请求日志 | 密码框深色像素（两框） | spinner |
+|---|---|---|---|---|
+| `qa-rapid5-v2-samerun-devicekit.png` | 17:33:56 | `register #1 samerun.test@example.com` @ **17:33:55.461** | password 0 / confirm 0 | 有 |
+| `qa-rapid5-v2-samerun-simctl.png` | 17:34:06 | 同上（同一次请求，延迟 20s） | password **4284** / confirm **4284** | 有 |
+
+同一个提交窗口内：`simctl` 帧有 4284 个深色像素（12 个圆点，和评审算的数字一致），DeviceKit 帧是 0。**App 状态是「密码已填 + 提交中」，旧图里的「空密码」纯粹是快照不渲染 secure 文本造成的。**
+
+另附一帧 8000ms 延迟下的 `simctl` 全屏图 `qa-rapid5-v2-spinner-simctl.png`：日志 `register #1` 在 17:33:04.238，该图拍摄于 17:33:10（窗口内），画面是 spinner + 两个密码框各 12 个圆点。
 
 ---
 
@@ -167,9 +186,10 @@ Lead 新增要求：确认卡片确实是玻璃材质（边缘高光 + 背景折
 
 ## 附：证据索引
 
-- 截图（34 张）：`docs/screenshots/interaction/`
+- 截图（41 张）：`docs/screenshots/interaction/`
   - 26.0：`01-*`、`02-*`、`05-*`、`06-*`、`b-*`
   - 27.0（自建设备 `3E268C98`）：`ios27-*`、`a-*`、`c-*`、`qa-*`、`glass-edge-zoom.png`
+  - C-2 复验（同一次提交内两帧对照）：`qa-rapid5-v2-samerun-devicekit.png`、`qa-rapid5-v2-samerun-simctl.png`、`qa-rapid5-v2-spinner-simctl.png`、`qa-rapid5-v2-before.png`
 - 请求计数日志（变体包，`simctl spawn <UDID> log show --predicate 'process == "OnwayApp"' | grep QA-T50`）：
   ```
   15:27:15  [QA-T50] register #1 rapid.qa@example.com          ← 5 连点只产生 1 次
