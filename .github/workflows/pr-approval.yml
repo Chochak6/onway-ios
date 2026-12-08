@@ -70,6 +70,32 @@ jobs:
         with:
           fetch-depth: 0
 
+      # ── 先摸清环境：token 与 gh 到底在不在 ──
+      #
+      # 为什么要打这行日志（PR #14 复审要求）：
+      #   第三步要读 PR 评论，必须联网 + 凭据。而**第一步跑自测**曾经也联网
+      #   （新加的「换目录」夹具用了真 PR 号），第一步没有 env: GH_TOKEN，
+      #   在干净环境里直接 `No such file or directory: 'gh'` → job 红。
+      #
+      #   当时的疑问是：GitHub Actions 会不会把 GITHUB_TOKEN **隐式注入**到
+      #   所有 step 的环境变量里？如果会，那条阻塞就不成立。
+      #   谁也不能凭空断定 —— 打一行日志，下次不用猜。
+      #
+      #   注意 sed 把值抹成 <set>：日志要能在公开的 Actions 页面看，
+      #   不能把 token 本体打出来。
+      - name: 探明环境（token / gh 是否存在）
+        run: |
+          echo "── GH_* / GITHUB_* 环境变量（值已抹掉）──"
+          env | grep -iE '^(GH_|GITHUB_)' | sed 's/=.*/=<set>/' || echo "no GH_*/GITHUB_* env"
+          echo "── gh 是否可用 ──"
+          if command -v gh >/dev/null 2>&1; then
+            gh --version | head -1
+          else
+            echo "gh 不存在（本步不失败：只用来探明环境，判定在第三步）"
+          fi
+          echo "── 自测是否需要联网 ──"
+          echo "（自测所有用例都用 --data 本地夹具，不读 PR、不调 gh）"
+
       - name: 装 gh（用于取 PR 评论）
         run: |
           # ubuntu-latest 自带 gh，但保险起见确认一次
@@ -131,6 +157,11 @@ jobs:
             exit 1
           }
 
+      # ⚠️ 若这一步报 `Resource not accessible by integration` 或 403：
+      #   是 `pull-requests: read` 不足以读 **issue 评论**端点。
+      #   补一行 `issues: read` 到上面的 permissions 即可，逻辑不用改。
+      #   为什么提示写在这里：这个仓是私有的，本地拿不到「只有 pull-requests: read」
+      #   的受限 token，所以合并前谁也没法验证 —— 只能让首次真跑的人知道去哪改。
       - name: 六条规则判定（用 base 的脚本）
         run: |
           python3 .trusted/check-approval.py "${{ github.event.pull_request.number }}"

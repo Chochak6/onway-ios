@@ -259,35 +259,69 @@ assert_case "同 head 上 RC 否决 approve → 拒绝"          "$FIXTURES/11-r
 # ─────────────────────────────────────────────────────────
 # 夹具 12：把脚本拷到仓库内**另一个深度**的目录，仍能找到 roles.json
 #
-# 这条是 PR #14 复审特别要求的。为什么必须有：
+# 这条是 PR #14 复审要求的。为什么必须有：
 #   修复前 REPO_ROOT 用 `Path(__file__).parents[2]`，按「脚本在
-#   mobile_app/scripts/」硬编码。workflow 把脚本复制到 `.trusted/` 后
-#   少一层，指向 workspace 的父目录 → 对所有 PR 永远 exit 2（含完全合规的）。
-#
+#   mobile_app/scripts/」硬编码。workflow 把它复制到 `.trusted/` 后少一层，
+#   指向 workspace 的父目录 → 对所有 PR 永远 exit 2（含完全合规的）。
 #   **而自测完全抓不到**，因为自测里脚本一直在原位运行 —— 深度没变，bug 不显现。
-#   不补这条用例，下次把脚本搬到第三个位置还会漏。
 #
-# 做法：复制到仓库根的临时子目录（不是 /tmp ——/tmp 在仓库外，
-# 向上找不到 Package.swift，那是另一个（正确的）失败场景，测的不是同一件事）。
+# 三处必须一起改对，否则这条夹具本身就是假的（第一版三处都错）：
+#
+#  ① **不能联网**。第一版用真 PR 号 14 跑，于是走 gh api —— 而 workflow 第一步
+#     没有 env: GH_TOKEN，干净环境下报 `No such file or directory: 'gh'` 或
+#     `gh auth login`。第一步红 → job 红 → 这条 check 对所有 PR 永远红。
+#     正是我们花两轮修掉的那类问题，又被自己引进来了。
+#     → 改用 `--data` 本地夹具。探针照样要走 find_repo_root 读 roles.json，
+#       所以仍然测得到路径逻辑，且零网络依赖。
+#
+#  ② **判据不能只看退出码 2**。新版「找不到根」走 SystemExit → exit **1**，
+#     与「正常拒绝」同为 1。实测：把 find_repo_root 改成永远返回失败，
+#     旧判据仍然报 PASS（`exit 1，不是 2`）—— 判别力为零。
+#     → 改成断言输出里出现「第 1 条未通过」。那只可能在
+#       「roles.json 读到了 + 判定真的跑了」时出现。
+#       根找不到时输出是「✗ 找不到仓库根」，断言自然失败。
+#
+#  ③ **清理不能让目录残留**。第一版在 trash 不可用时（Linux runner 就没有 trash）
+#     把 .selftest-depth-probe 留在仓库里，`git status` 会看到莫名其妙的未跟踪目录。
+#     → trash 不可用时退化为 Python shutil.rmtree（这是脚本自己的临时目录，
+#       不是用户资产；不用 rm 命令，遵守「别用 rm」的规矩）。
 # ─────────────────────────────────────────────────────────
-PROBE_DIR="$REPO_ROOT_FOR_PROBE/.selftest-depth-probe"
-mkdir -p "$PROBE_DIR" 2>/dev/null || true
-if [ -d "$PROBE_DIR" ]; then
-  cp "$CHECK" "$PROBE_DIR/check-approval.py"
-  # 用一个已知会被拒的 PR 号跑；关键是**不能是 exit 2**（exit 2 = 找不到仓库根）
-  probe_out=$(python3 "$PROBE_DIR/check-approval.py" 14 2>&1)
+PROBE_DIR="$REPO_ROOT_FOR_PROBE/.selftest-depth-probe-$$"
+PROBE_FIXTURE="$FIXTURES/12-depth-probe.json"
+
+# 夹具内容：一个**没有任何 approve 标记**的 PR → 必然命中第 1 条。
+# 用它而不是真 PR 号，是为了让这条探针不依赖网络与凭据。
+cat > "$PROBE_FIXTURE" <<'JSON'
+{
+  "number": 999,
+  "body": "## 身份信息\n\n| 项 | 值 |\n|---|---|\n| **职业 ID** | Lead 移动端开发 @ `bot_mxdg5ce1tmwxq` |",
+  "head_sha": "ca57349ea341d66af2922a7378dbb2c9367e09b1",
+  "comments": []
+}
+JSON
+
+rm_probe_dir() {
+  if command -v trash >/dev/null 2>&1; then
+    trash "$PROBE_DIR" >/dev/null 2>&1 && return 0
+  fi
+  # 退路：脚本自己刚创建的空目录，用 Python 删（不用 rm 命令）
+  python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1], ignore_errors=True)" "$PROBE_DIR" 2>/dev/null || true
+}
+
+if mkdir -p "$PROBE_DIR" 2>/dev/null && cp "$CHECK" "$PROBE_DIR/check-approval.py" 2>/dev/null; then
+  # 关键：--data 走本地夹具，不联网
+  probe_out=$(python3 "$PROBE_DIR/check-approval.py" --data "$PROBE_FIXTURE" 2>&1)
   probe_code=$?
-  if [ "$probe_code" -eq 2 ]; then
-    echo "FAIL: 拷到别的目录仍能找到 roles.json（换目录后 exit 2，说明还在用硬编码层级）"
+
+  if printf '%s' "$probe_out" | grep -q "第 1 条未通过"; then
+    echo "PASS: 拷到别的目录仍能找到 roles.json（读到 roles.json 并完成判定，第 1 条）"
+    PASS=$((PASS + 1))
+  else
+    echo "FAIL: 拷到别的目录仍能找到 roles.json（没读到 roles.json 或判定没跑，exit ${probe_code}）"
     printf '%s\n' "$probe_out" | sed 's/^/      /'
     FAILN=$((FAILN + 1))
-  else
-    echo "PASS: 拷到别的目录仍能找到 roles.json（exit ${probe_code}，不是 2）"
-    PASS=$((PASS + 1))
   fi
-  if command -v trash >/dev/null 2>&1; then
-    trash "$PROBE_DIR" >/dev/null 2>&1 || true
-  fi
+  rm_probe_dir
 else
   echo "FAIL: 拷到别的目录仍能找到 roles.json（无法创建探针目录 $PROBE_DIR）"
   FAILN=$((FAILN + 1))
