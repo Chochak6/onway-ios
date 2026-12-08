@@ -106,63 +106,58 @@ python3 -c "import json;print(json.load(open('.team/tasks/<TASK>/task.json'))['a
 |---|---|
 | 评论不能伪造归属 | 光看 GitHub 账号，24 个 Bot 全是同一个人 |
 | 能回溯到任务卡 | 有了 bot_id，能查到它领过哪些卡 |
-| 脚本可判定 | 批准检查要读它，缺了就算违规 |
+| 工具可判定 | 批准检查要读它，缺了就算违规 |
 
 **缺身份头的评论视为无效评审。** 哪怕正文写着「approve」。
 
-### 用脚本发，不要手写
+### 用工具发，不要手写
 
-手写会漏、会写错 bot_id。用：
+手写会漏、会写错 bot_id。用 wf：
 
 ```bash
-python3 scripts/post-review.py <PR> --as "Senior 移动端开发 1" \
-    --type review --verdict approve --body-file 评审.md
+wf review --task <卡号> --pr <N> --body-file 评审.md
+wf approve --task <卡号> --pr <N>
 ```
 
-脚本会：查 `roles.json` 拿到 bot_id（不让你手打）→ 加身份头 → 加批准块 → 发出去。
+身份头与批准块由 wf 从角色表填充，不用手打；`wf approve` 还会自动填入 PR 当前 head sha。
 
 ---
-### 3.1 批准协议（机器可判定）
+### 3.1 批准协议
 
-评审人在 PR 评论里发这段，脚本据此判定：
+**审批裁决不在仓库里。** 它是团队工具，已外部化到仓库外：
 
 ```
-<!-- ONWAY-APPROVE -->
-APPROVER: Lead 移动端开发 @ bot_mxdg5ce1tmwxq
-REVIEWED-COMMIT: ca57349ea341d66af2922a7378dbb2c9367e09b1
-VERDICT: approve
+审批裁决在仓库外的 wf 工具：/Users/Chochak/Documents/wf
+入口：node /Users/Chochak/Documents/wf/wf.mjs prompt（子 Agent）/ prompt --lead（主 Agent）
+合并唯一入口：wf merge（两道门 + CI 判定，缺任何一道拒绝）
 ```
 
-`VERDICT: request-changes` 一律不放行。
+批准、打回、合并都走 wf 的命令，不要手敲 git / gh、不要手写协议块：
 
-### 六条判定规则
+| 动作 | 命令 |
+|---|---|
+| 拿自己的命令清单 | `node /Users/Chochak/Documents/wf/wf.mjs prompt` |
+| 该我审的 PR | `wf pending` |
+| 看 diff 与已有评论 | `wf show --pr <N>` |
+| 批准 | `wf approve --task <卡号> --pr <N>` |
+| 打回 | `wf review --task <卡号> --pr <N> --body-file 评审.md` |
+| 合并（仅 Lead） | `wf merge --pr <N>` |
 
-| # | 规则 | 拒绝理由 |
-|---|---|---|
-| 1 | 存在 `<!-- ONWAY-APPROVE -->` 标记 | 没有同组 approve |
-| 2 | `APPROVER` 的 bot_id 在 `docs/team/roles.json` 里 | 未知角色（**不许静默通过**） |
-| 3 | 批准人 ≠ PR 作者 | 不能自审 |
-| 4 | 批准人与作者**同组** | 跨组批准无效 |
-| 5 | `REVIEWED-COMMIT` == 当前 head sha | 审的是旧代码，批准已过期 |
-| 6 | `VERDICT == approve` | 评审结论是需要修改 |
+`wf approve` 会自动填入 PR 当前 head sha；`wf merge` 是**唯一**的合并入口，两道门 + CI 判定缺任何一道都拒绝。
 
-### 作者身份从哪来
+### 三条判定语义不会变
 
-PR 描述顶部的「身份信息」表格：
+这些约束的是判断、不是敲命令的方式，执行者换了它们照样成立：
 
-```markdown
-| **职业 ID** | Lead 移动端开发 @ `bot_mxdg5ce1tmwxq` |
-```
+- **缺身份头的评论视为无效评审**——哪怕正文写着「approve」
+- **批准后又推新提交 → 那条批准作废**（他改的东西没人看过）
+- **作者不能审自己；只能评同组的 PR**
 
-从 PR body 抓 `bot_[a-z0-9]+`。**抓不到按失败处理**——说明身份信息没填，违反模板。
+### 为什么这三条要留着
 
-**这就是当初强制写身份信息的回报**：那条规则写的时候只为了追责，现在变成了判定的输入。
+它们约束的是**判断**，不是**敲命令的方式**。工具会换、命令会变，但「谁能批、批了算不算数」不随工具改变。
 
-### 第 5 条最容易被忽略
-
-批准之后作者又推了新提交 → **那条批准过期**。他改的东西没人看过。
-
-所以必须比对 `REVIEWED-COMMIT` 与 PR 当前 `headRefOid`。不一致就要求重新评审。
+具体判定逻辑（角色表、同组关系、commit 比对）在 wf 工具里，不在本仓库。要改规则去改 wf，不要在 app 仓库里加检查器——那正是 2026-12-09 退役旧检查器的原因。
 
 ### 这个机制防不了什么（实测结论，不是推测）
 
@@ -173,32 +168,29 @@ PR #14 上所有评论的 user.login：Chochak6
 仓库协作者：1 人
 ```
 
-**所有 Bot 的评论都出自同一个 GitHub 账号。** 而 `check-approval.py` 只读评论正文，从不读 `c["user"]["login"]`。
+**所有 Bot 的评论都出自同一个 GitHub 账号**，工具只能读评论正文，无法核对评论的真实作者。
 
 所以绿灯的真实含义是：**「有人在评论里写了这段话」**，不是「那个人批准了」。
 
 | 能防 | 不能防 |
 |---|---|
 | 强制留下结构化记录（谁、审的哪个 commit、结论） | 伪造身份头（复制别人的 + 自己的 APPROVER） |
-| 拦住「忘了找人评审」 | 跑了脚本也能伪造，构造一条评论即可 |
-| 让后来人查到当时审了什么 | 不跑脚本——没有分支保护直接 merge |
+| 拦住「忘了找人评审」 | 走了工具也能伪造，构造一条评论即可 |
+| 让后来人查到当时审了什么 | 不走工具——没有分支保护直接 merge |
 
 **为什么不建独立 GitHub 身份**：所有 Bot 在同一台机器、同一个 `~/.config/gh`，A 能拿 B 的 token。建 24 个 App 解决不了防伪，只是把假象做得更贵。
 
 **这个机制的定位**：流程闸门 + 审计记录。**不是安全控制。** 任何把它当安全边界的写法都是错的。
 
 ---
+
 ### 一个现实限制（必须知道）
 
-**这个仓没有分支保护**（私有免费仓，GitHub 返回 403 Upgrade to Pro），所以 GitHub **物理上拦不住**合并。
+**这个仓没有分支保护**（私有免费仓，GitHub 返回 403 Upgrade to Pro），所以 GitHub **物理上拦不住**绕过 wf 直接 merge。
 
-这套机制的真实定位是：**让「没批准就合并」必须经过一道会报错的脚本**，而不是「让 GitHub 拒绝合并」。
+这套机制的真实定位是：**让「没批准就合并」必须经过一道会拒绝的工具**，而不是「让 GitHub 拒绝合并」。
 
-```bash
-python3 scripts/check-approval.py <PR号>   # 退出码 0 才允许合并
-```
-
-**我承诺只通过它检查过再合并。** 这条承诺没有机器强制——但它至少留下了可查的记录。
+**我承诺只通过 `wf merge` 合并。** 这条承诺没有机器强制——但它至少留下了可查的记录。
 
 ---
 
