@@ -63,7 +63,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # fetch-depth: 0 是必需的：下面要用 `git show origin/<base>` 取 base 分支的
+      # 判定脚本，而 checkout 默认是深度 1 浅克隆，浅克隆里没有完整历史，
+      # `git show` 会报 "unknown revision"。这个参数漏了，第二步就必然失败。
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: 装 gh（用于取 PR 评论）
         run: |
@@ -81,8 +86,53 @@ jobs:
       # 那么本地脚本和云端就会变成两份真相 —— 改了一边忘了另一边，
       # 而这正是我在 T39 里刚修过的那类问题（ci-parity 检查器 vs ci.yml）。
       # 一份实现、两个入口，从结构上消灭不同步。
-      - name: 六条规则判定
+      # ── 第一道：先跑自测 ──
+      #
+      # 为什么自测必须先进 CI（PR #14 评审阻塞 1）：
+      #   之前「有锁，但没人上锁」——自测脚本躺在那儿，ci.yml 和 gate.sh
+      #   都没引用它。评审实测：把 check-approval.py 改成 sys.exit(0)，
+      #   自测能抓（1 通过 7 失败），但 CI 从不跑自测，所以永远绿。
+      #
+      #   ⚠️ 注意这里跑的是 **PR head 的**自测，也就是说：
+      #   如果一个 PR 同时改坏了脚本 **和** 自测，这一关也会被绕过。
+      #   真正兜底的是下面「用 base 的脚本判定」那一步。
+      #   这一步的价值是：抓「改了脚本但忘了同步自测」这类**意外**。
+      - name: 跑判定脚本的自测
         run: |
-          python3 mobile_app/scripts/check-approval.py "${{ github.event.pull_request.number }}"
+          cd mobile_app
+          bash scripts/check-approval-selftest.sh
+
+      # ── 第二道：用 base 分支的脚本做判定 ──
+      #
+      # 这是 PR #14 评审阻塞 1 的**根本修法**：
+      #   `actions/checkout@v4` 默认检出 PR head，于是任何 PR 都能把自己的
+      #   裁判改成 `sys.exit(0)` —— PR 给自己发绿灯，检查毫无意义。
+      #
+      #   修法：把 base 分支的 check-approval.py 取出来，放到**另一个目录**，
+      #   用**它**来判定这个 PR。这样 PR 改自己那份脚本不影响判定。
+      #
+      #   为什么选这个而不是「只把自测加进 ci.yml」：
+      #   只加自测挡得住「改了脚本忘改自测」，挡不住「两样一起改」。
+      #   用 base 的脚本是**结构性**修法 —— 裁判不在 PR 手里。
+      #
+      # 局限（必须写明）：这仍然依赖 base 分支上的脚本本身是好的。
+      #   如果某个 PR 先把脚本改坏并合并进 base，之后所有 PR 都用坏脚本判定。
+      #   那种情况只能靠 review 把关 —— 见脚本 docstring 的定位说明。
+      - name: 取出 base 分支的判定脚本
+        run: |
+          mkdir -p .trusted
+          git show "origin/${{ github.event.pull_request.base.ref }}:mobile_app/scripts/check-approval.py" \
+            > .trusted/check-approval.py
+          echo "已取出 base（${{ github.event.pull_request.base.ref }}）的判定脚本："
+          wc -l .trusted/check-approval.py
+          # 完整性检查：文件不能是空的或被截断
+          test -s .trusted/check-approval.py || {
+            echo "::error::从 base 取出的判定脚本为空，拒绝继续"
+            exit 1
+          }
+
+      - name: 六条规则判定（用 base 的脚本）
+        run: |
+          python3 .trusted/check-approval.py "${{ github.event.pull_request.number }}"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

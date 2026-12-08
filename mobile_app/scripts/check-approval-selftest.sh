@@ -47,18 +47,55 @@ FIXTURES="$(mktemp -d "${TMPDIR:-/tmp}/approval-selftest.XXXXXX")" || {
 PASS=0
 FAILN=0
 
+# 断言：用例名 / 夹具 / 期望退出码 / 期望规则号（可选）
+#
+# 为什么要断言规则号（PR #14 评审建议 5，已实测复现）：
+#   旧版只比对退出码。而「崩溃」的退出码也是 1 —— 和「正确拒绝」长得一模一样。
+#   实测：删掉规则 2 的 `if not approver_id or approver_id not in by_bot` 后，
+#   真正的防线变成下一行 `by_bot[approver_id]` 抛 KeyError；
+#   Python 未捕获异常退出码也是 1，于是自测仍然 8/8 全绿。
+#
+#   危害：哪天有人为了「别让脚本崩」把 `by_bot[...]` 改成 `.get(...)`，
+#   规则 2 就真的消失了，而自测不会红。规则 2 恰恰是最需要显式存在的一条
+#   （未知角色不许静默通过）。
+#
+#   现在同时断言输出里出现「第 N 条未通过」，把「正确拒绝」和「崩溃误拒」分开。
 assert_case() {
-  local name="$1" fixture="$2" expect="$3" actual
-  python3 "$CHECK" --data "$fixture" >/dev/null 2>&1
+  local name="$1" fixture="$2" expect="$3" expect_rule="${4:-}"
+  local actual out
+
+  out=$(python3 "$CHECK" --data "$fixture" 2>&1)
   actual=$?
 
-  if [ "$actual" -eq "$expect" ]; then
-    echo "PASS: ${name}（退出码 ${actual}）"
+  local ok=1 detail=""
+
+  if [ "$actual" -ne "$expect" ]; then
+    ok=0
+    detail="期望退出码 ${expect}，实际 ${actual}"
+  elif [ -n "$expect_rule" ]; then
+    # 拒绝类用例：必须点名是第几条规则，而不是崩溃退出
+    if ! printf '%s' "$out" | grep -q "第 ${expect_rule} 条未通过"; then
+      ok=0
+      detail="期望输出「第 ${expect_rule} 条未通过」，实际没有（可能是崩溃而非正确拒绝）"
+    fi
+    # 额外确认不是 Python 异常：崩溃会打印 Traceback
+    if printf '%s' "$out" | grep -q "Traceback (most recent call last)"; then
+      ok=0
+      detail="${detail}；输出里有 Traceback（脚本崩溃，不是判定拒绝）"
+    fi
+  fi
+
+  if [ "$ok" -eq 1 ]; then
+    if [ -n "$expect_rule" ]; then
+      echo "PASS: ${name}（退出码 ${actual}，第 ${expect_rule} 条）"
+    else
+      echo "PASS: ${name}（退出码 ${actual}）"
+    fi
     PASS=$((PASS + 1))
   else
-    echo "FAIL: ${name}（期望退出码 ${expect}，实际 ${actual}）"
+    echo "FAIL: ${name}（${detail}）"
     echo "      ── 实际输出 ──"
-    python3 "$CHECK" --data "$fixture" 2>&1 | sed 's/^/      /'
+    printf '%s\n' "$out" | sed 's/^/      /'
     FAILN=$((FAILN + 1))
   fi
 }
@@ -85,6 +122,7 @@ HEAD = "ca57349ea341d66af2922a7378dbb2c9367e09b1"
 LEAD_MOBILE = "bot_mxdg5ce1tmwxq"   # Lead 移动端开发，移动端组
 SENIOR_MOBILE = "bot_mxdg5ce1cl6ex"  # Senior 移动端开发 1，移动端组
 QA1 = "bot_mxdlu5av99ny2"            # 自动化测试工程师 1，质量组
+QA2 = "bot_mxdlu5avenk1h"            # 自动化测试工程师 2，质量组
 FAKE = "bot_fakefakefake"            # 不存在
 
 AUTHOR_MOBILE = """## 身份信息
@@ -142,6 +180,35 @@ cases = {
         "body": "## 这个 PR 没有填身份信息",
         "comments": [block("Senior 移动端开发 1", SENIOR_MOBILE, HEAD, "approve")],
     },
+    # 10. 同一段里「引述」了别人的 approve 字段，把 request-changes 翻成 approve
+    #
+    # PR #14 评审阻塞 3 的回归夹具。旧解析「逐行赋值、后者覆盖前者」，
+    # 只要在一条 RC 评论后面追几行字段，结论就被翻成 approve，
+    # 批准人也被改写。修法：字段先到先得。
+    "10-field-overwrite.json": {
+        "body": AUTHOR_MOBILE,
+        "comments": [
+            "<!-- ONWAY-APPROVE -->\n"
+            f"APPROVER: 自动化测试工程师 2 @ {QA2}\n"
+            f"REVIEWED-COMMIT: {HEAD}\n"
+            "VERDICT: request-changes\n\n"
+            "补充：另一位同事的意见原文是：\n"
+            f"APPROVER: Senior 移动端开发 1 @ {SENIOR_MOBILE}\n"
+            f"REVIEWED-COMMIT: {HEAD}\n"
+            "VERDICT: approve"
+        ],
+    },
+    # 11. 同一 head 上 approve 与 request-changes 并存 → 否决（规则 9）
+    #
+    # PR #14 评审建议 4：approve 不可撤销。同一 commit 上先 approve 后反悔，
+    # 旧逻辑仍放行，而 workflow 不会因评论变化重跑，绿勾会一直挂着。
+    "11-rc-overrides-approve.json": {
+        "body": AUTHOR_MOBILE,
+        "comments": [
+            block("Senior 移动端开发 1", SENIOR_MOBILE, HEAD, "approve"),
+            block("自动化测试工程师 2", QA2, HEAD, "request-changes"),
+        ],
+    },
 }
 
 for name, data in cases.items():
@@ -159,14 +226,22 @@ PY
 
 echo ""
 
-assert_case "无 approve 标记 → 拒绝（规则1）"            "$FIXTURES/01-no-marker.json"        1
-assert_case "自审（作者=批准人）→ 拒绝（规则3）"          "$FIXTURES/02-self-review.json"      1
-assert_case "跨组（移动端作者+质量批准）→ 拒绝（规则4）"  "$FIXTURES/03-cross-group.json"      1
-assert_case "批准后又有新提交 → 拒绝（规则5）"            "$FIXTURES/04-stale-commit.json"     1
+assert_case "无 approve 标记 → 拒绝（规则1）"            "$FIXTURES/01-no-marker.json"        1  1
+assert_case "自审（作者=批准人）→ 拒绝（规则3）"          "$FIXTURES/02-self-review.json"      1  3
+assert_case "跨组（移动端作者+质量批准）→ 拒绝（规则4）"  "$FIXTURES/03-cross-group.json"      1  4
+assert_case "批准后又有新提交 → 拒绝（规则5）"            "$FIXTURES/04-stale-commit.json"     1  5
 assert_case "合法（同组+非作者+commit匹配）→ 通过"        "$FIXTURES/05-valid.json"            0
-assert_case "未知角色（不在 roles.json）→ 拒绝（规则2）"  "$FIXTURES/06-unknown-role.json"     1
-assert_case "VERDICT=request-changes → 拒绝（规则6）"     "$FIXTURES/07-request-changes.json"  1
-assert_case "PR 未填身份信息 → 拒绝"                      "$FIXTURES/08-no-author.json"        1
+assert_case "未知角色（不在 roles.json）→ 拒绝（规则2）"  "$FIXTURES/06-unknown-role.json"     1  2
+assert_case "VERDICT=request-changes → 拒绝（规则6）"     "$FIXTURES/07-request-changes.json"  1  6
+assert_case "PR 未填身份信息 → 拒绝"                      "$FIXTURES/08-no-author.json"        1  3
+# 夹具 10 的期望规则号是 6，不是 9 —— 这个细节值得解释：
+#   修复前：后段的 approve 字段覆盖 RC → 判定通过（exit 0）。
+#   修复后：字段先到先得，RC 保住 → 走规则 6「评审结论是需要修改」。
+#   而规则 9 只在「同一 head 上 approve 与 RC 并存」时触发；
+#   夹具 10 只有一块（RC 是首次出现，后段那行被忽略），所以不满足 9 的条件。
+#   断言 6 恰好证明「覆盖没发生」——如果覆盖了，会是 exit 0 直接失败。
+assert_case "同段引述他人字段 → 不覆盖（仍拒）"          "$FIXTURES/10-field-overwrite.json"  1  6
+assert_case "同 head 上 RC 否决 approve → 拒绝"          "$FIXTURES/11-rc-overrides-approve.json" 1 9
 
 # ── 清理：送进废纸篓，不用 rm。清理失败不影响测试结论 ──
 if command -v trash >/dev/null 2>&1; then

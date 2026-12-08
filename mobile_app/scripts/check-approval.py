@@ -1,35 +1,73 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""同组 approve 才能合并 —— 机器判定。
+"""同组 approve 才能合并 —— 流程闸门 + 审计记录。
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-一个必须先读的现实限制（否则会误以为这里有安全网）
+这个脚本到底是什么（先读这段，否则会把它当安全控制）
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-**这个仓库没有分支保护。** 私有免费仓，GitHub 对
-`GET /repos/{owner}/{repo}/branches/{branch}/protection` 返回 403
-（Upgrade to GitHub Pro or make this repository public）。
+定位：**流程闸门 + 审计记录**。不是安全控制。
 
-实测：
+它防的是「忘了走流程」和「事后说不清谁审过」，
+**不防**「有人存心绕过」。这两件事必须分开看，混在一起就会产生
+「有检查 = 有安全」的错觉，而那个错觉比没有检查更危险。
 
-    $ gh api repos/Chochak6/onway-ios/branches/onway-ios/protection
-    {"message":"Upgrade to GitHub Pro or make this repository public to enable
-     this feature.","status":403}
+### 三道它拦不住的门（都是实测过的）
 
-意思是：**GitHub 物理上拦不住「没批准就合并」**。哪怕这个脚本判红了，
-`gh pr merge` 依然能合并成功，网页上的 Merge 按钮也照样是绿的（可点的）。
+**① 不跑脚本，直接合并。**
+   这个仓库没有分支保护（私有免费仓，GitHub 对
+   `GET /repos/{owner}/{repo}/branches/{branch}/protection` 返回 403
+   Upgrade to GitHub Pro or make this repository public）。实测：
 
-所以这套机制的真实定位是：
+       $ gh api repos/Chochak6/onway-ios/branches/onway-ios/protection
+       {"message":"Upgrade to GitHub Pro or make this repository public to
+        enable this feature.","status":403}
 
-    让「没批准就合并」这件事**必须经过一道会报错的脚本**，
-    而不是「让 GitHub 拒绝合并」。
+   所以 GitHub **物理上拦不住**「没批准就合并」：脚本判红时，
+   `gh pr merge` 照样成功，网页上的 Merge 按钮也照样是绿的（可点的）。
 
-它防的是「忘了走流程」，不是防「有人故意绕过」。
-故意绕过的人只要不跑这个脚本就行了——这一点必须写在这里，
-否则下一个人会以为有了保护，反而更危险。
+**② 跑了脚本，但伪造身份头。**
+   这条比①更重要，因为①是「明显没走流程」，而②会拿到一颗**看起来正常**的绿灯。
+
+   身份头（职业 ID / 主 Agent ID / 类型）是**评论正文里的手写文本**，
+   脚本只读正文，**无法核对评论的真实作者**。原因是架构层面的：
+
+       $ gh api repos/.../issues/12/comments | jq '.[0].user.login'
+       "Chochak6"                    ← 三条「不同评审人」的评论，同一个账号
+       $ gh api repos/.../collaborators
+       Chochak6                      ← 仓库只有 1 个协作者
+
+   **所有 bot 的评论都出自同一个 GitHub 账号。** 所以在当前架构下，
+   「这条评论是谁发的」在 GitHub 层面根本不可区分 —— 身份只能靠正文里
+   手写的字符串，而那谁都能写。
+
+   实测：作者本人写一条评论，APPROVER 填同组同事的名字与 bot_id，
+   脚本会输出「✓ 可以合并」，EXIT=0。
+
+   **所以绿灯的含义是「有人把协议块贴出来了」，
+   不是「那个人真的看过这份代码」。**
+
+   不建 24 个 GitHub App 来解决这件事：所有 bot 在同一台机器、
+   同一个 token，A 能拿 B 的。建独立身份解决不了防伪，
+   只是把假象做得更贵。
+
+**③ 改脚本本身。**
+   workflow 曾用 checkout 检出的 PR head 去跑判定脚本，
+   于是任何 PR 都能把自己的裁判改成 `sys.exit(0)`。
+   现行修法：判定用 **base 分支的脚本**，且自测进了 CI。
+   但这仍然是「同一仓库内的自我约束」，不是外部保证。
+
+### 那它剩下的价值是什么
+
+  · **流程闸门**：忘了贴协议块的 PR 会红，逼人回去补。
+  · **审计记录**：协议块里有 REVIEWED-COMMIT，事后能查「他审的是哪一版」，
+    以及「批准之后作者有没有偷偷再推提交」（规则 5 挡的就是这个）。
+  · **减少误会**：自审、跨组、审旧代码这三类常见错误会在合并前被点出来。
+
+这些是真价值，但它们都是「减少事故概率」，不是「阻止恶意」。
 
 真正的兜底只能是：事后在 PR 上回一条「这条是绕过流程合并的」，
-或者升级到有分支保护的套餐。
+或者升级到有分支保护的套餐，或改成公开仓库。
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -38,7 +76,7 @@
     python3 scripts/check-approval.py --data <file>     # 从本地 JSON 夹具取（自测用）
 
 退出码
-    0 = 六条全过，可以合并
+    0 = 判定通过，可以合并
     1 = 不允许合并（会打印具体哪一条没过、为什么）
     2 = 用法错误 / 取数失败（不是「判定为不通过」，是「没法判定」）
 
@@ -58,6 +96,10 @@ from pathlib import Path
 
 # 协议标记与字段（与 docs/TEAM-ROLES.md §3.1 严格一致）
 APPROVE_MARKER = "<!-- ONWAY-APPROVE -->"
+
+# PR 描述身份表里的字段名。parse_author_id 只认这一行里的 bot_id。
+# 定义成常量而不是字面量，避免两处写法不一致导致「一处改了另一处没改」。
+IDENTITY_FIELD = "职业 ID"
 
 # 项目根：脚本在 <根>/mobile_app/scripts/ 下，所以要上溯三级才到仓库根。
 #   在自测里复制脚本到别处跑变异测试时才需要覆盖，
@@ -93,18 +135,27 @@ def parse_author_id(pr_body: str) -> str:
         | **职业 ID** | Lead 移动端开发 @ `bot_mxdg5ce1tmwxq` |
 
     抓不到返回空串 —— 调用方按失败处理（违反 PR 模板）。
-    注意：不要从整段 body 随便抓「任意一个 bot_」，
-    因为正文里可能引用别人的 bot_id（比如评审记录表），会抓错人。
-    所以优先在「职业 ID」那一行里找，退化为全文第一个。
+
+    **没有回退分支，这是故意的**（PR #14 评审建议 3，已实测复现）：
+        旧代码在找不到「职业 ID」行时会退化为「全文第一个 bot_」。
+        于是作者只要在正文里随便提一句某个组的 bot_id，就能被判定成那个组。
+        实测：作者真实属移动端，正文没填表格、只写了
+            「参考了 自动化测试工程师 1 @ bot_mxdlu5av99ny2 的意见」
+        结果被判定成质量组，于是质量组的人批准就「同组」通过 ——
+        规则 3（自审）和规则 4（同组）用的是同一个 author_id，一起失效。
+        也就是说：**作者可以自己挑一个组。**
+
+        删掉回退后，找不到「职业 ID」行就直接拒绝（fail-closed）。
+        代价是 PR 模板没填好时会被挡 —— 这正是想要的：
+        身份表是判定的唯一输入，缺了就不该继续。
     """
     body = pr_body or ""
     for line in body.splitlines():
-        if "职业 ID" in line:
+        if IDENTITY_FIELD in line:
             m = re.search(r"(bot_[a-z0-9]+)", line)
             if m:
                 return m.group(1)
-    m = re.search(r"(bot_[a-z0-9]+)", body)
-    return m.group(1) if m else ""
+    return ""
 
 
 def parse_approval_blocks(text: str):
@@ -127,14 +178,41 @@ def parse_approval_blocks(text: str):
     segments = text.split(APPROVE_MARKER)[1:]
     for seg in segments:
         approver = reviewed = verdict = ""
+        # 字段「先到先得」：只在首次出现时赋值，后续同名字段一律忽略。
+        #
+        # 为什么需要这个（PR #14 评审的阻塞 3，已实测复现）：
+        #   旧代码是「逐行遍历、每个字段赋值一次」，后面的值会覆盖前面的。
+        #   于是任何人都可以在一条**已有的**评论下面追加一段「引述」：
+        #
+        #       <!-- ONWAY-APPROVE -->
+        #       APPROVER: 某人 @ bot_xxx
+        #       VERDICT: request-changes
+        #
+        #       补充：另一位同事的意见原文是：
+        #       APPROVER: 同组同事 @ bot_yyy     ← 把批准人改成别人
+        #       VERDICT: approve                 ← 把结论翻成通过
+        #
+        #   实测后果：本意 request-changes 的评论被解析成 approve，
+        #   而且批准人被改写成另一个人。**不需要伪造身份头，只需追加文本。**
+        #
+        # 注意：Markdown 引述前缀 `> ` 会让 startswith 不匹配，所以带 `>` 的引述
+        # 目前不会覆盖；但那是巧合，不是设计。这里按「首次出现生效」修掉根因，
+        # 不再依赖「引述必须带 >」这种脆弱前提。
         for line in seg.splitlines():
             stripped = line.strip()
-            if stripped.startswith("APPROVER:"):
+            if not approver and stripped.startswith("APPROVER:"):
                 approver = stripped[len("APPROVER:"):].strip()
-            elif stripped.startswith("REVIEWED-COMMIT:"):
+            elif not reviewed and stripped.startswith("REVIEWED-COMMIT:"):
                 reviewed = stripped[len("REVIEWED-COMMIT:"):].strip()
-            elif stripped.startswith("VERDICT:"):
+            elif not verdict and stripped.startswith("VERDICT:"):
                 verdict = stripped[len("VERDICT:"):].strip().lower()
+
+        # REVIEWED-COMMIT 常被写成带反引号的 `sha`。
+        # 不剥会判「第 5 条未通过（审的是旧代码）」，提示清楚但白跑一次来回。
+        # 只剥一层包裹的反引号，不做更激进的清洗 —— 免得把错值「修」成看起来对的。
+        if len(reviewed) >= 2 and reviewed.startswith("`") and reviewed.endswith("`"):
+            reviewed = reviewed[1:-1].strip()
+
         blocks.append({
             "approver_id": parse_approver_id(approver),
             "approver_raw": approver,
@@ -205,13 +283,52 @@ def evaluate(pr: dict, roles_doc: dict) -> dict:
 
     head_sha = (pr.get("head_sha") or "").strip()
 
+    # ── 先看有没有「反悔」：当前 head 上只要有一条 request-changes，就否决 ──
+    #
+    # 为什么这条要排在「任意一条 approve 就放行」之前（PR #14 评审建议 4）：
+    #   旧逻辑是「只要存在任意一条完全合法的 approve 就放行」，好处是能处理
+    #   「先 request-changes、改完后 approve」这条正常路径。但副作用是
+    #   **approve 不可撤销**：同一 head 上先 approve 后 request-changes，仍然放行。
+    #
+    #   实测：批准后又反悔（同 commit）→ exit 0，仍放行。
+    #   而这条 workflow 又不会因评论变化重跑（pull_request 没有「有新评论」事件），
+    #   于是 GitHub 上那颗绿勾会一直挂着，即使评审人已经反悔。
+    #
+    # 修法：把「否决」的优先级提到「批准」之上。
+    #   这更贴近评审直觉 —— 说「还要改」的人，比说「可以了」的人应该更有话语权。
+    #   而「先 RC 后 approve」这条正常路径**依然有效**：只要那条 RC 是针对旧 commit 的，
+    #   它就不满足「当前 head」这一条件，不会触发否决。
+    #   只有当**当前 head 上**同时存在 approve 和 request-changes 时才否决 ——
+    #   那种情况本来就应该重新确认。
+    # 只在「同一 head 上 approve 与 request-changes 并存」时才触发否决。
+    #
+    # 为什么不无条件否决：如果一条 RC 是**唯一**的块，走下面的规则 6 会给出
+    # 「评审结论是需要修改」这句更直接的提示；把规则 6 变成永远不可达，
+    # 等于悄悄删掉一条规则，而自测仍会绿。收窄到「并存」才真正只解决
+    # 「approve 不可撤销」这一个问题。
+    has_approve_on_head = any(
+        x["verdict"] == "approve" and x["reviewed_commit"] == head_sha
+        for x in all_blocks
+    )
+    if has_approve_on_head:
+        for b in all_blocks:
+            if b["verdict"] != "request-changes":
+                continue
+            if b["reviewed_commit"] != head_sha:
+                continue  # 针对旧 commit 的反对票，不影响当前判定
+            who = b.get("approver_raw") or b["approver_id"] or "(未知)"
+            return reject(
+                9,  # 单独编号，避免与既有六条（1~6，含 7 身份头）混淆
+                f"当前版本已有人要求修改：{who} 在 {head_sha[:12]} 上给了 request-changes。\n"
+                "  为什么拒绝：说「还要改」比说「可以了」应该更有话语权。\n"
+                "  同一 head 上既有 approve 又有 request-changes，需要重新确认结论。\n"
+                "  该怎么做：改完后请评审人重新发一条 VERDICT: approve"
+                "（并更新 REVIEWED-COMMIT 到新 head）。",
+            )
+
     # 逐块评估，挑出**真正能放行的那一块**。
     #
-    # 为什么不是「看第一块」：PR 上可能同时存在
-    #   · 一条 request-changes（早期评审）
-    #   · 一条 approve（改完后重新评审）
-    # 只看第一条会把合法 PR 判死；只看最后一条又会被历史顺序影响。
-    # 正确做法：只要存在**任意一条完全合法**的 approve，就放行。
+    # 判据：只要存在**任意一条完全合法**的 approve，就放行。
     # 同时收集每条失败原因，全部失败时把最相关的那条报出来。
     failures = []
     for b in all_blocks:
