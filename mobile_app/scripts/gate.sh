@@ -420,6 +420,52 @@ if [ -d Tests ]; then
   fi
 fi
 
+# ─────────────────────────────────────────────────────────
+# G-21 shell 脚本里裸变量不能紧跟非 ASCII 字符
+# 同一文件 lineage 三次踩坑（dca6cd1、T89 的 P0、T104 作者自查又漏一个左括号），
+# 按守则阶段 7 转成机器检查。bash 3.2 + UTF-8 locale 会把紧跟的多字节字符
+# 并进变量名：set -u 下报 unbound variable 直接退出（报错里的变量名还是乱码），
+# 没有 set -u 则静默展开成空值。规则语义、豁免清单与实测证据都在 lint 脚本头注释里。
+# ─────────────────────────────────────────────────────────
+echo ""
+echo "--- shell 裸变量邻接非 ASCII 检查 ---"
+# 临时豁免清单（T109 交付时扫出来的既有违规，属别的卡边界，按卡面要求只报不修）：
+#   check-approval-selftest.sh 第 326 行，echo 里的 "$PROBE_DIR" 紧跟一个全角右括号。
+# 这一处是真 bug：该脚本是 set -uo pipefail，那个 FAIL 分支自己会先崩掉，
+# 该报的失败信息反而打不出来。已单独上报，修好后把名字从清单里删掉。
+# （写这条注释时第一版又把变量直接写在括号里，被本规则当场扫出来 —— 注释也算，
+#   因为注释掉的坏例子会被取消注释。这正是"刻意严格"那条取舍的理由。）
+#
+# 为什么要豁免而不是直接扫全部：gate.sh 当前是全绿的，直接扫会让门禁立刻变红，
+# 把所有人的 PR 都卡在 CI 上 —— 用别人的历史欠账阻塞当前工作是错的取舍。
+LINT_FW_EXEMPT="check-approval-selftest.sh"
+LINT_FW_FILES=()
+for f in scripts/*.sh; do
+  [ -e "$f" ] || continue
+  fw_base="$(basename "$f")"
+  fw_skip=0
+  for fw_e in $LINT_FW_EXEMPT; do
+    if [ "$fw_base" = "$fw_e" ]; then fw_skip=1; fi
+  done
+  if [ "$fw_skip" -eq 1 ]; then
+    echo "  ⚠ 临时豁免（既有违规待修）：$f"
+    continue
+  fi
+  LINT_FW_FILES+=("$f")
+done
+# 必须先判长度再展开：bash 3.2 在 set -u 下对空数组做 "${arr[@]}" 会报
+# unbound variable（${#arr[@]} 倒是安全的）—— 和本规则防的是同一类地雷。
+if [ ${#LINT_FW_FILES[@]} -gt 0 ]; then
+  LINT_FW_OUT="$(bash scripts/lint-shell-fullwidth.sh "${LINT_FW_FILES[@]}" 2>&1)"
+  LINT_FW_RC=$?
+  if [ "$LINT_FW_RC" -ne 0 ]; then
+    printf '%s\n' "$LINT_FW_OUT" | sed 's/^/  /'
+    fail "禁止 shell 脚本里裸变量后紧跟非 ASCII 字符（全角标点、汉字、emoji 都算）" \
+         "bash 3.2 在 UTF-8 locale 下会把紧跟的多字节字符并进变量名：set -u 时报 unbound variable 直接退出，没有 set -u 时静默展开成空值" \
+         "给变量加花括号写成 \${VAR} 再接标点，或在变量与后面的文字之间留一个 ASCII 空格"
+  fi
+fi
+
 echo ""
 if [ $FAIL -eq 0 ]; then
   echo "✓ 全部门禁通过"
