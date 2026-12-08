@@ -323,10 +323,20 @@ jobs:
             })();
 
             const failures = [];
-            // passed：门 A 循环里找到的合格评审人；verdictFailed：循环里已出现过
-            // 「结论不是 approve」的失败。下面的全局 RC 否决用这两个做同口径去重。
+            // ── 门 A 两阶段判定的状态量（T134，对齐 gate.mjs:229-360 的 T129 语义）──
+            //
+            // passed：门 A 是否已拿到「对当前 head 的有效同组批准」。
+            // verdictFailed：gate.mjs 那句 `failures.some((f) => f.rule === 6)` 在
+            //   本文件的等价物。这里的 failures 是**纯字符串数组、没有 rule/scope
+            //   字段**（PR 页面只显示一行文案），所以用一个布尔量记住「阶段二有没有
+            //   上账过规则 6（结论不是 approve）那条解释」。两阶段之后它与 passed
+            //   互斥（有候选就不上账解释），保留它只为让下方全局否决段的判据与
+            //   gate.mjs 逐字对应 —— 那一段因此不需要改动。
+            // gateACandidates / gateAExplanations：只供日志，方便 CI 首跑看两阶段结果。
             let passed = null;
             let verdictFailed = false;
+            let gateACandidates = 0;
+            let gateAExplanations = 0;
 
             // ══ 门 A：同组 approve ══
             const reviewBlocks = parsed.filter((p) => p.hasMarker && !p.isLeadApproval);
@@ -341,47 +351,106 @@ jobs:
                   '门 A：有评审标记但没有合格的身份头 —— 需要「职业 ID / 主 Agent ID / 类型」三行齐全，且职业 ID 里的 bot_id 与 APPROVER 一致。'
                 );
               } else {
-                for (const b of groupLatest(withHeader)) {
+                // ── 单块判定：规则 2→3→4→5→6（gate.mjs:260-337 的 gateABlockFailure）──
+                //
+                // **纯函数：返回第一条失败，不写 failures** —— 这是 T129 两阶段的核心，
+                // 写不写由下面的阶段二裁决。判定顺序与文案与旧实现逐字一致
+                // （顺序决定报错方向：缺身份头比「人认不认识」更先决，见 gate.mjs 规则 7 注释）。
+                // 返回值形状 { rule, message }：gate.mjs 那边还带 hint，本文件的红文案
+                // 已把 hint 揉进 message（PR 页面一行说完），所以只留这两个字段；
+                // rule 仅用于上面 verdictFailed 的映射，**不进 failures**。
+                const gateABlockFailure = (b) => {
                   const approverId = b.botId ?? b.approver;
                   const approverInfo = byBotId[approverId];
+                  // 规则 2：批准人必须在角色表里（未知角色不许静默通过）
                   if (!approverInfo) {
-                    failures.push(`门 A：批准人 ${approverId} 不在角色表里（未知角色不许静默通过）。`);
-                    continue;
+                    return {
+                      rule: 2,
+                      message: `门 A：批准人 ${approverId} 不在角色表里（未知角色不许静默通过）。`,
+                    };
                   }
+                  // 规则 3：不能自审
                   if (approverId && authorBotId && approverId === authorBotId) {
-                    failures.push(`门 A：不能自审 —— ${approverInfo.name} 就是 PR 作者。`);
-                    continue;
+                    return { rule: 3, message: `门 A：不能自审 —— ${approverInfo.name} 就是 PR 作者。` };
                   }
+                  // 规则 4：必须同组（作者的组取不到时先报这条，别报成「跨组」指错方向）
                   const authorInfo = byBotId[authorBotId];
                   if (!authorInfo) {
-                    failures.push(`门 A：无法判断作者 ${authorBotId ?? '(未知)'} 属哪个组（PR 描述里没填身份表？）。`);
-                    continue;
+                    return {
+                      rule: 4,
+                      message: `门 A：无法判断作者 ${authorBotId ?? '(未知)'} 属哪个组（PR 描述里没填身份表？）。`,
+                    };
                   }
                   if (approverInfo.group !== authorInfo.group) {
-                    failures.push(
-                      `门 A：跨组批准无效 —— 作者属「${authorInfo.group}」，` +
-                      `批准人 ${approverInfo.name} 属「${approverInfo.group}」。请同组成员评审。`
-                    );
-                    continue;
+                    return {
+                      rule: 4,
+                      message:
+                        `门 A：跨组批准无效 —— 作者属「${authorInfo.group}」，` +
+                        `批准人 ${approverInfo.name} 属「${approverInfo.group}」。请同组成员评审。`,
+                    };
                   }
+                  // 规则 5：REVIEWED-COMMIT == 当前 head。
+                  // T129 语义：**过期块（RC 或 approve）不计数、也不否决**。这条返回值
+                  // 只在阶段二「没有任何有效批准」时进 failures 当解释；有有效批准则静默丢弃。
+                  // 修前这里直接 push 并 continue，于是「他人过期 RC + 我对 head 的 approve」
+                  // 会永久留一条失败把结论卡红 —— gate 绿而本 check 红（R-20261209-0704 的假红）。
                   if (!b.reviewedCommit || b.reviewedCommit !== headSha) {
-                    failures.push(
-                      `门 A：审的是旧代码 —— REVIEWED-COMMIT=${b.reviewedCommit ?? '(空)'}，` +
-                      `当前 head=${headSha ?? '(空)'}。请对当前版本重新评审。`
-                    );
-                    continue;
+                    return {
+                      rule: 5,
+                      message:
+                        `门 A：审的是旧代码 —— REVIEWED-COMMIT=${b.reviewedCommit ?? '(空)'}，` +
+                        `当前 head=${headSha ?? '(空)'}。请对当前版本重新评审。`,
+                    };
                   }
+                  // 规则 6：结论必须是 approve（严格相等，不做 startsWith）
                   if (b.verdict !== 'approve') {
-                    failures.push(`门 A：最新结论是「${b.verdict ?? '(空)'}」，不是 approve。`);
-                    verdictFailed = true;
-                    continue;
+                    return {
+                      rule: 6,
+                      message: `门 A：最新结论是「${b.verdict ?? '(空)'}」，不是 approve。`,
+                    };
                   }
-                  passed = approverInfo.name;
-                  break;
+                  return null;   // 规则 2-6 全过 → 门 A 候选
+                };
+
+                // ── 阶段一：静默收集（gate.mjs:339-346）──
+                // candidates = 对当前 head 的有效批准；explanations = 非候选块的失败原因。
+                // 遍历顺序沿用 groupLatest 的稳定排序（ts 升序、平票按 idx，T123 补的），
+                // 所以 candidates[0] == 旧实现「第一个通过的块」，reviewer 选择口径不变。
+                const candidates = [];
+                const explanations = [];
+                for (const b of groupLatest(withHeader)) {
+                  const f = gateABlockFailure(b);
+                  if (f) explanations.push(f);
+                  else candidates.push(b);
                 }
-                if (!passed && failures.length === 0) {
-                  failures.push('门 A：没有合格的同组 approve。');
+                gateACandidates = candidates.length;
+                gateAExplanations = explanations.length;
+
+                // ── 阶段二：裁决（gate.mjs:348-360）──
+                if (candidates.length > 0) {
+                  // 有候选 → 门 A 过。其余块记下的解释**全部丢弃**。
+                  // 为什么不是「留着但别卡结论」：failures 同时承担「卡结论」和
+                  // 「给人看失败清单」两个角色，留着就会出现「绿」带着一串失败清单的
+                  // 自相矛盾输出（gate.mjs:241-245 原注释）。门 A 的语义是「存在一条
+                  // 有效批准」，别的块不合格不构成阻断理由；要展示历史块是 wf show
+                  // 时间线的活，不是本 check 的活。
+                  const chosen = candidates[0];
+                  const chosenId = chosen.botId ?? chosen.approver;
+                  // 规则 2 已保证 byBotId 命中，?? chosenId 只是兜住角色表 name 为空的极端情况
+                  passed = byBotId[chosenId]?.name ?? chosenId;
+                } else {
+                  // 没有任何对当前 head 的有效批准 → 记下的原因逐条上账当解释
+                  // （与旧实现「一块都没过」时的输出一致，文案逐字未改）。
+                  for (const f of explanations) {
+                    failures.push(f.message);
+                    if (f.rule === 6) verdictFailed = true;
+                  }
                 }
+                // 旧实现这里还有一条兜底：`if (!passed && failures.length === 0)
+                //   failures.push('门 A：没有合格的同组 approve。')`。
+                // 两阶段之后它**不可达**，故删：withHeader 非空 ⇒ groupLatest 至少一块
+                // ⇒ 每块要么进 candidates（passed 必非空）要么进 explanations
+                // （failures 必非空）。gate.mjs 也没有这条兜底。
               }
             }
 
@@ -466,6 +535,12 @@ jobs:
             core.info(`PR #${prNumber} head=${headSha}`);
             core.info(`作者 login=${authorLogin}，作者 bot_id=${authorBotId ?? '(未知)'}`);
             core.info(`门 A 候选 ${reviewBlocks.length} 块，门 B 候选 ${leadBlocks.length} 块`);
+            // 两阶段的实际结果。上一行「门 A 候选」指的是**带评审标记**的块数（历史文案，
+            // 不改以免旧证据摘录失配），这一行才是 T129 语义下的「对 head 有效的批准」。
+            core.info(
+              `门 A 两阶段：有效批准 ${gateACandidates} 块 / 非候选解释 ${gateAExplanations} 条` +
+              `（有有效批准时解释全部丢弃，对齐 gate.mjs T129）`
+            );
             for (const f of failures) core.info(`✗ ${f}`);
 
             if (ok) {
