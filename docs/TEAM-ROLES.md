@@ -28,6 +28,32 @@
 5. **审 MR**：业务逻辑对不对、文案好不好、边界处理合不合理；抽查有没有绕过类型（`as!` / `try!` / 把 `internal` 改 `public` / 新增 public API）
 6. **合并 MR**
 
+### 5.0 写 allowed_files 要按「影响面」列，不是按「改动动作」列
+
+同一个错误我犯了两次：
+
+| 次 | 任务 | 我只列了 | 漏了 |
+|---|---|---|---|
+| T46 | 搬 `L10n` 入口 | 要改的文件 | `AuthValidation.swift`、测试里的 catalog 路径 |
+| T48 | 搬 catalog | `.xcstrings` + 生成脚本 | 测试的 catalog 路径、两个 lint 脚本的默认路径 |
+
+两次都是子 Agent 卡在「1 行路径引用」上，停下来问我，然后我补授权。
+它停下来是对的，但**这个往返是我造出来的**。
+
+**根因**：我按「我要改什么」列文件。而 `allowed_files` 该按「**什么东西会因为这次改动而失效**」列。
+
+**建卡时的自检**：列出要搬/删/改名的对象，然后搜谁引用了它。
+
+```bash
+# 例：把 Localizable.xcstrings 从 A 搬到 B
+git grep -l "Localizable.xcstrings"        # 所有引用方都要进 allowed_files
+```
+
+这一步迟早要做成建卡脚本的一部分。在那之前，写在检查清单里：
+
+- [ ] 要搬动的文件，**引用方**全部列进 allowed_files
+- [ ] 要删除的类型/函数，**调用方**全部列进 allowed_files
+
 ### 5.1 合并前必须跑的一道核对：改动范围 vs allowed_files
 
 ```bash
