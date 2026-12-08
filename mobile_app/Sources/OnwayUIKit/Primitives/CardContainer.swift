@@ -128,23 +128,50 @@ public struct CardContainer<Content: View>: View {
 
 // MARK: - 玻璃底
 //
-// 单独抽出来是为了条件编译：glassEffect 是 iOS 26 的 API，快照测试跑在
-// macOS 宿主上拿不到。macOS 分支退回半透明材质，保证宿主编译与渲染都成立。
+// 三条分支，**不要顺手合并**。下面这段说明比代码本身重要。
+//
+// 一、`#if os(iOS)` 是**平台**判断，不是版本判断。它有两个作用，第二个从没被写下来过：
+//
+//   1. 真机上 iOS 26 用原生 Liquid Glass，更早的版本退回 material。
+//   2. **把 macOS 快照宿主永久钉在 material 上。**
+//      注意 `glassEffect` 在 macOS 26 SDK 里**同样存在**，所以技术上完全可以把
+//      `#if os(iOS)` + `#available` 合并成 `#available(iOS 26.0, macOS 26.0, *)`。
+//      **千万别这么改。** 合并之后快照测试（跑在 macOS 宿主上）会渲染真玻璃，
+//      而 CI 宿主升级 macOS 的那天，81 张组件基线会**整批变红**——并且看起来
+//      像「有人改了代码」，排查成本极高。现在这个 `#else` 把 macOS 钉死在 material，
+//      基线就不随宿主 OS 漂移。
+//
+// 二、iOS 17–25 的回退分支**刻意与 macOS 分支不同**：它多了 1pt 发丝描边。
+//     原因：`material` 是均匀半透明，**没有玻璃的边缘高光**，浅色下卡片与背景
+//     几乎分不出来（实测内部亮度差只有 4.4/255，边界只比背景暗 4.8）。
+//     加描边后边界比背景暗 25.4，内部对比保持不变——见 AppColor.glassHairline
+//     注释里的实测数据。macOS 那支**不加**描边，是为了不动现有基线：
+//     快照宿主只需要稳定，真实用户看到的是 iOS 那支。
 
 private struct GlassCardSurface: ViewModifier {
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+    }
+
     func body(content: Content) -> some View {
         #if os(iOS)
         if #available(iOS 26.0, *) {
             content.glassEffect(.regular, in: .rect(cornerRadius: AppRadius.card))
         } else {
+            // 描边用 strokeBorder 而不是 stroke：stroke 画在边界正中，
+            // 外侧一半会被 CardContainer 外层的 clipShape 裁掉，看起来只剩 0.5pt。
             content
                 .background(.regularMaterial)
-                .clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+                .overlay {
+                    shape.strokeBorder(AppColor.glassHairline, lineWidth: 1)
+                }
         }
         #else
+        // macOS 快照宿主：保持原样。改动这里等于改 81 张基线的渲染基准。
         content
             .background(.regularMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+            .clipShape(shape)
         #endif
     }
 }
