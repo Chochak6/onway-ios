@@ -354,7 +354,8 @@ final class AppKitSnapshotTests: XCTestCase {
         // 但没有任何页面测试会指向「背景」这个组件。
         try SnapshotHarness.assert(
             Color.clear.frame(width: width, height: 200).background(AppBackdrop()),
-            name: "AppBackdrop_light", size: CGSize(width: width, height: 200)
+            name: "AppBackdrop_light", size: CGSize(width: width, height: 200),
+            allowsBackdropOnly: true   // 它的内容本来就是背景
         )
     }
 
@@ -363,7 +364,7 @@ final class AppKitSnapshotTests: XCTestCase {
         try SnapshotHarness.assert(
             Color.clear.frame(width: width, height: 200).background(AppBackdrop()),
             name: "AppBackdrop_dark", size: CGSize(width: width, height: 200),
-            scheme: .dark
+            scheme: .dark, allowsBackdropOnly: true
         )
     }
 
