@@ -47,13 +47,43 @@ public enum MatchResult: Equatable, Sendable {
 
 // MARK: - 字段错误
 
+/// 字段错误的**机器可读**原因。
+///
+/// 领域层只描述「错在哪一类」，不描述「用哪种语言说出来」。
+/// 显示文案由视图层按本枚举 + 字段名从 String Catalog 取。
+///
+/// 为什么不是 `message: String`（本类型的前身）：
+/// 一旦领域模型持有显示文案，就等于领域层替产品决定了语言。
+/// 这个项目真实发生过——`FieldError.message` 在数据层写中文、
+/// 在页面层写英文，同一个错误出现三种语言，而编译器完全不管。
+/// 把字段从 String 改成枚举是唯一能编译期拦住这件事的做法。
+public enum FieldErrorCode: String, Equatable, Sendable, Codable, CaseIterable {
+    /// 必填项为空（已按各字段规则 trim 后判空）
+    case required
+    /// 格式不合法（当前仅邮箱使用）
+    case invalidFormat
+    /// 字符数少于下限（当前仅密码：8）
+    case tooShort
+    /// 字符数超过上限（邮箱 254 / 密码 64 / 显示名 80）
+    case tooLong
+    /// UTF-8 字节数超过上限（密码 72 字节，BCrypt 的真实处理长度）
+    case tooLongBytes
+    /// 两次输入不一致（确认密码）
+    case mismatch
+    /// 邮箱已被注册（409 的逐字段投影）
+    case alreadyRegistered
+}
+
 public struct FieldError: Equatable, Sendable, Codable {
     public let field: String
-    public let message: String
+    public let code: FieldErrorCode
+    /// 文案格式化参数（如字符上限、字节上限）。**只用于显示，不参与业务判断。**
+    public let arguments: [String]
 
-    public init(field: String, message: String) {
+    public init(field: String, code: FieldErrorCode, arguments: [String] = []) {
         self.field = field
-        self.message = message
+        self.code = code
+        self.arguments = arguments
     }
 }
 

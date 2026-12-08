@@ -14,6 +14,7 @@
 // 深色：系统选择器自带深色，**不自绘日历**（规格 §2.5.6）。
 
 import SwiftUI
+import OnwayLocalization
 
 public struct AppDatePicker: View {
 
@@ -74,7 +75,7 @@ public struct AppDatePicker: View {
 
                 if !isEnabled {
                     // 禁用态给非颜色提示（规格 §1.6：禁用除颜色外必须有提示）
-                    Text("不可修改")
+                    Text(L10n.text("common.notEditable"))
                         .font(AppFont.caption)
                         .foregroundStyle(AppColor.textDisabled)
                 }

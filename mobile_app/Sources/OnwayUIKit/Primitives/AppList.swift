@@ -24,6 +24,7 @@
 // AX3：行高随内容撑开，**禁止固定 rowHeight**（规格 §2.7.7）。
 
 import SwiftUI
+import OnwayLocalization
 
 public struct AppList<Item: Identifiable, Row: View, EmptyContent: View>: View {
 
@@ -123,7 +124,7 @@ public struct AppList<Item: Identifiable, Row: View, EmptyContent: View>: View {
                 .foregroundStyle(AppColor.danger)
                 .accessibilityHidden(true)
 
-            Text("加载失败")
+            Text(L10n.text("common.loadFailed"))
                 .font(AppFont.headline)
                 .foregroundStyle(AppColor.textPrimary)
 
@@ -187,22 +188,6 @@ private func demoRowView(_ item: DemoRow) -> some View {
 ///
 /// 注意：**不是** EmptyStateView 的复制品。EmptyStateView 属 Components 层（另一任务），
 /// 这里只用一个极简占位证明 AppList 的 empty 分支能正确渲染外部传入的视图。
-private struct PreviewEmpty: View {
-    var body: some View {
-        VStack(spacing: AppSpacing.md) {
-            Image(systemName: "magnifyingglass")
-                .font(AppFont.titleLarge)
-                .foregroundStyle(AppColor.primary)
-            Text("No suitable trips yet")
-                .font(AppFont.headline)
-                .foregroundStyle(AppColor.textPrimary)
-            Text("当前条件下没有匹配的顺路行程。")
-                .font(AppFont.callout)
-                .foregroundStyle(AppColor.textSecondary)
-        }
-        .frame(maxWidth: .infinity)
-    }
-}
 
 #Preview("Default") {
     AppList(items: demoRows, row: demoRowView)
@@ -217,9 +202,9 @@ private struct PreviewEmpty: View {
 }
 
 #Preview("Empty") {
-    AppList<DemoRow, AnyView, PreviewEmpty>(
+    AppList<DemoRow, AnyView, AppListPreviewEmpty>(
         items: [],
-        state: .empty(PreviewEmpty()),
+        state: .empty(AppListPreviewEmpty()),
         row: { AnyView(demoRowView($0)) }
     )
 }

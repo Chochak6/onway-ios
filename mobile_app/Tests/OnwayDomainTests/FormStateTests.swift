@@ -17,14 +17,15 @@ final class FormStateTests: XCTestCase {
         form.setValue("secret123", for: "password")
 
         form.applyValidationErrors([
-            FieldError(field: "email", message: "email already registered")
+            FieldError(field: "email", code: .alreadyRegistered)
         ])
 
         XCTAssertEqual(form.fields["email"]?.value, "user@example.com",
             "字段错误不能让用户重填邮箱")
         XCTAssertEqual(form.fields["password"]?.value, "secret123",
             "未报错字段的值更不能被清掉")
-        XCTAssertEqual(form.fields["email"]?.error?.message, "email already registered")
+        XCTAssertEqual(form.fields["email"]?.error?.code, .alreadyRegistered,
+            "错误必须原样保留 code——它在视图层才被翻成文案")
         XCTAssertNil(form.fields["password"]?.error)
     }
 
@@ -33,7 +34,7 @@ final class FormStateTests: XCTestCase {
     func testEditingFieldClearsItsOwnError() {
         var form = makeForm()
         form.setValue("bad", for: "email")
-        form.applyValidationErrors([FieldError(field: "email", message: "invalid format")])
+        form.applyValidationErrors([FieldError(field: "email", code: .invalidFormat)])
         XCTAssertTrue(form.fields["email"]!.hasError)
 
         form.setValue("good@example.com", for: "email")
@@ -49,7 +50,7 @@ final class FormStateTests: XCTestCase {
         form.beginSubmitting()
         XCTAssertTrue(form.submission.isSubmitting)
 
-        form.applyValidationErrors([FieldError(field: "email", message: "bad")])
+        form.applyValidationErrors([FieldError(field: "email", code: .invalidFormat)])
         XCTAssertFalse(form.submission.isSubmitting)
 
         form.setValue("a@b.co", for: "email")
@@ -75,8 +76,8 @@ final class FormStateTests: XCTestCase {
     func testErrorCountReflectsFieldsWithErrors() {
         var form = makeForm()
         form.applyValidationErrors([
-            FieldError(field: "email", message: "e1"),
-            FieldError(field: "password", message: "e2"),
+            FieldError(field: "email", code: .required),
+            FieldError(field: "password", code: .required),
         ])
         XCTAssertEqual(form.errorCount, 2)
 
@@ -88,7 +89,7 @@ final class FormStateTests: XCTestCase {
 
     func testUnknownFieldErrorIsIgnored() {
         var form = makeForm()
-        form.applyValidationErrors([FieldError(field: "nonexistent", message: "x")])
+        form.applyValidationErrors([FieldError(field: "nonexistent", code: .required)])
         XCTAssertEqual(form.fields.count, 2, "未知字段错误不应新增字段")
     }
 

@@ -18,7 +18,7 @@ final class HTTPErrorMapperTests: XCTestCase {
     }
 
     func testValidationCarriesFieldErrors() {
-        let errors = [FieldError(field: "email", message: "invalid format")]
+        let errors = [FieldError(field: "email", code: .invalidFormat)]
         XCTAssertEqual(HTTPErrorMapper.map(statusCode: 400, fieldErrors: errors), .validation(errors))
     }
 

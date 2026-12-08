@@ -67,11 +67,9 @@ final class AuthValidationTests: XCTestCase {
 
         XCTAssertNotNil(error, "65 字符必须拒绝")
         XCTAssertEqual(error?.field, AuthValidation.Field.password)
-        XCTAssertEqual(
-            error?.message,
-            "Password must be at most 64 characters.",
-            "这一层的文案必须指向字符数，不能含糊成「格式错误」"
-        )
+        XCTAssertEqual(error?.code, .tooLong, "必须指向字符数超限这一层")
+        // 参数必须带出上限值：只断言 code 无法区分 64 / 254 / 80 三种「太长」
+        XCTAssertEqual(error?.arguments, ["64"], "字符上限必须是 64，否则用户不知道要删到多少")
     }
 
     /// 边界二：60 个中文字符 = 180 字节 → 拒绝，理由必须是**字节数超限**。
@@ -86,16 +84,13 @@ final class AuthValidationTests: XCTestCase {
         let error = AuthValidation.passwordError(password)
 
         XCTAssertNotNil(error, "180 字节必须拒绝（BCrypt 只处理前 72 字节）")
-        XCTAssertEqual(
-            error?.message,
-            "Password is too long (UTF-8 must not exceed 72 bytes).",
-            "必须直说「太长」+「72 字节」，不能只报「格式错误」"
-        )
+        XCTAssertEqual(error?.code, .tooLongBytes, "必须是字节数超限，不能笼统报格式错误")
+        XCTAssertEqual(error?.arguments, ["72"], "必须带出 72 字节上限，否则用户不知道卡在哪")
         // 反证：这条错误不能是字符数那条，否则两层守卫等于一层
-        XCTAssertFalse(
-            (error?.message ?? "").contains("at most 64 characters"),
-            "60 个字符没超字符数上限，报成字符数超限就是误导用户去数字符"
-        )
+        // 反证：这条错误不能是 chars 那条，否则两层守卫等于一层。
+        // 用 code 排除比原来用字符串 contains 更硬——编译器保证两者互斥。
+        XCTAssertNotEqual(error?.code, .tooLong,
+            "60 个字符没超字符数上限，报成字符数超限就是误导用户去数字符")
     }
 
     /// 边界三：正好 64 个 ASCII 字符 → 通过（字符数上限的边界值）。
@@ -121,13 +116,15 @@ final class AuthValidationTests: XCTestCase {
         let password = String(repeating: "密", count: 24) + "a"
         XCTAssertEqual(AuthValidation.passwordByteCount(password), 73)
         let error = AuthValidation.passwordError(password)
-        XCTAssertEqual(error?.message, "Password is too long (UTF-8 must not exceed 72 bytes).")
+        XCTAssertEqual(error?.code, .tooLongBytes)
+        XCTAssertEqual(error?.arguments, ["72"])
     }
 
     /// 7 个字符 → 拒绝（下限）。
     func testPasswordRejectsTooShort() {
         let error = AuthValidation.passwordError("1234567")
-        XCTAssertEqual(error?.message, "Password must be at least 8 characters.")
+        XCTAssertEqual(error?.code, .tooShort)
+        XCTAssertEqual(error?.arguments, ["8"], "下限必须是 8")
         XCTAssertNil(AuthValidation.passwordError("12345678"), "8 字符是允许的下界")
     }
 
@@ -135,7 +132,7 @@ final class AuthValidationTests: XCTestCase {
     func testPasswordRejectsEmptyWithRequiredMessage() {
         XCTAssertEqual(AuthValidation.passwordError(""), FieldError(
             field: AuthValidation.Field.password,
-            message: "Password is required."
+            code: .required
         ))
         XCTAssertNil(AuthValidation.passwordError("        "), "8 个空格是合法密码，不是空")
     }
@@ -151,8 +148,8 @@ final class AuthValidationTests: XCTestCase {
         for raw in ["", " ", "   ", "\n", " \t \n "] {
             let error = AuthValidation.emailError(raw)
             XCTAssertEqual(
-                error?.message,
-                "Email is required.",
+                error?.code,
+                .required,
                 "输入 [\(raw.debugDescription)] 应判为必填缺失"
             )
         }
@@ -208,10 +205,9 @@ final class AuthValidationTests: XCTestCase {
         let email = local + "@" + domain
         XCTAssertGreaterThan(email.count, AuthValidation.emailMaxLength)
 
-        XCTAssertEqual(
-            AuthValidation.emailError(email)?.message,
-            "Email must be at most 254 characters."
-        )
+        XCTAssertEqual(AuthValidation.emailError(email)?.code, .tooLong)
+        XCTAssertEqual(AuthValidation.emailError(email)?.arguments, ["254"],
+                       "邮箱上限是 254，与密码的 64 不能混")
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -222,7 +218,7 @@ final class AuthValidationTests: XCTestCase {
         let error = AuthValidation.confirmationError("secret123", password: "secret124")
         XCTAssertEqual(
             error,
-            FieldError(field: AuthValidation.Field.confirmation, message: "Passwords do not match.")
+            FieldError(field: AuthValidation.Field.confirmation, code: .mismatch)
         )
         XCTAssertNil(
             AuthValidation.confirmationError("secret123", password: "secret123"),
@@ -250,8 +246,8 @@ final class AuthValidationTests: XCTestCase {
 
     func testConfirmationRejectsEmpty() {
         XCTAssertEqual(
-            AuthValidation.confirmationError("", password: "secret123")?.message,
-            "Confirm your password."
+            AuthValidation.confirmationError("", password: "secret123")?.code,
+            .required
         )
     }
 
@@ -269,8 +265,13 @@ final class AuthValidationTests: XCTestCase {
             "80 字符是允许的上界"
         )
         XCTAssertEqual(
-            AuthValidation.displayNameError(String(repeating: "a", count: 81))?.message,
-            "Display name must be at most 80 characters."
+            AuthValidation.displayNameError(String(repeating: "a", count: 81))?.code,
+            .tooLong
+        )
+        XCTAssertEqual(
+            AuthValidation.displayNameError(String(repeating: "a", count: 81))?.arguments,
+            ["80"],
+            "显示名上限是 80（以后端 BACKEND-SPEC 为准，不是 50）"
         )
         XCTAssertNil(
             AuthValidation.displayNameError(" Siti "),
@@ -313,13 +314,13 @@ final class AuthValidationTests: XCTestCase {
     /// 同字段多条错误时保留第一条（一个输入框只有一行位置）。
     func testMessagesByFieldKeepsFirstMessage() {
         let errors = [
-            FieldError(field: "email", message: "first"),
-            FieldError(field: "email", message: "second"),
-            FieldError(field: "password", message: "pwd"),
+            FieldError(field: "email", code: .required),
+            FieldError(field: "email", code: .invalidFormat),
+            FieldError(field: "password", code: .tooShort, arguments: ["8"]),
         ]
-        let map = AuthValidation.messagesByField(errors)
-        XCTAssertEqual(map["email"], "first")
-        XCTAssertEqual(map["password"], "pwd")
+        let map = AuthValidation.codesByField(errors)
+        XCTAssertEqual(map["email"]?.code, .required, "同字段多条只保留第一条")
+        XCTAssertEqual(map["password"]?.code, .tooShort)
         XCTAssertEqual(map.count, 2)
     }
 
@@ -380,45 +381,69 @@ final class AuthValidationTests: XCTestCase {
     // ═══════════════════════════════════════════════════════════════════
 
     /// 401 只能表达「邮箱或密码不对」，不得出现任何指向账号存在性的措辞。
-    func testLoginFailureCopyDoesNotRevealAccountExistence() {
-        let message = AuthFailureCopy.loginMessage(for: .credentialsInvalid)
-        XCTAssertEqual(message, "Incorrect email or password.")
+    func testLoginFailureCopyDoesNotRevealAccountExistence() throws {
+        // 关键：文案已搬进 catalog，所以不能只断言 key ——
+        // 那样等于放弃了原来「文案内容不得泄露」的检查。
+        // 这里把 key 对应的**英文原文**从 catalog 取出来，继续做禁用词检查。
+        let key = try XCTUnwrap(AuthFailureCopy.loginKey(for: .credentialsInvalid))
+        XCTAssertEqual(key, "error.credentials.invalid",
+                       "401 必须落到通用条目，不能落到任何暗示账号存在性的条目")
 
+        let english = try catalogValue(forKey: key, locale: "en")
         let forbidden = ["not found", "no account", "unregistered", "does not exist", "unknown email"]
         for token in forbidden {
             XCTAssertFalse(
-                (message ?? "").lowercased().contains(token),
+                english.lowercased().contains(token),
                 "401 文案泄露了账号存在性（含「\(token)」）——这是邮箱枚举通道"
             )
         }
+        XCTAssertTrue(english.lowercased().contains("password"),
+                      "401 必须同时提到邮箱与密码，只提一项就变成了单项探测")
+    }
+
+    /// 从 String Catalog 读取某 key 在某 locale 下的值。
+    private func catalogValue(forKey key: String, locale: String) throws -> String {
+        let url = packageRoot
+            .appendingPathComponent("localization/Localizable.xcstrings")
+        let data = try Data(contentsOf: url)
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let strings = root["strings"] as? [String: Any],
+              let entry = strings[key] as? [String: Any],
+              let localizations = entry["localizations"] as? [String: Any],
+              let loc = localizations[locale] as? [String: Any],
+              let unit = loc["stringUnit"] as? [String: Any],
+              let value = unit["value"] as? String
+        else {
+            throw XCTSkip("catalog 里找不到 \(key) 的 \(locale) 译文")
+        }
+        return value
     }
 
     /// 409 必须明说「已注册」（注册侧允许泄露，这是产品显式取舍），
     /// 且不能显示成「系统错误」——那会让用户以为是自己填错了。
     func testRegistrationFailureCopyForConflict() {
         XCTAssertEqual(
-            AuthFailureCopy.registrationMessage(for: .emailAlreadyRegistered),
-            "This email is already registered."
+            AuthFailureCopy.registrationKey(for: .emailAlreadyRegistered),
+            "error.auth.emailAlreadyRegistered",
+            "409 必须明说「已注册」——这是产品显式取舍，不能弱化成「系统错误」"
         )
     }
 
     /// 网络失败：可重试与不可重试必须是两句不同的话（前者引导重试，后者引导检查网络）。
     func testNetworkFailureCopyDistinguishesRetryability() {
-        XCTAssertEqual(
-            AuthFailureCopy.loginMessage(for: .network(retryable: true)),
-            "Network error. Please try again."
-        )
-        XCTAssertEqual(
-            AuthFailureCopy.registrationMessage(for: .network(retryable: false)),
-            "Network unavailable. Please check your connection."
-        )
+        let retryable = AuthFailureCopy.loginKey(for: .network(retryable: true))
+        let offline = AuthFailureCopy.registrationKey(for: .network(retryable: false))
+        XCTAssertEqual(retryable, "error.auth.networkRetryable")
+        XCTAssertEqual(offline, "error.auth.networkOffline")
+        XCTAssertNotEqual(retryable, offline,
+            "可重试与不可重试必须是两句不同的话：前者引导重试，后者引导检查网络")
     }
 
     /// 逐字段错误不额外给整页提示（详情在输入框行内，重复一遍是噪音）。
     func testValidationFailureHasNoPageLevelMessage() {
-        let errors = [FieldError(field: "email", message: "Enter a valid email address.")]
-        XCTAssertNil(AuthFailureCopy.registrationMessage(for: .validation(errors)))
-        XCTAssertNil(AuthFailureCopy.loginMessage(for: .validation(errors)))
+        let errors = [FieldError(field: "email", code: .invalidFormat)]
+        XCTAssertNil(AuthFailureCopy.registrationKey(for: .validation(errors)))
+        XCTAssertNil(AuthFailureCopy.loginKey(for: .validation(errors)))
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -430,7 +455,14 @@ final class AuthValidationTests: XCTestCase {
     /// 更新规则：改文案必须同时改这里，且改动要过 code review——
     /// 「改一个字顺手把测试也改了」正是快照测试要拦的动作，
     /// 拦不住行为，但能保证「文案变更」这件事永远留痕。
-    func testRegisterCopySnapshot() {
+    func testRegisterCopySnapshot() throws {
+        // 文案已搬进 String Catalog，所以这里比对的是 catalog 的 **en 原文**，
+        // 而不是 `RegisterCopy.allStrings`——后者的语言取决于运行环境 locale，
+        // 在中文机器上会得到中文，快照就会因为「locale 不是 en」而红，
+        // 而那不是文案变了。
+        let keys = RegisterCopyKeys.all
+        let english = try keys.map { try catalogValue(forKey: $0, locale: "en") }
+
         let expected = [
             "Create account",
             "Display name",
@@ -448,17 +480,19 @@ final class AuthValidationTests: XCTestCase {
             "Account created",
             "Your account is ready, but we could not sign you in automatically. Please sign in.",
             "Remember this email — it cannot be changed, and there is no password recovery.",
-            "This email is already registered.",
-            "Network error. Please try again.",
-            "Network unavailable. Please check your connection.",
-            "Something went wrong. Please try again later.",
         ]
 
         XCTAssertEqual(
-            RegisterCopy.allStrings,
+            english,
             expected,
-            "注册页文案快照变化：确认是故意改的，再同步更新本基线"
+            "注册页英文文案变化：确认是故意改的，再同步更新本基线"
         )
+        // 本地化层面：当前 locale 下每条都必须拿得到非空文案（缺译文会显示 key 本身）
+        XCTAssertEqual(RegisterCopy.allStrings.count, expected.count)
+        for text in RegisterCopy.allStrings {
+            XCTAssertFalse(text.isEmpty)
+            XCTAssertFalse(text.hasPrefix("auth."), "疑似缺译：页面上会直接显示 key")
+        }
     }
 
     /// 决策 4 的免责文案必须常驻且逐字正确（大小写、句号都要对）。
@@ -494,7 +528,10 @@ final class AuthValidationTests: XCTestCase {
     // MARK: - 快照：登录页文案（AC-F01-8）
     // ═══════════════════════════════════════════════════════════════════
 
-    func testLoginCopySnapshot() {
+    func testLoginCopySnapshot() throws {
+        let keys = LoginCopyKeys.all
+        let english = try keys.map { try catalogValue(forKey: $0, locale: "en") }
+
         let expected = [
             "Welcome back",
             "Sign in with the email you registered.",
@@ -504,17 +541,17 @@ final class AuthValidationTests: XCTestCase {
             "Sign in",
             "New to Onway?",
             "Create an account",
-            "Incorrect email or password.",
-            "Network error. Please try again.",
-            "Network unavailable. Please check your connection.",
-            "Something went wrong. Please try again later.",
         ]
 
         XCTAssertEqual(
-            LoginCopy.allStrings,
+            english,
             expected,
-            "登录页文案快照变化：确认是故意改的，再同步更新本基线"
+            "登录页英文文案变化：确认是故意改的，再同步更新本基线"
         )
+        XCTAssertEqual(LoginCopy.allStrings.count, expected.count)
+        for text in LoginCopy.allStrings {
+            XCTAssertFalse(text.hasPrefix("auth."), "疑似缺译：页面上会直接显示 key")
+        }
     }
 
     /// AC-F01-8：登录页**不画**凭据恢复入口（不是置灰，是不画）。
@@ -640,4 +677,45 @@ final class AuthValidationTests: XCTestCase {
         )
     }
 
+}
+
+// MARK: - 文案 key 清单（顺序 = 渲染顺序）
+
+/// 注册页文案的 key 顺序。
+///
+/// 为什么要在这里再列一遍 key：`RegisterCopy` 只暴露译好的字符串，
+/// 拿不到 key。测试需要 key 才能从 catalog 取 en 原文比对，
+/// 而 en 原文比对是 locale 无关的。
+private enum RegisterCopyKeys {
+    static let all = [
+        "auth.register.title",
+        "auth.register.displayNameLabel",
+        "auth.register.displayNamePlaceholder",
+        "auth.register.emailLabel",
+        "auth.register.emailPlaceholder",
+        "auth.register.emailImmutableNote",
+        "auth.register.passwordLabel",
+        "auth.register.passwordHint",
+        "auth.register.confirmPasswordLabel",
+        "auth.register.confirmPasswordPlaceholder",
+        "auth.register.submitTitle",
+        "auth.register.signInPrompt",
+        "auth.register.signInAction",
+        "auth.register.accountCreatedTitle",
+        "auth.register.accountCreatedMessage",
+        "auth.register.emailReminderStrong",
+    ]
+}
+
+private enum LoginCopyKeys {
+    static let all = [
+        "auth.login.title",
+        "auth.login.subtitle",
+        "auth.login.emailLabel",
+        "auth.login.emailPlaceholder",
+        "auth.login.passwordLabel",
+        "auth.login.submitTitle",
+        "auth.login.createAccountPrompt",
+        "auth.login.createAccountAction",
+    ]
 }

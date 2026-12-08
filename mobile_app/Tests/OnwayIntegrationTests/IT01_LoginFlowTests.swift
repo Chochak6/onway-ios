@@ -66,7 +66,7 @@ final class IT01_LoginFlowTests: XCTestCase {
     // MARK: - 场景 3：400 逐字段错误只标出错字段
 
     func testValidationErrorMarksOnlyFailedField() async {
-        let fieldError = FieldError(field: "email", message: "邮箱格式不正确")
+        let fieldError = FieldError(field: "email", code: .invalidFormat)
         let repo = StubAuthRepository(error: .validation([fieldError]))
 
         var form = FormState<String>(fieldKeys: ["email", "password"], initialValue: "")

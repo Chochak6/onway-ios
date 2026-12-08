@@ -61,7 +61,7 @@ final class MatchResultTests: XCTestCase {
     // MARK: - 可重试性
 
     func testInvalidInputIsNotRetryable() {
-        let result = MatchResult.invalidInput([FieldError(field: "weight", message: "must be positive")])
+        let result = MatchResult.invalidInput([FieldError(field: "weight", code: .invalidFormat)])
         XCTAssertTrue(result.isError)
         XCTAssertFalse(result.isRetryable, "入参非法重试无用，要先改输入")
     }

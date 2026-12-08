@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>a11y.button.loading</key>
+	<string>%@，加载中</string>
+	<key>a11y.button.loadingHint</key>
+	<string>请等待当前操作完成</string>
+	<key>a11y.candidate.priceEta</key>
+	<string>%1$@，%2$@</string>
+	<key>a11y.candidate.requestFailed</key>
+	<string>请求失败，%@</string>
+	<key>a11y.candidate.requesting</key>
+	<string>Request，进行中</string>
+	<key>a11y.candidate.unavailable</key>
+	<string>Request 不可用，%@</string>
+	<key>a11y.close</key>
+	<string>关闭</string>
+	<key>a11y.list.loading</key>
+	<string>正在加载列表</string>
+	<key>auth.login.createAccountAction</key>
+	<string>创建账号</string>
+	<key>auth.login.createAccountPrompt</key>
+	<string>还没有 Onway 账号？</string>
+	<key>auth.login.emailLabel</key>
+	<string>邮箱</string>
+	<key>auth.login.emailPlaceholder</key>
+	<string>you@example.com</string>
+	<key>auth.login.passwordLabel</key>
+	<string>密码</string>
+	<key>auth.login.submitTitle</key>
+	<string>登录</string>
+	<key>auth.login.subtitle</key>
+	<string>用注册时的邮箱登录。</string>
+	<key>auth.login.title</key>
+	<string>欢迎回来</string>
+	<key>auth.register.accountCreatedMessage</key>
+	<string>账号已创建，但未能自动登录，请手动登录。</string>
+	<key>auth.register.accountCreatedTitle</key>
+	<string>账号已创建</string>
+	<key>auth.register.confirmPasswordLabel</key>
+	<string>确认密码</string>
+	<key>auth.register.confirmPasswordPlaceholder</key>
+	<string>再次输入密码</string>
+	<key>auth.register.displayNameLabel</key>
+	<string>显示名</string>
+	<key>auth.register.displayNamePlaceholder</key>
+	<string>你的名字</string>
+	<key>auth.register.emailImmutableNote</key>
+	<string>账号创建后邮箱不可更改。</string>
+	<key>auth.register.emailLabel</key>
+	<string>邮箱</string>
+	<key>auth.register.emailPlaceholder</key>
+	<string>you@example.com</string>
+	<key>auth.register.emailReminderStrong</key>
+	<string>请记住这个邮箱——它不可更改，且没有找回密码功能。</string>
+	<key>auth.register.passwordHint</key>
+	<string>8–64 个字符，且不超过 72 字节（UTF-8）。</string>
+	<key>auth.register.passwordLabel</key>
+	<string>密码</string>
+	<key>auth.register.signInAction</key>
+	<string>登录</string>
+	<key>auth.register.signInPrompt</key>
+	<string>已有账号？</string>
+	<key>auth.register.submitTitle</key>
+	<string>创建账号</string>
+	<key>auth.register.title</key>
+	<string>创建账号</string>
+	<key>common.loadFailed</key>
+	<string>加载失败</string>
+	<key>common.loading</key>
+	<string>加载中…</string>
+	<key>common.noOptions</key>
+	<string>无可用选项</string>
+	<key>common.notEditable</key>
+	<string>不可修改</string>
+	<key>common.processing</key>
+	<string>处理中…</string>
+	<key>error.auth.emailAlreadyRegistered</key>
+	<string>该邮箱已注册。</string>
+	<key>error.auth.networkOffline</key>
+	<string>网络不可用，请检查连接。</string>
+	<key>error.auth.networkRetryable</key>
+	<string>网络错误，请重试。</string>
+	<key>error.auth.unexpected</key>
+	<string>出了点问题，请稍后重试。</string>
+	<key>error.credentials.invalid</key>
+	<string>邮箱或密码不正确。</string>
+	<key>error.field.alreadyRegistered</key>
+	<string>该邮箱已注册。</string>
+	<key>error.field.invalidFormat</key>
+	<string>请输入有效的值。</string>
+	<key>error.field.mismatch</key>
+	<string>两次输入不一致。</string>
+	<key>error.field.required</key>
+	<string>请填写%@。</string>
+	<key>error.field.tooLong</key>
+	<string>最多 %@ 个字符。</string>
+	<key>error.field.tooLongBytes</key>
+	<string>内容过长（最多 %@ 字节）。</string>
+	<key>error.field.tooShort</key>
+	<string>至少需要 %@ 个字符。</string>
+	<key>field.confirmation</key>
+	<string>确认密码</string>
+	<key>field.displayName</key>
+	<string>显示名</string>
+	<key>field.email</key>
+	<string>邮箱</string>
+	<key>field.password</key>
+	<string>密码</string>
+</dict>
+</plist>

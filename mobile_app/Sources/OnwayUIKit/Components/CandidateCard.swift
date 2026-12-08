@@ -25,6 +25,7 @@
 // - `96% match` 在图上是彩色徽章：按 A-17 同精神收敛为单色 info 文字胶囊，不引入第二个色相。
 
 import SwiftUI
+import OnwayLocalization
 import OnwayDomain
 
 // MARK: - 输入模型
@@ -259,7 +260,7 @@ public struct CandidateCard: View {
                 .lineLimit(1)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(candidate.priceText)，\(candidate.etaText)")
+        .accessibilityLabel(L10n.text("a11y.candidate.priceEta", [candidate.priceText, candidate.etaText]))
     }
 
     // MARK: 底部（match% + Request）
@@ -316,8 +317,8 @@ public struct CandidateCard: View {
 
     /// 禁用与失败必须能被 VoiceOver 听出来，且不依赖颜色（§1.6）。
     private var accessibilityRequestLabel: String {
-        if candidate.isRequesting { return "Request，进行中" }
-        if let reason = candidate.disabledReason { return "Request，不可用，\(reason)" }
+        if candidate.isRequesting { return L10n.text("a11y.candidate.requesting") }
+        if let reason = candidate.disabledReason { return L10n.text("a11y.candidate.unavailable", [reason]) }
         return "Request"
     }
 
@@ -341,7 +342,7 @@ public struct CandidateCard: View {
                 .fixedSize(horizontal: true, vertical: false)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("请求失败，\(message)")
+        .accessibilityLabel(L10n.text("a11y.candidate.requestFailed", [message]))
     }
 
     // MARK: 视觉参数

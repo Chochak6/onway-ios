@@ -24,29 +24,23 @@
 import SwiftUI
 import OnwayDomain
 import OnwayUIKit
+import OnwayLocalization
 
 // MARK: - 文案（唯一来源）
 
 /// 登录页全部可见文案。
 public enum LoginCopy {
 
-    public static let title = "Welcome back"
-    public static let subtitle = "Sign in with the email you registered."
+    public static var title: String { L10n.text("auth.login.title") }
+    public static var subtitle: String { L10n.text("auth.login.subtitle") }
 
-    public static let emailLabel = "Email"
-    public static let emailPlaceholder = "you@example.com"
-    public static let passwordLabel = "Password"
-    public static let submitTitle = "Sign in"
+    public static var emailLabel: String { L10n.text("auth.login.emailLabel") }
+    public static var emailPlaceholder: String { L10n.text("auth.login.emailPlaceholder") }
+    public static var passwordLabel: String { L10n.text("auth.login.passwordLabel") }
+    public static var submitTitle: String { L10n.text("auth.login.submitTitle") }
 
-    public static let createAccountPrompt = "New to Onway?"
-    public static let createAccountAction = "Create an account"
-
-    // 整页错误
-    /// 401。**不得**出现「未注册」「邮箱不存在」一类措辞。
-    public static let errorCredentialsInvalid = "Incorrect email or password."
-    public static let errorNetworkRetryable = "Network error. Please try again."
-    public static let errorNetworkOffline = "Network unavailable. Please check your connection."
-    public static let errorGeneric = "Something went wrong. Please try again later."
+    public static var createAccountPrompt: String { L10n.text("auth.login.createAccountPrompt") }
+    public static var createAccountAction: String { L10n.text("auth.login.createAccountAction") }
 
     /// 渲染顺序即清单顺序。
     public static var allStrings: [String] {
@@ -56,7 +50,6 @@ public enum LoginCopy {
             passwordLabel,
             submitTitle,
             createAccountPrompt, createAccountAction,
-            errorCredentialsInvalid, errorNetworkRetryable, errorNetworkOffline, errorGeneric,
         ]
     }
 }
