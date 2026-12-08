@@ -47,6 +47,19 @@ FIXTURES="$(mktemp -d "${TMPDIR:-/tmp}/approval-selftest.XXXXXX")" || {
 PASS=0
 FAILN=0
 
+# 仓库根（给「换目录」夹具用）：从被测脚本位置向上找 mobile_app/Package.swift。
+# 不硬编码层级 —— 否则这条夹具自己也会踩同一个坑。
+REPO_ROOT_FOR_PROBE="$(
+  cd "$(dirname "$CHECK")" && while [ "$PWD" != "/" ]; do
+    if [ -d "mobile_app" ] && [ -f "mobile_app/Package.swift" ]; then echo "$PWD"; break; fi
+    cd ..
+  done
+)"
+if [ -z "$REPO_ROOT_FOR_PROBE" ]; then
+  echo "✗ 无法定位仓库根（向上找 mobile_app/Package.swift 失败）" >&2
+  exit 1
+fi
+
 # 断言：用例名 / 夹具 / 期望退出码 / 期望规则号（可选）
 #
 # 为什么要断言规则号（PR #14 评审建议 5，已实测复现）：
@@ -242,6 +255,43 @@ assert_case "PR 未填身份信息 → 拒绝"                      "$FIXTURES/0
 #   断言 6 恰好证明「覆盖没发生」——如果覆盖了，会是 exit 0 直接失败。
 assert_case "同段引述他人字段 → 不覆盖（仍拒）"          "$FIXTURES/10-field-overwrite.json"  1  6
 assert_case "同 head 上 RC 否决 approve → 拒绝"          "$FIXTURES/11-rc-overrides-approve.json" 1 9
+
+# ─────────────────────────────────────────────────────────
+# 夹具 12：把脚本拷到仓库内**另一个深度**的目录，仍能找到 roles.json
+#
+# 这条是 PR #14 复审特别要求的。为什么必须有：
+#   修复前 REPO_ROOT 用 `Path(__file__).parents[2]`，按「脚本在
+#   mobile_app/scripts/」硬编码。workflow 把脚本复制到 `.trusted/` 后
+#   少一层，指向 workspace 的父目录 → 对所有 PR 永远 exit 2（含完全合规的）。
+#
+#   **而自测完全抓不到**，因为自测里脚本一直在原位运行 —— 深度没变，bug 不显现。
+#   不补这条用例，下次把脚本搬到第三个位置还会漏。
+#
+# 做法：复制到仓库根的临时子目录（不是 /tmp ——/tmp 在仓库外，
+# 向上找不到 Package.swift，那是另一个（正确的）失败场景，测的不是同一件事）。
+# ─────────────────────────────────────────────────────────
+PROBE_DIR="$REPO_ROOT_FOR_PROBE/.selftest-depth-probe"
+mkdir -p "$PROBE_DIR" 2>/dev/null || true
+if [ -d "$PROBE_DIR" ]; then
+  cp "$CHECK" "$PROBE_DIR/check-approval.py"
+  # 用一个已知会被拒的 PR 号跑；关键是**不能是 exit 2**（exit 2 = 找不到仓库根）
+  probe_out=$(python3 "$PROBE_DIR/check-approval.py" 14 2>&1)
+  probe_code=$?
+  if [ "$probe_code" -eq 2 ]; then
+    echo "FAIL: 拷到别的目录仍能找到 roles.json（换目录后 exit 2，说明还在用硬编码层级）"
+    printf '%s\n' "$probe_out" | sed 's/^/      /'
+    FAILN=$((FAILN + 1))
+  else
+    echo "PASS: 拷到别的目录仍能找到 roles.json（exit ${probe_code}，不是 2）"
+    PASS=$((PASS + 1))
+  fi
+  if command -v trash >/dev/null 2>&1; then
+    trash "$PROBE_DIR" >/dev/null 2>&1 || true
+  fi
+else
+  echo "FAIL: 拷到别的目录仍能找到 roles.json（无法创建探针目录 $PROBE_DIR）"
+  FAILN=$((FAILN + 1))
+fi
 
 # ── 清理：送进废纸篓，不用 rm。清理失败不影响测试结论 ──
 if command -v trash >/dev/null 2>&1; then

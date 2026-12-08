@@ -101,11 +101,54 @@ APPROVE_MARKER = "<!-- ONWAY-APPROVE -->"
 # 定义成常量而不是字面量，避免两处写法不一致导致「一处改了另一处没改」。
 IDENTITY_FIELD = "职业 ID"
 
-# 项目根：脚本在 <根>/mobile_app/scripts/ 下，所以要上溯三级才到仓库根。
-#   在自测里复制脚本到别处跑变异测试时才需要覆盖，
-#   否则「脚本位于哪个目录」会被当成「仓库在哪里」，路径一挪就找不到 roles.json。
+def find_repo_root(start: Path) -> Path:
+    """从 start 往上找，直到找到含 `mobile_app/Package.swift` 的目录。
+
+    为什么不用 `Path(__file__).parents[N]`（这是本项目第四次踩同一个坑）：
+        硬编码层级假定「脚本永远在某个固定深度的目录里」。
+        一旦脚本被搬到别处，那个 N 就错了，而且**错得很安静** ——
+        表现为「找不到 roles.json」，看起来像配置问题，实际是路径问题。
+
+        本项目的四次实例：
+          1. gate.sh            `dirname $0/..` 假设在 mobile_app/scripts/
+          2. SnapshotHarness    `#filePath` 往上推，搬到 Sources/OnwaySnapshotSupport/ 后失效
+          3. post-review.py     parents[2]
+          4. check-approval.py  parents[2] —— workflow 把它复制到 .trusted/ 后少一层，
+             指向 workspace 的父目录，**导致对所有 PR 永远 exit 2**（含完全合规的 PR）
+
+        前两次是搬家触发，后两次是「运行时位置不同」触发。
+        硬编码层级在任何时候都是定时炸弹。
+
+    判据为什么是 `mobile_app/Package.swift`：
+        它是这个仓库唯一稳定且唯一的锚点 —— 只要还在这个项目里就有，
+        不会因为脚本搬家、被复制到 .trusted/、或装到 PATH 里而消失。
+        用 `.git` 不行：copy 到 .trusted/ 后仍在同一个 .git 里，反而找不到「脚本该用哪个仓库」的区分度；
+        用 `docs/team/roles.json` 也不行：那正是我们要找的东西，循环依赖。
+
+    找不到就**直接退出**，不猜、不降级 —— 猜错会让脚本读错仓库的 roles.json，
+    那比报错严重得多（会拿别人的角色表做权限判断）。
+    """
+    d = start.resolve()
+    while True:
+        if (d / "mobile_app" / "Package.swift").exists():
+            return d
+        if d == d.parent:      # 到根了还没找到
+            raise SystemExit(
+                "✗ 找不到仓库根：从 {start} 一路向上都没有 mobile_app/Package.swift。\n"
+                "  该怎么做：确认脚本在仓库内运行；或显式设置 ONWAY_REPO_ROOT=<仓库根>。\n"
+                "  为什么不猜：读错仓库的 roles.json 会拿别人的角色表做权限判断，比报错严重得多。"
+                .format(start=start)
+            )
+        d = d.parent
+
+
+# 项目根：优先用显式覆盖，否则**从脚本位置向上找**（不再硬编码层级）。
+#
+# ONWAY_REPO_ROOT 保留的意义：自测要把脚本拷到别处跑「换目录仍能找到 roles.json」
+# 这条用例时，给一个明确入口；以及在极少数无法向上找的场景下兜底。
+# 但**默认路径不再依赖脚本深度** —— 这才是真正的修复。
 REPO_ROOT = Path(
-    os.environ.get("ONWAY_REPO_ROOT") or Path(__file__).resolve().parents[2]
+    os.environ.get("ONWAY_REPO_ROOT") or find_repo_root(Path(__file__).resolve().parent)
 ).resolve()
 
 REQUIRED_ROLES = "docs/team/roles.json"
