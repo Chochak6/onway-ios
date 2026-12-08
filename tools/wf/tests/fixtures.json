@@ -1,0 +1,297 @@
+{
+  "_说明": "gate.mjs 与 github.mjs 的测试夹具。每个用例写明输入与期望，测试脚本只读这个文件。",
+  "parseApprovalBlock": [
+    {
+      "name": "合法 approve（带身份头 + 标记）",
+      "input": "**职业 ID**：Senior 移动端开发 1 @ `bot_mxdg5ce1cl6ex`\n**主 Agent ID**：`lead` @ `session-28d6a169-c0bb-46d1-99e2-b7e534b37255`\n**类型**：review\n\n<!-- ONWAY-APPROVE -->\nAPPROVER: Senior 移动端开发 1 @ bot_mxdg5ce1cl6ex\nREVIEWED-COMMIT: abc123\nVERDICT: approve",
+      "expect": {
+        "hasMarker": true,
+        "approver": "bot_mxdg5ce1cl6ex",
+        "reviewedCommit": "abc123",
+        "verdict": "approve",
+        "hasIdentityHeader": true,
+        "isLeadApproval": false
+      }
+    },
+    {
+      "name": "没有标记",
+      "input": "**职业 ID**：X @ `bot_mxdg5ce1cl6ex`\n\n代码看起来不错，approve。",
+      "expect": {
+        "hasMarker": false
+      }
+    },
+    {
+      "name": "字段后覆盖前：先 request-changes 再引述 approve 字段",
+      "input": "<!-- ONWAY-APPROVE -->\nAPPROVER: bot_mxdg5ce1cl6ex\nREVIEWED-COMMIT: oldsha\nVERDICT: request-changes\n\n> APPROVER: bot_mxdg5z8e2alww\n> VERDICT: approve",
+      "expect": {
+        "hasMarker": true,
+        "approver": "bot_mxdg5ce1cl6ex",
+        "reviewedCommit": "oldsha",
+        "verdict": "request-changes"
+      }
+    },
+    {
+      "name": "同一段内后出现的裸字段行不许覆盖",
+      "input": "<!-- ONWAY-APPROVE -->\nAPPROVER: bot_mxdg5ce1cl6ex\nREVIEWED-COMMIT: oldsha\nVERDICT: request-changes\nAPPROVER: bot_mxdg5z8e2alww\nVERDICT: approve",
+      "expect": {
+        "hasMarker": true,
+        "approver": "bot_mxdg5ce1cl6ex",
+        "verdict": "request-changes"
+      }
+    },
+    {
+      "name": "VERDICT: approve extra 不算 approve",
+      "input": "<!-- ONWAY-APPROVE -->\nAPPROVER: bot_mxdg5ce1cl6ex\nREVIEWED-COMMIT: abc\nVERDICT: approve extra",
+      "expect": {
+        "hasMarker": true,
+        "verdict": "approve extra"
+      }
+    },
+    {
+      "name": "VERDICT: approve.（带句号）不算 approve",
+      "input": "<!-- ONWAY-APPROVE -->\nAPPROVER: bot_mxdg5ce1cl6ex\nREVIEWED-COMMIT: abc\nVERDICT: approve.",
+      "expect": {
+        "hasMarker": true,
+        "verdict": "approve."
+      }
+    },
+    {
+      "name": "主 Agent 批准标记",
+      "input": "**职业 ID**：lead @ `session-28d6a169-c0bb-46d1-99e2-b7e534b37255`\n**类型**：lead-decision\n\n<!-- ONWAY-LEAD-APPROVE -->\nLEAD: lead @ session-28d6a169-c0bb-46d1-99e2-b7e534b37255\nREVIEWED-COMMIT: abc123\nDECISION: merge",
+      "expect": {
+        "hasMarker": true,
+        "isLeadApproval": true,
+        "reviewedCommit": "abc123",
+        "leadSession": "session-28d6a169-c0bb-46d1-99e2-b7e534b37255"
+      }
+    },
+    {
+      "name": "有标记但缺身份头",
+      "input": "<!-- ONWAY-APPROVE -->\nAPPROVER: bot_mxdg5ce1cl6ex\nREVIEWED-COMMIT: abc\nVERDICT: approve",
+      "expect": {
+        "hasMarker": true,
+        "hasIdentityHeader": false
+      }
+    },
+    {
+      "name": "表格式身份头（生产格式）也要认",
+      "input": "## 身份信息\n\n| 项 | 值 |\n|---|---|\n| **职业 ID** | Senior 移动端开发 1 @ `bot_mxdg5ce1cl6ex` |\n| **主 Agent ID** | `lead` @ `session-28d6a169-c0bb-46d1-99e2-b7e534b37255` |\n| **类型** | review |\n\n<!-- ONWAY-APPROVE -->\nAPPROVER: Senior 移动端开发 1 @ bot_mxdg5ce1cl6ex\nREVIEWED-COMMIT: abc123\nVERDICT: approve",
+      "expect": {
+        "hasMarker": true,
+        "hasIdentityHeader": true,
+        "approver": "bot_mxdg5ce1cl6ex",
+        "verdict": "approve"
+      }
+    }
+  ],
+  "evaluate": [
+    {
+      "name": "两道门齐全 → 可合并",
+      "pr": {
+        "number": 7,
+        "headRefOid": "sha_current",
+        "authorBotId": "bot_mxdg5z8e2alww",
+        "comments": [
+          {
+            "body": "**职业 ID**：Senior 移动端开发 1 @ `bot_mxdg5ce1cl6ex`\n**主 Agent ID**：`lead` @ `session-28d6a169-c0bb-46d1-99e2-b7e534b37255`\n**类型**：review\n<!-- ONWAY-APPROVE -->\nAPPROVER: Senior 移动端开发 1 @ bot_mxdg5ce1cl6ex\nREVIEWED-COMMIT: sha_current\nVERDICT: approve",
+            "createdAt": "2026-12-09T01:00:00Z"
+          },
+          {
+            "body": "**职业 ID**：lead @ `session-28d6a169-c0bb-46d1-99e2-b7e534b37255`\n**类型**：lead-decision\n<!-- ONWAY-LEAD-APPROVE -->\nLEAD: lead @ session-28d6a169-c0bb-46d1-99e2-b7e534b37255\nREVIEWED-COMMIT: sha_current\nDECISION: merge",
+            "createdAt": "2026-12-09T01:05:00Z"
+          }
+        ]
+      },
+      "expect": {
+        "canMerge": true
+      }
+    },
+    {
+      "name": "只有同组 approve，缺主 Agent → 拒绝",
+      "pr": {
+        "number": 7,
+        "headRefOid": "sha_current",
+        "authorBotId": "bot_mxdg5z8e2alww",
+        "comments": [
+          {
+            "body": "**职业 ID**：Senior 移动端开发 1 @ `bot_mxdg5ce1cl6ex`\n**主 Agent ID**：`lead` @ `session-28d6a169-c0bb-46d1-99e2-b7e534b37255`\n**类型**：review\n<!-- ONWAY-APPROVE -->\nAPPROVER: Senior 移动端开发 1 @ bot_mxdg5ce1cl6ex\nREVIEWED-COMMIT: sha_current\nVERDICT: approve",
+            "createdAt": "2026-12-09T01:00:00Z"
+          }
+        ]
+      },
+      "expect": {
+        "canMerge": false,
+        "failsRule": 8
+      }
+    },
+    {
+      "name": "批准后又推提交（commit 不匹配）→ 拒绝",
+      "pr": {
+        "number": 7,
+        "headRefOid": "sha_new",
+        "authorBotId": "bot_mxdg5z8e2alww",
+        "comments": [
+          {
+            "body": "**职业 ID**：Senior 移动端开发 1 @ `bot_mxdg5ce1cl6ex`\n**主 Agent ID**：`lead` @ `session-28d6a169-c0bb-46d1-99e2-b7e534b37255`\n**类型**：review\n<!-- ONWAY-APPROVE -->\nAPPROVER: Senior 移动端开发 1 @ bot_mxdg5ce1cl6ex\nREVIEWED-COMMIT: sha_old\nVERDICT: approve",
+            "createdAt": "2026-12-09T01:00:00Z"
+          }
+        ]
+      },
+      "expect": {
+        "canMerge": false,
+        "failsRule": 5
+      }
+    },
+    {
+      "name": "跨组批准 → 拒绝",
+      "pr": {
+        "number": 7,
+        "headRefOid": "sha_current",
+        "authorBotId": "bot_mxdg5z8e2alww",
+        "comments": [
+          {
+            "body": "**职业 ID**：Lead 测试 @ `bot_mxdg6rgkt5lon`\n**主 Agent ID**：`lead` @ `session-28d6a169-c0bb-46d1-99e2-b7e534b37255`\n**类型**：review\n<!-- ONWAY-APPROVE -->\nAPPROVER: Lead 测试 @ bot_mxdg6rgkt5lon\nREVIEWED-COMMIT: sha_current\nVERDICT: approve",
+            "createdAt": "2026-12-09T01:00:00Z"
+          }
+        ]
+      },
+      "expect": {
+        "canMerge": false,
+        "failsRule": 4
+      }
+    },
+    {
+      "name": "自审 → 拒绝",
+      "pr": {
+        "number": 7,
+        "headRefOid": "sha_current",
+        "authorBotId": "bot_mxdg5ce1cl6ex",
+        "comments": [
+          {
+            "body": "**职业 ID**：Senior 移动端开发 1 @ `bot_mxdg5ce1cl6ex`\n**主 Agent ID**：`lead` @ `session-28d6a169-c0bb-46d1-99e2-b7e534b37255`\n**类型**：review\n<!-- ONWAY-APPROVE -->\nAPPROVER: Senior 移动端开发 1 @ bot_mxdg5ce1cl6ex\nREVIEWED-COMMIT: sha_current\nVERDICT: approve",
+            "createdAt": "2026-12-09T01:00:00Z"
+          }
+        ]
+      },
+      "expect": {
+        "canMerge": false,
+        "failsRule": 3
+      }
+    },
+    {
+      "name": "最新结论是 request-changes（即使之前有 approve）→ 拒绝",
+      "pr": {
+        "number": 7,
+        "headRefOid": "sha_current",
+        "authorBotId": "bot_mxdg5z8e2alww",
+        "comments": [
+          {
+            "body": "**职业 ID**：Senior 移动端开发 1 @ `bot_mxdg5ce1cl6ex`\n**主 Agent ID**：`lead` @ `session-28d6a169-c0bb-46d1-99e2-b7e534b37255`\n**类型**：review\n<!-- ONWAY-APPROVE -->\nAPPROVER: Senior 移动端开发 1 @ bot_mxdg5ce1cl6ex\nREVIEWED-COMMIT: sha_current\nVERDICT: approve",
+            "createdAt": "2026-12-09T01:00:00Z"
+          },
+          {
+            "body": "**职业 ID**：Senior 移动端开发 1 @ `bot_mxdg5ce1cl6ex`\n**主 Agent ID**：`lead` @ `session-28d6a169-c0bb-46d1-99e2-b7e534b37255`\n**类型**：review\n<!-- ONWAY-APPROVE -->\nAPPROVER: Senior 移动端开发 1 @ bot_mxdg5ce1cl6ex\nREVIEWED-COMMIT: sha_current\nVERDICT: request-changes",
+            "createdAt": "2026-12-09T02:00:00Z"
+          }
+        ]
+      },
+      "expect": {
+        "canMerge": false
+      }
+    },
+    {
+      "name": "主 Agent session 不匹配 → 拒绝（规则 9）",
+      "pr": {
+        "number": 7,
+        "headRefOid": "sha_current",
+        "authorBotId": "bot_mxdg5z8e2alww",
+        "comments": [
+          {
+            "body": "**职业 ID**：Senior 移动端开发 1 @ `bot_mxdg5ce1cl6ex`\n**主 Agent ID**：`lead` @ `session-28d6a169-c0bb-46d1-99e2-b7e534b37255`\n**类型**：review\n<!-- ONWAY-APPROVE -->\nAPPROVER: Senior 移动端开发 1 @ bot_mxdg5ce1cl6ex\nREVIEWED-COMMIT: sha_current\nVERDICT: approve",
+            "createdAt": "2026-12-09T01:00:00Z"
+          },
+          {
+            "body": "**职业 ID**：lead @ `session-ffffffff-ffff-ffff-ffff-ffffffffffff`\n**类型**：lead-decision\n<!-- ONWAY-LEAD-APPROVE -->\nLEAD: lead @ session-ffffffff-ffff-ffff-ffff-ffffffffffff\nREVIEWED-COMMIT: sha_current\nDECISION: merge",
+            "createdAt": "2026-12-09T01:05:00Z"
+          }
+        ]
+      },
+      "expect": {
+        "canMerge": false,
+        "failsRule": 9
+      }
+    },
+    {
+      "name": "主 Agent 批准看的是旧 commit → 拒绝（规则 5 对 lead 同样生效）",
+      "pr": {
+        "number": 7,
+        "headRefOid": "sha_new",
+        "authorBotId": "bot_mxdg5z8e2alww",
+        "comments": [
+          {
+            "body": "**职业 ID**：Senior 移动端开发 1 @ `bot_mxdg5ce1cl6ex`\n**主 Agent ID**：`lead` @ `session-28d6a169-c0bb-46d1-99e2-b7e534b37255`\n**类型**：review\n<!-- ONWAY-APPROVE -->\nAPPROVER: Senior 移动端开发 1 @ bot_mxdg5ce1cl6ex\nREVIEWED-COMMIT: sha_new\nVERDICT: approve",
+            "createdAt": "2026-12-09T01:00:00Z"
+          },
+          {
+            "body": "**职业 ID**：lead @ `session-28d6a169-c0bb-46d1-99e2-b7e534b37255`\n**类型**：lead-decision\n<!-- ONWAY-LEAD-APPROVE -->\nLEAD: lead @ session-28d6a169-c0bb-46d1-99e2-b7e534b37255\nREVIEWED-COMMIT: sha_old\nDECISION: merge",
+            "createdAt": "2026-12-09T01:05:00Z"
+          }
+        ]
+      },
+      "expect": {
+        "canMerge": false,
+        "failsRule": 5
+      }
+    }
+  ],
+  "parseBranchForTask": [
+    {
+      "name": "标准分支名匹配",
+      "pattern": "{type}/T{task}",
+      "branch": "feat/T60",
+      "taskId": "T60",
+      "expect": {
+        "matches": true,
+        "parsedType": "feat",
+        "parsedTask": "T60"
+      }
+    },
+    {
+      "name": "别的卡的分支不匹配",
+      "pattern": "{type}/T{task}",
+      "branch": "feat/T61",
+      "taskId": "T60",
+      "expect": {
+        "matches": false
+      }
+    },
+    {
+      "name": "缺类型前缀不匹配",
+      "pattern": "{type}/T{task}",
+      "branch": "T60",
+      "taskId": "T60",
+      "expect": {
+        "matches": false
+      }
+    },
+    {
+      "name": "主干分支不匹配",
+      "pattern": "{type}/T{task}",
+      "branch": "onway-ios",
+      "taskId": "T60",
+      "expect": {
+        "matches": false
+      }
+    },
+    {
+      "name": "fix 类型也匹配",
+      "pattern": "{type}/T{task}",
+      "branch": "fix/T60",
+      "taskId": "T60",
+      "expect": {
+        "matches": true,
+        "parsedType": "fix"
+      }
+    }
+  ]
+}

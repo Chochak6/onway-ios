@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "_说明": "复制成 wf.config.json，把 <> 里的填上，然后跑 wf doctor",
+  "project": "<你的项目根>",
+  "repo": {
+    "auto": true
+  },
+  "base": {
+    "auto": true
+  },
+  "rolesFile": "<角色表路径>",
+  "gates": {
+    "verify": "<门禁命令>",
+    "approval": "mobile_app/scripts/check-approval.py"
+  },
+  "types": [
+    "feat",
+    "fix",
+    "test",
+    "chore",
+    "refactor"
+  ],
+  "branch": {
+    "pattern": "{type}/T{task}"
+  },
+  "worktree": {
+    "dir": "../wt-{task}"
+  },
+  "baseBranchFallback": "main"
+}

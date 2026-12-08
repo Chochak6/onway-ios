@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "_说明": "改 project 就能指向别的项目。其余路径都相对 project。",
+  "project": "../..",
+  "repo": {
+    "auto": true
+  },
+  "base": {
+    "auto": true
+  },
+  "rolesFile": "docs/team/roles.json",
+  "gates": {
+    "verify": "mobile_app/scripts/gate.sh",
+    "approval": "mobile_app/scripts/check-approval.py"
+  },
+  "types": [
+    "feat",
+    "fix",
+    "test",
+    "chore",
+    "refactor"
+  ],
+  "branch": {
+    "pattern": "{type}/T{task}"
+  },
+  "worktree": {
+    "dir": "../wt-{task}"
+  },
+  "baseBranchFallback": "main"
+}
