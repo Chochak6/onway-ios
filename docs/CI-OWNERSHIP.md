@@ -422,6 +422,8 @@ grep -v '^[[:space:]]*//'
 
 **触发条件**：仅 `pull_request` + `workflow_dispatch`，不在每次 push 跑（省钱）。
 
+**审批裁决不在 CI 里**：审批裁决在仓库外的 wf 工具（`/Users/Chochak/Documents/wf`），CI 只跑 app 的四个 job（文档完整性 / 代码门禁 / 编译与测试 / CI 汇总）。原先随 app 仓库维护的 `pr-approval.yml` 与 `mobile_app/scripts/check-approval.py`（含自测脚本）已退役删除——它们是团队工具、不是 app 代码，且已被 wf 的 `gate.mjs`（九条规则 + 29 条测试）取代。为什么退役、裁决归属见 `wf/REMOVAL-PLAN.md`。
+
 ### 4.2 本地 hook 跑什么（`mobile_app/scripts/pre-push-gate.sh`）
 
 实测 **7.06 秒**，260 个测试全绿。
