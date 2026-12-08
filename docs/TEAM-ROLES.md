@@ -98,7 +98,7 @@ python3 -c "import json;print(json.load(open('.team/tasks/<TASK>/task.json'))['a
 **类型**：评审 | 回复 | 说明
 ```
 
-评审类再加批准块（见 3.1）。
+评审类的批准块由 `wf review` / `wf approve` 自动生成并填入（不再手写，写法见 3.1）。
 
 ### 为什么必须带
 
@@ -132,12 +132,22 @@ wf approve --task <卡号> --pr <N>
 合并唯一入口：wf merge（两道门 + CI 判定，缺任何一道拒绝）
 ```
 
+**命令写法约定**：
+
+```
+下文简写 wf 均指：node /Users/Chochak/Documents/wf/wf.mjs
+本机已装 wrapper：/opt/homebrew/bin/wf（注意：非登录 shell 的 PATH 可能没有它，
+脚本与文档一律以完整路径为准）
+```
+
+上面那句「一律以完整路径为准」是硬要求：wrapper 是给人手敲用的便利，**脚本里必须写完整路径**——否则在 cron、CI、`sh -c`、`env -i` 这类非登录 shell 环境下会找不到命令，而这类环境恰恰是最需要可靠的地方。
+
 批准、打回、合并都走 wf 的命令，不要手敲 git / gh、不要手写协议块：
 
-| 动作 | 命令 |
+| 动作 | 命令（`wf` 的两种写法都行） |
 |---|---|
 | 拿自己的命令清单 | `node /Users/Chochak/Documents/wf/wf.mjs prompt` |
-| 该我审的 PR | `wf pending` |
+| 该我审的 PR | `wf pending` 或 `node /Users/Chochak/Documents/wf/wf.mjs pending` |
 | 看 diff 与已有评论 | `wf show --pr <N>` |
 | 批准 | `wf approve --task <卡号> --pr <N>` |
 | 打回 | `wf review --task <卡号> --pr <N> --body-file 评审.md` |
@@ -157,7 +167,14 @@ wf approve --task <卡号> --pr <N>
 
 它们约束的是**判断**，不是**敲命令的方式**。工具会换、命令会变，但「谁能批、批了算不算数」不随工具改变。
 
-具体判定逻辑（角色表、同组关系、commit 比对）在 wf 工具里，不在本仓库。要改规则去改 wf，不要在 app 仓库里加检查器——那正是 2026-12-09 退役旧检查器的原因。
+具体判定逻辑（角色表、同组关系、commit 比对）在 wf 工具里，不在本仓库：
+
+| 在哪 | 管什么 |
+|---|---|
+| `lib/gate.mjs` | **门禁九条规则**：① 同组 approve 标记 ② 未知角色不许静默通过 ③ 不能自审 ④ 必须同组 ⑤ REVIEWED-COMMIT 等于当前 head ⑥ 结论必须是 approve（另有补充：最新一条评审是 request-changes 则一票否决）⑦ 评论必须有身份头 ⑧ 必须有合格的主 Agent 批准 ⑨ 主 Agent session 必须与角色表一致 |
+| `lib/action.mjs` | 批准块与身份头的自动填充、`wf merge` 的两道门 + CI 判定 |
+
+要改规则去改 wf，不要在 app 仓库里加检查器——那正是 2026-12-09 退役旧检查器的原因。
 
 ### 这个机制防不了什么（实测结论，不是推测）
 
