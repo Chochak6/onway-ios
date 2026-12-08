@@ -61,8 +61,28 @@ jobs:
           echo "改动文件数：$(printf '%s\n' "$CHANGED" | grep -c . || true)"
 
           APP_CODE=false
-          # 四个目录/文件是 app 代码的唯一判据，与任务卡定义一致
-          if printf '%s\n' "$CHANGED" | grep -qE '^mobile_app/(Sources|Tests|OnwayApp)/|^mobile_app/Package\.swift$'; then
+          # app 代码的判据 = 下面这五个路径。
+          #
+          # ⚠️ localization/ 必须在列，别当成「资源目录」删掉。
+          # 原因：AuthValidationTests.swift:407 直接读
+          #   mobile_app/localization/Localizable.xcstrings
+          # 并对文案内容做断言，其中一条是**安全断言**
+          # （401 文案不得泄露账号存在性 —— 防邮箱枚举，见该文件 390-402 行）。
+          # 若漏掉它：catalog-only 改动 → app_code=false → test job skipped
+          # → 那条安全断言不执行 → **CI 绿，假阳性**。
+          # 而 CI 与 pre-push 都不调用 lint-strings-sync / lint-xcstrings-*
+          # （实测 grep 零命中），没有第二道网兜住 localization。
+          #
+          # 已穷举测试读取的全部仓库内路径，确认 localization 是唯一缺口：
+          #   localization/Localizable.xcstrings  ← 本条
+          #   Sources/OnwayUI/**（结构测试 + codeLines 的 6 个硬编码路径）
+          #   Tests/OnwayUIKitTests/__Snapshots__/（基线 + __environment.json）
+          # 后两者已被 Sources/ 与 Tests/ 覆盖。
+          #
+          # 不在列的（skip 正确，已逐个确认）：
+          #   mobile_app/scripts/     —— CI 的 gate job 跑内联 grep，不调用 gate.sh
+          #   mobile_app/DesignPreview/ —— 独立 Xcode 预览工程，不在 swift test 的 SPM 包里
+          if printf '%s\n' "$CHANGED" | grep -qE '^mobile_app/(Sources|Tests|OnwayApp|localization)/|^mobile_app/Package\.swift$'; then
             APP_CODE=true
           fi
 
