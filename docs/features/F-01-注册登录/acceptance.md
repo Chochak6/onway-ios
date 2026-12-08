@@ -2,7 +2,7 @@
 
 > 功能包编号：F-01
 > 版本：v1.0 · 2026-12-08
-> 状态：**文档阶段完成，实现未启动**
+> 状态：**需求文档完成（含衍生分析），实现未启动**
 
 ---
 
@@ -10,7 +10,8 @@
 
 | # | 文档 | 状态 | 行数 | 负责人 |
 |---|---|---|---|---|
-| 1 | [product.md](product.md) 产品文档 | ✅ 完成 | ~110 | 产品经理 |
+| 0 | [derived-cases.md](derived-cases.md) 衍生场景分析 | ✅ 完成 | ~230 | Lead |
+| 1 | [product.md](product.md) 产品文档 | ✅ 完成 | ~150 | 产品经理 |
 | 2 | [function.md](function.md) 功能文档 | ✅ 完成 | ~180 | 产品 + 交互 |
 | 3 | [engineering-frontend.md](engineering-frontend.md) 前端工程文档 | ✅ 完成 | ~290 | Lead 移动端 |
 | 4 | [engineering-backend.md](engineering-backend.md) 后端工程文档 | ⏳ 待产 | — | Lead 后端（见 BACKEND-SPEC） |
@@ -22,7 +23,7 @@
 
 | 阶段 | 门禁 | 状态 | 说明 |
 |---|---|---|---|
-| 1 需求定义 | G1 | ✅ 通过 | 11 条验收标准，全部可测 |
+| 1 需求定义 | G1 | ✅ 通过 | **22 条**验收标准（原 11 + 衍生 11），全部可测 |
 | 2 设计 | G2 | ✅ 通过 | IA-FLOW A1~A3 + SCREENS 对应页 |
 | 3 工程设计与骨架 | G3 | ✅ 通过 | AuthRepository / FormState / SessionState 已在 Domain 层落地 |
 | 4 实现自测 | G4 | ⬜ 未开始 | 无代码 |
