@@ -90,12 +90,30 @@ jobs:
             const HEADER_FIELDS = ['职业 ID', '主 Agent ID', '类型'];
 
             const { owner, repo } = context.repo;
-            const pr = context.payload.pull_request;
-            if (!pr) {
-              core.info('非 PR 事件，跳过。');
+
+            // ── 取 PR 号（三种触发事件都兼容）──
+            // pull_request / pull_request_review 的 payload 都带顶层 pull_request；
+            // issue_comment —— 评审人贴批准块最常走的事件 —— 只有 issue.number。
+            // 旧实现只读 payload.pull_request，issue_comment 下静默 return，
+            // 一条 check 都不写，Lead 批准后 PR 页面也不会变绿。
+            const prNumber =
+              context.payload.pull_request?.number ??
+              context.payload.issue?.number ??
+              null;
+            if (!prNumber) return core.setFailed('取不到 PR 号：' + context.eventName);
+
+            // issue_comment 也会在普通 Issue 上触发：issue 没有 pull_request 字段
+            // 就不是 PR，保持旧的「非 PR 事件跳过」行为，别把 Issue 号当 PR 号。
+            if (context.eventName === 'issue_comment' && !context.payload.issue?.pull_request) {
+              core.info('普通 Issue 评论，不是 PR，跳过。');
               return;
             }
-            const prNumber = pr.number;
+
+            // issue_comment 的 payload 没有 PR 对象，而下游要 head sha、作者、
+            // PR 描述（门 A 靠它认作者身份），缺时补一次 API。
+            const pr =
+              context.payload.pull_request ??
+              (await github.rest.pulls.get({ owner, repo, pull_number: prNumber })).data;
             const headSha = pr.head?.sha;
             const authorLogin = pr.user?.login;
 
@@ -286,6 +304,10 @@ jobs:
             })();
 
             const failures = [];
+            // passed：门 A 循环里找到的合格评审人；verdictFailed：循环里已出现过
+            // 「结论不是 approve」的失败。下面的全局 RC 否决用这两个做同口径去重。
+            let passed = null;
+            let verdictFailed = false;
 
             // ══ 门 A：同组 approve ══
             const reviewBlocks = parsed.filter((p) => p.hasMarker && !p.isLeadApproval);
@@ -300,7 +322,6 @@ jobs:
                   '门 A：有评审标记但没有合格的身份头 —— 需要「职业 ID / 主 Agent ID / 类型」三行齐全，且职业 ID 里的 bot_id 与 APPROVER 一致。'
                 );
               } else {
-                let passed = null;
                 for (const b of groupLatest(withHeader)) {
                   const approverId = b.botId ?? b.approver;
                   const approverInfo = byBotId[approverId];
@@ -333,6 +354,7 @@ jobs:
                   }
                   if (b.verdict !== 'approve') {
                     failures.push(`门 A：最新结论是「${b.verdict ?? '(空)'}」，不是 approve。`);
+                    verdictFailed = true;
                     continue;
                   }
                   passed = approverInfo.name;
@@ -341,6 +363,39 @@ jobs:
                 if (!passed && failures.length === 0) {
                   failures.push('门 A：没有合格的同组 approve。');
                 }
+              }
+            }
+
+            // ══ 门 A 补充：全局最新 RC 一票否决（gate.mjs 规则 6 补充）══
+            //
+            // 上面「每人取最新、任意一人合格就放行」的循环会放过
+            // 「甲 approve、乙 request-changes」：命中甲就 break，乙的块根本没被
+            // 看到 → 内联判定 true 而 gate.mjs false（评审实测的假阳性）。
+            // 判据与 gate.mjs 同口径：不分人，全部**带结论**的评审块按时间排序，
+            // 全局最新一条若是 request-changes，即使之前有 approve 也否决。
+            // 这是叠加在「每人取最新」（P0-1）之上的另一条，不替换它。
+            // 时间沿用 ts() 的退化语义：非法/缺失 = 最旧，同时刻按出现顺序。
+            const reviewTimeline = parsed
+              .filter((p) => p.hasMarker && !p.isLeadApproval && p.verdict)
+              .sort((a, b) => {
+                const ta = ts(a);
+                const tb = ts(b);
+                if (ta !== tb) return ta - tb;
+                return a.idx - b.idx;
+              });
+            const latestReview = reviewTimeline[reviewTimeline.length - 1];
+            if (latestReview && latestReview.verdict === 'request-changes') {
+              // 与 gate.mjs 同：只在「本来会通过」时补这一条 ——
+              // 循环里已因结论失败红了的，不重复堆同一条原因。
+              if (passed && !verdictFailed) {
+                const who =
+                  latestReview.roleName ?? latestReview.botId ?? latestReview.approver ?? '?';
+                const when = latestReview.createdAt ?? '(时间未知)';
+                failures.push(
+                  `门 A：最新评审是打回 —— ${who}（${when}）结论为 request-changes，` +
+                  `即使此前有 approve 也不能合并。需要作者修改后重新批准。`
+                );
+                passed = null;
               }
             }
 
