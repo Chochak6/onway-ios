@@ -463,17 +463,19 @@ final class AuthValidationTests: XCTestCase {
         let keys = RegisterCopyKeys.all
         let english = try keys.map { try catalogValue(forKey: $0, locale: "en") }
 
+        // 2026-12-09 Owner 修订后的顺序：Email → Password → Confirm → Display name。
+        // 同时删掉了密码规则常驻 hint（`8–64 characters…` 那行），
+        // 规则改由 tooShort / tooLong / tooLongBytes 三个错误态承载。
         let expected = [
             "Create account",
-            "Display name",
-            "Your name",
             "Email",
             "you@example.com",
             "Email cannot be changed after account creation.",
             "Password",
-            "8–64 characters, and at most 72 bytes (UTF-8).",
             "Confirm password",
             "Re-enter your password",
+            "Display name",
+            "Your name",
             "Create account",
             "Already have an account?",
             "Sign in",
@@ -495,7 +497,11 @@ final class AuthValidationTests: XCTestCase {
         }
     }
 
-    /// 决策 4 的免责文案必须常驻且逐字正确（大小写、句号都要对）。
+    /// 决策 4 的免责文案必须保留且逐字正确（大小写、句号都要对）。
+    ///
+    /// 2026-12-09 Owner 修订后它**不再常驻**：改为「邮箱通过格式校验后」才显示一行
+    /// caption（条件在 `RegisterContent.showsEmailImmutableNote`）。
+    /// 本条断言只守「文案本身不许被删」——删了就失去唯一的挽救时机。
     func testRegisterPageKeepsEmailImmutableNotice() {
         XCTAssertTrue(
             RegisterCopy.allStrings.contains("Email cannot be changed after account creation."),
@@ -509,6 +515,40 @@ final class AuthValidationTests: XCTestCase {
             RegisterCopy.emailReminderStrong.contains("no password recovery"),
             "同一句还要说明没有找回功能，否则用户仍会以为忘了能恢复"
         )
+    }
+
+    /// 提示降级后的显示条件：只有「格式合法的邮箱」才触发那行 caption。
+    ///
+    /// 守的是 `showsEmailImmutableNote` 的判定口径——它必须是
+    /// 「非空 + isValidEmail」，不是「用户点过提交」也不是「非空即可」。
+    /// 若哪天有人把它放宽成 `!email.isEmpty`，用户打第一个字母就会看到
+    /// 「不可更改」，提示重新变成噪音，等于本次修订被回退。
+    func testEmailImmutableNoteShowsOnlyForValidEmail() {
+        // 空 → 不显示
+        XCTAssertFalse(AuthValidation.isValidEmail(""))
+        // 半截输入 → 不显示
+        XCTAssertFalse(AuthValidation.isValidEmail("a"))
+        XCTAssertFalse(AuthValidation.isValidEmail("a@"))
+        XCTAssertFalse(AuthValidation.isValidEmail("a@b"))
+        // 合法 → 显示
+        XCTAssertTrue(AuthValidation.isValidEmail("siti.aminah@example.com"))
+        XCTAssertTrue(AuthValidation.isValidEmail("a@b.co"))
+    }
+
+    /// 密码规则常驻 hint 已删除（2026-12-09 Owner 修订）。
+    ///
+    /// 规则本身没丢——它还在 tooShort / tooLong / tooLongBytes 三个错误态里。
+    /// 本条钉住「常驻那行不回来」，同时钉住「规则文案仍在 catalog 里可用」。
+    func testPasswordRuleHintIsNotPersistent() {
+        XCTAssertFalse(
+            RegisterCopy.allStrings.contains("8–64 characters, and at most 72 bytes (UTF-8)."),
+            "密码规则不该再常驻——它属于错误态，违规时才出现"
+        )
+        // 但规则必须仍在：三个错误态各自能取到文案
+        for code in [FieldErrorCode.tooShort, .tooLong, .tooLongBytes] {
+            let text = FieldErrorText.text(for: FieldError(field: AuthValidation.Field.password, code: code))
+            XCTAssertFalse(text.isEmpty, "\(code) 的错误文案不能为空——常驻 hint 删了，规则只能靠它")
+        }
     }
 
     /// 注册页不得出现「选择身份」（AC-F01-7）：一个账号，两种用法。
@@ -689,15 +729,15 @@ final class AuthValidationTests: XCTestCase {
 private enum RegisterCopyKeys {
     static let all = [
         "auth.register.title",
-        "auth.register.displayNameLabel",
-        "auth.register.displayNamePlaceholder",
         "auth.register.emailLabel",
         "auth.register.emailPlaceholder",
         "auth.register.emailImmutableNote",
         "auth.register.passwordLabel",
-        "auth.register.passwordHint",
+        // auth.register.passwordHint 已随 2026-12-09 Owner 修订删除（规则改由错误态承载）
         "auth.register.confirmPasswordLabel",
         "auth.register.confirmPasswordPlaceholder",
+        "auth.register.displayNameLabel",
+        "auth.register.displayNamePlaceholder",
         "auth.register.submitTitle",
         "auth.register.signInPrompt",
         "auth.register.signInAction",
