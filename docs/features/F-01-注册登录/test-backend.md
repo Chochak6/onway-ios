@@ -44,7 +44,7 @@
 | BE-API-01 | `POST /auth/register` | 合法完整字段 | 201 | `{userId, displayName, email}` |
 | BE-API-02 | `POST /auth/register` | 缺 email | 400 | 错误信封，含 field |
 | BE-API-03 | `POST /auth/register` | 邮箱格式非法 | 400 | 错误信封 |
-| BE-API-04 | `POST /auth/register` | 已注册邮箱 | 409 | 错误信封，code=EMAIL_EXISTS |
+| BE-API-04 | `POST /auth/register` | 已注册邮箱 | 409 | 错误信封，code=EMAIL_ALREADY_REGISTERED |
 | BE-API-05 | `POST /auth/register` | 带 userId 字段 | 忽略该字段（不采纳） | 201，userId 由服务端生成 |
 | BE-API-06 | `POST /auth/login` | 正确凭证 | 200 | `{userId, displayName, token}` |
 | BE-API-07 | `POST /auth/login` | 错密码 | 401 | 错误信封，**文案不透露原因** |
