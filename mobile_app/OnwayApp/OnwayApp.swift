@@ -1,0 +1,75 @@
+// OnwayApp —— iOS App 外壳
+//
+// 存在的唯一理由：在此之前这个包只有 library，**没有任何 App 入口**。
+// 所有界面验证都是离屏的（`ImageRenderer` 烘图 + `swift test`），
+// 从来没有一帧真正显示在屏幕上过。离屏渲染正确 ≠ 界面能用：
+// 键盘会不会遮住输入框、点击有没有反应、注册成功后跳不跳页，一条都没验过。
+//
+// 本轮范围刻意极小：
+//   · 只做窗口 + 认证流程入口（注册页起步，可切到登录页）
+//   · 不做 TabView、不做路由体系、不做业务功能
+// 目的是给后续「UI driver」任务一个能真的跑起来、真的被点的宿主。
+
+import SwiftUI
+import OnwayLocalization
+import OnwayDomain
+import OnwayData
+import OnwayUI
+
+@main
+struct OnwayApp: App {
+    var body: some Scene {
+        WindowGroup {
+            // AppScreen 用 `.navigationTitle` + `.toolbar` 渲染标题与导航栏，
+            // 两者都需要 NavigationStack 祖先。没有它，页面能显示但**标题不会出现**
+            // （首次截图就是这样：内容正确，顶部空着）。
+            NavigationStack {
+                AuthFlowRoot()
+            }
+        }
+    }
+}
+
+// MARK: - 认证流程入口
+
+/// 认证流程的最小宿主：注册页 / 登录页互相跳转。
+///
+/// 用真实的 `AuthViewModel`，但仓储是 `AuthRepositoryMock`——
+/// 本期后端未接入，Mock 与 Live 共用同一个 `AuthRepository` 协议，
+/// 将来换成真实实现时这个文件一行都不用改。
+struct AuthFlowRoot: View {
+
+    private enum Step {
+        case register
+        case login(prefillEmail: String)
+    }
+
+    @State private var step: Step = .register
+    @State private var viewModel = AuthViewModel(
+        repository: AuthRepositoryMock(),
+        tokenStore: InMemoryAuthTokenStore()
+    )
+
+    var body: some View {
+        switch step {
+        case .register:
+            RegisterView(
+                viewModel: viewModel,
+                onAuthenticated: {},
+                onSignIn: { step = .login(prefillEmail: viewModel.lastSubmittedEmail) }
+            )
+
+        case .login(let prefillEmail):
+            LoginView(
+                viewModel: viewModel,
+                prefilledEmail: prefillEmail,
+                onAuthenticated: {},
+                onCreateAccount: { step = .register }
+            )
+        }
+    }
+}
+
+#Preview {
+    AuthFlowRoot()
+}
