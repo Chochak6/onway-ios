@@ -6,10 +6,121 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# ─────────────────────────────────────────────────────────────────────
+# 每进程独立的构建目录 —— 修 R-20261209-0303（并发死锁）
+# ─────────────────────────────────────────────────────────────────────
+#
+# 事故：T71 与 T79 两个会话同时 push，pre-push 钩子里的 swift test
+# **死锁挂住 20 分钟**，两个 push 一起卡死。上报者用独立 scratch 复跑
+# 同一套测试：325 通过 / 0 失败 —— 代码没问题，纯目录争用。
+#
+# 根因：这里原本把 scratch 与 cache 路径写死成一个固定的共享目录
+# （形如 $TMPDIR/onwaypm，见 git 历史）。build 与 test 两步都指向它：
+#
+#     swift build --scratch-path <固定目录> --cache-path <固定目录>/cache
+#     swift test  --scratch-path <固定目录> --cache-path <固定目录>/cache
+#
+# 两个进程共用同一个 scratch，SwiftPM 会在目录上建锁，并打印
+#
+#     Another instance of SwiftPM is already running using '<该目录>',
+#     waiting until that process has finished execution...
+#
+# 单看这条是正常排队。但门禁是 **build 然后 test** 两步，两步各自抢锁：
+# 进程 A 拿锁 build、进程 B 拿锁 test、A 结束 build 想进 test 时 B 正持锁，
+# 而 B 又要等 A 释放…… 在 build/test 交替争用的时序下就变成互等。
+# 实测复现：两个进程共用冷 scratch 时能看到上面那条等待日志；
+# 事故里挂 20 分钟就是这条等待链没能解开。
+#
+# 为什么不用「固定路径 + 提速」的老办法（下一个人一定会这么想）：
+#   固定路径唯一的好处是复用增量编译缓存。但它的代价是**并发不安全**，
+#   而并发在这里是常态不是例外 —— 多个 Agent 在同一台机器上跑，
+#   任何时刻都可能有两个 push 撞在一起。用「单次快 3 秒」换「偶发挂 20 分钟」
+#   是明显的亏本买卖。
+#
+# 为什么用 mktemp -d 而不是带 $$：
+#   $$ 是 shell 的 PID，同一台机器上会复用（进程结束后 PID 可能被新进程拿到）。
+#   mktemp -d 由内核保证唯一，且能顺手拿到 700 权限，不会和别人的残留目录混。
+#
+# 清理：EXIT / INT / TERM 三条路径都挂 trap，正常退出、出错、Ctrl-C 都会清掉
+# 自己那份；信号路径清完直接 exit 对应码（130 / 143），见下方 cleanup。
+# 只清自己 mktemp 出来的目录 —— 不去动别人正在用的。
+# ─────────────────────────────────────────────────────────────────────
+SCRATCH_DIR="$(mktemp -d "${TMPDIR:-/tmp}/onway-gate.XXXXXX")" || {
+  echo "✗ 无法创建临时构建目录，门禁中止" >&2
+  exit 1
+}
+
+# 临时日志也放这个目录里：原来写 /tmp/gate-out.txt 这类固定名，
+# 并发时两个进程会互相覆盖对方的输出（看到别人的错误，或自己的错误被冲掉）。
+LOG_DIR="$SCRATCH_DIR/logs"
+mkdir -p "$LOG_DIR" 2>/dev/null || true
+
+# ─────────────────────────────────────────────────────────────────────
+# 清理：直接删除，**不进废纸篓** —— Lead 裁决，别改回可恢复删除
+# ─────────────────────────────────────────────────────────────────────
+#
+# 为什么不进废纸篓（下一个人一定会想「为了安全改成可恢复删除」）：
+#   $SCRATCH_DIR 是 mktemp 建在 $TMPDIR 下的**一次构建缓存**，
+#   属于 AGENTS.md 1.3 定义的「会话产物」（scratch 根下、本进程刚创建、
+#   非用户资产、不是交付物）。1.3 允许会话产物直接清除，不进废纸篓。
+#   实测代价：每次门禁约 285M，且因 mktemp 每次新名字，废纸篓里**永不覆盖、
+#   只累积** —— 6 次 push 攒了 1.9G（废纸篓 2.9G 里 1.9G 来自这里）。
+#   把它当「用户资产」扔进废纸篓，既脏又放错了可恢复性语义：
+#   它本来就没有恢复价值，恢复回来也只是编译中间产物。
+#   所以这里用 shutil.rmtree 直接删。（仍然不用 `rm` 命令本身。）
+#
+# 幂等：INT/TERM 触发一次后，EXIT 还会再触发一次，用 CLEANED 标志挡住重复清理。
+# 退出码：信号路径必须自己 exit，否则 cleanup 返回后脚本会继续往下跑，
+#   在已删除的目录上重定向失败，把一次「用户主动中止」误报成「禁止 push」。
+#   EXIT 路径不需要 exit —— 它会保留脚本原本的退出码（实测 exit 7 不被覆盖）。
+#
+# 失败时**保留** scratch（T104，修 R3）：
+#   门禁红的时候，人最需要的就是「为什么红」——而原因就在 $BUILD_LOG /
+#   $TEST_LOG / $GATE_LOG 里。原来 EXIT trap 无差别删目录，报错里印的路径
+#   退出后立刻变成死路径，排障信息全废（评审 T92 的 R3）。
+#   所以：失败（FAIL=1）时跳过删除，把目录留下并打印路径 + 占用大小；
+#   成功时照旧清掉。信号中断（INT/TERM）也清 —— 那是用户主动中止，
+#   不是「失败要排障」，留着只会积垃圾。
+KEEP_SCRATCH=0
+CLEANED=0
+cleanup() {
+  local sig="${1:-EXIT}"
+  if [ "$CLEANED" -eq 0 ]; then
+    CLEANED=1
+    # 失败保留：只在 EXIT 路径生效，且只有明确要求保留时才跳过删除。
+    if [ "$sig" = "EXIT" ] && [ "$KEEP_SCRATCH" -eq 1 ]; then
+      :
+    else
+      # 只清自己那份（SCRATCH_DIR 来自 mktemp -d，不会碰到别人的）。
+      if [ -n "${SCRATCH_DIR:-}" ] && [ -d "$SCRATCH_DIR" ]; then
+        python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1], ignore_errors=True)" \
+          "$SCRATCH_DIR" 2>/dev/null || true
+      fi
+    fi
+  fi
+  case "$sig" in
+    INT)  exit 130 ;;   # 128 + SIGINT(2)
+    TERM) exit 143 ;;   # 128 + SIGTERM(15)
+  esac
+}
+trap 'cleanup EXIT' EXIT
+trap 'cleanup INT' INT
+trap 'cleanup TERM' TERM
+
 # git hook 环境写不了 ~/Library 下的 clang ModuleCache（沙箱限制），
-# 显式把模块缓存指到 /tmp 可写目录。
-export CLANG_MODULE_CACHE_PATH="${TMPDIR:-/tmp}/onway-clang-cache"
+# 显式把模块缓存指到可写目录。
+# 同样要每进程唯一：共用时 clang 的 module cache 也会出现互相等待。
+export CLANG_MODULE_CACHE_PATH="$SCRATCH_DIR/clang-cache"
 mkdir -p "$CLANG_MODULE_CACHE_PATH" 2>/dev/null || true
+
+# SwiftPM 的共享构建参数，两个步骤（build / test）都用同一份。
+# 用数组而不是重复写一长串，避免改了 build 忘了改 test。
+SWIFT_FLAGS=(
+  --disable-sandbox
+  --scratch-path "$SCRATCH_DIR/pm"
+  --cache-path "$SCRATCH_DIR/pm/cache"
+  --manifest-cache none
+)
 
 FAIL=0
 step() { echo ""; echo "▶ $1"; }
@@ -23,36 +134,39 @@ step "1/4 静态门禁（分层与禁用模式）"
 # 且没人会记得同步——这正是「基建静默漂移」的典型样本。
 GATE_RULES=$(grep -oE '^[[:space:]]*#[[:space:]]*G-[0-9]+' ./scripts/gate.sh 2>/dev/null | grep -oE 'G-[0-9]+' | sort -u | wc -l | tr -d ' ')
 GATE_RULES=${GATE_RULES:-0}
-if ./scripts/gate.sh > /tmp/gate-out.txt 2>&1; then
+GATE_LOG="$LOG_DIR/gate-out.txt"
+if ./scripts/gate.sh > "$GATE_LOG" 2>&1; then
   ok "${GATE_RULES} 条规则全过"
 else
-  bad "门禁失败，详见 /tmp/gate-out.txt"
-  tail -5 /tmp/gate-out.txt
+  bad "门禁失败，详见 $GATE_LOG"
+  tail -5 "$GATE_LOG"
 fi
 
 step "2/4 编译"
-if swift build --disable-sandbox --scratch-path /tmp/onwaypm --cache-path /tmp/onwaypm/cache --manifest-cache none > /tmp/build-out.txt 2>&1; then
+BUILD_LOG="$LOG_DIR/build-out.txt"
+if swift build "${SWIFT_FLAGS[@]}" > "$BUILD_LOG" 2>&1; then
   ok "Build complete"
 else
   bad "编译失败"
-  grep "error:" /tmp/build-out.txt | head -5
+  grep "error:" "$BUILD_LOG" | head -5
 fi
 
 step "3/4 测试"
-if swift test --disable-sandbox --scratch-path /tmp/onwaypm --cache-path /tmp/onwaypm/cache --manifest-cache none > /tmp/test-out.txt 2>&1; then
-  COUNT=$(grep -c "Test Case.*passed" /tmp/test-out.txt 2>/dev/null | head -1)
+TEST_LOG="$LOG_DIR/test-out.txt"
+if swift test "${SWIFT_FLAGS[@]}" > "$TEST_LOG" 2>&1; then
+  COUNT=$(grep -c "Test Case.*passed" "$TEST_LOG" 2>/dev/null | head -1)
 COUNT=${COUNT:-0}
   ok "${COUNT} 个测试通过"
 else
   bad "测试失败"
-  grep -E "error:|failed" /tmp/test-out.txt | head -5
+  grep -E "error:|failed" "$TEST_LOG" | head -5
 fi
 
 step "4/4 测试数量断言（防 0 tests 假通过）"
 # 注意：grep -c 在 0 匹配时会以非 0 退出，若写成 `|| echo 0` 会让变量变成
 # 多行 "0\n0"，随后 `[ "$COUNT" -ge 100 ]` 报 "integer expression expected"
 # 并且**不进入 bad 分支** —— 0 tests 反而判通过。这里用 head -1 + 兜底保住单值。
-COUNT=$(grep -c "Test Case.*passed" /tmp/test-out.txt 2>/dev/null | head -1)
+COUNT=$(grep -c "Test Case.*passed" "${TEST_LOG:-/dev/null}" 2>/dev/null | head -1)
 COUNT=${COUNT:-0}
 case "$COUNT" in
   ''|*[!0-9]*) COUNT=0 ;;   # 非数字（含多行）一律归零，宁可误报不可漏报
@@ -73,16 +187,20 @@ fi
 # ci.yml 修好后，把下面这行的 FAIL=0 兜底删掉即可升级为阻断。
 # ─────────────────────────────────────────────────────────
 step "附加：云端一致性预警（不阻断）"
-if ./scripts/ci-parity-check.sh > /tmp/parity-out.txt 2>&1; then
-  if grep -q '⚠' /tmp/parity-out.txt; then
+PARITY_LOG="$LOG_DIR/parity-out.txt"
+if ./scripts/ci-parity-check.sh > "$PARITY_LOG" 2>&1; then
+  if grep -q '⚠' "$PARITY_LOG"; then
     echo "  ⚠ 两边检查项有差异（不会拦 push，但 PR 时云端可能报不同结果）"
-    grep -E '⚠|✗' /tmp/parity-out.txt | head -3
+    grep -E '⚠|✗' "$PARITY_LOG" | head -3
   else
     ok "云端与本地一致"
   fi
 else
-  echo "  ⚠ 云端有硬失败风险，PR 会红（详见 /tmp/parity-out.txt）"
-  grep -E '✗' /tmp/parity-out.txt | head -3
+  # 注意：变量必须写成 ${PARITY_LOG}。bash 3.2 会把后面全角「）」的前导字节
+  # 并进变量名，解析成 PARITY_LOG\xef\xbc，在 set -u 下直接 unbound variable，
+  # 让这一步从「不阻断」变成整体中断（P0 回归，评审 T92）。
+  echo "  ⚠ 云端有硬失败风险，PR 会红（详见 ${PARITY_LOG}）"
+  grep -E '✗' "$PARITY_LOG" | head -3
   echo "  处理建议见 docs/AUTOMATION-STATUS.md"
 fi
 
@@ -96,5 +214,23 @@ else
   echo "═══════════════════════════════════"
   echo "  ✗ 本地 CI 未通过，禁止 push"
   echo "═══════════════════════════════════"
+  echo ""
+  # 失败时保留 scratch 供排障（T104 / R3）。必须在 exit 之前置位，
+  # 因为 EXIT trap 在 exit 语句之后才跑，那时才读 KEEP_SCRATCH。
+  KEEP_SCRATCH=1
+  echo "  构建目录已保留，供排查用："
+  echo "    $SCRATCH_DIR"
+  echo "  日志："
+  echo "    $LOG_DIR/"
+  # du 只在目录还在时才算；拿不到就跳过，不能让打印本身失败。
+  SCRATCH_SIZE="$(du -sh "$SCRATCH_DIR" 2>/dev/null | cut -f1 || true)"
+  # 注意：同样必须写成 ${SCRATCH_SIZE}，理由与上面 ${PARITY_LOG} 一致 ——
+  # bash 3.2 会把紧跟其后的全角「（」前导字节并进变量名。
+  if [ -n "${SCRATCH_SIZE:-}" ]; then
+    echo "  占用：${SCRATCH_SIZE}（确认问题解决后请自行删除该目录）"
+  else
+    echo "  确认问题解决后请自行删除该目录"
+  fi
+  echo ""
   exit 1
 fi
