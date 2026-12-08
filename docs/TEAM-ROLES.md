@@ -144,6 +144,62 @@ python3 scripts/check-approval.py <PR号>   # 退出码 0 才允许合并
 
 ---
 
+### 3.1 批准协议（机器可判定）
+
+评审人在 PR 评论里发这段，脚本据此判定：
+
+```
+<!-- ONWAY-APPROVE -->
+APPROVER: Lead 移动端开发 @ bot_mxdg5ce1tmwxq
+REVIEWED-COMMIT: ca57349ea341d66af2922a7378dbb2c9367e09b1
+VERDICT: approve
+```
+
+`VERDICT: request-changes` 一律不放行。
+
+### 六条判定规则
+
+| # | 规则 | 拒绝理由 |
+|---|---|---|
+| 1 | 存在 `<!-- ONWAY-APPROVE -->` 标记 | 没有同组 approve |
+| 2 | `APPROVER` 的 bot_id 在 `docs/team/roles.json` 里 | 未知角色（**不许静默通过**） |
+| 3 | 批准人 ≠ PR 作者 | 不能自审 |
+| 4 | 批准人与作者**同组** | 跨组批准无效 |
+| 5 | `REVIEWED-COMMIT` == 当前 head sha | 审的是旧代码，批准已过期 |
+| 6 | `VERDICT == approve` | 评审结论是需要修改 |
+
+### 作者身份从哪来
+
+PR 描述顶部的「身份信息」表格：
+
+```markdown
+| **职业 ID** | Lead 移动端开发 @ `bot_mxdg5ce1tmwxq` |
+```
+
+从 PR body 抓 `bot_[a-z0-9]+`。**抓不到按失败处理**——说明身份信息没填，违反模板。
+
+**这就是当初强制写身份信息的回报**：那条规则写的时候只为了追责，现在变成了判定的输入。
+
+### 第 5 条最容易被忽略
+
+批准之后作者又推了新提交 → **那条批准过期**。他改的东西没人看过。
+
+所以必须比对 `REVIEWED-COMMIT` 与 PR 当前 `headRefOid`。不一致就要求重新评审。
+
+### 一个现实限制（必须知道）
+
+**这个仓没有分支保护**（私有免费仓，GitHub 返回 403 Upgrade to Pro），所以 GitHub **物理上拦不住**合并。
+
+这套机制的真实定位是：**让「没批准就合并」必须经过一道会报错的脚本**，而不是「让 GitHub 拒绝合并」。
+
+```bash
+python3 scripts/check-approval.py <PR号>   # 退出码 0 才允许合并
+```
+
+**我承诺只通过它检查过再合并。** 这条承诺没有机器强制——但它至少留下了可查的记录。
+
+---
+
 ### 三条不会变
 
 - **合并只有 Lead 能做**

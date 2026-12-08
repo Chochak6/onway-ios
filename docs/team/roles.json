@@ -1,0 +1,112 @@
+{
+  "_说明": "职业 ID -> 职组 映射，approval 检查用它判定「同组」。role 名字必须与 PR 里写的完全一致。",
+  "_主Agent": {
+    "name": "lead",
+    "session": "session-28d6a169-c0bb-46d1-99e2-b7e534b37255"
+  },
+  "groups": [
+    "产品",
+    "设计",
+    "移动端",
+    "后端",
+    "质量"
+  ],
+  "roles": {
+    "产品经理": {
+      "bot_id": "bot_mxdg5ce1rnyjj",
+      "group": "产品"
+    },
+    "产品经理 2": {
+      "bot_id": "bot_mxdkfddeu6xz9",
+      "group": "产品"
+    },
+    "Lead 设计": {
+      "bot_id": "bot_mxdg5ce1h54yl",
+      "group": "设计"
+    },
+    "交互设计师": {
+      "bot_id": "bot_mxdg5ce15e0qc",
+      "group": "设计"
+    },
+    "视觉设计师": {
+      "bot_id": "bot_mxdg5ce13gn6u",
+      "group": "设计"
+    },
+    "动效设计师": {
+      "bot_id": "bot_mxdg5ce1nnqmu",
+      "group": "设计"
+    },
+    "Lead 移动端开发": {
+      "bot_id": "bot_mxdg5ce1tmwxq",
+      "group": "移动端"
+    },
+    "Senior 移动端开发 1": {
+      "bot_id": "bot_mxdg5ce1cl6ex",
+      "group": "移动端"
+    },
+    "Senior 移动端开发 2": {
+      "bot_id": "bot_mxdg5ce1m3snk",
+      "group": "移动端"
+    },
+    "Junior 移动端开发 1": {
+      "bot_id": "bot_mxdg5z8e2alww",
+      "group": "移动端"
+    },
+    "Junior 移动端开发 2": {
+      "bot_id": "bot_mxdg5z8epjgfe",
+      "group": "移动端"
+    },
+    "Junior 移动端开发 3": {
+      "bot_id": "bot_mxdg5z8eenxd6",
+      "group": "移动端"
+    },
+    "Junior 移动端开发 4": {
+      "bot_id": "bot_mxdg5z8eqfpor",
+      "group": "移动端"
+    },
+    "Junior 移动端开发 5": {
+      "bot_id": "bot_mxdg5z8evuzxd",
+      "group": "移动端"
+    },
+    "Lead 后端开发": {
+      "bot_id": "bot_mxdg5z8e8begh",
+      "group": "后端"
+    },
+    "Senior 后端开发": {
+      "bot_id": "bot_mxdg5z8ewynsm",
+      "group": "后端"
+    },
+    "Junior 后端开发": {
+      "bot_id": "bot_mxdg5z8egmcns",
+      "group": "后端"
+    },
+    "Lead 测试": {
+      "bot_id": "bot_mxdg6rgkt5lon",
+      "group": "质量"
+    },
+    "测试工程师 1": {
+      "bot_id": "bot_mxdg6rgkfm90h",
+      "group": "质量"
+    },
+    "测试工程师 2": {
+      "bot_id": "bot_mxdg6rgkp73yi",
+      "group": "质量"
+    },
+    "测试工程师 3": {
+      "bot_id": "bot_mxdg6rgkckn31",
+      "group": "质量"
+    },
+    "测试工程师 4": {
+      "bot_id": "bot_mxdgomho0qnuf",
+      "group": "质量"
+    },
+    "自动化测试工程师 1": {
+      "bot_id": "bot_mxdlu5av99ny2",
+      "group": "质量"
+    },
+    "自动化测试工程师 2": {
+      "bot_id": "bot_mxdlu5avenk1h",
+      "group": "质量"
+    }
+  }
+}
