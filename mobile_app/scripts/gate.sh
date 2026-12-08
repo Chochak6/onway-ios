@@ -225,6 +225,40 @@ if [ -d Sources/OnwayUIKit ] || [ -d Sources/OnwayUI ]; then
 fi
 
 # ─────────────────────────────────────────────────────────
+# G-20 集成测试不得自建**业务流程**类型（禁止假集成）
+#
+# 这一条是拿真实事故换来的：
+#   IT-01 曾经在测试文件内部自己定义了一个 `struct LoginFlow { ... }`，
+#   然后用它跑流程、断言它自己。产品代码一行没碰。
+#   后果：产品改了它不会红，它保护不了任何东西，但报告里是一条"集成测试"。
+#
+# 判据为什么是「有没有协议一致性」而不是「有没有 struct」：
+#   · 测试替身必须实现产品协议 —— `struct StubAuthRepository: AuthRepository`
+#     这是**必要**的，禁掉它等于禁掉所有集成测试
+#   · 假流程对象不实现任何协议 —— `struct LoginFlow { ... }`
+#     它自己就是被测对象，这是**假的**
+#   两者在形态上唯一稳定的差别就是那个冒号。
+# ─────────────────────────────────────────────────────────
+if [ -d Tests/OnwayIntegrationTests ]; then
+  # 注意：不要写成 `grep ... | while read`，那是子 shell，
+  # 里面 fail 的计数传不回来，会出现「打印了违规但门禁仍绿」。
+  BAD_DECL=$(grep -rnE "^(final )?(struct|enum|actor) [A-Za-z0-9_]+ *\{" \
+      Tests/OnwayIntegrationTests/*.swift 2>/dev/null || true)
+  # 同时禁止非 XCTestCase 的 class
+  BAD_CLASS=$(grep -rnE "^(final )?class [A-Za-z0-9_]+" \
+      Tests/OnwayIntegrationTests/*.swift 2>/dev/null \
+    | grep -vE "class [A-Za-z0-9_]+Tests\b" || true)
+
+  if [ -n "$BAD_DECL" ] || [ -n "$BAD_CLASS" ]; then
+    echo "$BAD_DECL"
+    echo "$BAD_CLASS"
+    fail "集成测试里自建了不实现任何协议的流程类型（见上方行号）" \
+         "集成测试必须消费产品类型。自建流程对象等于测自己搭的桥：产品代码改了它不会红（IT-01 真实事故）。测试替身实现产品协议是允许的，业务流程对象不允许" \
+         "把该类型挪进 Sources/ 成为产品类型；测试替身请写成 `struct Stub: ProductProtocol` 形式"
+  fi
+fi
+
+# ─────────────────────────────────────────────────────────
 # G-17 功能性代码必须有 Unit Test（用户硬规则 W28）
 # ─────────────────────────────────────────────────────────
 if [ -d Sources/OnwayDomain ]; then

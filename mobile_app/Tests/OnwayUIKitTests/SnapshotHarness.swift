@@ -103,6 +103,11 @@ enum SnapshotHarness {
         scheme: ColorScheme = .light,
         dynamicTypeSize: DynamicTypeSize = .large,
         tolerance: Double = defaultTolerance,
+        /// 允许「画面只有背景」。
+        ///
+        /// 只有 AppBackdrop 自己的基线该传 true——它的内容本来就是背景。
+        /// 其它任何组件传 true 都等于承认这条测试什么都没测。
+        allowsBackdropOnly: Bool = false,
         file: StaticString = #filePath,
         line: UInt = #line
     ) throws {
@@ -114,6 +119,39 @@ enum SnapshotHarness {
         ) else {
             XCTFail("ImageRenderer 未产出位图：\(name)", file: file, line: line)
             return
+        }
+
+        // ── 产物有效性：这张图里到底有没有内容 ──
+        //
+        // 为什么必须有这一层：基线的本质是「一张能反映组件长什么样的像素快照」。
+        // 如果一个组件在 ImageRenderer 里渲染不出来（ScrollView 内容不参与布局、
+        // List 直接 SIGSEGV、系统控件变成占位符），拿到的就是一张**只有背景**的图。
+        //
+        // 这种图作为基线是**假测试**：它一样能通过，也一样能挡住"背景变了"，
+        // 但它对组件本身零看守——改了组件它还是绿。项目已经出现过：
+        // AppScreen 的基线只剩 AppBackdrop，AppList 的 empty 态基线 0.00% 内容。
+        if !allowsBackdropOnly, !isUpdateMode {
+            let blank = backdropSimilarity(
+                image: cgImage, size: size, scheme: scheme, dynamicTypeSize: dynamicTypeSize
+            )
+            // 阈值 0.995 是量出来的，不是拍的：
+            //   · 真空白（AppList.empty）   → 相似度 100.0%
+            //   · 只有一行文字（AppKeyValueRow）→ 97%
+            //   · 五个小标签（ServiceTypeBadge）→ 97%
+            // 把阈值放在 99.5%，既能抓住真空白，又不会误杀"内容少但确实有内容"的组件。
+            if blank > 0.995 {
+                XCTFail("""
+                快照 \(name) 与「只有背景」的图几乎相同（相似度 \(Int(blank * 100))%）——
+                说明这个组件在当前渲染环境下没有画出任何内容，这条测试是假测试。
+
+                该怎么做：
+                  · 若组件依赖 ScrollView / List，ImageRenderer 渲染不出它的内容
+                    → 放弃快照，在 gate.sh 的 EXEMPT 里写明理由
+                  · 若是包装层写错了（内容没被放进 body）→ 修组件
+                  · 只有 AppBackdrop 自己的基线可以传 allowsBackdropOnly: true
+                """, file: file, line: line)
+                return
+            }
         }
 
         let fileName = "\(name).png"
@@ -230,6 +268,56 @@ enum SnapshotHarness {
             )
             try? data.write(to: envMapURL)
         }
+    }
+
+    /// 目标图与「只有背景」的图有多相似（0 = 完全不同，1 = 一模一样）。
+    ///
+    /// 用来识别「渲染不出内容」的假基线。做法是把同尺寸、同 scheme 的
+    /// `AppBackdrop()` 渲一张，逐像素比对。
+    ///
+    /// 为什么不用「文件太小」「颜色太少」这类启发式：实测都不成立——
+    /// AppList 的空白基线有 18865 字节、81 种颜色，比很多正常基线还"丰富"，
+    /// 因为背景本身就有渐变。只有「和纯背景比」才判得准。
+    @MainActor
+    static func similarity(
+        _ a: CGImage, _ b: CGImage
+    ) -> Double {
+        let pa = pixels(a), pb = pixels(b)
+        guard pa.bpp > 0, pb.bpp > 0,
+              a.width == b.width, a.height == b.height else { return 0 }
+
+        var same = 0
+        let total = a.width * a.height
+        for y in 0..<a.height {
+            for x in 0..<a.width {
+                let oa = y * pa.bytesPerRow + x * pa.bpp
+                let ob = y * pb.bytesPerRow + x * pb.bpp
+                guard oa + 2 < pa.bytes.count, ob + 2 < pb.bytes.count else { continue }
+                if pa.bytes[oa] == pb.bytes[ob],
+                   pa.bytes[oa + 1] == pb.bytes[ob + 1],
+                   pa.bytes[oa + 2] == pb.bytes[ob + 2] {
+                    same += 1
+                }
+            }
+        }
+        return total > 0 ? Double(same) / Double(total) : 0
+    }
+
+    /// 渲染一张「只有背景」的图，返回相似度（无内容时接近 1）。
+    @MainActor
+    static func backdropSimilarity(
+        image: CGImage,
+        size: CGSize,
+        scheme: ColorScheme,
+        dynamicTypeSize: DynamicTypeSize
+    ) -> Double {
+        let plain = Color.clear
+            .frame(width: size.width, height: size.height)
+            .background(AppBackdrop())
+        guard let blank = render(
+            plain, size: size, scheme: scheme, dynamicTypeSize: dynamicTypeSize
+        ) else { return 0 }
+        return similarity(image, blank)
     }
 
     static func writePNG(_ image: CGImage, to url: URL) throws {
