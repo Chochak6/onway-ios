@@ -276,16 +276,32 @@ jobs:
 
           # test 允许两种结果：
           #   success —— app 代码改动，测试真跑过
-          #   skipped —— 未碰 app 代码，按 filter 判定不占 Mac
+          #   skipped —— 两种原因，必须分开说（见下）
           # 其它（failure / cancelled）一律不通过。
           case "${{ needs.test.result }}" in
             success)
               echo "✓ 编译与测试：真跑并通过"
               ;;
             skipped)
-              echo "· 编译与测试：skipped（本次未触碰 app 代码，未占 macOS runner）"
-              echo "  ⚠️ skipped ≠ 通过。本次没有验证 app 能否编译/测试通过。"
-              echo "  若这个 PR 其实改了 app 代码，说明 filter 判错了，请立刻查。"
+              # skipped 有两个完全不同的成因，混为一谈会误导人：
+              #   A. filter 判定未触碰 app 代码 → 有意跳过，这是设计行为
+              #   B. 上游 job 失败 → needs 不满足被动跳过，测试根本没机会跑
+              # 判据：filter 自己成功且 app_code=false 才是 A；其余都是 B。
+              # （app_code=true 却 skipped，只可能是 docs/gate 失败连累。）
+              #
+              # 注意：这里只改**文案**，不改判定。B 情形下 FAIL 已由上面的
+              # 上游循环置 1，本分支不再重复置位，否则会掩盖真正的失败原因。
+              if [ "${{ needs.filter.result }}" = "success" ] && \
+                 [ "${{ needs.filter.outputs.app_code }}" = "false" ]; then
+                echo "· 编译与测试：skipped（原因 A：本次未触碰 app 代码，未占 macOS runner）"
+                echo "  ⚠️ skipped ≠ 通过。本次没有验证 app 能否编译/测试通过。"
+                echo "  若这个 PR 其实改了 app 代码，说明 filter 判错了，请立刻查。"
+              else
+                echo "· 编译与测试：skipped（原因 B：上游 job 未通过，测试没跑起来）"
+                echo "  这不是「未触碰 app 代码」——app_code=${{ needs.filter.outputs.app_code }}，"
+                echo "  filter=${{ needs.filter.result }}。真正的失败原因见上面标红的 job。"
+                echo "  ⚠️ 修好上游后本 job 才会真跑；此刻 app 代码的测试**一次都没执行**。"
+              fi
               ;;
             *)
               echo "::error::编译与测试未通过（${{ needs.test.result }}）"
