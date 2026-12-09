@@ -74,6 +74,8 @@
 	<string>Not editable</string>
 	<key>common.processing</key>
 	<string>Processing…</string>
+	<key>common.segmentedControl</key>
+	<string>Segmented control</string>
 	<key>error.auth.emailAlreadyRegistered</key>
 	<string>This email is already registered.</string>
 	<key>error.auth.networkOffline</key>
@@ -106,5 +108,21 @@
 	<string>Email</string>
 	<key>field.password</key>
 	<string>Password</string>
+	<key>home.carry.entry.action</key>
+	<string>Publish a carry route</string>
+	<key>home.carry.entry.body</key>
+	<string>Share where you are heading and how much space you have. Parcels on your route can book it.</string>
+	<key>home.carry.entry.title</key>
+	<string>Carry along your route</string>
+	<key>home.segment.carry</key>
+	<string>Carry</string>
+	<key>home.segment.send</key>
+	<string>Send</string>
+	<key>home.send.entry.action</key>
+	<string>Create a send request</string>
+	<key>home.send.entry.body</key>
+	<string>Tell us what you are sending and where it goes. Someone travelling your route can take it.</string>
+	<key>home.send.entry.title</key>
+	<string>Send a parcel</string>
 </dict>
 </plist>
