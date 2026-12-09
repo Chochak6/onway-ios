@@ -1,0 +1,642 @@
+name: 审批可见性
+
+# ─────────────────────────────────────────────────────────────────────
+# 这个 workflow 是什么（先读这段）
+#
+# **定位：CI 可见层。只负责在 PR 页面显示红/绿，不参与合并裁决。**
+#
+# 唯一的裁决方是仓库外的 `wf merge`（/Users/Chochak/Documents/wf/lib/gate.mjs
+# 的九条规则）。本文件是它的**语义副本**，存在理由只有一个：
+#
+#   T94 拦下了 PR #19（删旧检查器），理由是删掉后 PR 页面没有任何审批状态
+#   显示，可见性从「公开事实」变成「私有事实」。Owner 裁决的补救就是本卡：
+#   先把可见层建起来，再让旧检查器退役。
+#
+# ── 语义唯一来源与漂移风险（必须知道）──────────────────────────────
+#
+#   唯一来源：/Users/Chochak/Documents/wf/lib/gate.mjs
+#   本文件：  CI 可见层副本（仓库内不留独立工具文件，是 Owner 的约束）
+#
+#   **改 gate.mjs 时必须同步改本文件。** 两边语义漂移是已知风险：
+#   漂移后会出现「PR 页显示绿、wf merge 拒绝」或反过来 —— 那时以 wf 为准，
+#   并开卡查因（见 wf/REMOVAL-PLAN.md 的归属裁决）。
+#
+#   退役时间：见 /Users/Chochak/Documents/wf/REMOVAL-PLAN.md。
+#   本文件不是长期资产，是过渡期的可见性补丁。
+#
+# ── 两条刚修过的 P0，本文件不得复刻（都写在下面的实现注释里）──
+#
+#   P0-1：失败块累积不清 → 打回→改→批准的标准循环永久无法合并。
+#         本文件按「每个评审人只取其时间最新的一块」判定。
+#   P0-2：子串匹配当结构解析 → 正文引用标记字符串即可伪造门 B。
+#         本文件要求标记**独占一行**，且 lead 块必须有 DECISION: merge。
+#
+# ── 不阻塞合并（这一点必须写清）──
+#
+#   本仓库没有分支保护（私有免费仓，403 Upgrade to Pro），所以这条 check
+#   变红时 Merge 按钮依然可点。它提供的是**可见性**，不是强制力。
+# ─────────────────────────────────────────────────────────────────────
+
+on:
+  pull_request:
+    types: [opened, synchronize, edited, reopened]
+  issue_comment:
+    # 评审人贴批准块是发 issue comment，这类事件不会触发 pull_request 系列
+    types: [created, edited]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+# 只读即可：本 job 只读 PR / 评论 / 角色表，然后写一条 check 结论。
+# 写 check run 需要 checks: write（GitHub 的 check 结论不走 pull-requests 权限）。
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+  checks: write
+
+concurrency:
+  group: approval-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  approval:
+    name: 同组 approve + 主 Agent approve
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ───────────────────────────────────────────────────────────────
+      # 判定逻辑全部内联在这个 run 块里。
+      #
+      # 为什么不抽成仓库里的 .mjs/.py 文件：
+      #   Owner 裁决「app 仓库只留 app 代码」。检查逻辑属于团队流程，
+      #   不随 app 一起走。所以这里内联，接受「和 gate.mjs 重复」的代价，
+      #   并用文件头的漂移警告兜住。
+      #
+      # 为什么用 node 而不是 bash：
+      #   bash 里做「按人分组取最新」「多行结构解析」会很难读且易错，
+      #   runner 自带 node，内联 node 更贴近 gate.mjs 的原语义。
+      # ───────────────────────────────────────────────────────────────
+      - name: 判定审批状态
+        id: gate
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+
+            // ── 常量（与 gate.mjs 保持一致）──
+            const MARKER_REVIEW = '<!-- ONWAY-APPROVE -->';
+            const MARKER_LEAD = '<!-- ONWAY-LEAD-APPROVE -->';
+            const HEADER_FIELDS = ['职业 ID', '主 Agent ID', '类型'];
+
+            const { owner, repo } = context.repo;
+
+            // ── 取 PR 号（三种触发事件都兼容）──
+            // pull_request / pull_request_review 的 payload 都带顶层 pull_request；
+            // issue_comment —— 评审人贴批准块最常走的事件 —— 只有 issue.number。
+            // 旧实现只读 payload.pull_request，issue_comment 下静默 return，
+            // 一条 check 都不写，Lead 批准后 PR 页面也不会变绿。
+            const prNumber =
+              context.payload.pull_request?.number ??
+              context.payload.issue?.number ??
+              null;
+            if (!prNumber) return core.setFailed('取不到 PR 号：' + context.eventName);
+
+            // issue_comment 也会在普通 Issue 上触发：issue 没有 pull_request 字段
+            // 就不是 PR，保持旧的「非 PR 事件跳过」行为，别把 Issue 号当 PR 号。
+            if (context.eventName === 'issue_comment' && !context.payload.issue?.pull_request) {
+              core.info('普通 Issue 评论，不是 PR，跳过。');
+              return;
+            }
+
+            // issue_comment 的 payload 没有 PR 对象，而下游要 head sha、作者、
+            // PR 描述（门 A 靠它认作者身份），缺时补一次 API。
+            const pr =
+              context.payload.pull_request ??
+              (await github.rest.pulls.get({ owner, repo, pull_number: prNumber })).data;
+            const headSha = pr.head?.sha;
+            const authorLogin = pr.user?.login;
+
+            // ── 角色表 ──
+            // 路径固定 docs/team/roles.json（仓库内，checkout 后就有）。
+            const rolesDoc = JSON.parse(
+              fs.readFileSync('docs/team/roles.json', 'utf8')
+            );
+            const byBotId = {};
+            for (const [name, info] of Object.entries(rolesDoc.roles ?? {})) {
+              if (info?.bot_id) byBotId[info.bot_id] = { name, ...info };
+            }
+            const leadSession = rolesDoc._主Agent?.session ?? null;
+            const leadName = rolesDoc._主Agent?.name ?? null;
+
+            // ── 收集候选文本 ──
+            // reviews 与 issue comments 都要读：wf 的批准可能发在
+            // pull request review 里（wf approve），也可能是手贴的 issue comment。
+            // 旧检查器只读 issue comments，导致 wf 协议的 PR 永远红 —— 别复刻。
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              { owner, repo, issue_number: prNumber, per_page: 100 }
+            );
+            const reviews = await github.paginate(
+              github.rest.pulls.listReviews,
+              { owner, repo, pull_number: prNumber, per_page: 100 }
+            );
+
+            const candidates = [
+              ...comments.map((c) => ({ body: c.body ?? '', createdAt: c.created_at ?? null, idx: 0 })),
+              ...reviews.map((r) => ({ body: r.body ?? '', createdAt: r.submitted_at ?? null, idx: 0 })),
+            ].map((c, i) => ({ ...c, idx: i }));
+
+            // ── 时间戳解析（P0-1 的坑，别复刻）──
+            // gate.mjs 里第一版直接 Date.parse，遇到非法时间返回 NaN，
+            // 而 NaN 参与比较恒为 false → 分组永远保留第一条，修了等于没修。
+            // 这里把非法值退化为 -Infinity，让出现顺序成为兜底依据。
+            const ts = (c) => {
+              if (!c?.createdAt) return -Infinity;
+              const v = Date.parse(c.createdAt);
+              return Number.isNaN(v) ? -Infinity : v;
+            };
+
+            const pickBotId = (s) => {
+              const m = String(s ?? '').match(/bot_[a-z0-9_]+/i);
+              return m ? m[0] : null;
+            };
+            const pickSession = (s) => {
+              const m = String(s ?? '').match(/session-[a-z0-9_-]+/i);
+              return m ? m[0] : null;
+            };
+
+            // 身份头「类型」字段（T141，对齐 gate.mjs T139 的 parseHeaderType）。
+            // 先到先得、跳过 `>` 引述行；冒号与表格竖线两种形态都认。
+            function parseHeaderType(text) {
+              if (!text || typeof text !== 'string') return null;
+              for (const rawLine of text.split(/\r?\n/)) {
+                const line = rawLine.trim();
+                if (line.startsWith('>')) continue;
+                let rawVal = null;
+                const colonMatch = line.match(/^(?:\*{1,2}|`)?类型(?:\*{1,2}|`)?\s*[:：]\s*(.*)$/);
+                if (colonMatch) rawVal = colonMatch[1];
+                else {
+                  const pipeMatch = line.match(/^\|?\s*(?:\*{1,2}|`)?类型(?:\*{1,2}|`)?\s*\|\s*([^|]*)(?:\|.*)?$/);
+                  if (pipeMatch) rawVal = pipeMatch[1];
+                }
+                if (rawVal === null) continue;
+                return rawVal.replace(/[`*]/g, '').trim().toLowerCase();
+              }
+              return null;
+            }
+
+            // ── 解析一个块（对应 gate.mjs 的 parseApprovalBlock）──
+            function parseBlock(text) {
+              const body = typeof text === 'string' ? text : '';
+
+              // P0-2：标记必须**独占一行**。
+              // 用「整行 trim 后完全等于」而不是行首匹配 ——
+              // 行首匹配会放过 `<!-- MARKER --> 这是格式示例`，
+              // 而那正是「正文引用标记」最常见的写法。
+              const markerLineSet = new Set(
+                body.split(/\r?\n/).map((l) => l.trim())
+              );
+              const isReview = markerLineSet.has(MARKER_REVIEW);
+              const hasLeadMarker = markerLineSet.has(MARKER_LEAD);
+              // T141（对齐 gate.mjs T139）：门 B 必须同时满足「lead 标记独占一行」
+              // 与「首部身份头类型 === lead-decision」。单看标记会把「正文示范格式」
+              // 的评审评论误判成 lead 批准 —— 既伪造门 B，又把该评审块踢出门 A。
+              const headerType = parseHeaderType(body);
+              const isLeadApproval = hasLeadMarker && headerType === 'lead-decision';
+              const hasMarker = isReview || isLeadApproval;
+
+              const out = {
+                hasMarker,
+                isLeadApproval,
+                hasIdentityHeader: false,
+                hasDecisionMerge: false,
+                approver: null,
+                botId: null,
+                reviewedCommit: null,
+                verdict: null,
+                leadSession: null,
+                roleName: null,
+              };
+              if (!hasMarker) return out;
+
+              // 身份头三行齐全。**冒号与表格两种分隔符都要认** ——
+              // 只认一种会让「生成器发表格、解析器认冒号」的主路径 100% 不通
+              // （gate.mjs 的主路径死锁就是这么来的）。
+              const headerHits = HEADER_FIELDS.filter((f) => {
+                const re = new RegExp(`(\\*\\*)?${f}(\\*\\*)?\\s*[:：|]`);
+                return re.test(body);
+              });
+              out.hasIdentityHeader = headerHits.length === HEADER_FIELDS.length;
+
+              // 身份头里的 bot_id / session
+              const headerBotId = (() => {
+                for (const line of body.split(/\r?\n/)) {
+                  if (/职业\s*ID/i.test(line)) {
+                    const id = pickBotId(line);
+                    if (id) return id;
+                  }
+                }
+                return null;
+              })();
+              const headerSession = (() => {
+                for (const line of body.split(/\r?\n/)) {
+                  if (/主\s*Agent\s*ID/i.test(line) || /职业\s*ID/i.test(line)) {
+                    const s = pickSession(line);
+                    if (s) return s;
+                  }
+                }
+                return null;
+              })();
+
+              // 字段先到先得；带 `>` 引述前缀的行不算字段。
+              for (const rawLine of body.split(/\r?\n/)) {
+                const line = rawLine.trim();
+                if (line.startsWith('>')) continue;
+
+                if (out.approver === null && /^APPROVER\s*:/.test(line)) {
+                  const value = line.replace(/^APPROVER\s*:/, '').trim();
+                  out.approver = pickBotId(value) ?? value;
+                  const namePart = value.split('@')[0].trim();
+                  if (namePart) out.roleName = namePart;
+                  continue;
+                }
+                if (out.reviewedCommit === null && /^REVIEWED-COMMIT\s*:/.test(line)) {
+                  const value = line.replace(/^REVIEWED-COMMIT\s*:/, '').trim();
+                  out.reviewedCommit = value.replace(/^`(.*)`$/, '$1').trim();
+                  continue;
+                }
+                if (out.verdict === null && /^VERDICT\s*:/.test(line)) {
+                  out.verdict = line.replace(/^VERDICT\s*:/, '').trim().toLowerCase();
+                  continue;
+                }
+                if (out.leadSession === null && /^LEAD\s*:/.test(line)) {
+                  const value = line.replace(/^LEAD\s*:/, '').trim();
+                  out.leadSession = pickSession(value);
+                  if (out.roleName === null) {
+                    const namePart = value.split('@')[0].trim();
+                    if (namePart) out.roleName = namePart;
+                  }
+                  continue;
+                }
+                if (/^DECISION\s*:/.test(line)) {
+                  const value = line.replace(/^DECISION\s*:/, '').trim().toLowerCase();
+                  if (out.verdict === null) out.verdict = value;
+                  if (!out.hasDecisionMerge) out.hasDecisionMerge = value === 'merge';
+                  continue;
+                }
+              }
+
+              if (out.isLeadApproval && out.leadSession === null) {
+                out.leadSession = headerSession;
+              }
+              out.botId = out.approver ?? headerBotId;
+              out.identityMatchesApprover = Boolean(
+                headerBotId && out.botId && headerBotId === out.botId
+              );
+              return out;
+            }
+
+            const parsed = candidates.map((c) => ({ ...c, ...parseBlock(c.body) }));
+
+            // ── 分组：每个评审人只取时间最新的一块（P0-1）──
+            //
+            // 旧实现「任意一条合法就放行 + 失败累积不清」会让
+            // 打回→改→批准 的标准循环永久卡死（历史 RC 块一直贡献失败）。
+            // 按人取最新才是直觉：每个人对**当前代码**的最终态度。
+            const groupLatest = (blocks) => {
+              const by = new Map();
+              for (const b of blocks) {
+                const id = b.botId ?? b.approver ?? '(unknown)';
+                const prev = by.get(id);
+                const t = ts(b);
+                const pt = prev ? ts(prev) : -Infinity;
+                if (!prev || t > pt || (t === pt && b.idx > prev.idx)) by.set(id, b);
+              }
+              // 出口必须排序（gate.mjs:191-197 同款：ts 升序，平票按 idx）。
+              //
+              // 为什么不能直接 `[...by.values()]`（T123 实测的假绿）：
+              //   candidates 是 [...comments, ...reviews] 拼接后重新编号的，
+              //   comment 永远拿到更小的 idx —— 数组序与时间序**脱钩**。
+              //   Map 的迭代顺序 = 插入顺序 = 通道顺序，不是时间顺序。
+              //   门 A 循环命中第一个合格评审人就 break，于是「谁的块排在前面」
+              //   决定了判定结果：甲的 RC 在 reviews、乙更晚的 approve 在
+              //   comments 时，循环先吃到乙就 break，甲的 RC 根本没被看到 →
+              //   workflow 绿而 wf merge 拒（gate.mjs 按时间排序会先吃到甲的 RC）。
+              //   wf 侧 fetchComments(github.mjs:511) 合并两通道后按 created_at
+              //   升序排过，所以它的 idx 就是时间序 —— 本文件没有这一步，
+              //   只能靠这里补排序对齐。
+              // 排序也让报错信息稳定，不依赖 Map 迭代顺序（gate.mjs 原注释）。
+              return [...by.values()].sort((a, b) => {
+                const ta = ts(a);
+                const tb = ts(b);
+                if (ta !== tb) return ta - tb;
+                return a.idx - b.idx;
+              });
+            };
+
+            // 作者身份：从 PR 描述的身份表里抓（与 gate.mjs 同逻辑）。
+            const authorBotId = (() => {
+              const body = pr.body ?? '';
+              for (const line of body.split('\n')) {
+                if (line.includes('职业 ID')) {
+                  const id = pickBotId(line);
+                  if (id) return id;
+                }
+              }
+              return null;
+            })();
+
+            const failures = [];
+            // ── 门 A 两阶段判定的状态量（T134，对齐 gate.mjs:229-360 的 T129 语义）──
+            //
+            // passed：门 A 是否已拿到「对当前 head 的有效同组批准」。
+            // verdictFailed：gate.mjs 那句 `failures.some((f) => f.rule === 6)` 在
+            //   本文件的等价物。这里的 failures 是**纯字符串数组、没有 rule/scope
+            //   字段**（PR 页面只显示一行文案），所以用一个布尔量记住「阶段二有没有
+            //   上账过规则 6（结论不是 approve）那条解释」。两阶段之后它与 passed
+            //   互斥（有候选就不上账解释），保留它只为让下方全局否决段的判据与
+            //   gate.mjs 逐字对应 —— 那一段因此不需要改动。
+            // gateACandidates / gateAExplanations：只供日志，方便 CI 首跑看两阶段结果。
+            let passed = null;
+            let verdictFailed = false;
+            let gateACandidates = 0;
+            let gateAExplanations = 0;
+            // leadPassed：门 B 判定通过时记下 Lead 名字，只用于日志（T138）。
+            // 门 B 的结论不需要状态量 —— 判定只看 failures 里有没有门 B 那一条。
+            let leadPassed = null;
+
+            // ══ 门 A：同组 approve ══
+            const reviewBlocks = parsed.filter((p) => p.hasMarker && !p.isLeadApproval);
+            if (reviewBlocks.length === 0) {
+              failures.push('门 A：PR 上找不到任何 `<!-- ONWAY-APPROVE -->` 标记 —— 还没有同组评审。');
+            } else {
+              const withHeader = reviewBlocks.filter(
+                (b) => b.hasIdentityHeader && b.identityMatchesApprover
+              );
+              if (withHeader.length === 0) {
+                failures.push(
+                  '门 A：有评审标记但没有合格的身份头 —— 需要「职业 ID / 主 Agent ID / 类型」三行齐全，且职业 ID 里的 bot_id 与 APPROVER 一致。'
+                );
+              } else {
+                // ── 单块判定：规则 2→3→4→5→6（gate.mjs:260-337 的 gateABlockFailure）──
+                //
+                // **纯函数：返回第一条失败，不写 failures** —— 这是 T129 两阶段的核心，
+                // 写不写由下面的阶段二裁决。判定顺序与文案与旧实现逐字一致
+                // （顺序决定报错方向：缺身份头比「人认不认识」更先决，见 gate.mjs 规则 7 注释）。
+                // 返回值形状 { rule, message }：gate.mjs 那边还带 hint，本文件的红文案
+                // 已把 hint 揉进 message（PR 页面一行说完），所以只留这两个字段；
+                // rule 仅用于上面 verdictFailed 的映射，**不进 failures**。
+                const gateABlockFailure = (b) => {
+                  const approverId = b.botId ?? b.approver;
+                  const approverInfo = byBotId[approverId];
+                  // 规则 2：批准人必须在角色表里（未知角色不许静默通过）
+                  if (!approverInfo) {
+                    return {
+                      rule: 2,
+                      message: `门 A：批准人 ${approverId} 不在角色表里（未知角色不许静默通过）。`,
+                    };
+                  }
+                  // 规则 3：不能自审
+                  if (approverId && authorBotId && approverId === authorBotId) {
+                    return { rule: 3, message: `门 A：不能自审 —— ${approverInfo.name} 就是 PR 作者。` };
+                  }
+                  // 规则 4：必须同组（作者的组取不到时先报这条，别报成「跨组」指错方向）
+                  const authorInfo = byBotId[authorBotId];
+                  if (!authorInfo) {
+                    return {
+                      rule: 4,
+                      message: `门 A：无法判断作者 ${authorBotId ?? '(未知)'} 属哪个组（PR 描述里没填身份表？）。`,
+                    };
+                  }
+                  if (approverInfo.group !== authorInfo.group) {
+                    return {
+                      rule: 4,
+                      message:
+                        `门 A：跨组批准无效 —— 作者属「${authorInfo.group}」，` +
+                        `批准人 ${approverInfo.name} 属「${approverInfo.group}」。请同组成员评审。`,
+                    };
+                  }
+                  // 规则 5：REVIEWED-COMMIT == 当前 head。
+                  // T129 语义：**过期块（RC 或 approve）不计数、也不否决**。这条返回值
+                  // 只在阶段二「没有任何有效批准」时进 failures 当解释；有有效批准则静默丢弃。
+                  // 修前这里直接 push 并 continue，于是「他人过期 RC + 我对 head 的 approve」
+                  // 会永久留一条失败把结论卡红 —— gate 绿而本 check 红（R-20261209-0704 的假红）。
+                  if (!b.reviewedCommit || b.reviewedCommit !== headSha) {
+                    return {
+                      rule: 5,
+                      message:
+                        `门 A：审的是旧代码 —— REVIEWED-COMMIT=${b.reviewedCommit ?? '(空)'}，` +
+                        `当前 head=${headSha ?? '(空)'}。请对当前版本重新评审。`,
+                    };
+                  }
+                  // 规则 6：结论必须是 approve（严格相等，不做 startsWith）
+                  if (b.verdict !== 'approve') {
+                    return {
+                      rule: 6,
+                      message: `门 A：最新结论是「${b.verdict ?? '(空)'}」，不是 approve。`,
+                    };
+                  }
+                  return null;   // 规则 2-6 全过 → 门 A 候选
+                };
+
+                // ── 阶段一：静默收集（gate.mjs:339-346）──
+                // candidates = 对当前 head 的有效批准；explanations = 非候选块的失败原因。
+                // 遍历顺序沿用 groupLatest 的稳定排序（ts 升序、平票按 idx，T123 补的），
+                // 所以 candidates[0] == 旧实现「第一个通过的块」，reviewer 选择口径不变。
+                const candidates = [];
+                const explanations = [];
+                for (const b of groupLatest(withHeader)) {
+                  const f = gateABlockFailure(b);
+                  if (f) explanations.push(f);
+                  else candidates.push(b);
+                }
+                gateACandidates = candidates.length;
+                gateAExplanations = explanations.length;
+
+                // ── 阶段二：裁决（gate.mjs:348-360）──
+                if (candidates.length > 0) {
+                  // 有候选 → 门 A 过。其余块记下的解释**全部丢弃**。
+                  // 为什么不是「留着但别卡结论」：failures 同时承担「卡结论」和
+                  // 「给人看失败清单」两个角色，留着就会出现「绿」带着一串失败清单的
+                  // 自相矛盾输出（gate.mjs:241-245 原注释）。门 A 的语义是「存在一条
+                  // 有效批准」，别的块不合格不构成阻断理由；要展示历史块是 wf show
+                  // 时间线的活，不是本 check 的活。
+                  const chosen = candidates[0];
+                  const chosenId = chosen.botId ?? chosen.approver;
+                  // 规则 2 已保证 byBotId 命中，?? chosenId 只是兜住角色表 name 为空的极端情况
+                  passed = byBotId[chosenId]?.name ?? chosenId;
+                } else {
+                  // 没有任何对当前 head 的有效批准 → 记下的原因逐条上账当解释
+                  // （与旧实现「一块都没过」时的输出一致，文案逐字未改）。
+                  for (const f of explanations) {
+                    failures.push(f.message);
+                    if (f.rule === 6) verdictFailed = true;
+                  }
+                }
+                // 旧实现这里还有一条兜底：`if (!passed && failures.length === 0)
+                //   failures.push('门 A：没有合格的同组 approve。')`。
+                // 两阶段之后它**不可达**，故删：withHeader 非空 ⇒ groupLatest 至少一块
+                // ⇒ 每块要么进 candidates（passed 必非空）要么进 explanations
+                // （failures 必非空）。gate.mjs 也没有这条兜底。
+              }
+            }
+
+            // ══ 门 A 补充：全局最新 RC 一票否决（gate.mjs 规则 6 补充）══
+            //
+            // 上面「每人取最新、任意一人合格就放行」的循环会放过
+            // 「甲 approve、乙 request-changes」：命中甲就 break，乙的块根本没被
+            // 看到 → 内联判定 true 而 gate.mjs false（评审实测的假阳性）。
+            // 判据与 gate.mjs 同口径：不分人，全部**带结论**的评审块按时间排序，
+            // 全局最新一条若是 request-changes，即使之前有 approve 也否决。
+            // 这是叠加在「每人取最新」（P0-1）之上的另一条，不替换它。
+            // 时间沿用 ts() 的退化语义：非法/缺失 = 最旧，同时刻按出现顺序。
+            const reviewTimeline = parsed
+              .filter((p) => p.hasMarker && !p.isLeadApproval && p.verdict)
+              .sort((a, b) => {
+                const ta = ts(a);
+                const tb = ts(b);
+                if (ta !== tb) return ta - tb;
+                return a.idx - b.idx;
+              });
+            const latestReview = reviewTimeline[reviewTimeline.length - 1];
+            if (latestReview && latestReview.verdict === 'request-changes') {
+              // 与 gate.mjs 同：只在「本来会通过」时补这一条 ——
+              // 循环里已因结论失败红了的，不重复堆同一条原因。
+              if (passed && !verdictFailed) {
+                const who =
+                  latestReview.roleName ?? latestReview.botId ?? latestReview.approver ?? '?';
+                const when = latestReview.createdAt ?? '(时间未知)';
+                failures.push(
+                  `门 A：最新评审是打回 —— ${who}（${when}）结论为 request-changes，` +
+                  `即使此前有 approve 也不能合并。需要作者修改后重新批准。`
+                );
+                passed = null;
+              }
+            }
+
+            // ══ 门 B：主 Agent approve ══
+            //
+            // T138：改成「**先取时间最新的一块 lead，再对它判定**」，对齐 gate.mjs
+            // (T122/a998dcb) 的语义 ——「Lead 最后那一块缺 DECISION、session 不对、
+            // 或针对旧 commit，一律红；历史里有过一块合格的，不能拿来救场」。
+            //
+            // 修前是 `decided = leadBlocks.filter(hasDecisionMerge)` **再** groupLatest(decided)，
+            // 且循环命中第一组即 break，于是旧的合格块在以下场景能救场：
+            //   G1a  Lead 先发合格 merge@head，随后再发一块缺 DECISION 的 → 修前必绿、wf merge 拒
+            //   G1b  Lead 先发合格 merge@head，随后再发一块批旧 commit 的（异键如混入 APPROVER/bot_id 时
+            //        groupLatest 返回 2 块，for+break 命中首块）→ 修前假绿、wf merge 拒
+            // **筛选顺序就是语义**：不合格块必须参与「谁最新」的竞争，不能先被摘出去。
+            const leadBlocks = parsed.filter((p) => p.isLeadApproval && p.hasMarker);
+            if (leadBlocks.length === 0) {
+              failures.push(
+                '门 B：PR 上找不到独占一行的 `<!-- ONWAY-LEAD-APPROVE -->` 标记 —— 还没有 Lead 裁决。'
+              );
+            } else {
+              // 取时间最新的一块。groupLatest 的出口已按 ts 升序、平票按 idx 排好（T123），
+              // 所以末位就是全局最新。正常情况下 lead 只有一个身份、这里就返回 1 块；
+              // 取末位而不是 [0]，是为了「手贴块里混进 APPROVER 行」这种会分出第二个
+              // 分组键的情况仍然拿到真正最新的那块 —— 与 gate.mjs:429-439 的
+              // 「逐块比 ts+idx 取最大」等价（平票时两边都取 idx 更大的那个）。
+              const latestLeadBlocks = groupLatest(leadBlocks);
+              const b = latestLeadBlocks[latestLeadBlocks.length - 1];
+
+              // 只判这一块，历史 lead 块不再参与。判定顺序与 gate.mjs 一致：
+              // DECISION（规则 8）→ session（规则 9）→ commit（规则 5）。
+              // 顺序决定报错方向；改成 else-if 链是有意的 —— 修前的 for+continue
+              // 会在多块上重复上账，而语义上只有最新那块说话。
+              if (!b.hasDecisionMerge) {
+                // 文案随语义改：修前写「有 Lead 标记但缺少 DECISION」，在两阶段之后
+                // 会撒谎 —— 明明有一块写了 DECISION，只是它不是最新的。
+                failures.push(
+                  '门 B：最新一块 Lead 批准缺少 `DECISION: merge` —— 只贴标记不写结论不算批准，' +
+                  '历史里有过合格的块也不能救场（Lead 重批后以最新一块为准）。'
+                );
+              } else if (!leadSession) {
+                failures.push('门 B：角色表里没有 _主Agent.session，无法核对主 Agent 身份。');
+              } else if (!b.leadSession || b.leadSession !== leadSession) {
+                failures.push(
+                  `门 B：主 Agent session 不匹配 —— LEAD 行给的是 ${b.leadSession ?? '(空)'}，` +
+                  `角色表是 ${leadSession}。`
+                );
+              } else if (!b.reviewedCommit || b.reviewedCommit !== headSha) {
+                failures.push(
+                  `门 B：Lead 审的是旧代码 —— REVIEWED-COMMIT=${b.reviewedCommit ?? '(空)'}，` +
+                  `当前 head=${headSha ?? '(空)'}。`
+                );
+              } else {
+                leadPassed = leadName ?? 'lead';
+              }
+              // 修前这里还有一条兜底 `if (!leadPassed && failures.length === 0)
+              //   failures.push('门 B：没有合格的 Lead 批准。')`，两阶段化后**不可达**，故删：
+              // else-if 链的每一条失败分支都必定 push 一条，全过则 leadPassed 非空。
+              // gate.mjs 末尾那条同类兜底（'没有可用的主 Agent 批准块'）按它自己的注释
+              // 也「按现在的代码走不出来」，且它的判据是 `failures.some(f => f.scope === 'lead')`
+              // —— 本文件的 failures 没有 scope 字段，无从复刻，不硬造等价物。
+            }
+
+            // ── 输出结论 ──
+            const ok = failures.length === 0;
+            core.info(`PR #${prNumber} head=${headSha}`);
+            core.info(`作者 login=${authorLogin}，作者 bot_id=${authorBotId ?? '(未知)'}`);
+            core.info(`门 A 候选 ${reviewBlocks.length} 块，门 B 候选 ${leadBlocks.length} 块`);
+            // 两阶段的实际结果。上一行「门 A 候选」指的是**带评审标记**的块数（历史文案，
+            // 不改以免旧证据摘录失配），这一行才是 T129 语义下的「对 head 有效的批准」。
+            core.info(
+              `门 A 两阶段：有效批准 ${gateACandidates} 块 / 非候选解释 ${gateAExplanations} 条` +
+              `（有有效批准时解释全部丢弃，对齐 gate.mjs T129）`
+            );
+            // 门 B 现在只判最新一块（T138），把「有几块、判了哪一块的结果」打出来，
+            // 免得 CI 首跑时看不出是「没有 lead 块」还是「最新那块不合格」。
+            core.info(
+              `门 B：${leadBlocks.length} 块 lead 标记 → 只判时间最新的一块` +
+              `（T138，对齐 gate.mjs T122）：${leadPassed ? `通过（${leadPassed}）` : '未通过'}`
+            );
+            for (const f of failures) core.info(`✗ ${f}`);
+
+            if (ok) {
+              await github.rest.checks.create({
+                owner, repo,
+                name: '审批状态',
+                head_sha: headSha,
+                status: 'completed',
+                conclusion: 'success',
+                output: {
+                  title: '✓ 两道门齐全，可以合并',
+                  summary: [
+                    '| 门 | 状态 |',
+                    '|---|---|',
+                    '| A 同组 approve | ✓ 通过 |',
+                    '| B 主 Agent approve | ✓ 通过 |',
+                    '',
+                    `> 本 check 只是**可见性**，不参与合并裁决。`,
+                    `> 唯一裁决方是 \`wf merge\`（gate.mjs 九条）。`,
+                  ].join('\n'),
+                },
+              });
+            } else {
+              await github.rest.checks.create({
+                owner, repo,
+                name: '审批状态',
+                head_sha: headSha,
+                status: 'completed',
+                conclusion: 'failure',
+                output: {
+                  title: `✗ 还缺 ${failures.length} 项`,
+                  summary: [
+                    '### 缺什么',
+                    '',
+                    ...failures.map((f) => `- ${f}`),
+                    '',
+                    '---',
+                    '',
+                    '怎么补：用 `wf review` / `wf approve` 发批准（会自动带身份头与标记），',
+                    '或手贴协议块（格式见 wf 的 README）。',
+                    '',
+                    `> 本 check 只是**可见性**，不参与合并裁决。`,
+                  ].join('\n'),
+                },
+              });
+            }
+
+            if (!ok) core.setFailed(`${failures.length} 项未满足`);
