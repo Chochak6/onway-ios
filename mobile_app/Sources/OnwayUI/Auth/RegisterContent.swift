@@ -78,33 +78,47 @@ public struct RegisterContent: View {
     private var formCard: some View {
         CardContainer {
             VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                AppTextField(
-                    label: RegisterCopy.displayNameLabel,
-                    text: $displayName,
-                    errorMessage: inlineError(
-                        field: AuthValidation.Field.displayName,
-                        text: displayName,
-                        local: AuthValidation.displayNameError(displayName)
-                    ),
-                    placeholder: RegisterCopy.displayNamePlaceholder
-                )
-
-                emailSection
-
+                // 顺序（Owner 2026-12-09 修订）：Email → Password → Confirm → Display name。
+                // 「先输入账号，才输入密码」符合用户对表单的心理模型；
+                // Display name 是资料项而不是凭据，放最后。
+                //
+                // 刻意**全部内联**在这个 VStack 里，不抽成 emailSection 之类的子属性：
+                // 抽出去之后，源码里 emailLabel 会跑到 passwordLabel 后面（属性定义在下面），
+                // 读源码的人看到的是「密码在邮箱之前」，与实际渲染顺序相反。
+                // 验收也按行号比较（e < p < n），抽出去会直接判失败。
+                //
+                // 这个顺序同时决定 VoiceOver 的朗读顺序。
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     AppTextField(
-                        label: RegisterCopy.passwordLabel,
-                        text: $password,
-                        kind: .secure,
+                        label: RegisterCopy.emailLabel,
+                        text: $email,
                         errorMessage: inlineError(
-                            field: AuthValidation.Field.password,
-                            text: password,
-                            local: AuthValidation.passwordError(password)
-                        )
+                            field: AuthValidation.Field.email,
+                            text: email,
+                            local: AuthValidation.emailError(email)
+                        ),
+                        placeholder: RegisterCopy.emailPlaceholder
                     )
-                    // 规则写在字段下方：用户不必点提交才知道有字节上限。
-                    hint(RegisterCopy.passwordHint, symbol: AppIcon.Field.lock)
+                    // 「不可更改」提示**按需显示**（Owner 2026-12-09 修订）：
+                    // 只在邮箱已通过格式校验后出现一行 caption，不再常驻。
+                    if showsEmailImmutableNote {
+                        hint(RegisterCopy.emailImmutableNote, symbol: AppIcon.Field.info)
+                    }
                 }
+
+                AppTextField(
+                    label: RegisterCopy.passwordLabel,
+                    text: $password,
+                    kind: .secure,
+                    errorMessage: inlineError(
+                        field: AuthValidation.Field.password,
+                        text: password,
+                        local: AuthValidation.passwordError(password)
+                    )
+                )
+                // 密码规则**不再常驻**（Owner 2026-12-09 修订）。
+                // 规则已在 tooShort / tooLong / tooLongBytes 三个错误态里，
+                // 违规时才会出现——常驻只是把同一句话提前复述一遍，白占首屏。
 
                 AppTextField(
                     label: RegisterCopy.confirmPasswordLabel,
@@ -120,25 +134,34 @@ public struct RegisterContent: View {
                     ),
                     placeholder: RegisterCopy.confirmPasswordPlaceholder
                 )
+
+                AppTextField(
+                    label: RegisterCopy.displayNameLabel,
+                    text: $displayName,
+                    errorMessage: inlineError(
+                        field: AuthValidation.Field.displayName,
+                        text: displayName,
+                        local: AuthValidation.displayNameError(displayName)
+                    ),
+                    placeholder: RegisterCopy.displayNamePlaceholder
+                )
             }
         }
     }
 
-    /// 邮箱字段 + **常驻**「不可更改」提示（decisions.md 决策 4）。
-    private var emailSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.xs) {
-            AppTextField(
-                label: RegisterCopy.emailLabel,
-                text: $email,
-                errorMessage: inlineError(
-                    field: AuthValidation.Field.email,
-                    text: email,
-                    local: AuthValidation.emailError(email)
-                ),
-                placeholder: RegisterCopy.emailPlaceholder
-            )
-            hint(RegisterCopy.emailImmutableNote, symbol: AppIcon.Field.info)
-        }
+    /// 邮箱格式是否已通过校验（且非空）。
+    ///
+    /// 提示降级（Owner 2026-12-09 修订）：`emailImmutableNote` 只在**邮箱已通过
+    /// 格式校验**后才显示。这句话是产品级告知（拼错邮箱 + 无找回密码 + 无改邮箱 =
+    /// 账号永久无法恢复），删了会让用户失去唯一的挽救时机；但常驻会在用户还没
+    /// 开始输入时就占掉一行视觉。
+    ///
+    /// 判定用 `isValidEmail` 而不是另写一条正则：两处规则分叉时会出现
+    /// 「这里说格式对、那里说格式错」的自相矛盾。
+    /// 空字符串不算通过——`emailError("")` 返回 `.required`，这里显式挡掉。
+    private var showsEmailImmutableNote: Bool {
+        guard !email.isEmpty else { return false }
+        return AuthValidation.isValidEmail(email)
     }
 
     /// 字段下方的说明行。图标纯装饰（同一句话已由文字表达），对 VoiceOver 隐藏。

@@ -52,8 +52,9 @@ public enum RegisterCopy {
     public static var emailImmutableNote: String { L10n.text("auth.register.emailImmutableNote") }
 
     public static var passwordLabel: String { L10n.text("auth.register.passwordLabel") }
-    /// 两层规则都要写给用户看：只写 8–64 字符，用户不知道还有字节上限。
-    public static var passwordHint: String { L10n.text("auth.register.passwordHint") }
+    // 密码规则不再有常驻 hint（Owner 2026-12-09 修订）。
+    // 规则文案在 tooShort / tooLong / tooLongBytes 三个错误态里，违规时才出现。
+    // 对应的 catalog key `auth.register.passwordHint` 已随本次修订删除。
     public static var confirmPasswordLabel: String { L10n.text("auth.register.confirmPasswordLabel") }
     public static var confirmPasswordPlaceholder: String { L10n.text("auth.register.confirmPasswordPlaceholder") }
 
@@ -69,13 +70,17 @@ public enum RegisterCopy {
     public static var emailReminderStrong: String { L10n.text("auth.register.emailReminderStrong") }
 
     /// 渲染顺序即清单顺序。快照/文案测试按此顺序比对，顺序变化等同于文案变化。
+    ///
+    /// 注意：这里列的是**页面实际会渲染的文案**。`emailImmutableNote` 仍在清单里，
+    /// 但它在运行时是**条件显示**的（邮箱通过格式校验后才出现，Owner 2026-12-09 修订），
+    /// 清单本身不表达条件——条件在 RegisterContent.showsEmailImmutableNote。
     public static var allStrings: [String] {
         [
             title,
-            displayNameLabel, displayNamePlaceholder,
             emailLabel, emailPlaceholder, emailImmutableNote,
-            passwordLabel, passwordHint,
+            passwordLabel,
             confirmPasswordLabel, confirmPasswordPlaceholder,
+            displayNameLabel, displayNamePlaceholder,
             submitTitle,
             signInPrompt, signInAction,
             accountCreatedTitle, accountCreatedMessage, emailReminderStrong,
@@ -121,7 +126,11 @@ public struct RegisterView: View {
     // MARK: - Body
 
     public var body: some View {
-        AppScreen(title: RegisterCopy.title) {
+        // scrolls: false —— 注册页内容一屏放得下（Owner 2026-12-09 修订）。
+        // 注意：这里的「一屏放得下」是就 4 个字段 + 按钮 + 一行入口而言；
+        // 错误态展开（409 提示卡、账号已创建卡）时会变高，届时靠 AX 字号下的
+        // 内容自适应，不靠滚动——两害相权，页面静止更符合表单页预期。
+        AppScreen(title: RegisterCopy.title, scrolls: false) {
             RegisterContent(viewModel: viewModel, onSignIn: onSignIn)
         }
         // 注册 + 自动登录成功 → 交给外壳跳页。
