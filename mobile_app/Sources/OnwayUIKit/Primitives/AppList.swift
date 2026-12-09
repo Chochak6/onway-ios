@@ -24,7 +24,6 @@
 // AX3：行高随内容撑开，**禁止固定 rowHeight**（规格 §2.7.7）。
 
 import SwiftUI
-import OnwayLocalization
 
 public struct AppList<Item: Identifiable, Row: View, EmptyContent: View>: View {
 

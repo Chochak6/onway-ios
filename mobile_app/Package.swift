@@ -9,10 +9,13 @@ import PackageDescription
 // 3. 本机无 xcodegen，手写 pbxproj 易错且难维护
 //
 // 依赖方向（单向，写错编译不过）：
-//   OnwayUI → OnwayData → OnwayCore
-//   OnwayUI → OnwayDomain
-//   OnwayData → OnwayDomain
-//   OnwayDomain / OnwayCore 不依赖任何东西
+//   OnwayUI → OnwayData → OnwayDomain
+//   OnwayUI → OnwayUIKit → OnwayDomain
+//   OnwayDomain 不依赖任何东西
+//
+// 2026-12-09 架构收敛（T96）：原「基础设施层」并入 Data、原「本地化层」并入 UIKit ——
+// 前者只剩 HTTP 错误映射（48 行），后者是 UIKit 自己的文案表。
+// 两个 target 的边界没有带来保护，只带来 import 噪音。
 
 let package = Package(
     name: "Onway",
@@ -21,43 +24,35 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
-        .library(name: "OnwayCore", targets: ["OnwayCore"]),
         .library(name: "OnwayDomain", targets: ["OnwayDomain"]),
         .library(name: "OnwayData", targets: ["OnwayData"]),
         .library(name: "OnwayUIKit", targets: ["OnwayUIKit"]),
         .library(name: "OnwayUI", targets: ["OnwayUI"]),
     ],
     targets: [
-        // Core：基础设施。网络客户端、Keychain、HTTP 错误映射、配置。
-        // 只依赖 Domain 的 AppError 语义类型——因为它要做「HTTP 码 → AppError」的翻译。
-        // **不依赖 Data / UI**，也不依赖任何业务实体。
-        .target(name: "OnwayCore", dependencies: ["OnwayDomain"]),
-
         // Domain：业务模型。实体、状态机、匹配四态、仓库协议、AppError 语义类型。
         // **不依赖 Core**，也不 import SwiftUI / URLSession —— 必须能纯单测。
         .target(name: "OnwayDomain"),
 
-        // Data：Repository 实现。DTO、映射、Mock 与 Live 数据源。
-        .target(name: "OnwayData", dependencies: ["OnwayCore", "OnwayDomain"]),
+        // Data：Repository 实现 + HTTP 错误映射（原「基础设施层」的 HTTPErrorMapper）。
+        // DTO、映射、Mock 与 Live 数据源。
+        .target(name: "OnwayData", dependencies: ["OnwayDomain"]),
 
         // UIKit：组件库。设计 token + 基础原语 + 业务组件。
         // **页面必须在其中选组件，不得自己画样式**（门禁 G-13/G-14 强制）。
         // 依赖 Domain 是因为业务组件需要 OrderStatus 等类型；Domain 不反向依赖它。
-        .target(name: "OnwayUIKit", dependencies: ["OnwayDomain", "OnwayLocalization"]),
-
-        // Localization：全项目唯一的 catalog 与查表入口。
-        // **无依赖**——它必须能被 OnwayUIKit 与 OnwayUI 同时依赖，
-        // 而 OnwayUIKit 不能依赖 OnwayUI（方向反了）。
         .target(
-            name: "OnwayLocalization",
+            name: "OnwayUIKit",
+            dependencies: ["OnwayDomain"],
+            // 2026-12-09 起 UIKit 自己持有文案 catalog（原「本地化层」并入）。
             resources: [.process("Resources")]
         ),
 
         // UI：表现层。页面 + MVVM ViewModel，只做编排与绑定。
-        // 文案取自 OnwayLocalization（全项目唯一 catalog），本 target 不再声明 Resources。
+        // 文案取自 OnwayUIKit（全项目唯一 catalog，经 L10n 查表），本 target 不声明 Resources。
         .target(
             name: "OnwayUI",
-            dependencies: ["OnwayDomain", "OnwayData", "OnwayUIKit", "OnwayLocalization"]
+            dependencies: ["OnwayDomain", "OnwayData", "OnwayUIKit"]
         ),
 
         // SnapshotSupport：快照测试基础设施。
@@ -71,10 +66,9 @@ let package = Package(
         // 依赖 OnwayUIKit 是因为空白检测要用 AppBackdrop 渲染「只有背景」的对照图。
         .target(name: "OnwaySnapshotSupport", dependencies: ["OnwayUIKit"]),
 
-        // 测试分层与源分层一致
-        .testTarget(name: "OnwayCoreTests", dependencies: ["OnwayCore"]),
+        // 测试分层与源分层一致（原 CoreTests 已随该层并入 OnwayDataTests）
         .testTarget(name: "OnwayDomainTests", dependencies: ["OnwayDomain"]),
-        .testTarget(name: "OnwayDataTests", dependencies: ["OnwayData", "OnwayDomain", "OnwayCore"]),
+        .testTarget(name: "OnwayDataTests", dependencies: ["OnwayData", "OnwayDomain"]),
         .testTarget(
             name: "OnwayUIKitTests",
             dependencies: ["OnwayUIKit", "OnwayDomain", "OnwaySnapshotSupport"],
@@ -88,7 +82,7 @@ let package = Package(
         // 用户硬规则要求「涉及交互的功能必须有 Integration Test」（W28）
         .testTarget(
             name: "OnwayIntegrationTests",
-            dependencies: ["OnwayDomain", "OnwayData", "OnwayUIKit", "OnwayCore"],
+            dependencies: ["OnwayDomain", "OnwayData", "OnwayUIKit"],
             exclude: ["README.md"]
         ),
 

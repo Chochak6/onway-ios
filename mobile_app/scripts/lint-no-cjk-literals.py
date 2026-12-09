@@ -232,7 +232,7 @@ def scan(sources_root: Path, verbose: bool = False) -> int:
                 shown = path
             print(f"  {shown}:{lineno}: {snippet}")
         print("")
-        print("该怎么做：把文案搬进 Sources/OnwayLocalization/Resources/Localizable.xcstrings，")
+        print("该怎么做：把文案搬进 Sources/OnwayUIKit/Resources/Localizable.xcstrings，")
         print("         代码里只留 key；错误用 FieldErrorCode 这类枚举表达，")
         print("         由视图层负责 code → 译文的映射。")
         return 1

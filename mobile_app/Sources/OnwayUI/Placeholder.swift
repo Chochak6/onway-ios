@@ -1,6 +1,6 @@
 // OnwayUI —— SwiftUI 表现层（MVVM）
 //
-// 依赖方向：OnwayUI → OnwayData → OnwayCore
+// 依赖方向：OnwayUI → OnwayData（Data 内含 HTTP 错误映射）
 //           OnwayUI → OnwayDomain
 //
 // MVVM 约定：

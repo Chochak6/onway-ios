@@ -14,7 +14,6 @@
 // 深色：系统选择器自带深色，**不自绘日历**（规格 §2.5.6）。
 
 import SwiftUI
-import OnwayLocalization
 
 public struct AppDatePicker: View {
 

@@ -14,7 +14,6 @@
 // 5 态：default / pressed / disabled / loading / error（error 由外层行内提示承载）
 
 import SwiftUI
-import OnwayLocalization
 
 public struct AppButton: View {
 

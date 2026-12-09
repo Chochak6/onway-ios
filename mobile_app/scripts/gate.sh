@@ -114,8 +114,8 @@ fi
 
 if grep -rn --include="*.swift" -E 'URLSession|HTTPErrorMapper|statusCode' Sources/OnwayDomain/ 2>/dev/null | grep -v '^[^:]*:[0-9]*: *//'; then
   fail "Domain 层不得出现 HTTP 概念（URLSession / statusCode / HTTPErrorMapper）" \
-       "Domain 定义业务错误语义，不该知道「400 代表什么」；这属于 OnwayCore" \
-       "用 AppError 的语义 case；HTTP 码翻译放在 OnwayCore/Error/HTTPErrorMapper"
+       "Domain 定义业务错误语义，不该知道「400 代表什么」；这属于 OnwayData" \
+       "用 AppError 的语义 case；HTTP 码翻译放在 OnwayData/Error/HTTPErrorMapper"
 fi
 
 # ─────────────────────────────────────────────────────────
@@ -387,7 +387,7 @@ fi
 # ─────────────────────────────────────────────────────────
 echo ""
 echo "--- 测试覆盖检查 ---"
-for f in "$SOURCES_DIR"/OnwayDomain/*.swift "$SOURCES_DIR"/OnwayCore/Error/*.swift; do
+for f in "$SOURCES_DIR"/OnwayDomain/*.swift "$SOURCES_DIR"/OnwayData/Error/*.swift; do
   [ -e "$f" ] || continue
   base=$(basename "$f" .swift)
   # Repositories.swift 是纯协议定义，无逻辑可测

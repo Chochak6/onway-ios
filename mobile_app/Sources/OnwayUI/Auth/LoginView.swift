@@ -24,7 +24,6 @@
 import SwiftUI
 import OnwayDomain
 import OnwayUIKit
-import OnwayLocalization
 
 // MARK: - 文案（唯一来源）
 

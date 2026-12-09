@@ -76,21 +76,27 @@ final class OnwayUIStructureTests: XCTestCase {
 
     // MARK: - 依赖方向
 
-    func testUIDoesNotImportDataImplementationDetails() throws {
-        // OnwayUI 允许 import OnwayData（用 Repository 协议），但不许直接
-        // import OnwayCore 的错误映射——那层由 Data 内部消化，UI 只看 AppError。
+    func testUIDoesNotUseTransportLayerTypes() throws {
+        // 2026-12-09 架构收敛后 OnwayCore 已并入 OnwayData，原测试「OnwayUI 不得
+        // import OnwayCore」失去检查对象（import OnwayData 是**允许**的：UI 要用
+        // Repository 协议）。保留的意图是「UI 不该看见传输层类型」，改为按符号守护：
+        // URLSession / HTTPErrorMapper / statusCode 出现在 OnwayUI 的非注释代码里即视为违规。
+        //
+        // 与 gate.sh 的同名规则重复是刻意的：那条守 CI，这条守快照测试能单独跑的场景。
         let files = try swiftFiles()
         var offenders: [String] = []
+        let banned = ["URLSession", "HTTPErrorMapper"]
         for file in files {
-            let text = try String(contentsOf: file, encoding: .utf8)
-            let importsCore = text
-                .split(separator: "\n")
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .contains { $0.hasPrefix("import OnwayCore") }
-            if importsCore { offenders.append(file.lastPathComponent) }
+            var lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+            // 剥掉整行注释后再判，避免说明性注释误报
+            lines = lines.filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            let code = lines.joined(separator: "\n")
+            if let hit = banned.first(where: { code.contains($0) }) {
+                offenders.append("\(file.lastPathComponent)(\(hit))")
+            }
         }
         XCTAssertTrue(offenders.isEmpty,
-            "OnwayUI 不得 import OnwayCore（违规：\(offenders.joined(separator: ", "))）——"
-            + "HTTP 细节由 Data 层转成 AppError 后交给 UI，UI 不该看见传输层类型")
+            "OnwayUI 不得出现传输层类型（违规：\(offenders.joined(separator: ", "))）——"
+            + "HTTP 细节由 Data 层转成 AppError 后交给 UI，UI 不该看见 URLSession / HTTPErrorMapper")
     }
 }

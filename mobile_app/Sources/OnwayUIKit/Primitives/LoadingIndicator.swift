@@ -17,7 +17,6 @@
 // 骨架屏用 outline 色块 + 微光动画；深色下必须用 outline(深)，不能沿用浅色值。
 
 import SwiftUI
-import OnwayLocalization
 
 public struct LoadingIndicator: View {
 

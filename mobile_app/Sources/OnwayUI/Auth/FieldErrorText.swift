@@ -13,7 +13,7 @@
 
 import Foundation
 import OnwayDomain
-import OnwayLocalization
+import OnwayUIKit
 
 // MARK: - 字段错误 → 文案
 

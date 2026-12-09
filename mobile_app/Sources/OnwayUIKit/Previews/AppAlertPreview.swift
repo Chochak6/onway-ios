@@ -11,7 +11,6 @@
 // `scripts/lint-no-cjk-literals.py` 对 `Sources/**/Previews/` 整目录跳过。
 
 import SwiftUI
-import OnwayLocalization
 
 // MARK: - 演示配置
 
