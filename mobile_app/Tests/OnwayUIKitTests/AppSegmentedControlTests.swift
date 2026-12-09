@@ -78,39 +78,57 @@ final class AppSegmentedControlTests: XCTestCase {
         )
     }
 
-    // MARK: - 深色基线：暂时跳过（已知基础设施缺陷）
+    // MARK: - 深色基线
 
-    /// ⚠ 深色快照**不纳入本组件**，原因是一个可复现的 harness 缺陷，不是懒。
+    /// 深色基线。
     ///
-    /// ─────────────────────────────────────────────────────────────────────
-    /// 缺陷：`ImageRenderer` + 动态色，录制与比对走不同路径
-    /// ─────────────────────────────────────────────────────────────────────
-    /// `AppColor` 的动态色由 `UIColor { traits in … }` 实现。实测：
+    /// 这张基线曾经抓出一个真缺陷（不是 harness 的病，是我用错了 token）：
     ///
-    ///   · `UPDATE_SNAPSHOTS=1` 录制时 → traits 读**进程**界面风格（本机浅色），
-    ///     于是写出的「深色」基线里有 4763 个纯白像素（深色该是 17/24/39）
-    ///   · 正常比对时 → `.environment(\.colorScheme, .dark)` 生效了，
-    ///     渲染出真正的深色，与浅色基线稳定差 34.72%
+    ///   `AppColor.tileFill` 是**半透明** token（浅 #000 / 深 #FFF，alpha 0.045/0.08），
+    ///   设计意图是「叠在已有底色上的一层极淡填充」（见 AppListRow：叠在卡片里）。
+    ///   第一版拿它铺分段控件的容器底，`ImageRenderer` 把半透明色合成到**透明画布**上，
+    ///   结果直接变成不透明的纯白 —— 深色基线里有 4763 个白像素。
     ///
-    /// 也就是说：**录的时候浅色、比的时候深色**，怎么调容差都不对。
-    /// 这不是本组件的问题——拿任何用动态色的组件（AppTextField / AppButton /
-    /// AppPicker）删掉基线重录，都会复现同样的 34.7%。
+    /// 修法：容器不铺自己的底（改用 border 描边），让它透出 AppScreen 的 AppBackdrop。
+    /// 修后深色渲染纯白像素从 4763 降到 3（残留是描边抗锯齿）。
     ///
-    /// 为什么不在本卡修：正确的修法是让 harness 把动态色解析统一到注入的
-    /// scheme（例如渲染前用 `UITraitCollection` 显式覆盖，或改用
-    /// `@Environment(\.colorScheme)` 驱动的显式色计算）。那会改动
-    /// SnapshotHarness 本身并影响全部 76 张基线，必须单独派工、单独评审。
-    ///
-    /// 本卡的处理：**跳过深色断言，并把缺陷记录在案**。
-    /// 已建卡 T157 跟踪（见 .team/tasks）。
+    /// 这条经验已写进 IA-FLOW §2.4.2：半透明 token 不能当独立背景用。
     @MainActor
-    func testSnapshotDefaultDarkIsDeferredToHarnessFix() throws {
-        throw XCTSkip(
-            """
-            深色快照暂缓：ImageRenderer 录制/比对走不同色路径（实测稳定差 34.72%）。
-            修复后应改名回 testSnapshotDefaultDark 并重录基线。
-            跟踪卡：T157（SnapshotHarness 动态色解析）
-            """
+    func testSnapshotDefaultDark() throws {
+        let view = AppSegmentedControl(
+            options: twoSegments,
+            selection: .send,
+            onSelect: { _ in }
+        )
+        .frame(width: size.width)
+        .padding()
+
+        try SnapshotHarness.assert(
+            view,
+            name: "AppSegmentedControl_default_dark",
+            size: size,
+            scheme: .dark,
+            tolerance: snapshotTolerance
+        )
+    }
+
+    /// 第二段选中态。守的是「高亮块跟着 selection 走」——
+    /// 写死成第一段高亮、或忘了把 selection 传进高亮判断，这条会红。
+    @MainActor
+    func testSnapshotCarrySelected() throws {
+        let view = AppSegmentedControl(
+            options: twoSegments,
+            selection: .carry,
+            onSelect: { _ in }
+        )
+        .frame(width: size.width)
+        .padding()
+
+        try SnapshotHarness.assert(
+            view,
+            name: "AppSegmentedControl_carry_selected",
+            size: size,
+            tolerance: snapshotTolerance
         )
     }
 

@@ -95,8 +95,19 @@ public struct AppSegmentedControl<ID: Hashable & Sendable>: View {
         }
         .padding(3)
         .background(
+            // ⚠ 这里**不能**用 AppColor.tileFill。
+            //
+            // `tileFill` 是**半透明** token（浅色 #000 / 深色 #FFF，alpha 0.045/0.08），
+            // 设计意图是「叠在已有底色上的一层极淡填充」（见 AppListRow 的用法：
+            // 叠在卡片里）。它不能用来铺一块独立的背景 ——
+            // `ImageRenderer` 把半透明色合成到**透明画布**上，结果直接变成
+            // 不透明的纯白/纯黑，深色模式下的到凹槽就成了 4763 个白像素。
+            //
+            // 正确做法：容器**不铺自己的底**，让它透出 AppScreen 的 AppBackdrop。
+            // 「凹槽」的视觉由选中块的浮起反差本身表达，不需要额外底色。
+            // 需要边界时用 border（描边不参与填充合成）。
             RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
-                .fill(AppColor.tileFill)
+                .strokeBorder(AppColor.border, lineWidth: 1)
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.text("common.segmentedControl"))
@@ -135,7 +146,7 @@ public struct AppSegmentedControl<ID: Hashable & Sendable>: View {
                     // 视觉上完全一样（未选中段与凹槽融为一体），但它是实色，
                     // 没有透明度参与合成，渲染结果确定，快照才守得住回归。
                     RoundedRectangle(cornerRadius: AppRadius.input - 2, style: .continuous)
-                        .fill(isSelected ? AppColor.surface : AppColor.tileFill)
+                        .fill(isSelected ? AppColor.surface : Color.clear)
                 )
                 .contentShape(Rectangle())
         }
