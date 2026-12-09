@@ -4,7 +4,6 @@
 // 产品代码不得引用本文件里的任何类型。
 
 import SwiftUI
-import OnwayLocalization
 
 /// 预览用的空态占位。
 ///

@@ -15,7 +15,6 @@
 // style 选择规则（规格 §2.3.2）：≤5 项用 .menu，>5 项用 .navigationLink。
 
 import SwiftUI
-import OnwayLocalization
 
 // MARK: - 样式（顶层定义，见文件末尾的类型收敛说明）
 

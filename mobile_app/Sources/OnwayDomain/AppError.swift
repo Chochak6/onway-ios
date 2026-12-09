@@ -4,7 +4,7 @@ import Foundation
 //
 // 来源：.team/wiki/domain-skeleton.md §5.1
 // 铁律：UI 里不得出现 `if statusCode == 409` 这种裸判断。
-// 判断集中在 OnwayCore 的 HTTPErrorMapper。
+// 判断集中在 OnwayData 的 HTTPErrorMapper。
 
 public enum AppError: Error, Equatable, Sendable {
     /// 400 —— 逐字段错误
@@ -46,7 +46,7 @@ public enum AppError: Error, Equatable, Sendable {
 
 // MARK: - 关于 HTTP 状态码映射
 //
-// 已移到 OnwayCore/Error/HTTPErrorMapper.swift。
+// 已移到 OnwayData/Error/HTTPErrorMapper.swift。
 // 原因：Domain 定义「什么是业务错误」，但「400 代表什么」是 HTTP 协议知识，
 // 属于基础设施层。Domain 不该知道 HTTP 存在。
 

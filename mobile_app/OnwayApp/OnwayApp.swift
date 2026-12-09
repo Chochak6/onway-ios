@@ -11,7 +11,6 @@
 // 目的是给后续「UI driver」任务一个能真的跑起来、真的被点的宿主。
 
 import SwiftUI
-import OnwayLocalization
 import OnwayDomain
 import OnwayData
 import OnwayUI

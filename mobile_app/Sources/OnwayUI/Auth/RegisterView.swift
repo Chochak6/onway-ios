@@ -27,7 +27,6 @@
 import SwiftUI
 import OnwayDomain
 import OnwayUIKit
-import OnwayLocalization
 // 只给 Preview 的 ViewModel 工厂用（AuthRepositoryMock）。页面本身只依赖
 // AuthViewModel，不直接碰 Repository 实现——那层由外壳注入。
 import OnwayData

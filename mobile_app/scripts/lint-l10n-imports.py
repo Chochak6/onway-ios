@@ -3,9 +3,10 @@
 
 ## 为什么要有这条
 
-`OnwayLocalization.L10n` 是「code → 文案」的唯一入口。为了让某些文件
-不 import 也能编译，曾经有人在 `AuthValidation.swift` 里放过一个
-`internal enum L10n` 转发别名——那东西会被下一个子 Agent 当惯例复制。
+`OnwayUIKit.L10n` 是「code → 文案」的唯一入口（2026-12-09 架构收敛后，原
+独立本地化 target 已并入 OnwayUIKit）。为了让某些文件不 import 也能编译，
+曾经有人在 `AuthValidation.swift` 里放过一个 `internal enum L10n` 转发别名——
+那东西会被下一个子 Agent 当惯例复制。
 
 别名删掉之后，需要一条能长期守住「不许再长出第二份入口」的检查。
 
@@ -35,7 +36,11 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "Sources"
 
-IMPORT = "import OnwayLocalization"
+# 收敛后有两种合法形态：
+#   · 文件在 OnwayUIKit 内部 —— 同模块，无需 import（本脚本按目录豁免）
+#   · 文件在其他 target —— 必须 import OnwayUIKit
+IMPORT = "import OnwayUIKit"
+IN_MODULE_PREFIX = "Sources/OnwayUIKit/"
 USAGE = re.compile(r"\bL10n\.")
 
 
@@ -80,8 +85,11 @@ def main() -> int:
         if not USAGE.search(code):
             continue
         checked += 1
+        rel = f.relative_to(ROOT).as_posix()
+        if rel.startswith(IN_MODULE_PREFIX):
+            continue   # 同模块，不需要 import
         if IMPORT not in code:
-            violations.append(f.relative_to(ROOT))
+            violations.append(rel)
 
     # 自保：一个引用点都没扫到，说明检查可能失效了
     if checked == 0:
@@ -93,7 +101,7 @@ def main() -> int:
     print(f"引用 L10n 的文件: {checked}")
 
     if violations:
-        print(f"\n✗ {len(violations)} 个文件引用了 L10n 但没有 import {IMPORT!r}：")
+        print(f"\n✗ {len(violations)} 个文件引用了 L10n 但没有 {IMPORT!r}（且不在 OnwayUIKit 内）：")
         for v in violations:
             print(f"  {v}")
         print("\n该怎么做：给该文件加一行 import；如果它其实不该用 L10n，")

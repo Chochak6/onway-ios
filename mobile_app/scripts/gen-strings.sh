@@ -22,7 +22,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 SOURCE="localization/Localizable.xcstrings"
-DEST="Sources/OnwayLocalization/Resources"
+DEST="Sources/OnwayUIKit/Resources"
 
 if [ ! -f "$SOURCE" ]; then
   echo "✗ 找不到源文件：$SOURCE" >&2

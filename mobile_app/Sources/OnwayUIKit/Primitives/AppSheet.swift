@@ -21,7 +21,6 @@
 // AX3：`.medium` detent 可能装不下 → 自动切 `.large`（规格 §2.9.7）。
 
 import SwiftUI
-import OnwayLocalization
 
 /// 抽屉配置。与视图分离，便于单测与预览。
 public struct AppSheetConfig {

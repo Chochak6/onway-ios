@@ -17,7 +17,6 @@
 // 深色/AX3 由系统自动处理，不干预（规格 §2.8.6/§2.8.7：不限制 message 行数）。
 
 import SwiftUI
-import OnwayLocalization
 
 /// 弹窗配置。与 `AppAlert` 分离，便于 ViewModel 持有一份可测试的描述。
 ///

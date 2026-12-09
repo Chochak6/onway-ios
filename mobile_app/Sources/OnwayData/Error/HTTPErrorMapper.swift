@@ -1,4 +1,4 @@
-// OnwayCore —— HTTP 状态码 → 语义错误的翻译层
+// OnwayData —— HTTP 状态码 → 语义错误的翻译层
 //
 // 为什么在 Core 而不是 Domain：
 // Domain 定义「什么是业务错误」（AppError 的 case），

@@ -25,7 +25,6 @@
 // - `96% match` 在图上是彩色徽章：按 A-17 同精神收敛为单色 info 文字胶囊，不引入第二个色相。
 
 import SwiftUI
-import OnwayLocalization
 import OnwayDomain
 
 // MARK: - 输入模型

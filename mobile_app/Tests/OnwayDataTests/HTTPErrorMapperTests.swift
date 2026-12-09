@@ -1,5 +1,5 @@
 import XCTest
-@testable import OnwayCore
+@testable import OnwayData
 import OnwayDomain
 
 /// HTTP 状态码 → 语义错误的映射测试。
