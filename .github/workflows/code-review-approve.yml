@@ -166,6 +166,26 @@ jobs:
               return m ? m[0] : null;
             };
 
+            // 身份头「类型」字段（T141，对齐 gate.mjs T139 的 parseHeaderType）。
+            // 先到先得、跳过 `>` 引述行；冒号与表格竖线两种形态都认。
+            function parseHeaderType(text) {
+              if (!text || typeof text !== 'string') return null;
+              for (const rawLine of text.split(/\r?\n/)) {
+                const line = rawLine.trim();
+                if (line.startsWith('>')) continue;
+                let rawVal = null;
+                const colonMatch = line.match(/^(?:\*{1,2}|`)?类型(?:\*{1,2}|`)?\s*[:：]\s*(.*)$/);
+                if (colonMatch) rawVal = colonMatch[1];
+                else {
+                  const pipeMatch = line.match(/^\|?\s*(?:\*{1,2}|`)?类型(?:\*{1,2}|`)?\s*\|\s*([^|]*)(?:\|.*)?$/);
+                  if (pipeMatch) rawVal = pipeMatch[1];
+                }
+                if (rawVal === null) continue;
+                return rawVal.replace(/[`*]/g, '').trim().toLowerCase();
+              }
+              return null;
+            }
+
             // ── 解析一个块（对应 gate.mjs 的 parseApprovalBlock）──
             function parseBlock(text) {
               const body = typeof text === 'string' ? text : '';
@@ -178,12 +198,17 @@ jobs:
                 body.split(/\r?\n/).map((l) => l.trim())
               );
               const isReview = markerLineSet.has(MARKER_REVIEW);
-              const isLead = markerLineSet.has(MARKER_LEAD);
-              const hasMarker = isReview || isLead;
+              const hasLeadMarker = markerLineSet.has(MARKER_LEAD);
+              // T141（对齐 gate.mjs T139）：门 B 必须同时满足「lead 标记独占一行」
+              // 与「首部身份头类型 === lead-decision」。单看标记会把「正文示范格式」
+              // 的评审评论误判成 lead 批准 —— 既伪造门 B，又把该评审块踢出门 A。
+              const headerType = parseHeaderType(body);
+              const isLeadApproval = hasLeadMarker && headerType === 'lead-decision';
+              const hasMarker = isReview || isLeadApproval;
 
               const out = {
                 hasMarker,
-                isLeadApproval: isLead,
+                isLeadApproval,
                 hasIdentityHeader: false,
                 hasDecisionMerge: false,
                 approver: null,
@@ -337,6 +362,9 @@ jobs:
             let verdictFailed = false;
             let gateACandidates = 0;
             let gateAExplanations = 0;
+            // leadPassed：门 B 判定通过时记下 Lead 名字，只用于日志（T138）。
+            // 门 B 的结论不需要状态量 —— 判定只看 failures 里有没有门 B 那一条。
+            let leadPassed = null;
 
             // ══ 门 A：同组 approve ══
             const reviewBlocks = parsed.filter((p) => p.hasMarker && !p.isLeadApproval);
@@ -488,46 +516,63 @@ jobs:
             }
 
             // ══ 门 B：主 Agent approve ══
+            //
+            // T138：改成「**先取时间最新的一块 lead，再对它判定**」，对齐 gate.mjs
+            // (T122/a998dcb) 的语义 ——「Lead 最后那一块缺 DECISION、session 不对、
+            // 或针对旧 commit，一律红；历史里有过一块合格的，不能拿来救场」。
+            //
+            // 修前是 `decided = leadBlocks.filter(hasDecisionMerge)` **再** groupLatest(decided)，
+            // 且循环命中第一组即 break，于是旧的合格块在以下场景能救场：
+            //   G1a  Lead 先发合格 merge@head，随后再发一块缺 DECISION 的 → 修前必绿、wf merge 拒
+            //   G1b  Lead 先发合格 merge@head，随后再发一块批旧 commit 的（异键如混入 APPROVER/bot_id 时
+            //        groupLatest 返回 2 块，for+break 命中首块）→ 修前假绿、wf merge 拒
+            // **筛选顺序就是语义**：不合格块必须参与「谁最新」的竞争，不能先被摘出去。
             const leadBlocks = parsed.filter((p) => p.isLeadApproval && p.hasMarker);
             if (leadBlocks.length === 0) {
               failures.push(
                 '门 B：PR 上找不到独占一行的 `<!-- ONWAY-LEAD-APPROVE -->` 标记 —— 还没有 Lead 裁决。'
               );
             } else {
-              const decided = leadBlocks.filter((p) => p.hasDecisionMerge);
-              if (decided.length === 0) {
+              // 取时间最新的一块。groupLatest 的出口已按 ts 升序、平票按 idx 排好（T123），
+              // 所以末位就是全局最新。正常情况下 lead 只有一个身份、这里就返回 1 块；
+              // 取末位而不是 [0]，是为了「手贴块里混进 APPROVER 行」这种会分出第二个
+              // 分组键的情况仍然拿到真正最新的那块 —— 与 gate.mjs:429-439 的
+              // 「逐块比 ts+idx 取最大」等价（平票时两边都取 idx 更大的那个）。
+              const latestLeadBlocks = groupLatest(leadBlocks);
+              const b = latestLeadBlocks[latestLeadBlocks.length - 1];
+
+              // 只判这一块，历史 lead 块不再参与。判定顺序与 gate.mjs 一致：
+              // DECISION（规则 8）→ session（规则 9）→ commit（规则 5）。
+              // 顺序决定报错方向；改成 else-if 链是有意的 —— 修前的 for+continue
+              // 会在多块上重复上账，而语义上只有最新那块说话。
+              if (!b.hasDecisionMerge) {
+                // 文案随语义改：修前写「有 Lead 标记但缺少 DECISION」，在两阶段之后
+                // 会撒谎 —— 明明有一块写了 DECISION，只是它不是最新的。
                 failures.push(
-                  '门 B：有 Lead 标记但缺少 `DECISION: merge` —— 只贴标记不写结论不算批准。'
+                  '门 B：最新一块 Lead 批准缺少 `DECISION: merge` —— 只贴标记不写结论不算批准，' +
+                  '历史里有过合格的块也不能救场（Lead 重批后以最新一块为准）。'
+                );
+              } else if (!leadSession) {
+                failures.push('门 B：角色表里没有 _主Agent.session，无法核对主 Agent 身份。');
+              } else if (!b.leadSession || b.leadSession !== leadSession) {
+                failures.push(
+                  `门 B：主 Agent session 不匹配 —— LEAD 行给的是 ${b.leadSession ?? '(空)'}，` +
+                  `角色表是 ${leadSession}。`
+                );
+              } else if (!b.reviewedCommit || b.reviewedCommit !== headSha) {
+                failures.push(
+                  `门 B：Lead 审的是旧代码 —— REVIEWED-COMMIT=${b.reviewedCommit ?? '(空)'}，` +
+                  `当前 head=${headSha ?? '(空)'}。`
                 );
               } else {
-                let leadPassed = null;
-                for (const b of groupLatest(decided)) {
-                  const session = b.leadSession;
-                  if (!leadSession) {
-                    failures.push('门 B：角色表里没有 _主Agent.session，无法核对主 Agent 身份。');
-                    continue;
-                  }
-                  if (!session || session !== leadSession) {
-                    failures.push(
-                      `门 B：主 Agent session 不匹配 —— LEAD 行给的是 ${session ?? '(空)'}，` +
-                      `角色表是 ${leadSession}。`
-                    );
-                    continue;
-                  }
-                  if (!b.reviewedCommit || b.reviewedCommit !== headSha) {
-                    failures.push(
-                      `门 B：Lead 审的是旧代码 —— REVIEWED-COMMIT=${b.reviewedCommit ?? '(空)'}，` +
-                      `当前 head=${headSha ?? '(空)'}。`
-                    );
-                    continue;
-                  }
-                  leadPassed = leadName ?? 'lead';
-                  break;
-                }
-                if (!leadPassed && failures.length === 0) {
-                  failures.push('门 B：没有合格的 Lead 批准。');
-                }
+                leadPassed = leadName ?? 'lead';
               }
+              // 修前这里还有一条兜底 `if (!leadPassed && failures.length === 0)
+              //   failures.push('门 B：没有合格的 Lead 批准。')`，两阶段化后**不可达**，故删：
+              // else-if 链的每一条失败分支都必定 push 一条，全过则 leadPassed 非空。
+              // gate.mjs 末尾那条同类兜底（'没有可用的主 Agent 批准块'）按它自己的注释
+              // 也「按现在的代码走不出来」，且它的判据是 `failures.some(f => f.scope === 'lead')`
+              // —— 本文件的 failures 没有 scope 字段，无从复刻，不硬造等价物。
             }
 
             // ── 输出结论 ──
@@ -540,6 +585,12 @@ jobs:
             core.info(
               `门 A 两阶段：有效批准 ${gateACandidates} 块 / 非候选解释 ${gateAExplanations} 条` +
               `（有有效批准时解释全部丢弃，对齐 gate.mjs T129）`
+            );
+            // 门 B 现在只判最新一块（T138），把「有几块、判了哪一块的结果」打出来，
+            // 免得 CI 首跑时看不出是「没有 lead 块」还是「最新那块不合格」。
+            core.info(
+              `门 B：${leadBlocks.length} 块 lead 标记 → 只判时间最新的一块` +
+              `（T138，对齐 gate.mjs T122）：${leadPassed ? `通过（${leadPassed}）` : '未通过'}`
             );
             for (const f of failures) core.info(`✗ ${f}`);
 
