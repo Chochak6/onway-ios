@@ -29,44 +29,73 @@ public struct AppScreen<Content: View>: View {
     private let subtitle: String?
     private let showsBack: Bool
     private let trailing: [BarAction]
+    /// 是否让内容可滚动。
+    ///
+    /// 默认 `true`，其余 25 个页面的行为**一个字都没变**——它们多数内容超一屏，
+    /// 不给滚动就是内容被裁。
+    ///
+    /// 传 `false` 的场景：内容确实一屏放得下（认证两页）。那种页面能滚动的体验是
+    /// 「内容没满屏却还在弹动」，用户会下意识以为下面还有东西（Owner 人工检查提出）。
+    private let scrolls: Bool
     private let content: Content
 
     @Environment(\.dismiss) private var dismiss
 
+    /// - Parameter scrolls: 内容是否可滚动。默认 `true`；一屏放得下的页面传 `false`。
     public init(
         title: String,
         subtitle: String? = nil,
         showsBack: Bool = false,
         trailing: [BarAction] = [],
+        scrolls: Bool = true,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.subtitle = subtitle
         self.showsBack = showsBack
         self.trailing = trailing
+        self.scrolls = scrolls
         self.content = content()
     }
 
-    public var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                if let subtitle {
-                    Text(subtitle)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .padding(.top, -AppSpacing.xs)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                content
+    /// 标题下方的内容块。滚动与非滚动两种容器共用这一份，
+    /// 保证「换个容器」不会顺带改掉内边距或层级。
+    private var stack: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            if let subtitle {
+                Text(subtitle)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .padding(.top, -AppSpacing.xs)
+                    .accessibilityAddTraits(.isHeader)
             }
-            .padding(.horizontal, AppSpacing.pageHorizontal)
-            // 底部要留出 iOS 26 浮动 Tab Bar 的高度。
-            // 留 40 会让最后一行被 Tab Bar 压住，滚动到底也露不出来。
-            .padding(.bottom, 96)
+            content
         }
-        .scrollIndicators(.hidden)
-        // Form / List 的默认底色会盖住背影，必须关掉
-        .scrollContentBackground(.hidden)
+        .padding(.horizontal, AppSpacing.pageHorizontal)
+        // 底部要留出 iOS 26 浮动 Tab Bar 的高度。
+        // 留 40 会让最后一行被 Tab Bar 压住，滚动到底也露不出来。
+        .padding(.bottom, 96)
+    }
+
+    public var body: some View {
+        // 内容部分抽出来复用，两种容器下完全一致。
+        // 只换容器，不换内容——否则「不滚动」会连带把内边距也改掉。
+        Group {
+            if scrolls {
+                ScrollView {
+                    stack
+                }
+                .scrollIndicators(.hidden)
+                // Form / List 的默认底色会盖住背影，必须关掉
+                .scrollContentBackground(.hidden)
+            } else {
+                // 不滚动：内容直接铺在页面里。
+                // 仍然留 `maxHeight: .infinity, alignment: .top`，让内容从顶部开始排，
+                // 而不是被垂直居中——居中会让表单看起来「飘在屏幕中间」。
+                stack
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+        }
         .background(AppBackdrop())
         .navigationTitle(title)
         // navigationBarTitleDisplayMode / topBarLeading / topBarTrailing 都是 iOS 专有。

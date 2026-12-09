@@ -15,7 +15,103 @@ on:
     branches: [onway-ios, main]
   workflow_dispatch:   # 支持手动触发（需要时）
 
+# 同一分支的新 push 取消旧的 run。
+#
+# 为什么需要（PR #16 实测）：macOS runner 在免费档并发只有 1，
+# 多个 PR 同时排队时后面的要等十几分钟，而且经常等到被 cancel ——
+# 白排一场。同一分支连续 push 时，旧 run 的结论本来就已经过时了
+# （代码已经变了），取消它既省排队也不丢信息。
+#
+# group 用 head_ref（源分支名）而不是 ref：
+#   ref 在 PR 上下文里是 refs/pull/N/merge，同一个 PR 每次 synchronize
+#   都会生成新的 merge ref，那样 cancel 不掉上一轮。
+#   head_ref 是「同一个分支」，语义正是我们想要的。
+#
+# 注意：cancel-in-progress 会中断正在跑的 macOS job。这没问题 ——
+# 被取消的那一轮对应的代码已经被新 commit 取代，结论无意义。
+concurrency:
+  group: ci-${{ github.head_ref }}
+  cancel-in-progress: true
+
 jobs:
+  # ─────────────────────────────────────────────
+  # 探测器：这次改动碰没碰 app 代码（ubuntu，计费 1x）
+  #
+  # 为什么需要它：免费档 macOS runner 并发只有 1。PR #16 只改了一个 docs 文件，
+  # 「编译与测试」job 却两次排队 15 分钟被 cancel（runner 被别的 PR 占着）。
+  # 这是排队墙，不是代码问题 —— 不碰 app 代码的 PR 不该占那台唯一的 Mac。
+  #
+  # 为什么用纯 git diff 而不是 dorny/paths-filter：
+  # 零外部依赖、无需 pin 第三方 action、逻辑一眼可查。这点判断不值得引一个依赖。
+  #
+  # ⚠️ 这个 filter 只决定「要不要跑测试」，**不是「跳过测试的开关」**：
+  #    它判 true 时测试必须真跑；判 false 只说明这次没碰 app 代码。
+  #    skipped ≠ 通过。见 ci 汇总 job 里对 skipped 的显式放行与说明。
+  # ─────────────────────────────────────────────
+  filter:
+    name: 改动范围探测
+    runs-on: ubuntu-latest
+    outputs:
+      app_code: ${{ steps.diff.outputs.app_code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 需要完整历史才能 diff base...head
+
+      - name: 判断是否触碰 app 代码
+        id: diff
+        run: |
+          set -euo pipefail
+
+          BASE="${{ github.event.pull_request.base.sha }}"
+          HEAD="${{ github.event.pull_request.head.sha }}"
+
+          # workflow_dispatch 没有 pull_request payload，退化为「当作 app 改动」
+          # —— 宁可多跑一次 Mac，也不要因为拿不到 base 就静默跳过测试。
+          if [ -z "$BASE" ] || [ -z "$HEAD" ]; then
+            echo "拿不到 base/head（非 pull_request 触发），保守判定为 app 改动"
+            echo "app_code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "diff 范围：$BASE...$HEAD"
+          CHANGED=$(git diff --name-only "$BASE...$HEAD")
+          echo "改动文件数：$(printf '%s\n' "$CHANGED" | grep -c . || true)"
+
+          APP_CODE=false
+          # app 代码的判据 = 下面这五个路径。
+          #
+          # ⚠️ localization/ 必须在列，别当成「资源目录」删掉。
+          # 原因：AuthValidationTests.swift:407 直接读
+          #   mobile_app/localization/Localizable.xcstrings
+          # 并对文案内容做断言，其中一条是**安全断言**
+          # （401 文案不得泄露账号存在性 —— 防邮箱枚举，见该文件 390-402 行）。
+          # 若漏掉它：catalog-only 改动 → app_code=false → test job skipped
+          # → 那条安全断言不执行 → **CI 绿，假阳性**。
+          # 而 CI 与 pre-push 都不调用 lint-strings-sync / lint-xcstrings-*
+          # （实测 grep 零命中），没有第二道网兜住 localization。
+          #
+          # 已穷举测试读取的全部仓库内路径，确认 localization 是唯一缺口：
+          #   localization/Localizable.xcstrings  ← 本条
+          #   Sources/OnwayUI/**（结构测试 + codeLines 的 6 个硬编码路径）
+          #   Tests/OnwayUIKitTests/__Snapshots__/（基线 + __environment.json）
+          # 后两者已被 Sources/ 与 Tests/ 覆盖。
+          #
+          # 不在列的（skip 正确，已逐个确认）：
+          #   mobile_app/scripts/     —— CI 的 gate job 跑内联 grep，不调用 gate.sh
+          #   mobile_app/DesignPreview/ —— 独立 Xcode 预览工程，不在 swift test 的 SPM 包里
+          if printf '%s\n' "$CHANGED" | grep -qE '^mobile_app/(Sources|Tests|OnwayApp|localization)/|^mobile_app/Package\.swift$'; then
+            APP_CODE=true
+          fi
+
+          echo "app_code=$APP_CODE" >> "$GITHUB_OUTPUT"
+          if [ "$APP_CODE" = "true" ]; then
+            echo "✓ 触碰了 app 代码 → 编译与测试会真跑"
+          else
+            echo "· 未触碰 app 代码 → 编译与测试将 skipped（不占 macOS runner）"
+            echo "  skipped 不等于通过：本次没有验证 app 能否编译/测试通过。"
+          fi
+
   # ─────────────────────────────────────────────
   # 门禁 1：文档完整性（ubuntu，计费 1x）
   # ─────────────────────────────────────────────
@@ -101,7 +197,10 @@ jobs:
   test:
     name: 编译与测试
     runs-on: macos-latest
-    needs: [docs, gate]
+    needs: [docs, gate, filter]
+    # 只在碰到 app 代码时才占 macOS runner（免费档并发 1，见 filter job 的说明）。
+    # 注意：这是「不碰 app 代码时不跑」，不是「测试可以不跑」。
+    if: needs.filter.outputs.app_code == 'true'
     steps:
       - uses: actions/checkout@v4
 
@@ -168,17 +267,67 @@ jobs:
   ci:
     name: CI 汇总
     runs-on: ubuntu-latest
-    needs: [docs, gate, test]
+    needs: [filter, docs, gate, test]
     if: always()
     steps:
       - name: 检查上游
         run: |
-          echo "docs: ${{ needs.docs.result }}"
-          echo "gate: ${{ needs.gate.result }}"
-          echo "test: ${{ needs.test.result }}"
-          if [ "${{ needs.docs.result }}" != "success" ] || \
-             [ "${{ needs.gate.result }}" != "success" ] || \
-             [ "${{ needs.test.result }}" != "success" ]; then
+          set -uo pipefail
+          echo "filter: ${{ needs.filter.result }}  (app_code=${{ needs.filter.outputs.app_code }})"
+          echo "docs:   ${{ needs.docs.result }}"
+          echo "gate:   ${{ needs.gate.result }}"
+          echo "test:   ${{ needs.test.result }}"
+
+          FAIL=0
+
+          # filter / docs / gate 必须真绿：它们是 ubuntu job，不占 Mac 额度，
+          # 没有任何理由让它们被跳过。
+          for pair in "filter:${{ needs.filter.result }}" \
+                      "docs:${{ needs.docs.result }}" \
+                      "gate:${{ needs.gate.result }}"; do
+            name="${pair%%:*}"; result="${pair##*:}"
+            if [ "$result" != "success" ]; then
+              echo "::error::${name} 未通过（${result}）"
+              FAIL=1
+            fi
+          done
+
+          # test 允许两种结果：
+          #   success —— app 代码改动，测试真跑过
+          #   skipped —— 两种原因，必须分开说（见下）
+          # 其它（failure / cancelled）一律不通过。
+          case "${{ needs.test.result }}" in
+            success)
+              echo "✓ 编译与测试：真跑并通过"
+              ;;
+            skipped)
+              # skipped 有两个完全不同的成因，混为一谈会误导人：
+              #   A. filter 判定未触碰 app 代码 → 有意跳过，这是设计行为
+              #   B. 上游 job 失败 → needs 不满足被动跳过，测试根本没机会跑
+              # 判据：filter 自己成功且 app_code=false 才是 A；其余都是 B。
+              # （app_code=true 却 skipped，只可能是 docs/gate 失败连累。）
+              #
+              # 注意：这里只改**文案**，不改判定。B 情形下 FAIL 已由上面的
+              # 上游循环置 1，本分支不再重复置位，否则会掩盖真正的失败原因。
+              if [ "${{ needs.filter.result }}" = "success" ] && \
+                 [ "${{ needs.filter.outputs.app_code }}" = "false" ]; then
+                echo "· 编译与测试：skipped（原因 A：本次未触碰 app 代码，未占 macOS runner）"
+                echo "  ⚠️ skipped ≠ 通过。本次没有验证 app 能否编译/测试通过。"
+                echo "  若这个 PR 其实改了 app 代码，说明 filter 判错了，请立刻查。"
+              else
+                echo "· 编译与测试：skipped（原因 B：上游 job 未通过，测试没跑起来）"
+                echo "  这不是「未触碰 app 代码」——app_code=${{ needs.filter.outputs.app_code }}，"
+                echo "  filter=${{ needs.filter.result }}。真正的失败原因见上面标红的 job。"
+                echo "  ⚠️ 修好上游后本 job 才会真跑；此刻 app 代码的测试**一次都没执行**。"
+              fi
+              ;;
+            *)
+              echo "::error::编译与测试未通过（${{ needs.test.result }}）"
+              FAIL=1
+              ;;
+          esac
+
+          if [ "$FAIL" -ne 0 ]; then
             echo "::error::CI 未全部通过，不允许合并"
             exit 1
           fi

@@ -54,8 +54,6 @@
 	<string>you@example.com</string>
 	<key>auth.register.emailReminderStrong</key>
 	<string>请记住这个邮箱——它不可更改，且没有找回密码功能。</string>
-	<key>auth.register.passwordHint</key>
-	<string>8–64 个字符，且不超过 72 字节（UTF-8）。</string>
 	<key>auth.register.passwordLabel</key>
 	<string>密码</string>
 	<key>auth.register.signInAction</key>

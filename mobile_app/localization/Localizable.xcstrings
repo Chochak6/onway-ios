@@ -417,22 +417,6 @@
         }
       }
     },
-    "auth.register.passwordHint": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8–64 characters, and at most 72 bytes (UTF-8)."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8–64 个字符，且不超过 72 字节（UTF-8）。"
-          }
-        }
-      }
-    },
     "auth.register.passwordLabel": {
       "localizations": {
         "en": {
