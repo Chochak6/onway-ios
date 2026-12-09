@@ -44,7 +44,12 @@ struct AuthFlowRoot: View {
         case login(prefillEmail: String)
     }
 
-    @State private var step: Step = .register
+    // 首屏是**登录**，不是注册（Owner 2026-12-09 修订）。
+    //
+    // 理由：老用户多于新用户。把注册放在首屏，等于让每一个回访用户
+    // 先看到「Create account」再找入口——他们每天都要多点一次。
+    // 新用户则只需从登录页点一次「Create account」，代价小得多。
+    @State private var step: Step = .login(prefillEmail: "")
     @State private var viewModel = AuthViewModel(
         repository: AuthRepositoryMock(),
         tokenStore: InMemoryAuthTokenStore()

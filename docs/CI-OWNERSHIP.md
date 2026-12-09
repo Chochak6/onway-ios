@@ -422,6 +422,22 @@ grep -v '^[[:space:]]*//'
 
 **触发条件**：仅 `pull_request` + `workflow_dispatch`，不在每次 push 跑（省钱）。
 
+**审批裁决不在 CI 里**：审批裁决在仓库外的 wf 工具（`/Users/Chochak/Documents/wf`），CI 只跑 app 的四个 job（文档完整性 / 代码门禁 / 编译与测试 / CI 汇总）。原先随 app 仓库维护的 `pr-approval.yml` 与 `mobile_app/scripts/check-approval.py`（含自测脚本）已退役删除——它们是团队工具、不是 app 代码，且已被 wf 的 `gate.mjs`（九条规则 + 29 条测试）取代。
+
+裁决于 2026-12-09 由 Owner 生效（`wf merge` 为唯一裁决方，本文件所述旧检查器为 CI 可见层）；`REMOVAL-PLAN` 的执行状态以该文件头部为准，本引用只指向**裁决内容**，不指向**执行进度**。
+
+上述三个文件的最后一次完整版本在删除提交 `45d9a45` 的父提交 `f79a482` 里，需要时按路径取回：
+
+```bash
+# 恢复三个被删文件（在仓库根执行）
+git show f79a482:.github/workflows/pr-approval.yml > .github/workflows/pr-approval.yml
+git show f79a482:mobile_app/scripts/check-approval.py > mobile_app/scripts/check-approval.py
+git show f79a482:mobile_app/scripts/check-approval-selftest.sh > mobile_app/scripts/check-approval-selftest.sh
+```
+
+**什么时候需要恢复**：仅当新的 CI 可见层（T97）出故障、且需要一个旧检查器临时兜底时。恢复后要明确这是一次临时回退，并在故障消除后重新移除——不要让它悄悄变回常驻机制。
+
+
 ### 4.2 本地 hook 跑什么（`mobile_app/scripts/pre-push-gate.sh`）
 
 实测 **7.06 秒**，260 个测试全绿。

@@ -101,7 +101,8 @@ public struct LoginView: View {
     // MARK: - Body
 
     public var body: some View {
-        AppScreen(title: LoginCopy.title, subtitle: LoginCopy.subtitle) {
+        // scrolls: false —— 登录页内容一屏放得下（Owner 2026-12-09 修订）。
+        AppScreen(title: LoginCopy.title, subtitle: LoginCopy.subtitle, scrolls: false) {
             LoginContent(
                 viewModel: viewModel,
                 prefilledEmail: prefilledEmail,

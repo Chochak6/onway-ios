@@ -54,8 +54,6 @@
 	<string>you@example.com</string>
 	<key>auth.register.emailReminderStrong</key>
 	<string>Remember this email — it cannot be changed, and there is no password recovery.</string>
-	<key>auth.register.passwordHint</key>
-	<string>8–64 characters, and at most 72 bytes (UTF-8).</string>
 	<key>auth.register.passwordLabel</key>
 	<string>Password</string>
 	<key>auth.register.signInAction</key>
