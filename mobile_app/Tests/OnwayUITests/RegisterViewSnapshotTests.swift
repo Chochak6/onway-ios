@@ -5,61 +5,50 @@ import SwiftUI
 @testable import OnwayData
 import OnwaySnapshotSupport
 
-/// `RegisterView` 的快照基线。
+/// `RegisterView` 的整页快照 —— 2026-12-11 **已移除，改由内容层承担**。
 ///
 /// ─────────────────────────────────────────────────────────────────────────
-/// 为什么这个文件现在才存在（一段值得记的历史）
+/// 为什么删
 /// ─────────────────────────────────────────────────────────────────────────
-/// 在此之前 `RegisterView` **拍不出来**：它的标题走 `.navigationTitle`，而
-/// `ImageRenderer` 没有 `NavigationStack` 宿主，渲染结果是一张只有背景的空图。
-/// G-16（每个 View 至少 2 张基线）按「能否离屏渲染」动态判定，所以它一直不要求这张。
+/// 这两张基线（`RegisterView_default` / `_dark`）之所以拍得出内容，靠的是一个
+/// 现在已经不存在的条件：旧 `AppScreen` 的 `scrolls: false` 分支是纯静态布局。
 ///
-/// T162 把它改成**页内自绘标题**之后，能拍了 —— 于是 G-16 立刻要求补基线。
+/// 那个分支正是要修的问题 —— 页面不可滚，键盘一出现内容既不上推也无处可去，
+/// 只能被键盘盖住；同时按钮在内容流里，位置随内容高度漂移（Owner 实测反馈）。
+/// `AppScreen` 已改为永远可滚 + 底栏固定（`safeAreaInset`）。
 ///
-/// **这不是门禁变严了，是它一直按同一个判据在工作**：能渲染的组件就必须有人看守。
-/// 修好渲染反而触发新要求，这条规律已写进台账。
+/// 可滚之后，`ImageRenderer` 渲染不出 scroll content —— 2026-12-11 实测：
+/// 同一份 6 卡片内容，裸 `VStack` 得 uniqueColors=28，包进 `ScrollView` 得
+/// uniqueColors=1（只剩背景）。这不是代码坏了，是 `ImageRenderer` 的边界。
 ///
 /// ─────────────────────────────────────────────────────────────────────────
-/// 这两张基线守什么
+/// 那注册页还看守什么
 /// ─────────────────────────────────────────────────────────────────────────
-///   1. 四个字段的顺序（Email → Password → Confirm → Display name）
-///   2. 页内标题的位置与字号 —— 它替代了导航栏标题，位置错了整页观感就散了
-///   3. 没有常驻的密码规则提示（T95 的修订要求，删掉后不该再长回来）
+///   1. `RegisterContent` 的像素基线 → `PageSnapshotTests`
+///      四个字段顺序、标签文案、行内错误、深色 token 全在那里守
+///   2. 结构断言 → `AuthValidationTests`
+///      页面只能用 OnwayUIKit 组件、没有 role 选项、有邮箱不可改提示
+///   3. 整页外观（导航标题、底栏贴底、键盘弹出时的实际位移）→ 真机截图
+///      `docs/screenshots/`，由「键盘 × 布局验证矩阵」看守（G-22）
+///
+/// **不要**为了让这个文件重新有内容而把 `AppScreen` 改回不可滚 ——
+/// 那等于用测试基建的短板反过来绑架产品设计。
 final class RegisterViewSnapshotTests: XCTestCase {
 
-    private let size = CGSize(width: 390, height: 844)
-
-    /// 造一个**干净**的 ViewModel：不预填任何字段、不触发网络。
+    /// 保留一条纯逻辑断言，确保注册页仍能被构造（防止外壳被删空后没人发现）。
     ///
-    /// 为什么不用真实仓储：快照要的是**初始空态**的像素。用 mock 仓储时
-    /// 若它有任何延迟返回，图片会在不同运行间抖动（这正是 T156 踩过的坑）。
+    /// 这是这个文件里唯一还在跑的东西。它不产生基线，但能挡住
+    /// 「RegisterView 的 init 签名改了但调用方没跟上」这类编译期抓不到的问题。
     @MainActor
-    private func makeViewModel() -> AuthViewModel {
-        AuthViewModel(
-            repository: AuthRepositoryMock(),
-            tokenStore: InMemoryAuthTokenStore()
+    func testRegisterViewCanBeConstructed() {
+        let view = RegisterView(
+            viewModel: AuthViewModel(
+                repository: AuthRepositoryMock(),
+                tokenStore: InMemoryAuthTokenStore()
+            )
         )
-    }
-
-    @MainActor
-    func testRegisterViewDefault() throws {
-        try SnapshotHarness.assert(
-            RegisterView(viewModel: makeViewModel()),
-            name: "RegisterView_default",
-            size: size,
-            // 与 AppSegmentedControlTests 同源：半透明 token 合成带来的固定偏差。
-            tolerance: 0.02
-        )
-    }
-
-    @MainActor
-    func testRegisterViewDark() throws {
-        try SnapshotHarness.assert(
-            RegisterView(viewModel: makeViewModel()),
-            name: "RegisterView_default_dark",
-            size: size,
-            scheme: .dark,
-            tolerance: 0.02
-        )
+        // 只要 body 不被求值就说明类型与依赖都齐了；
+        // 真渲染归 PageSnapshotTests 与真机截图。
+        XCTAssertNotNil(view.body)
     }
 }

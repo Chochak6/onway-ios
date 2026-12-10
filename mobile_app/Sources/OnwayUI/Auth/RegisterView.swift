@@ -141,7 +141,7 @@ public struct RegisterView: View {
         // 自绘标题后，标题是内容流的一部分，键盘挤压时跟着一起被压缩/推移，
         // 不可能再与字段重叠。代价是失去导航栏大标题的滚动放大效果——
         // 但本页本来就不可滚动，那个效果原本也不存在。
-        AppScreen(title: "", scrolls: false, titleDisplayMode: .inline, keyboardPadding: false) {
+        AppScreen(title: RegisterCopy.title) {
             VStack(alignment: .leading, spacing: AppSpacing.lg) {
                 // 页内标题：字号与视觉沿用大标题档位（AppFont.titleLarge）。
                 Text(RegisterCopy.title)

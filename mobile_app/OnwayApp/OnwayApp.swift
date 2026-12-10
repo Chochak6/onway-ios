@@ -134,7 +134,7 @@ struct MainTabView: View {
 private struct OrdersPlaceholderView: View {
 
     var body: some View {
-        AppScreen(title: L10n.text(MainTab.orders.titleKey), scrolls: false) {
+        AppScreen(title: L10n.text(MainTab.orders.titleKey)) {
             EmptyStateView(
                 variant: .noData,
                 title: L10n.text("placeholder.orders.title"),
@@ -148,7 +148,7 @@ private struct OrdersPlaceholderView: View {
 private struct MePlaceholderView: View {
 
     var body: some View {
-        AppScreen(title: L10n.text(MainTab.me.titleKey), scrolls: false) {
+        AppScreen(title: L10n.text(MainTab.me.titleKey)) {
             EmptyStateView(
                 variant: .noData,
                 title: L10n.text("placeholder.me.title"),

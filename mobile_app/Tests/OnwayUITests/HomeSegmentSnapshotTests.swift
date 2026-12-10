@@ -7,37 +7,35 @@ import OnwaySnapshotSupport
 /// 首页与分段控件的快照测试。
 ///
 /// ─────────────────────────────────────────────────────────────────────────
-/// 为什么首页必须有快照
+/// 2026-12-11 重写：不再拍整页 AppScreen
 /// ─────────────────────────────────────────────────────────────────────────
-/// 首页是用户打开 App 看到的第一屏，它有两个编译器完全管不了的视觉问题：
 ///
-///   1. 分段控件的位置与高度（贴顶还是留了标题区、两段是否等宽）
-///   2. 入口卡的留白与按钮宽度（写错 token 会显得「挤在一起」或「浮在中间」）
+/// 旧版有 `HomeView_default(_dark)`、`Home_send`、`Home_carry` 三组整页基线。
+/// 它们之所以能拍到东西，是因为旧 `AppScreen` 有个 `scrolls: false` 分支 ——
+/// 而那个分支正是这一轮要修掉的问题来源（不可滚 = 键盘一来就盖住输入框）。
 ///
-/// 本文件的 6 张基线对应：
-///   · `Home_send` / `Home_carry` —— 分段切换后内容真的换了
-///   · `HomeContent_default(_dark)` —— 内容层单独可拍（离屏渲染友好）
-///   · `HomeView_default(_dark)` —— 整页在两种配色下的样子
+/// `AppScreen` 改成永远可滚之后，实测 `ImageRenderer` 渲染 ScrollView 的结果
+/// 是 `uniqueColors=1`（只剩背景色）。也就是说**整页基线在这个项目里做不到**，
+/// 不是回归，是这个工具链的边界。
 ///
-/// ⚠ `HomeView_*` 拍不到导航标题是**已知且正确**的：`AppScreen` 的标题走
-/// `.navigationTitle`，而 `ImageRenderer` 没有 `NavigationStack` 宿主，
-/// 标题栏不会出现在离屏图里。这与 `OnwayApp.swift` 里那段注释描述的是同一件事。
-/// 因此**不要**因为快照里没标题就去改 `AppScreen`。
+/// 现在守的是两件真正承载视觉信息的东西：
+///   1. `HomeContent` —— 内容层（标题、说明、按钮、间距）→ 可离屏渲染
+///   2. 分段切换后两段内容**确实不同**（像素 + 纯逻辑双重断言）
+///
+/// 整页长什么样（导航标题、底栏贴底、键盘行为）靠真机/模拟器截图看守，
+/// 见 `docs/screenshots/`。**不要**为了「让快照有内容」把 AppScreen 改回不可滚。
 final class HomeSegmentSnapshotTests: XCTestCase {
 
     private let cardSize = CGSize(width: 358, height: 260)
-    private let pageSize = CGSize(width: 390, height: 844)
 
     // MARK: - 内容层（HomeContent）
 
     @MainActor
     func testHomeContentDefault() throws {
         try SnapshotHarness.assert(
-            HomeContent(segment: .send),
+            stage(HomeContent(segment: .send)),
             name: "HomeContent_default",
             size: cardSize,
-            // 容差说明见 AppSegmentedControlTests：半透明合成带来的固定偏差，
-            // 不是本组件的问题。
             tolerance: 0.02
         )
     }
@@ -45,7 +43,7 @@ final class HomeSegmentSnapshotTests: XCTestCase {
     @MainActor
     func testHomeContentDark() throws {
         try SnapshotHarness.assert(
-            HomeContent(segment: .carry),
+            stage(HomeContent(segment: .carry)),
             name: "HomeContent_default_dark",
             size: cardSize,
             scheme: .dark,
@@ -53,63 +51,38 @@ final class HomeSegmentSnapshotTests: XCTestCase {
         )
     }
 
-    // MARK: - 整页（HomeView）
-
-    @MainActor
-    func testHomeViewDefault() throws {
-        try SnapshotHarness.assert(
-            HomeView(),
-            name: "HomeView_default",
-            size: pageSize,
-            tolerance: 0.02
-        )
+    /// 内容层加页面底色与页边距，与 AppScreen 里的实际排布一致。
+    private func stage<V: View>(_ view: V) -> some View {
+        view
+            .padding(.horizontal, AppSpacing.pageHorizontal)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(AppColor.background)
     }
 
-    @MainActor
-    func testHomeViewDark() throws {
-        try SnapshotHarness.assert(
-            HomeView(),
-            name: "HomeView_default_dark",
-            size: pageSize,
-            scheme: .dark,
-            tolerance: 0.02
-        )
-    }
+    // MARK: - 两段内容确实不同
 
-    // MARK: - 分段切换（两段内容真的不同）
-
-    /// 这两个名字是任务卡点名要求的：`Home_send` / `Home_carry`。
+    /// 像素层面的「切换生效」。
     ///
-    /// 它们守的是「切到 Carry 段之后，显示的确实是承运侧内容」——
-    /// 如果 `HomeContent` 忽略了 `segment` 参数、永远渲染 send 侧的卡，
-    /// 这两张基线会一模一样，`pixelDifferenceRatio` 之外的肉眼对比立刻能发现。
-    /// 换言之：它们不是同一张图的复制品，而是「切换生效」的证据。
+    /// 如果 `HomeContent` 忽略 `segment`、永远渲染同一张卡，
+    /// 这两张基线会一模一样 —— 分段控件等于没接上。
     @MainActor
-    func testHomeSendSegment() throws {
-        try SnapshotHarness.assert(
-            HomeView(initialSegment: .send),
-            name: "Home_send",
-            size: cardSize,
-            tolerance: 0.02
+    func testSegmentsRenderDifferentPixels() throws {
+        let send = try XCTUnwrap(
+            SnapshotHarness.render(stage(HomeContent(segment: .send)), size: cardSize),
+            "send 段渲染失败"
+        )
+        let carry = try XCTUnwrap(
+            SnapshotHarness.render(stage(HomeContent(segment: .carry)), size: cardSize),
+            "carry 段渲染失败"
+        )
+        XCTAssertGreaterThan(
+            SnapshotHarness.pixelDifferenceRatio(send, carry),
+            0.01,
+            "send 与 carry 两段的渲染结果必须有可见差异，否则分段切换没生效"
         )
     }
-
-    @MainActor
-    func testHomeCarrySegment() throws {
-        try SnapshotHarness.assert(
-            HomeView(initialSegment: .carry),
-            name: "Home_carry",
-            size: cardSize,
-            tolerance: 0.02
-        )
-    }
-
-    // MARK: - 逻辑：两段内容必须不同（不依赖像素）
 
     /// 纯逻辑版本的「切换生效」，比像素比对更快、更能定位问题。
-    ///
-    /// 这张断言与快照互补：快照能发现「颜色/间距变了」，
-    /// 这条能发现「两段渲染出了同一份内容」——后者在像素上可能只差几个字。
     func testTwoSegmentsRenderDifferentContent() {
         let send = HomeContent(segment: .send)
         let carry = HomeContent(segment: .carry)

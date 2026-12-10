@@ -48,14 +48,30 @@ final class SendParcelStructureTests: XCTestCase {
         )
     }
 
-    /// 必须用 `AppScreen(scrolls: false)`（SCREENS B1 一屏放得下；
-    /// 且不滚动才能离屏渲染出基线）。
-    func testPageUsesNonScrollingScreen() throws {
+    /// B1 必须用 `AppScreen`，且**不得**传已删除的 `scrolls:` 参数。
+    ///
+    /// 旧版这条断言要求 `AppScreen(scrolls: false)`，理由是「一屏放得下 +
+    /// 不滚动才能离屏渲染基线」。两条理由在 2026-12-11 都不成立了：
+    ///   · 不可滚 = 键盘一来就盖住输入框（本页有三个输入框，正是重灾区）
+    ///   · 整页基线不再由 `ImageRenderer` 承担（它渲染不了 scroll content，
+    ///     实测 uniqueColors=1），改由内容层基线 + 真机截图看守
+    ///
+    /// 所以现在断言反过来：**不许**出现 `scrolls:`，防止有人改回去。
+    func testPageUsesScrollingScreenAndRemovedParamsStayRemoved() throws {
         let lines = try codeLines(of: pagePath)
+
         XCTAssertTrue(
-            lines.contains { $0.contains("scrolls: false") },
-            "B1 必须 AppScreen(scrolls: false)"
+            lines.contains { $0.contains("AppScreen(") },
+            "B1 必须走 AppScreen 骨架"
         )
+
+        for removed in ["scrolls:", "titleDisplayMode:", "keyboardPadding:"] {
+            XCTAssertFalse(
+                lines.contains { $0.contains(removed) },
+                "AppScreen 的 \(removed) 参数已删除（2026-12-11 布局模型重做）。"
+                    + "页面永远可滚、底栏走 footer 闭包固定，不需要也不允许再传它。"
+            )
+        }
     }
 
     /// 字段必须用 `AppTextField` 与 `AppPicker`，不得自绘（G-13 / G-14）。

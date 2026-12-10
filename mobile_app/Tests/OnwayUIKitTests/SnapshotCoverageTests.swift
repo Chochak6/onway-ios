@@ -507,4 +507,64 @@ final class SnapshotCoverageTests: XCTestCase {
     //
     // 想覆盖它需要换渲染宿主（`NSHostingView` + 真实窗口，或跑 iOS 模拟器）。
     // 这属于快照基础设施改动，超出本任务「只新建一个测试文件」的边界。
+
+    // MARK: - AppFooterBar
+    //
+    // 这个是**能**拍的：它自己不是滚动容器，是一段固定高度的栏。
+    //
+    // 为什么必须拍它（2026-12-11）：
+    //   它是「登录按钮随键盘上推」那个缺陷的修复位置。修复的做法是把主按钮
+    //   从内容流里移出来、放进 `safeAreaInset(edge: .bottom)` 的底栏。
+    //   底栏一旦被改坏（材质丢失、分隔线没了、边距写错），
+    //   整页的主操作区就会重新变得不可辨——而整页基线拍不出来，
+    //   所以这条看守只能落在底栏自己身上。
+    //
+    // 守三件事：
+    //   1. 上分隔线存在（内容滚到底时靠它分层，否则白卡与底栏连成一片）
+    //   2. 材质底存在（内容不能从按钮两侧穿出来）
+    //   3. 左右边距与上下间距走 token（AppSpacing.pageHorizontal / .md）
+
+    @MainActor
+    func testAppFooterBarDefault() throws {
+        try SnapshotHarness.assert(
+            stage(AppFooterBar {
+                AppButton("Continue") {}
+            }),
+            name: "AppFooterBar_default",
+            size: CGSize(width: width, height: 120),
+            tolerance: 0.02
+        )
+    }
+
+    @MainActor
+    func testAppFooterBarDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppFooterBar {
+                AppButton("Continue") {}
+            }),
+            name: "AppFooterBar_default_dark",
+            size: CGSize(width: width, height: 120),
+            scheme: .dark,
+            tolerance: 0.02
+        )
+    }
+
+    /// 底栏里放两个按钮（主 + 次）时的排布。
+    ///
+    /// 为什么单独一张：`safeAreaInset` 的底栏高度不是固定的，
+    /// 内容变高时它自己会长。放两行时若把内边距写死，第二个按钮会被裁掉。
+    @MainActor
+    func testAppFooterBarWithSecondaryAction() throws {
+        try SnapshotHarness.assert(
+            stage(AppFooterBar {
+                VStack(spacing: AppSpacing.sm) {
+                    AppButton("Confirm") {}
+                    AppButton("Cancel", style: .text) {}
+                }
+            }),
+            name: "AppFooterBar_twoActions",
+            size: CGSize(width: width, height: 170),
+            tolerance: 0.02
+        )
+    }
 }
