@@ -74,6 +74,8 @@
 	<string>不可修改</string>
 	<key>common.processing</key>
 	<string>处理中…</string>
+	<key>common.segmentedControl</key>
+	<string>分段切换</string>
 	<key>error.auth.emailAlreadyRegistered</key>
 	<string>该邮箱已注册。</string>
 	<key>error.auth.networkOffline</key>
@@ -106,5 +108,9 @@
 	<string>邮箱</string>
 	<key>field.password</key>
 	<string>密码</string>
+	<key>home.segment.carry</key>
+	<string>承运</string>
+	<key>home.segment.send</key>
+	<string>寄件</string>
 </dict>
 </plist>

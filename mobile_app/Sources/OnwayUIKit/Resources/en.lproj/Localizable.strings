@@ -74,6 +74,8 @@
 	<string>Not editable</string>
 	<key>common.processing</key>
 	<string>Processing…</string>
+	<key>common.segmentedControl</key>
+	<string>Segmented control</string>
 	<key>error.auth.emailAlreadyRegistered</key>
 	<string>This email is already registered.</string>
 	<key>error.auth.networkOffline</key>
@@ -106,5 +108,9 @@
 	<string>Email</string>
 	<key>field.password</key>
 	<string>Password</string>
+	<key>home.segment.carry</key>
+	<string>Carry</string>
+	<key>home.segment.send</key>
+	<string>Send</string>
 </dict>
 </plist>
