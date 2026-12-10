@@ -136,16 +136,26 @@
 	<string>kg</string>
 	<key>carry.route.unit.litre</key>
 	<string>L</string>
+	<key>common.actionUnavailable</key>
+	<string>This action is currently unavailable.</string>
 	<key>common.loadFailed</key>
 	<string>Couldn’t load</string>
 	<key>common.loading</key>
 	<string>Loading…</string>
+	<key>common.moreModels</key>
+	<string>More models</string>
+	<key>common.newMatches</key>
+	<string>New matches</string>
 	<key>common.noOptions</key>
 	<string>No options available</string>
+	<key>common.noVehicleModels</key>
+	<string>No vehicle models available</string>
 	<key>common.notEditable</key>
 	<string>Not editable</string>
 	<key>common.processing</key>
 	<string>Processing…</string>
+	<key>common.retry</key>
+	<string>Retry</string>
 	<key>common.segmentedControl</key>
 	<string>Segmented control</string>
 	<key>error.auth.emailAlreadyRegistered</key>
@@ -186,6 +196,24 @@
 	<string>Share where you are heading and how much space you have. Parcels on your route can book it.</string>
 	<key>home.carry.entry.title</key>
 	<string>Carry along your route</string>
+	<key>home.entry.sendSomething</key>
+	<string>Send something</string>
+	<key>home.entry.sendSomethingBody</key>
+	<string>Find a carrier already heading that way</string>
+	<key>home.note.cashOnly</key>
+	<string>Payment is cash on delivery. Onway does not process payments.</string>
+	<key>home.quick.repeat</key>
+	<string>Repeat a past request</string>
+	<key>home.quick.repeatSample</key>
+	<string>Pavilion KL → Mid Valley</string>
+	<key>home.quick.savedAddresses</key>
+	<string>Saved addresses</string>
+	<key>home.section.inProgress</key>
+	<string>In progress</string>
+	<key>home.section.quickActions</key>
+	<string>Quick actions</string>
+	<key>home.section.seeAll</key>
+	<string>See all</string>
 	<key>home.segment.carry</key>
 	<string>Carry</string>
 	<key>home.segment.send</key>
@@ -250,5 +278,13 @@
 	<string>kg</string>
 	<key>send.parcel.weight.label</key>
 	<string>Weight</string>
+	<key>vehicle.label.access</key>
+	<string>Access</string>
+	<key>vehicle.label.model</key>
+	<string>Vehicle</string>
+	<key>vehicle.label.temperature</key>
+	<string>Temperature</string>
+	<key>vehicle.label.volume</key>
+	<string>Volume</string>
 </dict>
 </plist>

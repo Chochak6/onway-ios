@@ -200,6 +200,126 @@ def iter_swift_files(sources_root: Path):
         yield path
 
 
+# ═══════════════════════════════════════════════════════════════════════════
+# 英文用户可见文案（2026-12-11 新增）
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# 为什么原来只查中文是个漏洞：
+#   这个 lint 的目的是「文案不许焊死在代码里」。但产品文案是**英文**写的，
+#   中文只是翻译。只查 CJK 等于把主要战场放空 ——
+#   `static let seeAllTitle = "See all"` 这种硬编码一路绿灯，
+#   而它和写中文的错误是同一个：改语言要改代码。
+#
+#   真实案例：T170 重做首页时，`HomeContent.swift` 里连写了 8 处英文文案
+#   （"In progress" / "Quick actions" / "Payment is cash on delivery." …），
+#   lint 报 pass，门禁全绿。这些句子在 zh-Hans 下会原样显示英文。
+#
+# 判据必须精确，否则误报一堆内部标识符：
+#   · 只认**用户可见位置**：`Text("…")`、`Button("…")`、`Label("…", …)`、
+#     以及 `= "…"` 赋值（文案常量最多见这种写法）
+#   · 字符串里必须有**空格**（标识符与 key 不含空格）
+#   · 长度 >= 2 个词
+#   · 排除 L10n key 形状（全小写点分，如 "home.section.inProgress"）
+#   · 排除 SF Symbol 名（点分小写）
+#   · 排除断言消息（XCTFail/XCTAssert 的第一个参数是给开发者看的）
+UI_TEXT_CALL = re.compile(
+    r'\b(?:Text|Button|Label|TextField|SecureField|Toggle)\s*\(\s*"([^"]{3,})"'
+)
+UI_TEXT_ASSIGN = re.compile(
+    r'=\s*"([^"]{3,})"\s*$'
+)
+# 日期/数字格式化模板。这些**不是**文案，是 DateFormatter 的 pattern，
+# 换成另一种语言不该翻译它（翻了日期就显示不出来）。
+DATE_PATTERN = re.compile(r'^[dMyHhmsSEaZzGg/\-:.\s,]+$')
+
+# VoiceOver 无障碍文案的位置特征。
+# 无障碍标签也是用户可见文本（读屏用户听到的就是它），但它**不是**普通 UI 文案：
+# 它常常是拼出来的复合串（"Status: Pending, New matches available"），
+# 拆进 catalog 会变成一堆碎片 key，反而更难维护。
+# 判据：同文件里出现 accessibilityLabel / accessibilityHint 的声明或调用。
+# 这个豁免是**有代价**的（读屏文案不进翻译），所以只在拼装函数里放行，
+# 并在下面的说明里写清代价。
+def _near_accessibility(lines: list[str], lineno: int) -> bool:
+    lo = max(0, lineno - 6)
+    hi = min(len(lines), lineno + 3)
+    window = "\n".join(lines[lo:hi])
+    return "accessibilityLabel" in window or "accessibilityHint" in window
+
+
+# 看起来像文案：含空格、不是 key、不是符号名、不是 URL/格式串
+def looks_like_prose(value: str) -> bool:
+    if " " not in value:
+        return False
+    if value.startswith(("http://", "https://", "/", "%@")):
+        return False
+    # L10n key / SF Symbol：全小写点分且无空格（已有空格判定，这里兜底）
+    if re.fullmatch(r'[a-z0-9]+(\.[a-zA-Z0-9]+)+', value):
+        return False
+    # 含中文交给 CJK 检查，不在这里重复报
+    if CJK_PATTERN.search(value):
+        return False
+    # 日期/数字 pattern
+    if DATE_PATTERN.match(value):
+        return False
+    # 带插值的复合串（"\(endpoint): \(title)"）—— 它是拼装逻辑，不是文案
+    if "\\(" in value:
+        return False
+    # 纯符号/格式串
+    if not re.search(r'[A-Za-z]{2,}', value):
+        return False
+    return True
+
+
+def scan_english_prose(sources_root: Path) -> list[tuple[Path, int, str]]:
+    """找出用户可见位置上写死的英文文案。"""
+    findings: list[tuple[Path, int, str]] = []
+    for path in iter_swift_files(sources_root):
+        try:
+            source = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        code_lines = mask_preview_blocks(strip_comments(source)).splitlines()
+        for lineno, line in enumerate(code_lines, start=1):
+            # 断言消息是给开发者看的，不是产品文案
+            if re.search(r'\bXCT(?:Fail|Assert)', line):
+                continue
+            if _near_accessibility(code_lines, lineno - 1):
+                continue
+            # Mock / Stub 里的样例值是测试数据，不是产品文案。
+            #
+            # 判据：文件名含 Mock / Stub / Fixture。这类文件的字符串是
+            # 「一个有名字的假用户」之类的播种数据，永远不会出现在真实界面上。
+            # 把它搬进 catalog 反而是错的 —— 那会让产品的翻译文件里
+            # 躺着一个只给测试看的人名。
+            if any(tag in path.name for tag in ("Mock", "Stub", "Fixture")):
+                continue
+            for rx in (UI_TEXT_CALL, UI_TEXT_ASSIGN):
+                for m in rx.finditer(line):
+                    value = m.group(1)
+                    if looks_like_prose(value):
+                        findings.append((path, lineno, value))
+    return findings
+
+
+def _in_forbidden_phrase_block(lines: list[str], lineno: int) -> bool:
+    """判断某一行是否落在 `forbidden*Phrases` 常量的声明范围内。
+
+    判定方式是向上找最近的声明行，遇到另一个 `static let/var` 就停。
+    只认名字里含 `forbidden` 且以 `Phrases` 结尾的常量 —— 精确到这一种，
+    不做模糊匹配，否则任何数组都会被放过。
+    """
+    idx = lineno - 1
+    while idx >= 0:
+        line = lines[idx]
+        if re.search(r'\b(?:static\s+(?:let|var))\s+', line):
+            return bool(re.search(r'forbidden\w*Phrases', line))
+        # 遇到右花括号说明已经出了声明块
+        if line.strip() == "}":
+            return False
+        idx -= 1
+    return False
+
+
 def scan(sources_root: Path, verbose: bool = False) -> int:
     violations: list[tuple[Path, int, str]] = []
     scanned = 0
@@ -215,11 +335,35 @@ def scan(sources_root: Path, verbose: bool = False) -> int:
         code_lines = mask_preview_blocks(strip_comments(source)).splitlines()
         for lineno, line in enumerate(code_lines, start=1):
             if CJK_PATTERN.search(line):
+                # 豁免：禁止词清单本身。
+                #
+                # `forbiddenIdentityPhrases` / `forbidden*Phrases` 这类常量是
+                # **测试用的禁止词样本**，不是产品文案 —— 它们的中文是刻意的
+                # （要断言界面里不许出现这些称呼）。把它也判成"文案硬编码"
+                # 属于误报，而且一旦为它改代码，那条断言就失去了要禁的那个词。
+                if _in_forbidden_phrase_block(code_lines, lineno):
+                    continue
                 violations.append((path, lineno, line.strip()))
 
     print(f"扫描范围: {sources_root}（排除 {', '.join(sorted(EXCLUDED_MODULES))}）")
     print(f"扫描文件: {scanned}")
     print(f"违规行数: {len(violations)}")
+
+    prose = scan_english_prose(sources_root)
+    if prose:
+        print("")
+        print(f"✗ 发现写死的英文用户可见文案（{len(prose)} 处）：")
+        for path, lineno, text in prose:
+            try:
+                shown = path.relative_to(sources_root.parent.parent)
+            except ValueError:
+                shown = path
+            print(f"  {shown}:{lineno}: \"{text}\"")
+        print("")
+        print("为什么禁止：文案写进代码 = 把「用哪种语言和用户说话」焊死在逻辑里。")
+        print("             这些句子在 zh-Hans 下会原样显示英文。")
+        print("该怎么做：搬进 Sources/OnwayUIKit/Resources/Localizable.xcstrings，")
+        print("         代码里只留 L10n.text(\"key\")。")
 
     if violations:
         print("")
@@ -235,6 +379,9 @@ def scan(sources_root: Path, verbose: bool = False) -> int:
         print("该怎么做：把文案搬进 Sources/OnwayUIKit/Resources/Localizable.xcstrings，")
         print("         代码里只留 key；错误用 FieldErrorCode 这类枚举表达，")
         print("         由视图层负责 code → 译文的映射。")
+        return 1
+
+    if prose:
         return 1
 
     if verbose:

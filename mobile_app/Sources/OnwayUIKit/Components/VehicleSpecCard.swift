@@ -582,13 +582,13 @@ public struct VehicleSpecCard: View {
 
     private static let lengthLabel = "Length"
     private static let loadLabel = "Load"
-    private static let volumeLabel = "Volume"
-    private static let accessLabel = "Access"
-    private static let temperatureLabel = "Temperature"
-    private static let retryText = "Retry"
-    private static let moreModelsText = "More models"
-    private static let emptyText = "No vehicle models available"
-    private static let unknownModelText = "Vehicle"
+    private static var volumeLabel: String { L10n.text("vehicle.label.volume") }
+    private static var accessLabel: String { L10n.text("vehicle.label.access") }
+    private static var temperatureLabel: String { L10n.text("vehicle.label.temperature") }
+    private static var retryText: String { L10n.text("common.retry") }
+    private static var moreModelsText: String { L10n.text("common.moreModels") }
+    private static var emptyText: String { L10n.text("common.noVehicleModels") }
+    private static var unknownModelText: String { L10n.text("vehicle.label.model") }
     private static let placeholder = "--"
 }
 

@@ -202,7 +202,7 @@ public struct EmptyStateView: View {
                 )
                 // 禁用时必须说明原因，不能静默灰掉（§3.7.4）
                 if isPrimaryDisabled {
-                    Text("This action is currently unavailable.")
+                    Text(L10n.text("common.actionUnavailable"))
                         .font(AppFont.caption)
                         .foregroundStyle(AppColor.textSecondary)
                         .multilineTextAlignment(.center)
