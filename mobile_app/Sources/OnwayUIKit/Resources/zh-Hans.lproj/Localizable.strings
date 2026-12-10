@@ -240,6 +240,36 @@
 	<string>订单</string>
 	<key>home.title.send</key>
 	<string>寄件</string>
+	<key>me.action.signOut</key>
+	<string>退出登录</string>
+	<key>me.note.cashOnly</key>
+	<string>本版本仅支持现金</string>
+	<key>me.row.about</key>
+	<string>关于 Onway</string>
+	<key>me.row.help</key>
+	<string>帮助与支持</string>
+	<key>me.row.notifications</key>
+	<string>通知</string>
+	<key>me.row.orderHistory</key>
+	<string>订单历史</string>
+	<key>me.row.paymentMethod</key>
+	<string>支付方式</string>
+	<key>me.row.privacy</key>
+	<string>隐私</string>
+	<key>me.section.account</key>
+	<string>账户</string>
+	<key>me.section.support</key>
+	<string>支持</string>
+	<key>me.stat.completed</key>
+	<string>已完成</string>
+	<key>me.stat.rating</key>
+	<string>评分</string>
+	<key>me.stat.sent</key>
+	<string>已寄出</string>
+	<key>me.title</key>
+	<string>我的</string>
+	<key>me.version</key>
+	<string>版本 1.0（预览）</string>
 	<key>placeholder.carry.message</key>
 	<string>发布一条路线后，顺路可带的包裹会出现在这里。</string>
 	<key>placeholder.carry.title</key>
