@@ -154,6 +154,20 @@ public enum AppIcon {
         public static let phone     = "phone"
         public static let saved     = "mappin.circle"
         public static let repeatReq = "arrow.clockwise"
+
+        // 认证与表单（2026-12-11 新增：设计图 A2/A3 的卡内行式要图标槽）
+        //
+        // 为什么单独成组而不是并进上面那串：这几个是**表单专用**的，
+        // 与业务图标（route / weight / truck）没有关系。
+        // 混在一串里，下一个人会以为它们是同一类东西。
+        public static let email     = "envelope"
+        public static let password  = "lock"
+        public static let displayName = "person.text.rectangle"
+        public static let checkmarkCircle = "checkmark.circle"
+        public static let square = "square"
+        public static let squareChecked = "checkmark.square.fill"
+        public static let infoCircle = "info.circle"
+        public static let bolt = "bolt"
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -186,6 +200,11 @@ public enum AppIcon {
                   Field.capacity, Field.confirm, Field.retry, Field.empty, Field.info,
                   Field.lock, Field.notify, Field.settings, Field.offline, Field.warning,
                   Field.person, Field.phone, Field.saved, Field.repeatReq]
+
+        // 认证与表单
+        names += [Field.email, Field.password, Field.displayName,
+                  Field.checkmarkCircle, Field.square, Field.squareChecked,
+                  Field.infoCircle, Field.bolt]
 
         return names
     }

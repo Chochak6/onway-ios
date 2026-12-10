@@ -205,13 +205,20 @@ if [ -d Sources/OnwayUIKit ] || [ -d Sources/OnwayUI ]; then
   #    曾经 RegisterView / LoginView 被手工加在这里，那是错的：
   #    每拆一个页面就要人来登记一次，漏登记就假红，登错就假绿。
   #    T44 已移除，改由结构判定接管（实测两者仍被正确豁免）。
-  EXEMPT="AppList AppScreen"
+  EXEMPT="AppList AppScreen AppFormDivider"
   # AppList          建在 List（NSTableView）之上，ImageRenderer 渲染直接 SIGSEGV，
   #                  不是断言失败而是整个 target 崩掉。
   # AppScreen        body 是 ScrollView，渲染出来只剩 AppBackdrop，内容全丢。
   #                  ScrollView 的内容在 ImageRenderer 里不参与布局。
   # 未列入但同样渲染不出内容的（其组件本体不依赖滚动，只是个别态）：
   #                  AppAlert（.alert 在渲染树之外）、LoadingIndicator.inline（系统 ProgressView）
+  #
+  # AppFormDivider  0.5pt 发丝线，快照以 scale=1 渲染，0.5pt 落在亚像素上 ——
+  #                  实测两张基线各 142 字节，是纯背景，肉眼与机器都看不出线在不在。
+  #                  挂这种基线等于挂一个「改了也绿」的假测试，比没有更糟。
+  #                  它真正要守的三个 token（高度 0.5 / 颜色 AppColor.border /
+  #                  左缩进 20 + AppSpacing.sm）改由
+  #                  Tests/OnwayUITests/AppFormRowStructureTests.swift 数值断言看守。
 
   # ─────────────────────────────────────────────────────────
   # 外壳 View 的免检判定（结构性，非白名单）
