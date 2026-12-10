@@ -70,6 +70,64 @@
 	<string>创建账号</string>
 	<key>auth.register.title</key>
 	<string>创建账号</string>
+	<key>carry.route.address.placeholder</key>
+	<string>街道、区域、城市</string>
+	<key>carry.route.address.required</key>
+	<string>必填</string>
+	<key>carry.route.address.title</key>
+	<string>地址</string>
+	<key>carry.route.arrival.label</key>
+	<string>到达时间</string>
+	<key>carry.route.arrival.select</key>
+	<string>选择到达时间</string>
+	<key>carry.route.blocker.arrival</key>
+	<string>请选择到达时间</string>
+	<key>carry.route.blocker.arrivalBeforeDeparture</key>
+	<string>到达时间必须晚于出发时间</string>
+	<key>carry.route.blocker.departure</key>
+	<string>请选择出发时间</string>
+	<key>carry.route.blocker.destination</key>
+	<string>请填写终点地址</string>
+	<key>carry.route.blocker.origin</key>
+	<string>请填写起点地址</string>
+	<key>carry.route.capacity.exceedsLimit</key>
+	<string>最多 %@。</string>
+	<key>carry.route.capacity.notPositive</key>
+	<string>请输入大于 0 的数字。</string>
+	<key>carry.route.capacity.volume.label</key>
+	<string>可载空间</string>
+	<key>carry.route.capacity.weight.label</key>
+	<string>可载重量</string>
+	<key>carry.route.confirm</key>
+	<string>确认</string>
+	<key>carry.route.departure.label</key>
+	<string>出发时间</string>
+	<key>carry.route.departure.select</key>
+	<string>选择出发时间</string>
+	<key>carry.route.destination.hint</key>
+	<string>手输你的到达地址</string>
+	<key>carry.route.destination.label</key>
+	<string>终点</string>
+	<key>carry.route.destination.placeholder</key>
+	<string>输入终点地址</string>
+	<key>carry.route.error.arrivalBeforeDeparture</key>
+	<string>到达时间不能早于出发时间。</string>
+	<key>carry.route.next</key>
+	<string>下一步</string>
+	<key>carry.route.origin.hint</key>
+	<string>手输你的出发地址</string>
+	<key>carry.route.origin.label</key>
+	<string>起点</string>
+	<key>carry.route.origin.placeholder</key>
+	<string>输入起点地址</string>
+	<key>carry.route.subtitle</key>
+	<string>第 1 步，共 3 步</string>
+	<key>carry.route.title</key>
+	<string>承运路线</string>
+	<key>carry.route.unit.kg</key>
+	<string>kg</string>
+	<key>carry.route.unit.litre</key>
+	<string>L</string>
 	<key>common.loadFailed</key>
 	<string>加载失败</string>
 	<key>common.loading</key>
