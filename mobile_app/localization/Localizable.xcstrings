@@ -577,22 +577,6 @@
         }
       }
     },
-    "common.segmentedControl": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segmented control"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分段切换"
-          }
-        }
-      }
-    },
     "error.auth.emailAlreadyRegistered": {
       "localizations": {
         "en": {
@@ -849,6 +833,54 @@
         }
       }
     },
+    "common.segmentedControl": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segmented control"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分段切换"
+          }
+        }
+      }
+    },
+    "home.segment.send": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "寄件"
+          }
+        }
+      }
+    },
+    "home.segment.carry": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carry"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承运"
+          }
+        }
+      }
+    },
     "home.carry.entry.action": {
       "localizations": {
         "en": {
@@ -893,38 +925,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "发布承运路线"
-          }
-        }
-      }
-    },
-    "home.segment.carry": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Carry"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "承运"
-          }
-        }
-      }
-    },
-    "home.segment.send": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "寄件"
           }
         }
       }

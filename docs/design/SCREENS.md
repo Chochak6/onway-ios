@@ -2,13 +2,13 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | v1.0（首版） |
-| 作者 | 视觉设计师 |
+| 版本 | v1.1（2026-12-10 新增 H-01 首页；其余 25 页规格未改） |
+| 作者 | 视觉设计师（H-01 条目由交互设计师按 Owner 裁决补写） |
 | 日期 | 2026-12-08 |
-| 上游依据 | `docs/design/DESIGN-SYSTEM.md` v1.0（冻结）、`docs/design/IA-FLOW.md` v0.2、`docs/design/STATE-MATRIX.md` v0.2 |
+| 上游依据 | `docs/design/DESIGN-SYSTEM.md` v1.0（冻结）、`docs/design/IA-FLOW.md` v0.3（2026-12-10 修订）、`docs/design/STATE-MATRIX.md` v0.2 |
 | 平台 | iOS only，原生 Swift / SwiftUI，最低 iOS 16 |
 | 画板 | 390 × 844 pt（iPhone 14/15 基准），@3x 导出 1170 × 2532 px |
-| 覆盖范围 | **28 条编号 / 实际实现 25 页**。A4、D2、D3 本期不实现（无接口，不画入口，不是置灰），不出稿 |
+| 覆盖范围 | **28 条编号 + H-01 / 实际实现 26 页**。A4、D2、D3 本期不实现（无接口，不画入口，不是置灰），不出稿。**2026-12-10 新增 H-01 首页** |
 | 本文件负责 | 每页布局层次、组件选型、状态胶囊写法、语义字号与 token 标注、报告线框图的 Android 控件替换清单 |
 | 本文件不负责 | 交互流程（见 IA-FLOW）、动效曲线（见 MOTION-SPEC）、任何代码 |
 
@@ -35,7 +35,7 @@
 
 ---
 
-## 2. 全局视觉基线（全 25 页共用，各页不再重复）
+## 2. 全局视觉基线（全 26 页共用，各页不再重复）
 
 ### 2.1 字号语义映射（9 档，零自定义）
 
@@ -167,10 +167,65 @@
 
 ---
 
-## 3. 逐页视觉规格（25 页）
+## 3. 逐页视觉规格（26 页）
 
 > 每页固定六段：**层次 / 组件 / 字号与色 / 状态胶囊 / 三态落格 / 禁止项**。
 > 三态落格中的 `S0`–`S6` 直接引用 `STATE-MATRIX.md` §5。
+> **2026-12-10 修订**：新增 H-01 首页（Owner 裁决，IA-FLOW §2.4 已改为「有首页 + 页内分段」）。原 25 页规格一字未改。
+
+---
+
+### H-01 首页（`/home`）★ 2026-12-10 新增
+
+**层次**：`navigationTitle`「Onway」（或留空，用品牌字）→ **页内分段控件**（全宽，距页面左右边距 16）→ 内容区（按选中段切换）→ 底部 Tab 栏（56 + safe area）。
+
+选中 `Send` 段时内容区：入口卡一枚（标题 / 说明 / 主按钮）。
+选中 `Carry` 段时内容区：入口卡一枚（标题 / 说明 / 主按钮）。
+两段卡片**布局、间距、字号完全一致**，仅文案与目标路由不同。
+
+**组件**：`AppSegmentedControl`（2 段等宽，原语见下）+ `CardContainer`（`surface` 底 + 12 圆角 + 16 内边距）+ `AppButton(.primary)`。
+
+分段控件的实现对应关系（**必须用原语，不自绘**）：
+
+| 视觉要素 | 落到 `AppSegmentedControl` 的哪一项 |
+|---|---|
+| 两个等宽段 | `options: [Option]`，2 个元素；`.frame(maxWidth: .infinity)` 保证等宽，**不按文案长度自适应** |
+| 选中段标签 | `option.label`，取自 L10n `home.segment.send` / `home.segment.carry` → UI 显示 `Send` / `Carry` |
+| 选中态 | `selection: ID` + `onSelect: (ID) -> Void`（回调式，非 Binding —— 切换是副作用，要能被看见和测试） |
+| 容器凹槽 | 原语内部 `.background(RoundedRectangle(AppRadius.input).fill(AppColor.tileFill))` + `.padding(3)` |
+| 选中块浮起 | 原语内部每段自带背景：选中段 `AppColor.surface`、未选中 `Color.clear` |
+| 高度 | `.padding(.vertical, AppSpacing.xs)`(4) × 2 + `.caption` 行高；**全走 token，不写裸数值** |
+| 圆角 | 容器 `AppRadius.input`(8)；选中块 `AppRadius.input − 2`(6)；`.continuous` |
+| 段间距 | 原语 `HStack(spacing: 2)`，不自行改 |
+| 点当前段 | 原语 `guard !isSelected else { return }` —— **不回调、不重算、不闪动** |
+| 切换动效 | `.animation(.easeInOut(duration: 0.18), value: selection)`；减弱动效下归 0 |
+| 无障碍 | 容器 `accessibilityLabel(L10n "common.segmentedControl")`；选中段 `.isSelected` trait |
+| 横滑手势 | **原语不提供，首页也不许加** —— 与系统「返回上一页」手势冲突（IA-FLOW §7.1） |
+
+**字号与色**：分段标签 `.caption1`，选中 `textPrimary` + `.medium`、未选中 `textSecondary` + `.regular`；入口卡标题 `.headline` / `textPrimary`；卡内说明 `.subheadline` / `textSecondary`；主按钮文字 `.headline` / `onPrimary`；建议价（若卡内出现）`.headline` + `monospacedDigit()` / `textPrimary`，副标 `Paid in cash on delivery` 用 `.caption1` / `textSecondary`。
+
+**两段内容差异**：
+
+| 项 | `Send` 段 | `Carry` 段 |
+|---|---|---|
+| 卡标题（L10n） | `home.send.entry.title` | `home.carry.entry.title` |
+| 卡说明（L10n） | `home.send.entry.body` | `home.carry.entry.body` |
+| 主按钮（L10n） | `home.send.entry.action` → B1 包裹信息 | `home.carry.entry.action` → C1 路线起终点 |
+| 图标（SF Symbols） | `shippingbox` | `car` |
+| 本段**不出现** | 承运相关任何入口、订单列表 | 寄件相关任何入口、订单列表 |
+
+**状态胶囊**：本页无（首页不放订单，所以不放胶囊）。
+
+**三态落格**：`S0` 分段可切、入口卡可点；`S1` 首屏**无需骨架屏**（首页无远程数据，纯本地渲染，直接出内容）；`S2`/`S3`/`S4`/`S5`/`S6` 本页不存在（无网络请求、无列表、无详情）；若将来首页接入远程数据（如推荐内容），需在 STATE-MATRIX 补登后再实现。
+
+**禁止项**：
+- **不出现 `Sender` / `Carrier` 名词**，分段标签只用动词 `Send` / `Carry`（名词听起来像账号身份，违反 IA-FLOW §3.1）
+- **不出现任何身份语义文案**：「切换身份」「切换到承运模式」「你好，承运方」「当前身份：…」「当前模式」
+- **不做切换确认弹窗**、**不做「当前模式」指示器**（IA-FLOW §3.2 第 2 条修订版）
+- **不做横滑手势切段**（自创手势，与系统返回手势冲突）
+- **不放订单列表 / 订单摘要 / 状态胶囊**（订单唯一权威界面是 `Orders` / `/orders`，见 IA-FLOW §2.4.4）
+- 两段**严格等宽**，不允许按文案长度自适应（否则长文案那段显得更重要）
+- 不出现评分、推送开关、支付相关任何元素
 
 ---
 
@@ -718,3 +773,4 @@
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-08 | 首版。25 页逐页规格（层次/组件/字号与色/状态胶囊/三态落格/禁止项）；三条标注铁律；13 token 与 9 档语义字号落地口径；深色模式 8 项易错处；Dynamic Type 与 AX 逐页验收；图标与切图清单；**并附报告 Figure 4.10–4.16（30 个子图）的 Android → iOS 替换清单：20 类 Android 特有控件、22 处必须删除项**。 |
+| v1.1 | 2026-12-10 | **Owner 裁决**：新增 **H-01 首页**（`/home`），页内分段 `Send` / `Carry` 切换两套内容。写明分段控件规格（两段等宽、选中段浮起、高度走 `AppSpacing.xs` token、只认点击不做横滑手势）与 `AppSegmentedControl` 原语的逐项对应关系；写明两段内容差异（Send 段 → B1、Carry 段 → C1）与八个禁止项。同步头部覆盖范围为「28 条编号 + H-01 / 实现 26 页」。**原 25 页规格一字未改**。上游依据 `IA-FLOW.md` 升到 v0.3（§2.4 已改为「有首页 + 页内分段」，§3.2 第 2 条改为「允许页内分段但禁止身份语义文案」）。 |
