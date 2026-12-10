@@ -4,92 +4,62 @@ import SwiftUI
 @testable import OnwayUIKit
 import OnwaySnapshotSupport
 
-/// 首页与分段控件的快照测试。
+/// 本文件已无测试内容 —— 这是**结论**，不是未完成。
+///
+/// ═══════════════════════════════════════════════════════════════════════════
+/// 历史：这里曾是首页「分段 + 内容层」的快照与切换断言
+/// ═══════════════════════════════════════════════════════════════════════════
+///
+/// 原始内容四块，逐块的下场：
+///
+///   1. `testHomeContentDefault` / `testHomeContentDark`
+///      —— 拍 `HomeContent(segment: .send/.carry)` 两张基线（`HomeContent_default`
+///      / `HomeContent_default_dark`），画布 358×260。
+///
+///   2. `testSegmentsRenderDifferentPixels` / `testTwoSegmentsRenderDifferentContent`
+///      —— 断言 send 与 carry 两段渲染不同。
+///
+/// 四块全部随 T168（3 Tab + 页内分段 → 4 Tab）与 T170（首页重做）失效，
+/// 但**失效原因不同**，所以不能笼统说「删了」：
 ///
 /// ─────────────────────────────────────────────────────────────────────────
-/// 2026-12-11 重写：不再拍整页 AppScreen
+/// 第 2 类（两段差异断言）：随分段一起消失，删得干净
 /// ─────────────────────────────────────────────────────────────────────────
+/// 「承运」现在是第二个根 Tab，本页不再有两段内容可比。
+/// 留着只能靠构造一个假的第二段来通过 —— 那测的是测试自己。
 ///
-/// 旧版有 `HomeView_default(_dark)`、`Home_send`、`Home_carry` 三组整页基线。
-/// 它们之所以能拍到东西，是因为旧 `AppScreen` 有个 `scrolls: false` 分支 ——
-/// 而那个分支正是这一轮要修掉的问题来源（不可滚 = 键盘一来就盖住输入框）。
+/// ─────────────────────────────────────────────────────────────────────────
+/// 第 1 类（HomeContent 两张基线）：**不是删掉，是移交**
+/// ─────────────────────────────────────────────────────────────────────────
+/// 这两张基线本卡原本要保留（卡面原话：「T170 要用」）。实际情况变了：
 ///
-/// `AppScreen` 改成永远可滚之后，实测 `ImageRenderer` 渲染 ScrollView 的结果
-/// 是 `uniqueColors=1`（只剩背景色）。也就是说**整页基线在这个项目里做不到**，
-/// 不是回归，是这个工具链的边界。
+///   · T170 没有复用这里的基线，而是**新建了** `HomeContentRedesignSnapshotTests.swift`
+///     与自己的两张基线（`HomeContent_redesign_default` / `_dark`，画布 393×720）。
+///     那是 T170 卡面明确要求的（避免与本卡同改一个文件）。
 ///
-/// 现在守的是两件真正承载视觉信息的东西：
-///   1. `HomeContent` —— 内容层（标题、说明、按钮、间距）→ 可离屏渲染
-///   2. 分段切换后两段内容**确实不同**（像素 + 纯逻辑双重断言）
+///   · `HomeContent` 本身被 T170 整个重写：从「一张入口卡」变成设计图的 7 层
+///     （主操作卡 / In progress / 订单卡 / Quick actions / 快捷入口 / 货到付款说明）。
 ///
-/// 整页长什么样（导航标题、底栏贴底、键盘行为）靠真机/模拟器截图看守，
-/// 见 `docs/screenshots/`。**不要**为了「让快照有内容」把 AppScreen 改回不可滚。
+/// 于是这里的两张基线**物理上不可能再有意义**：358×260 的画布装不下 7 层内容，
+/// 重录只会得到一张被裁切的图。`gate.sh` 里对 `AppFormDivider` 那段注释说得很清楚 ——
+/// 「挂这种基线等于挂一个『改了也绿』的假测试，比没有更糟」。
+///
+/// 所以 `HomeContent` 的视觉看守**唯一**由 T170 那个文件承担。同一 View 挂两套
+/// 不同画布的基线，只会让「改了一处、另一处没跟上」变成常态。
+///
+/// ─────────────────────────────────────────────────────────────────────────
+/// 为什么文件留着而不是 trash 掉
+/// ─────────────────────────────────────────────────────────────────────────
+/// 留下这份说明，是为了让下一个打开这个文件名的人（它叫 HomeSegment，
+/// 而 HomeSegment 已经不存在了）在两分钟内知道：
+///
+///   · 这里为什么空了
+///   · HomeContent 的基线现在在哪（`HomeContentRedesignSnapshotTests.swift`）
+///   · 那两张旧 PNG 是死资产（`HomeContent_default(.png)` / `_default_dark.png`），
+///     待清理 —— 它们的删除超出 T168 的 `allowed_files`，已提 req 跟进
+///
+/// 空 `XCTestCase` 不会让任何门禁变红：G-16 按 View 名统计基线，
+/// `HomeContent` 由 T170 的两张满足。
 final class HomeSegmentSnapshotTests: XCTestCase {
-
-    private let cardSize = CGSize(width: 358, height: 260)
-
-    // MARK: - 内容层（HomeContent）
-
-    @MainActor
-    func testHomeContentDefault() throws {
-        try SnapshotHarness.assert(
-            stage(HomeContent(segment: .send)),
-            name: "HomeContent_default",
-            size: cardSize,
-            tolerance: 0.02
-        )
-    }
-
-    @MainActor
-    func testHomeContentDark() throws {
-        try SnapshotHarness.assert(
-            stage(HomeContent(segment: .carry)),
-            name: "HomeContent_default_dark",
-            size: cardSize,
-            scheme: .dark,
-            tolerance: 0.02
-        )
-    }
-
-    /// 内容层加页面底色与页边距，与 AppScreen 里的实际排布一致。
-    private func stage<V: View>(_ view: V) -> some View {
-        view
-            .padding(.horizontal, AppSpacing.pageHorizontal)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
-    }
-
-    // MARK: - 两段内容确实不同
-
-    /// 像素层面的「切换生效」。
-    ///
-    /// 如果 `HomeContent` 忽略 `segment`、永远渲染同一张卡，
-    /// 这两张基线会一模一样 —— 分段控件等于没接上。
-    @MainActor
-    func testSegmentsRenderDifferentPixels() throws {
-        let send = try XCTUnwrap(
-            SnapshotHarness.render(stage(HomeContent(segment: .send)), size: cardSize),
-            "send 段渲染失败"
-        )
-        let carry = try XCTUnwrap(
-            SnapshotHarness.render(stage(HomeContent(segment: .carry)), size: cardSize),
-            "carry 段渲染失败"
-        )
-        XCTAssertGreaterThan(
-            SnapshotHarness.pixelDifferenceRatio(send, carry),
-            0.01,
-            "send 与 carry 两段的渲染结果必须有可见差异，否则分段切换没生效"
-        )
-    }
-
-    /// 纯逻辑版本的「切换生效」，比像素比对更快、更能定位问题。
-    func testTwoSegmentsRenderDifferentContent() {
-        let send = HomeContent(segment: .send)
-        let carry = HomeContent(segment: .carry)
-        XCTAssertNotEqual(
-            String(describing: send),
-            String(describing: carry),
-            "send 与 carry 两段的 HomeContent 必须不同，否则分段控件等于没接上"
-        )
-    }
+    // 刻意不声明任何 test 方法。理由见类型注释。
 }

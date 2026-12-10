@@ -7,12 +7,41 @@
 //
 // 本文件现在管两件事：
 //   1. 未认证 → 认证流程（AuthFlowRoot：登录页起步，可切到注册页）
-//   2. 已认证 → 三 Tab 壳（首页 / 订单 / 我的）
+//   2. 已认证 → 四 Tab 壳（Send / Carry / Orders / Me）
 //
-// 根结构为什么是三个 Tab：见 `docs/design/IA-FLOW.md` v0.3 §2.4.1。
-// 「发布寄件」与「发布承运路线」是**首页内的分段**（`HomeView` 里的
-// `AppSegmentedControl`），不是两个并列 Tab——把它们做成 Tab，
-// 等于把「同一个账号的两种工作流」错说成「两种身份」。
+// ═══════════════════════════════════════════════════════════════════════════
+// 2026-12-11 修订：三个 Tab + 页内分段 → 四个 Tab（推翻 2026-12-10 的裁定）
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// 上一版把「发布寄件」与「发布承运路线」做成**首页内的分段**
+// （`HomeView` 里的 `AppSegmentedControl`），理由是「同一个账号的两种工作流，
+// 不是两种身份」。那条理由在**账号模型**上仍然成立 —— 它至今没错：
+// 一个 User 账号既能寄件也能承运，没有「切换身份」这件事。
+//
+// 但「账号模型上没有身份切换」**推不出**「界面上不该有两个入口」。
+// 这是上一版把两件事混成一件的地方：
+//
+//   · 账号模型（谁能做什么）—— 一个账号，两种工作流，无身份。
+//   · 信息架构（入口怎么摆）—— 两条工作流各有自己的首页、自己的表单链、
+//     自己的订单视图。它们不是同一个页面的两种内容，是**两个不同的首页**。
+//
+// 把两条完整工作流塞进一个页面的分段里，代价是：
+//   · 分段控件常驻首屏，占掉设计图里留给「主操作卡」的位置
+//   · 两段共用一条导航栈，B 组（寄件 4 步）与 C 组（承运 5 步）的返回目标
+//     会在同一个栈里互相干扰
+//   · 每个新页面都要回答「我在哪一段下」，而这个问题本身没有答案
+//
+// 现在按设计图对齐：四个根 Tab，各自一条导航栈。
+// 基准：`mobile_app/DesignPreview/DesignPreview/DesignPreviewApp.swift` 的
+// `MainTabView`，渲染效果见 `docs/design/glass-shots-v2/` 的 04-send-home /
+// 14-carry-home。
+//
+// ⚠ 那条**不能**跟着一起丢的约束：仍然没有「身份」概念。
+//   Tab 是**入口分组**，不是身份选择。所以：
+//     · 不做「你还没成为承运方」这类提示
+//     · 不做注册时的身份二选一
+//     · 不在任何地方写 sender / carrier 这类把人当身份的名词
+//   文案里用动词（Send / Carry），与 `HomeSegment` 当初的命名取舍同源。
 
 import SwiftUI
 import OnwayDomain
@@ -29,7 +58,7 @@ struct OnwayApp: App {
     }
 }
 
-// MARK: - 根视图：认证 ↔ 三 Tab 壳
+// MARK: - 根视图：认证 ↔ 四 Tab 壳
 
 /// 根视图。只做一件事：决定当前该显示认证流程还是 Tab 壳。
 ///
@@ -42,7 +71,7 @@ struct RootView: View {
 
     var body: some View {
         if isAuthenticated {
-            // 已认证：三 Tab 壳。
+            // 已认证：四 Tab 壳。
             //
             // 外面不再套 NavigationStack——每个 Tab 自己的页面（HomeView 等）
             // 内部已经有 AppScreen 提供的导航骨架；再套一层会让标题出现两次。
@@ -60,38 +89,57 @@ struct RootView: View {
     }
 }
 
-// MARK: - 三 Tab 壳
+// MARK: - 四 Tab 壳
 
-/// 三个根 Tab。
+/// 四个根 Tab。
 ///
 /// 用 `enum` 而不是散落的 `tag` 整数：`switch` 能穷尽检查，
 /// 将来加 Tab 时编译器会指出所有需要补的地方。
+///
+/// ⚠ 这个枚举**不是**身份模型。四个 case 是四个入口分组，
+///   一个 User 账号同时拥有全部四个，不存在「我当前是哪个」。
 enum MainTab: Hashable, CaseIterable {
 
+    /// 寄件（Send）—— 设计图 tab 1
     case home
+    /// 承运（Carry）—— 设计图 tab 2
+    case carry
+    /// 订单（Orders）—— 设计图 tab 3
     case orders
+    /// 我的（Me）—— 设计图 tab 4
     case me
 
     /// Tab 文案的 L10n key。key 与文案里都只有视图名，没有身份名词。
     var titleKey: String {
         switch self {
         case .home:   return "home.tab.home"
+        case .carry:  return "home.tab.carry"
         case .orders: return "home.tab.orders"
         case .me:     return "home.tab.me"
         }
     }
 
     /// SF Symbol 名。与 `DESIGN-SYSTEM` 的图标口径一致，不引入自定义图标资源。
+    ///
+    /// 四个符号与设计图 `DKIcon.Nav` 一一对应，唯一一处有意不同见 `.home` 的注释。
     var systemImage: String {
         switch self {
-        case .home:   return "shippingbox"
+        case .home:
+            // 设计图 DKIcon.Nav.send 用的是 `paperplane`，本卡明确要求
+            // `shippingbox`（包裹箱）。两者语义都能表达「寄件」，
+            // 但 `shippingbox` 与本项目「包裹 / 体积 / 重量」这条主线更贴，
+            // 且与 `.carry` 的 `car` 在轮廓上区分度更高（两个都是填充面时，
+            // paperplane 与 car 在 20pt 下都偏细长）。
+            // 这条差异由卡面指定，不是笔误。
+            return "shippingbox"
+        case .carry:  return "car"
         case .orders: return "list.bullet.rectangle"
         case .me:     return "person.crop.circle"
         }
     }
 }
 
-/// Tab 壳。三个 Tab 各自是一个页面根，彼此不共享导航栈。
+/// Tab 壳。四个 Tab 各自是一个页面根，彼此不共享导航栈。
 struct MainTabView: View {
 
     @State private var selection: MainTab = .home
@@ -104,6 +152,18 @@ struct MainTabView: View {
                     Label(L10n.text(MainTab.home.titleKey), systemImage: MainTab.home.systemImage)
                 }
                 .tag(MainTab.home)
+
+            // 承运首页。本卡只给占位壳（CarryHomeView），
+            // 设计图里那张完整的承运首页是后续卡。
+            //
+            // 为什么现在就要有这一 Tab 而不是等页面做完再加：
+            // 四个 Tab 是**壳结构**，壳少一个，四个页面的导航前提就都不成立。
+            // 先占位、后填内容，比先做页面、后改壳便宜。
+            CarryHomeView()
+                .tabItem {
+                    Label(L10n.text(MainTab.carry.titleKey), systemImage: MainTab.carry.systemImage)
+                }
+                .tag(MainTab.carry)
 
             // 订单与我的本轮只放占位页：不做业务，只为让壳结构完整可点。
             OrdersPlaceholderView()
@@ -230,6 +290,6 @@ struct AuthFlowRoot: View {
     }
 }
 
-#Preview("三 Tab 壳（已登录）") {
+#Preview("四 Tab 壳（已登录）") {
     MainTabView()
 }

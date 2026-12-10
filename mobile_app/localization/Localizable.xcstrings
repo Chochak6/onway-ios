@@ -1,6 +1,70 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "a1.welcome.brand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onway"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onway"
+          }
+        }
+      }
+    },
+    "a1.welcome.privacyNote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No payment goes through the app"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 内不经手任何付款"
+          }
+        }
+      }
+    },
+    "a1.welcome.signIn": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I already have one"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我已经有账号了"
+          }
+        }
+      }
+    },
+    "a1.welcome.tagline": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared delivery, on your way"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顺路共运，随你抵达"
+          }
+        }
+      }
+    },
     "a11y.button.loading": {
       "localizations": {
         "en": {
@@ -1869,6 +1933,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "重量"
+          }
+        }
+      }
+    },
+    "home.tab.carry": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carry"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顺路带"
+          }
+        }
+      }
+    },
+    "placeholder.carry.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No trips yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有顺路行程"
+          }
+        }
+      }
+    },
+    "placeholder.carry.message": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish a route and parcels going your way will appear here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布一条路线后，顺路可带的包裹会出现在这里。"
           }
         }
       }

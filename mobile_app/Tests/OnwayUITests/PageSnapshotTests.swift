@@ -97,7 +97,7 @@ final class PageSnapshotTests: XCTestCase {
             stage(
                 LoginContent(
                     viewModel: makeViewModel(),
-                    prefilledEmail: "siti.aminah@example.com"
+                    form: LoginFormState(email: "siti.aminah@example.com")
                 )
             ),
             name: "LoginContent_default",
@@ -111,7 +111,7 @@ final class PageSnapshotTests: XCTestCase {
             stage(
                 LoginContent(
                     viewModel: makeViewModel(),
-                    prefilledEmail: "siti.aminah@example.com"
+                    form: LoginFormState(email: "siti.aminah@example.com")
                 )
             ),
             name: "LoginContent_default_dark",
