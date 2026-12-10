@@ -240,6 +240,32 @@
 	<string>订单</string>
 	<key>home.title.send</key>
 	<string>寄件</string>
+	<key>orders.count.one</key>
+	<string>1 个订单</string>
+	<key>orders.count.other</key>
+	<string>%d 个订单</string>
+	<key>orders.empty.message</key>
+	<string>你寄出或承运的订单会显示在这里。</string>
+	<key>orders.empty.title</key>
+	<string>还没有订单</string>
+	<key>orders.note.arrivingToday</key>
+	<string>今天 %@ 送达</string>
+	<key>orders.note.cancelled</key>
+	<string>%@ 已取消</string>
+	<key>orders.note.delivered</key>
+	<string>%@ 已送达</string>
+	<key>orders.note.matchesFound</key>
+	<string>已找到 %d 个匹配</string>
+	<key>orders.note.onTheWayToPickup</key>
+	<string>正在前往取件</string>
+	<key>orders.note.pickedUp</key>
+	<string>%@ 已取件</string>
+	<key>orders.search</key>
+	<string>搜索订单</string>
+	<key>orders.segment.active</key>
+	<string>进行中</string>
+	<key>orders.segment.completed</key>
+	<string>已完成</string>
 	<key>placeholder.carry.message</key>
 	<string>发布一条路线后，顺路可带的包裹会出现在这里。</string>
 	<key>placeholder.carry.title</key>

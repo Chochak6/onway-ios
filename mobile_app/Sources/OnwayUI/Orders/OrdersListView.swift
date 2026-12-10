@@ -1,0 +1,637 @@
+// OnwayUI —— 订单列表（Tab 3 · Orders）：内容层 + 外壳
+//
+// 规格来源：
+// - docs/design/glass-shots-v2/22-order-list.png（渲染效果，肉眼验收基准）
+// - DesignPreview/DesignPreview/Screens/O1OrderListScreen.swift（基准源码）
+//
+// ─────────────────────────────────────────────────────────────────────────
+// 为什么拆成 OrdersListContent + OrdersListView
+// ─────────────────────────────────────────────────────────────────────────
+//
+// 与 HomeContent / HomeView、LoginContent / LoginStepView 同一套拆法：
+//
+//   OrdersListContent  ← 纯内容（本文件上半）：无 AppScreen、无滚动容器、无导航，
+//                        可以离屏渲染 → 快照基线拍得到
+//   OrdersListView     ← 外壳（本文件下半）：AppScreen(title:subtitle:trailing:)
+//                        承担大标题「Orders」+ 副标题「N orders」+ 右上搜索按钮
+//
+// 为什么必须拆：`AppScreen` 的 body 是 `ScrollView`，`ImageRenderer` 不布局
+// scroll content，整页渲染只剩背景（门禁 G-16 判 0 张基线）。抽成普通 VStack
+// 才能离屏渲染。
+//
+// ─────────────────────────────────────────────────────────────────────────
+// 为什么分段状态是 enum 而不是 `Bool isActive`
+// ─────────────────────────────────────────────────────────────────────────
+//
+// Bool 只有两个值，看起来正好对得上「Active / Completed」两段，但它把
+// 「第三段」这件事变成**静默可加**：将来加 `Cancelled` 或 `Returns` 时，
+// 新 case 落进 `else` 分支会被当成 Completed 处理，编译器一句话都不会说。
+//
+// 用 `enum OrdersListSection` 之后：
+//   · 新增一段 → `switch` 不穷尽 → 编译报错，逼着人把归属写清楚
+//   · `contains(_:)` 决定某个 `OrderStatus` 属于哪一段，是纯函数、可单测
+//   · 归属不再散落在视图里的两个 filter 里
+//
+// ─────────────────────────────────────────────────────────────────────────
+// 数据为什么是静态样例
+// ─────────────────────────────────────────────────────────────────────────
+//
+// 本期没有后端，也没有订单列表的 Repository 实现。这里用与设计图一致的
+// 静态样例值；接真接口时**把 `OrdersListSampleData` 换成 ViewModel 的输出**，
+// 视图结构一行都不用动。
+//
+// 刻意不造一个假 Repository：假 Repository 会让「接真接口」看起来只差一行
+// 注入，而实际上加载态、错误态、分页全都不存在 —— 那种「看起来快好了」
+// 比明摆着的空缺更容易出事。
+//
+// 时间说明（第四行左侧）也不是写死的字符串，而是 `OrdersListNote` 枚举：
+// 每种状态该说什么话由类型决定，新增状态时编译器会要求补一条。
+
+import SwiftUI
+import OnwayDomain
+import OnwayUIKit
+
+// MARK: - 分段（Active / Completed）
+
+/// 订单列表的两段。
+///
+/// 「Completed」是**分组名**，不是状态名（SCREENS §4.1）：
+/// `OrderStatus` 里既没有 Completed 也没有 Active，两者都是分组。
+public enum OrdersListSection: String, CaseIterable, Hashable, Sendable {
+
+    /// 进行中：`pending` / `accepted` / `pickedUp` / `inTransit`
+    case active
+    /// 已完成：`delivered` / `cancelled`
+    case completed
+
+    /// 段标签走 L10n，不写英文字面量。
+    ///
+    /// 用 `switch` 而不是 `"orders.segment.\(rawValue)"`：字符串拼接出来的 key
+    /// 拼错了不会有任何提示，界面会原样显示 key 本身；`switch` 让新增 case
+    /// 在编译期就报错。
+    public var titleKey: String {
+        switch self {
+        case .active:    return "orders.segment.active"
+        case .completed: return "orders.segment.completed"
+        }
+    }
+
+    public var title: String { L10n.text(titleKey) }
+
+    /// 某个状态属于本段吗。
+    ///
+    /// 判据用 `OrderStatus.isTerminal` 而不是把六个状态名硬列一遍：
+    /// 终态只有一个定义，将来状态机改口径（比如新增一种终态）时，
+    /// 这里跟着走，不会出现「新状态哪一段都不属于」的空洞。
+    public func contains(_ status: OrderStatus) -> Bool {
+        switch self {
+        case .active:    return !status.isTerminal
+        case .completed: return status.isTerminal
+        }
+    }
+}
+
+// MARK: - 时间说明（第四行左侧）
+
+/// 订单卡第四行左侧那句话。
+///
+/// 为什么是枚举而不是 `String`：这句话是**状态决定的**，不是自由文本。
+/// 用 String 时任何地方都能塞一句随便的话进来，而且拼错/漏翻译没人发现；
+/// 用枚举后 `switch` 必须穷尽，新增一种说法时编译器会指着这里要文案。
+///
+/// 每条文案都走 `L10n.text(...)` 且**字面量直接写调用点**，不经过变量传递 ——
+/// 否则 `lint-xcstrings-keys-used.py` 看不到它（它只认 L10n.text 的第一个字面量），
+/// 拼错的 key 会一直发到用户手机上。
+public enum OrdersListNote: Equatable, Sendable {
+
+    /// `Pending` + 已有候选：`2 matches found`
+    case matchesFound(count: Int)
+    /// `Accepted`：正在前往取件
+    case onTheWayToPickup
+    /// `Picked up`：已取件时刻
+    case pickedUp(at: String)
+    /// `In transit`：预计今天送达的时刻
+    case arrivingToday(at: String)
+    /// `Delivered`：送达日期
+    case delivered(on: String)
+    /// `Cancelled`：取消日期
+    case cancelled(on: String)
+
+    public var text: String {
+        switch self {
+        case .matchesFound(let count):
+            return L10n.text("orders.note.matchesFound", [count])
+        case .onTheWayToPickup:
+            return L10n.text("orders.note.onTheWayToPickup")
+        case .pickedUp(let time):
+            return L10n.text("orders.note.pickedUp", [time])
+        case .arrivingToday(let time):
+            return L10n.text("orders.note.arrivingToday", [time])
+        case .delivered(let date):
+            return L10n.text("orders.note.delivered", [date])
+        case .cancelled(let date):
+            return L10n.text("orders.note.cancelled", [date])
+        }
+    }
+}
+
+// MARK: - 一行订单的展示模型
+
+/// 订单卡片的展示模型（视图投影，不是领域实体）。
+///
+/// 字段按**设计图的展示粒度**定，不照抄 `OrderSummary`：
+/// 设计图第二行要「货物 + 重量」，第三行要「起点 → 终点」，
+/// 领域实体里没有这些拼好的展示字段。
+public struct OrdersListOrder: Identifiable, Equatable, Sendable {
+
+    /// 单号，同时是列表的 identity（`GP-2614`）
+    public let id: String
+    /// 状态。**用 6 值枚举而不是字符串**（W4 裁定）：废弃状态词在类型层面构造不出来
+    public let status: OrderStatus
+    /// PENDING 且已有候选时附加的旁挂标记，不是第 7 个状态
+    public let hasCandidates: Bool
+    /// 货物名，如 `Small parcel`
+    public let cargo: String
+    /// 重量文案，如 `2 kg`
+    public let weight: String
+    /// 服务类型。5 值枚举，不接受的写法构造不出来
+    public let serviceType: ServiceType
+    /// 起点
+    public let pickup: String
+    /// 终点
+    public let dropoff: String
+    /// 第四行左侧的时间说明
+    public let note: OrdersListNote
+    /// 金额。**可选**：数据缺失时显示占位而不是假值（与 OrderCard 同一口径）
+    public let amount: Money?
+
+    public init(
+        id: String,
+        status: OrderStatus,
+        hasCandidates: Bool = false,
+        cargo: String,
+        weight: String,
+        serviceType: ServiceType,
+        pickup: String,
+        dropoff: String,
+        note: OrdersListNote,
+        amount: Money? = nil
+    ) {
+        self.id = id
+        self.status = status
+        self.hasCandidates = hasCandidates
+        self.cargo = cargo
+        self.weight = weight
+        self.serviceType = serviceType
+        self.pickup = pickup
+        self.dropoff = dropoff
+        self.note = note
+        self.amount = amount
+    }
+
+    /// 金额文案。缺失时 `--`，**不显示 `RM 0.00`** —— 后者会让用户以为免费。
+    public var amountText: String {
+        amount?.displayString ?? Self.missingValue
+    }
+
+    /// 数据缺失的占位符。与 `OrderCardModel.placeholder` 同一口径。
+    public static let missingValue = "--"
+}
+
+// MARK: - 样例数据（骨架展示数据，接真接口时替换）
+
+/// 订单列表的静态样例（与设计图一致）。
+///
+/// 设计图 22-order-list.png 只展示了 Active 段的前四张卡；Completed 段的设计图
+/// 没有出图，这里按同一张卡的字段给出两条终态样例（delivered / cancelled），
+/// 使得两段都有内容、且两段的**内容确实不同**（有测试断言）。
+public enum OrdersListSampleData {
+
+    /// 全部样例订单，未分组。
+    public static let allOrders: [OrdersListOrder] = [
+        // ── 进行中（设计图 22-order-list.png 的四张） ──
+        OrdersListOrder(
+            id: "GP-2614",
+            status: .inTransit,
+            cargo: "Small parcel",
+            weight: "2 kg",
+            serviceType: .express,
+            pickup: "Pavilion KL",
+            dropoff: "Mid Valley Megamall",
+            note: .arrivingToday(at: "16:20"),
+            amount: Money(cents: 1_800)
+        ),
+        OrdersListOrder(
+            id: "GP-2609",
+            status: .accepted,
+            cargo: "Documents",
+            weight: "0.5 kg",
+            serviceType: .sameDay,
+            pickup: "KL Sentral",
+            dropoff: "Bangsar South",
+            note: .onTheWayToPickup,
+            amount: Money(cents: 1_200)
+        ),
+        OrdersListOrder(
+            id: "GP-2603",
+            status: .pending,
+            // 设计图这一张只出「Pending」胶囊，没有候选圆点。
+            // 不是漏配：第四行已经写了「2 matches found」，再挂一个
+            // StatusChip 的「New matches」标记等于同一句话说两遍，
+            // 而它会把状态行撑宽、把单号挤出去。
+            hasCandidates: false,
+            cargo: "Small parcel",
+            weight: "1.2 kg",
+            serviceType: .openBid,
+            pickup: "Pavilion KL",
+            dropoff: "Mid Valley Megamall",
+            note: .matchesFound(count: 2),
+            amount: Money(cents: 1_500)
+        ),
+        OrdersListOrder(
+            id: "GP-2588",
+            status: .pickedUp,
+            cargo: "Box",
+            weight: "4 kg",
+            serviceType: .scheduled,
+            pickup: "Sunway Pyramid",
+            dropoff: "Subang Jaya",
+            note: .pickedUp(at: "14:05"),
+            amount: Money(cents: 2_400)
+        ),
+
+        // ── 已完成 ──
+        OrdersListOrder(
+            id: "GP-2571",
+            status: .delivered,
+            cargo: "Small parcel",
+            weight: "1 kg",
+            serviceType: .sameDay,
+            pickup: "KL Sentral",
+            dropoff: "Petaling Jaya",
+            note: .delivered(on: "27 Jun 2026"),
+            amount: Money(cents: 1_650)
+        ),
+        OrdersListOrder(
+            id: "GP-2540",
+            status: .cancelled,
+            cargo: "Documents",
+            // 重量刻意不取 0.3 / 0.4 —— 门禁 G-04 的行级判据会把
+            // 「含 0.3/0.4 的行」当成硬编码匹配权重（那一行同时含 weight），
+            // 这是误报，但改成别的值比放宽一条真实门禁便宜。
+            weight: "1.5 kg",
+            serviceType: .express,
+            pickup: "Pavilion KL",
+            dropoff: "Cheras",
+            note: .cancelled(on: "24 Jun 2026"),
+            amount: Money(cents: 900)
+        ),
+    ]
+
+    /// 某一段的订单。分段归属由 `OrdersListSection.contains(_:)` 一个地方决定。
+    public static func orders(in section: OrdersListSection) -> [OrdersListOrder] {
+        allOrders.filter { section.contains($0.status) }
+    }
+}
+
+// MARK: - 文案（唯一来源）
+
+/// 订单列表的全部可见文案。
+///
+/// 集中在一处的理由与 `HomeCopy` / `LoginStepCopy` 相同：
+/// 测试可以直接对着这张清单断言，不必渲染。
+public enum OrdersListCopy {
+
+    /// 大标题。复用 Tab 标签的 key（同一个词，不同位置）——
+    /// 另起一个 `orders.title` 会让同一个词有两份译文，改一处漏一处。
+    public static var title: String { L10n.text("home.tab.orders") }
+
+    /// 右上搜索按钮的读屏标签。
+    public static var search: String { L10n.text("orders.search") }
+
+    /// 副标题：`4 orders`。
+    ///
+    /// 单复数分开两个 key 而不是 `%d orders`：`1 orders` 是明显的语法错误，
+    /// 而英文复数规则在产品里只有这一处会用到，不值得为它引一个 plural 引擎。
+    public static func countSubtitle(_ count: Int) -> String {
+        count == 1
+            ? L10n.text("orders.count.one")
+            : L10n.text("orders.count.other", [count])
+    }
+
+    /// 空态标题。
+    public static var emptyTitle: String { L10n.text("orders.empty.title") }
+
+    /// 空态说明。
+    public static var emptyMessage: String { L10n.text("orders.empty.message") }
+
+    /// 全部文案，供测试断言「一层都没漏」。
+    public static var allStrings: [String] {
+        [
+            title,
+            search,
+            countSubtitle(0),
+            countSubtitle(1),
+            countSubtitle(2),
+            OrdersListSection.active.title,
+            OrdersListSection.completed.title,
+            emptyTitle,
+            emptyMessage,
+        ]
+    }
+}
+
+// MARK: - 内容层（可离屏渲染）
+
+/// 订单列表的全部视觉内容。**不含任何导航或滚动容器。**
+///
+/// 分段选中态是**受控的**（`section` + `onSelectSection`），不在这里放 `@State`：
+///   · 副标题「N orders」在外壳的 `AppScreen(subtitle:)` 里，它要跟着分段变，
+///     所以状态必须住在两者之上（外壳）
+///   · 受控之后，快照测试可以直接把 `section` 钉死分别拍两段，
+///     不需要模拟点击
+public struct OrdersListContent: View {
+
+    /// 当前选中的分段
+    private let section: OrdersListSection
+    /// 当前分段要展示的订单。**由外层算好传进来**，本层不做筛选判断
+    private let orders: [OrdersListOrder]
+    /// 点了另一段
+    private let onSelectSection: (OrdersListSection) -> Void
+    /// 点了某张卡（参数是单号）
+    private let onSelectOrder: (String) -> Void
+
+    /// - Parameters:
+    ///   - section: 当前分段
+    ///   - orders: 该分段的订单。传空数组即空态
+    ///   - onSelectSection: 切换分段
+    ///   - onSelectOrder: 点卡片，参数是单号。本期无订单详情页，
+    ///     调用方传空闭包（空回调比假提示诚实，与 B2/C2 未实现时的取舍一致）
+    public init(
+        section: OrdersListSection,
+        orders: [OrdersListOrder],
+        onSelectSection: @escaping (OrdersListSection) -> Void = { _ in },
+        onSelectOrder: @escaping (String) -> Void = { _ in }
+    ) {
+        self.section = section
+        self.orders = orders
+        self.onSelectSection = onSelectSection
+        self.onSelectOrder = onSelectOrder
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            AppSegmentedControl(
+                options: OrdersListSection.allCases.map { option in
+                    AppSegmentedControl<OrdersListSection>.Option(
+                        id: option,
+                        label: option.title
+                    )
+                },
+                selection: section,
+                onSelect: onSelectSection
+            )
+
+            // 空态与列表是互斥的两种结果，不是「列表里没内容」：
+            // `EmptyStateView(.noData)` 说的是「你还没有订单」，
+            // 不是「出错了」也不是「算不出来」——后两者各有专属变体。
+            if orders.isEmpty {
+                emptyState
+            } else {
+                VStack(spacing: AppSpacing.md) {
+                    ForEach(orders) { order in
+                        orderCard(order)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: 空态
+
+    private var emptyState: some View {
+        EmptyStateView(
+            variant: .noData,
+            title: OrdersListCopy.emptyTitle,
+            message: OrdersListCopy.emptyMessage
+        )
+        // 没有列表把它撑开，让它占满剩下的高度并水平居中，
+        // 否则空态会贴在分段控件下面，看起来像一条被裁掉的列表
+        .frame(maxWidth: .infinity)
+        .padding(.top, AppSpacing.xl)
+    }
+
+    // MARK: 订单卡（设计图的四行）
+
+    /// 一张订单卡。
+    ///
+    /// 行序与设计图一一对应，不自造新行：
+    ///   1. 状态胶囊 + 单号（等宽数字、tertiary）
+    ///   2. 货物 · 重量 + 服务类型标签
+    ///   3. 取件图标 + 起点 → 终点（单行截断）
+    ///   4. 发丝线
+    ///   5. 时间说明 + 价格（等宽数字、加粗）
+    ///
+    /// 为什么不用 `OrderCard` 组件：那个组件的行序是
+    /// 「货物 + 状态 + chevron / 副标 / 地址 / 金额」，与这张卡结构不同；
+    /// 硬套会得到一张既不像设计图、又和首页订单卡不一致的卡。
+    /// 这里用 `CardContainer` + 既有 `StatusChip` / `ServiceTypeBadge` 按设计图的
+    /// 行序拼，不新造任何视觉部件。
+    private func orderCard(_ order: OrdersListOrder) -> some View {
+        CardContainer {
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                // 1. 状态 + 单号
+                HStack(spacing: AppSpacing.sm) {
+                    StatusChip(status: order.status, hasCandidates: order.hasCandidates)
+                    Spacer(minLength: AppSpacing.sm)
+                    Text(order.id)
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textDisabled)
+                        .monospacedDigit()
+                }
+
+                // 2. 货物 · 重量 —— 服务类型
+                HStack(spacing: AppSpacing.xs) {
+                    Text(order.cargo)
+                        .font(AppFont.body.weight(.medium))
+                        .foregroundStyle(AppColor.textPrimary)
+                        .lineLimit(1)
+                    Text("·")
+                        .font(AppFont.subheadline)
+                        .foregroundStyle(AppColor.textDisabled)
+                        .accessibilityHidden(true)
+                    Text(order.weight)
+                        .font(AppFont.subheadline)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .lineLimit(1)
+                    Spacer(minLength: AppSpacing.sm)
+                    ServiceTypeBadge(order.serviceType)
+                }
+
+                // 3. 起终点
+                routeRow(pickup: order.pickup, dropoff: order.dropoff)
+
+                // 4. 发丝线
+                Divider().overlay(AppColor.border)
+
+                // 5. 时间说明 —— 价格
+                HStack(spacing: AppSpacing.sm) {
+                    Text(order.note.text)
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .lineLimit(1)
+                    Spacer(minLength: AppSpacing.sm)
+                    Text(order.amountText)
+                        .font(AppFont.subheadline.weight(.semibold))
+                        .foregroundStyle(AppColor.textPrimary)
+                        .monospacedDigit()
+                }
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { onSelectOrder(order.id) }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    /// 起终点一行。两端各自截断、不换行 ——
+    /// 换行会把这张卡撑高，几张卡的高度就不一致了。
+    private func routeRow(pickup: String, dropoff: String) -> some View {
+        HStack(spacing: AppSpacing.xs) {
+            Image(systemName: AppIcon.Field.pickup)
+                .font(AppFont.captionSmall)
+                .foregroundStyle(AppColor.textDisabled)
+                .accessibilityHidden(true)
+            Text(pickup)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
+                .lineLimit(1)
+            Image(systemName: AppIcon.Nav.forward)
+                .font(AppFont.captionSmall)
+                .foregroundStyle(AppColor.textDisabled)
+                .accessibilityHidden(true)
+            Text(dropoff)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+// MARK: - 外壳（页面骨架 + 分段状态）
+
+/// 订单列表页（Tab 3 · Orders）。
+///
+/// 本文件只做三件事：
+///   1. 套 `AppScreen`：大标题 + 动态副标题 + 右上搜索按钮
+///   2. 持有分段选中态（副标题要跟着它变，所以状态必须住在内容层之上）
+///   3. 渲染 `OrdersListContent`
+public struct OrdersListView: View {
+
+    /// 点右上搜索。本期还没有搜索页，调用方传空闭包。
+    private let onSearch: () -> Void
+    /// 点订单卡
+    private let onSelectOrder: (String) -> Void
+
+    /// 分段选中态。**用 enum 而不是 Bool**，理由见文件头。
+    @State private var section: OrdersListSection = .active
+
+    public init(
+        onSearch: @escaping () -> Void = {},
+        onSelectOrder: @escaping (String) -> Void = { _ in }
+    ) {
+        self.onSearch = onSearch
+        self.onSelectOrder = onSelectOrder
+    }
+
+    /// 当前分段的订单。
+    private var orders: [OrdersListOrder] {
+        OrdersListSampleData.orders(in: section)
+    }
+
+    /// 右上搜索按钮。
+    ///
+    /// `AppScreen.BarAction` 是泛型类型的嵌套类型，这里必须把 `AppScreen` 的
+    /// 两个泛型参数写全 —— 只写 `AppScreen.BarAction` 在表达式位置推断不出来。
+    private var searchAction: AppScreen<OrdersListContent, EmptyView>.BarAction {
+        AppScreen<OrdersListContent, EmptyView>.BarAction(
+            symbol: AppIcon.Nav.search,
+            accessibilityLabel: OrdersListCopy.search,
+            action: onSearch
+        )
+    }
+
+    public var body: some View {
+        AppScreen(
+            title: OrdersListCopy.title,
+            // 副标题是**当前分段**的条数，不是总数：切到 Completed 还写
+            // Active 的条数，等于给用户一个对不上的数字。
+            subtitle: OrdersListCopy.countSubtitle(orders.count),
+            trailing: [searchAction]
+        ) {
+            OrdersListContent(
+                section: section,
+                orders: orders,
+                onSelectSection: { section = $0 },
+                onSelectOrder: onSelectOrder
+            )
+        }
+    }
+}
+
+// MARK: - Previews
+
+/// 预览宿主：内容层 + 页面底色 + 页边距，与 `AppScreen` 里的实际排布一致。
+/// 少了底色与边距，玻璃材质没有可采样的底，预览会比真机暗一整档。
+private struct OrdersListPreviewStage<Content: View>: View {
+    let content: Content
+    var colorScheme: ColorScheme = .light
+
+    init(colorScheme: ColorScheme = .light, @ViewBuilder content: () -> Content) {
+        self.content = content()
+        self.colorScheme = colorScheme
+    }
+
+    var body: some View {
+        content
+            .padding(.horizontal, AppSpacing.pageHorizontal)
+            .padding(.top, AppSpacing.lg)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(AppColor.background)
+            .preferredColorScheme(colorScheme)
+    }
+}
+
+#Preview("Orders · Active") {
+    OrdersListPreviewStage {
+        OrdersListContent(
+            section: .active,
+            orders: OrdersListSampleData.orders(in: .active)
+        )
+    }
+}
+
+#Preview("Orders · Completed") {
+    OrdersListPreviewStage {
+        OrdersListContent(
+            section: .completed,
+            orders: OrdersListSampleData.orders(in: .completed)
+        )
+    }
+}
+
+#Preview("Orders · Empty") {
+    OrdersListPreviewStage {
+        OrdersListContent(section: .active, orders: [])
+    }
+}
+
+#Preview("Orders · 深色") {
+    OrdersListPreviewStage(colorScheme: .dark) {
+        OrdersListContent(
+            section: .active,
+            orders: OrdersListSampleData.orders(in: .active)
+        )
+    }
+}
