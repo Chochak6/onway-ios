@@ -35,39 +35,44 @@ public struct RegisterContent: View {
 
     // MARK: 表单草稿
     //
-    // 草稿存在 @State 里，**任何失败都不清空**（function.md §4.1 / NFR-11）。
-    // 清空表单是用户暴怒的头号原因，所以这些字段没有「重置」入口。
-
-    @State private var displayName = ""
-    @State private var email = ""
-    @State private var password = ""
-    @State private var confirmation = ""
-
-    /// 是否已经尝试提交过。
-    ///
-    /// 用途：空字段的「必填」提示不能在页面刚打开时就红一片——
-    /// 用户还没动手，先被指责一遍。点了提交之后才展示必填类错误。
-    @State private var hasAttemptedSubmit = false
+    // 为什么是外部传入的 `RegisterFormState` 而不是 5 个 `@State`（T171）：
+    // 主按钮已经移到 `RegisterView` 的 `AppScreen.footer` 闭包里 —— 那才是它
+    // 不随键盘漂移的原因（旧位置在内容流里，位置 = f(内容高度)，键盘一挤压就漂移，
+    // 实测被盖住 83pt）。字段在这里、按钮在那里，两者必须看到**同一份**草稿，
+    // 否则按钮拿不到用户填的四个字段。
+    //
+    // 为什么不改成把字段也搬进外壳：`RegisterContent` 是**离屏渲染的载体**
+    // （像素基线拍的就是它），掏空之后基线就拍不到真实表单了。
+    //
+    // 草稿**任何失败都不清空**（function.md §4.1 / NFR-11）—— 清空表单是用户
+    // 暴怒的头号原因，所以这些字段没有「重置」入口，状态放在共享模型里也一样。
+    private let form: RegisterFormState
 
     // MARK: 初始化
 
     /// - Parameters:
     ///   - viewModel: 认证状态机（归一化、请求编排、phase 都在它里面）
+    ///   - form: 表单草稿与校验状态。由外壳持有，并与底部主按钮共享
     ///   - onSignIn: 跳到登录页（409 的提示里必须带可点的登录入口，AC-F01-19）
     public init(
         viewModel: AuthViewModel,
+        form: RegisterFormState,
         onSignIn: @escaping () -> Void = {}
     ) {
         self.viewModel = viewModel
+        self.form = form
         self.onSignIn = onSignIn
     }
 
     // MARK: - Body
 
     public var body: some View {
+        // ⚠️ 主按钮**不在**这里 —— 它移到了 `RegisterView` 的 AppScreen footer 闭包
+        //   （T171）。按钮放在内容流里时，位置 = f(内容总高度)，键盘一挤压就漂移，
+        //   实测被盖住 83pt。底栏走 safeAreaInset(edge: .bottom)，
+        //   位置相对键盘恒定，是平台行为，不靠任何手算补偿量。
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             formCard
-            submitButton
             signInRow
             phaseSection
         }
@@ -91,11 +96,10 @@ public struct RegisterContent: View {
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     AppTextField(
                         label: RegisterCopy.emailLabel,
-                        text: $email,
+                        text: text(for: \.email),
                         errorMessage: inlineError(
                             field: AuthValidation.Field.email,
-                            text: email,
-                            local: AuthValidation.emailError(email)
+                            local: form.emailError
                         ),
                         placeholder: RegisterCopy.emailPlaceholder
                     )
@@ -108,12 +112,11 @@ public struct RegisterContent: View {
 
                 AppTextField(
                     label: RegisterCopy.passwordLabel,
-                    text: $password,
+                    text: text(for: \.password),
                     kind: .secure,
                     errorMessage: inlineError(
                         field: AuthValidation.Field.password,
-                        text: password,
-                        local: AuthValidation.passwordError(password)
+                        local: form.passwordError
                     )
                 )
                 // 密码规则**不再常驻**（Owner 2026-12-09 修订）。
@@ -122,26 +125,21 @@ public struct RegisterContent: View {
 
                 AppTextField(
                     label: RegisterCopy.confirmPasswordLabel,
-                    text: $confirmation,
+                    text: text(for: \.confirmation),
                     kind: .secure,
                     errorMessage: inlineError(
                         field: AuthValidation.Field.confirmation,
-                        text: confirmation,
-                        local: AuthValidation.confirmationError(
-                            confirmation,
-                            password: password
-                        )
+                        local: form.confirmationError
                     ),
                     placeholder: RegisterCopy.confirmPasswordPlaceholder
                 )
 
                 AppTextField(
                     label: RegisterCopy.displayNameLabel,
-                    text: $displayName,
+                    text: text(for: \.displayName),
                     errorMessage: inlineError(
                         field: AuthValidation.Field.displayName,
-                        text: displayName,
-                        local: AuthValidation.displayNameError(displayName)
+                        local: form.displayNameError
                     ),
                     placeholder: RegisterCopy.displayNamePlaceholder
                 )
@@ -160,8 +158,8 @@ public struct RegisterContent: View {
     /// 「这里说格式对、那里说格式错」的自相矛盾。
     /// 空字符串不算通过——`emailError("")` 返回 `.required`，这里显式挡掉。
     private var showsEmailImmutableNote: Bool {
-        guard !email.isEmpty else { return false }
-        return AuthValidation.isValidEmail(email)
+        guard !form.email.isEmpty else { return false }
+        return AuthValidation.isValidEmail(form.email)
     }
 
     /// 字段下方的说明行。图标纯装饰（同一句话已由文字表达），对 VoiceOver 隐藏。
@@ -178,17 +176,33 @@ public struct RegisterContent: View {
         }
     }
 
+    // MARK: - 草稿绑定
+
+    /// 字段 → 共享草稿的双向绑定。
+    ///
+    /// 字段在内容层、主按钮在 `RegisterView` 的 footer，草稿必须只有一份
+    /// （否则按钮拿不到用户填的值），所以不能再用 `$email` 这类 `@State` 投影，
+    /// 改成显式 `Binding`。
+    ///
+    /// 写入时顺手 `clearAttemptFlag()`：用户开始改输入就说明在尝试修，
+    /// 那时还挂着上一次提交的红字会让人以为改了也没用（与登录页同一处理）。
+    private func text(
+        for keyPath: ReferenceWritableKeyPath<RegisterFormState, String>
+    ) -> Binding<String> {
+        Binding(
+            get: { self.form[keyPath: keyPath] },
+            set: { newValue in
+                self.form[keyPath: keyPath] = newValue
+                self.form.clearAttemptFlag()
+            }
+        )
+    }
+
     // MARK: - 操作
 
-    private var submitButton: some View {
-        AppButton(
-            RegisterCopy.submitTitle,
-            isLoading: viewModel.phase.isSubmitting,
-            isEnabled: !viewModel.phase.isSubmitting
-        ) {
-            submit()
-        }
-    }
+    // ⚠️ 主按钮**不在这里**（T171）。它由 `RegisterView` 交给
+    //   `AppScreen` 的 footer 闭包，走 safeAreaInset(edge: .bottom)。
+    //   内容层只保留次要入口（去登录页）与整页提示。
 
     private var signInRow: some View {
         // 上下排而不是左右排：AppButton 自身是 maxWidth: .infinity，
@@ -204,31 +218,9 @@ public struct RegisterContent: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - 提交
-
-    private func submit() {
-        hasAttemptedSubmit = true
-
-        // 前端拦截：不通过就不发请求（AC-F01-1 / AC-F01-2）
-        let issues = AuthValidation.registerIssues(
-            displayName: displayName,
-            email: email,
-            password: password,
-            confirmation: confirmation
-        )
-        guard issues.isEmpty else { return }
-
-        // 归一化（trim / NFC / POSIX 小写）由 AuthViewModel 做，这里传原始输入。
-        // 页面再归一化一次 = 两处规则，将来必然改漏一处。
-        Task {
-            await viewModel.register(
-                displayName: displayName,
-                email: email,
-                password: password,
-                confirmation: confirmation
-            )
-        }
-    }
+    // 提交动作**不在这里**了（T171）：主按钮在 `RegisterView` 的 footer 里，
+    // 由外壳读同一份 `RegisterFormState` 后调 `AuthViewModel.register`。
+    // 内容层只把错误显示出来，不重复实现一遍校验与请求。
 
     // MARK: - 行内错误
 
@@ -236,16 +228,17 @@ public struct RegisterContent: View {
     ///
     /// 优先级：**服务端逐字段错误 > 本地校验错误**。
     /// 服务端说的是这次请求的最终裁决，本地规则再对也不该盖掉它。
-    /// 本地错误只在「用户已经开始输入」或「点过提交」后展示。
-    private func inlineError(field: String, text: String, local: FieldError?) -> String? {
+    ///
+    /// 本地那一条（含「什么时候才显示」：用户开始输入或点过提交之后）
+    /// 在 `RegisterFormState` 的 `*Error` 里算，本方法不重复一遍门控 ——
+    /// 两处各写一份「什么时候显示」必然漂移。
+    private func inlineError(field: String, local: String?) -> String? {
         // 服务端给的 FieldError 与本地产生的走同一条渲染路径：
         // 两者都只带 code，文案在 `FieldErrorText` 里统一由 catalog 解析。
         if let serverError = serverFieldErrors[field] {
             return FieldErrorText.text(for: serverError)
         }
-        guard hasAttemptedSubmit || !text.isEmpty else { return nil }
-        guard let local else { return nil }
-        return FieldErrorText.text(for: local)
+        return local
     }
 
     /// 服务端 400 的逐字段错误（原样保留 code，不在这里转文案）。
