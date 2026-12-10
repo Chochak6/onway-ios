@@ -1,0 +1,260 @@
+// OnwayUITests —— B1 页面结构与首页导航接线
+//
+// 这个文件看守的不是像素（那在 `SendParcelSnapshotTests`），
+// 也不是纯校验逻辑（那在 `SendParcelValidationTests`），
+// 而是**「首页那张入口卡点了到底有没有去处」**——本卡要修的那个原始问题。
+//
+// 状态机的转移逻辑测不到「按钮接没接上」；快照测不到「点了之后路径变没变」。
+// 这里用源码结构断言补上这条缝。
+
+import XCTest
+@testable import OnwayUI
+
+final class SendParcelStructureTests: XCTestCase {
+
+    // MARK: - 工程路径（不依赖当前工作目录）
+
+    private var packageRoot: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()   // …/Tests/OnwayUITests
+            .deletingLastPathComponent()   // …/Tests
+            .deletingLastPathComponent()   // …/mobile_app
+    }
+
+    private func codeLines(of relativePath: String) throws -> [String] {
+        try String(
+            contentsOf: packageRoot.appendingPathComponent(relativePath),
+            encoding: .utf8
+        )
+        .split(separator: "\n", omittingEmptySubsequences: false)
+        .map { $0.trimmingCharacters(in: .whitespaces) }
+        .filter { !$0.hasPrefix("//") && !$0.hasPrefix("///") }
+    }
+
+    private let pagePath = "Sources/OnwayUI/Send/SendParcelView.swift"
+    private let homePath = "Sources/OnwayUI/Home/HomeView.swift"
+
+    // MARK: - 页面要素（SCREENS B1 逐条）
+
+    /// 顶部必须有 `AppStepBar(current: 1, total: 4)`。
+    ///
+    /// 这是 B1 在四步流程里的位置标记。`current: 1` 写错成别的数字
+    /// 不会截断编译，只会让用户看到错误的进度。
+    func testPageHasStepBarAtStepOne() throws {
+        let lines = try codeLines(of: pagePath)
+        XCTAssertTrue(
+            lines.contains { $0.contains("AppStepBar(current: 1, total: 4)") },
+            "B1 是四步流程第一步，必须是 AppStepBar(current: 1, total: 4)"
+        )
+    }
+
+    /// 必须用 `AppScreen(scrolls: false)`（SCREENS B1 一屏放得下；
+    /// 且不滚动才能离屏渲染出基线）。
+    func testPageUsesNonScrollingScreen() throws {
+        let lines = try codeLines(of: pagePath)
+        XCTAssertTrue(
+            lines.contains { $0.contains("scrolls: false") },
+            "B1 必须 AppScreen(scrolls: false)"
+        )
+    }
+
+    /// 字段必须用 `AppTextField` 与 `AppPicker`，不得自绘（G-13 / G-14）。
+    func testPageUsesUIKitPrimitivesOnly() throws {
+        let lines = try codeLines(of: pagePath)
+
+        for component in ["AppTextField(", "AppPicker(", "AppButton(", "CardContainer", "AppScreen("] {
+            XCTAssertTrue(
+                lines.contains { $0.contains(component) },
+                "缺少 \(component)：页面必须在 OnwayUIKit 里取组件"
+            )
+        }
+
+        let forbidden: [(String, String)] = [
+            ("(?<!App)TextField\\(", "裸 TextField"),
+            ("(?<!App)SecureField\\(", "裸 SecureField"),
+            ("(?<!App)Button\\(", "裸 Button"),
+            ("(?<!App)Picker\\(", "裸 Picker"),
+            ("RoundedRectangle\\(", "手搓 RoundedRectangle（容器用 CardContainer）"),
+            ("Color\\(", "直接写 Color（取 AppColor）"),
+            ("Font\\.system\\(", "写死字号（用 AppFont）"),
+        ]
+
+        for (pattern, reason) in forbidden {
+            let regex = try NSRegularExpression(pattern: pattern)
+            for line in lines {
+                let range = NSRange(line.startIndex..<line.endIndex, in: line)
+                XCTAssertNil(
+                    regex.firstMatch(in: line, range: range),
+                    "出现\(reason)：\(line)"
+                )
+            }
+        }
+    }
+
+    /// 尺寸必须是**三个独立输入**且各带单位（SCREENS B1 禁止项
+    /// 「单位必须随数值出现，不允许裸数字」）。
+    func testThreeDimensionsEachCarryUnit() throws {
+        let lines = try codeLines(of: pagePath)
+        let block = slice(lines, from: "private var dimensionsField", to: "private var weightField")
+
+        XCTAssertFalse(block.isEmpty, "找不到 dimensionsField")
+        XCTAssertEqual(
+            block.filter { $0.contains("AppTextField(") }.count, 3,
+            "三个边长必须各自一个输入框（SCREENS B1：三个 TextField 长/宽/高）"
+        )
+        XCTAssertEqual(
+            block.filter { $0.contains("unit:") }.count, 3,
+            "三个边长都必须带单位后缀——裸数字是 SCREENS B1 的禁止项"
+        )
+    }
+
+    /// 「下一步」按钮的可用性必须接到校验，且禁用时有非颜色提示。
+    func testNextButtonWiredToValidationAndHasBlockerHint() throws {
+        let lines = try codeLines(of: pagePath)
+
+        XCTAssertTrue(
+            lines.contains { $0.contains("isEnabled: isNextEnabled") },
+            "按钮必须接 isEnabled，否则校验形同虚设"
+        )
+
+        let nextBlock = slice(lines, from: "private var nextButton", to: "private var blockerHint")
+        XCTAssertTrue(
+            nextBlock.contains { $0.contains("hasAttemptedNext = true") },
+            "点过按钮后要标记，行内错误才有依据展示"
+        )
+        XCTAssertTrue(
+            nextBlock.contains { $0.contains("guard isNextEnabled else { return }") },
+            "按钮回调里必须再判一次校验——只靠 isEnabled 挡不住程序化触发"
+        )
+
+        // 非颜色提示（SCREENS §2.6 Disabled 硬要求）
+        let hintBlock = slice(lines, from: "private var blockerHint", to: "public struct SendParcelView")
+        XCTAssertFalse(hintBlock.isEmpty, "缺少 blockerHint——禁用但说不出原因 = 用户卡死")
+        XCTAssertTrue(
+            hintBlock.contains { $0.contains("ParcelStepBlocker.first(") },
+            "提示必须由 ParcelStepBlocker 推出原因，不是一句笼统的话"
+        )
+    }
+
+    /// 不得出现 sender / carrier 身份名词（IA-FLOW §3.1 的硬禁令）。
+    func testPageHasNoIdentityNouns() throws {
+        let lines = try codeLines(of: pagePath)
+        for token in ["sender", "carrier"] {
+            XCTAssertTrue(
+                lines.allSatisfy { !$0.lowercased().contains(token) },
+                "B1 出现身份名词「\(token)」——同一账号的两种工作流，不是身份"
+            )
+        }
+    }
+
+    /// 不得出现下单/支付接口（本卡明确不做，本期无后端）。
+    func testPageHasNoSubmitOrPaymentAPI() throws {
+        let forbidden = ["submitRequest", "POST /", "checkout", "Checkout", "payment", "Payment"]
+        let lines = try codeLines(of: pagePath)
+        for token in forbidden {
+            XCTAssertTrue(
+                lines.allSatisfy { !$0.contains(token) },
+                "B1 不该出现下单/支付痕迹「\(token)」——本卡不做下单"
+            )
+        }
+    }
+
+    // MARK: - 首页导航接线（本卡修的那个「点了没去处」）
+
+    /// 首页入口卡必须真的能把用户推进 B1。
+    ///
+    /// 三层判据：
+    ///   1. `HomeView` 有类型化路由 `HomeRoute`
+    ///   2. `.sendParcel` case 存在且 `destination` 分支返回 `SendParcelView`
+    ///   3. `onSendEntry` 里真的 `path.append(.sendParcel)`
+    ///
+    /// 第 3 条是关键：前两条都在，但回调里没 append（或 append 了别的）
+    /// 时，按钮依然「点了没去处」——那正是本卡要修的问题。
+    func testHomeSendEntryPushesParcelPage() throws {
+        let lines = try codeLines(of: homePath)
+
+        XCTAssertTrue(
+            lines.contains { $0.contains("enum HomeRoute") },
+            "必须有类型化路由枚举（IA-FLOW §2.3 禁止字符串硬编码）"
+        )
+        XCTAssertTrue(
+            lines.contains { $0.contains("case sendParcel") },
+            "路由里必须有 sendParcel"
+        )
+        XCTAssertTrue(
+            lines.contains { $0.contains("path.append(.sendParcel)") },
+            "onSendEntry 必须真的 append，否则入口卡点了还是没去处"
+        )
+        XCTAssertTrue(
+            lines.contains { $0.contains("SendParcelView(") },
+            "destination 必须返回 SendParcelView"
+        )
+        XCTAssertTrue(
+            lines.contains { $0.contains("navigationDestination(for: HomeRoute.self)") },
+            "必须注册 navigationDestination，否则 append 不会真的跳页"
+        )
+    }
+
+    /// 外部回调与内部导航**都要**执行。
+    ///
+    /// 只调外部回调 → 默认传空闭包的调用方那里按钮是死的（就是原来的 bug）；
+    /// 只 push → 宿主失去了接深链/埋点的钩子。两个都得在。
+    func testHomeSendEntryAlsoInvokesExternalCallback() throws {
+        let lines = try codeLines(of: homePath)
+
+        // 闭包不是标准声明行，不能套 `slice` 的声明前缀判定。
+        // 这里用朴素窗口：找到 `onSendEntry: {` 那一行，往后取到
+        // 同层的 `onCarryEntry:` 为止。
+        guard let start = lines.firstIndex(where: { $0.contains("onSendEntry: {") }) else {
+            XCTFail("HomeView 里找不到 onSendEntry: { 闭包——入口卡没接导航？")
+            return
+        }
+        guard let end = lines[start...].firstIndex(where: { $0.contains("onCarryEntry:") }) else {
+            XCTFail("找不到 onCarryEntry:，无法界定闭包范围")
+            return
+        }
+        let block = Array(lines[start..<end])
+
+        XCTAssertTrue(
+            block.contains { $0.contains("onSendEntry()") },
+            "闭包内必须调用外部回调 onSendEntry()，否则宿主钩子失效。实际内容：\(block)"
+        )
+        XCTAssertTrue(
+            block.contains { $0.contains("path.append(.sendParcel)") },
+            "同一次点击还必须 push 页面。实际内容：\(block)"
+        )
+    }
+
+    /// 页面能构造出来（公开 API 可用）。
+    @MainActor
+    func testPageCanBeConstructed() {
+        _ = SendParcelView()
+        _ = SendParcelView(onNext: {})
+        _ = SendParcelContent()
+        _ = HomeView()
+    }
+
+    // MARK: - 辅助
+
+    /// 从 `start` 标记行切到 `end` 标记行（不含 end）。
+    ///
+    /// 按**精确声明前缀**匹配、先去缩进——裸 `contains` 会被
+    /// `dimensionsField` / `weightField` 这类同前缀的兄弟变量撞车
+    /// （T158 那次就是栽在这里，报了一堆假红）。
+    private func slice(_ lines: [String], from start: String, to end: String) -> [String] {
+        func isDeclaration(_ rawLine: String, _ marker: String) -> Bool {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            guard line.hasPrefix(marker) else { return false }
+            let rest = line.dropFirst(marker.count)
+            // marker 自带 ":" 时（如 "onSendEntry: {"），rest 可能直接是 " {"；
+            // marker 是纯标识符时（如 "private var blockerHint"），rest 以 ":" 或 "(" 开头。
+            // 两种情况都要放行，否则切片起点找不到。
+            return rest.hasPrefix(":") || rest.hasPrefix("(") || rest.hasPrefix(" ")
+                || rest.hasPrefix("{") || rest.isEmpty
+        }
+        guard let startIndex = lines.firstIndex(where: { isDeclaration($0, start) }) else { return [] }
+        guard let endIndex = lines.firstIndex(where: { isDeclaration($0, end) }),
+              endIndex > startIndex else { return [] }
+        return Array(lines[startIndex..<endIndex])
+    }
+}

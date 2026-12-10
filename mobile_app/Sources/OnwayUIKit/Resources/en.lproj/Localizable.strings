@@ -202,5 +202,39 @@
 	<string>Your delivery orders will appear here.</string>
 	<key>placeholder.orders.title</key>
 	<string>No orders yet</string>
+	<key>send.parcel.blocker.dimensions</key>
+	<string>Fill in all three dimensions to continue.</string>
+	<key>send.parcel.blocker.weight</key>
+	<string>Enter a valid weight to continue.</string>
+	<key>send.parcel.dimension.height</key>
+	<string>Height</string>
+	<key>send.parcel.dimension.length</key>
+	<string>Length</string>
+	<key>send.parcel.dimension.width</key>
+	<string>Width</string>
+	<key>send.parcel.dimensions.label</key>
+	<string>Dimensions</string>
+	<key>send.parcel.kind.box</key>
+	<string>Box</string>
+	<key>send.parcel.kind.documents</key>
+	<string>Documents</string>
+	<key>send.parcel.kind.fragile</key>
+	<string>Fragile</string>
+	<key>send.parcel.kind.label</key>
+	<string>Parcel type</string>
+	<key>send.parcel.kind.parcel</key>
+	<string>Parcel</string>
+	<key>send.parcel.next</key>
+	<string>Next</string>
+	<key>send.parcel.subtitle</key>
+	<string>Step 1 of 4</string>
+	<key>send.parcel.title</key>
+	<string>Parcel</string>
+	<key>send.parcel.unit.cm</key>
+	<string>cm</string>
+	<key>send.parcel.unit.kg</key>
+	<string>kg</string>
+	<key>send.parcel.weight.label</key>
+	<string>Weight</string>
 </dict>
 </plist>
