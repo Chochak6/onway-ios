@@ -124,5 +124,19 @@
 	<string>说明要寄什么、寄到哪里，顺路的人可以接单。</string>
 	<key>home.send.entry.title</key>
 	<string>发布寄件请求</string>
+	<key>home.tab.home</key>
+	<string>首页</string>
+	<key>home.tab.me</key>
+	<string>我的</string>
+	<key>home.tab.orders</key>
+	<string>订单</string>
+	<key>placeholder.me.message</key>
+	<string>你的账号信息会显示在这里。</string>
+	<key>placeholder.me.title</key>
+	<string>还没有登录信息</string>
+	<key>placeholder.orders.message</key>
+	<string>你的配送订单会显示在这里。</string>
+	<key>placeholder.orders.title</key>
+	<string>还没有订单</string>
 </dict>
 </plist>
