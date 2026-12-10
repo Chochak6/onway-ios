@@ -656,7 +656,15 @@ final class AuthValidationTests: XCTestCase {
                 "Sources/OnwayUI/Auth/LoginContent.swift",
             ]),
         ]
-        let requiredComponents = ["AppScreen(", "AppTextField(", "AppButton(", "CardContainer("]
+        // 2026-12-11：`AppTextField(` 之外还要认 `AppTextField.bareInput(`。
+        //
+        // 登录页改成设计图的「卡内行式」后，输入框由 `AppFormRow` 承载，
+        // 它内部调的是 `AppTextField.bareInput(...)` —— 同样是从组件库取输入控件，
+        // 只是走的是「无装饰出口」而不是带标签描边的完整形态。
+        //
+        // 只匹配 `AppTextField(` 会把这种合法形态判成「没在组件库里取」。
+        // 注意用的是 `AppTextField` 前缀匹配，不是精确串：两种出口都算数。
+        let requiredComponents = ["AppScreen(", "AppTextField", "AppButton(", "CardContainer("]
 
         for group in pageGroups {
             let pageName = group.name

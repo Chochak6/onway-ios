@@ -119,6 +119,50 @@ public struct AppTextField: View {
         }
     }
 
+    /// 只产出**输入控件本身**，不带标签、不带描边、不显示错误。
+    ///
+    /// 用在哪：`AppFormRow` 这类「卡内行式」的容器。那种形态里
+    /// 行的外框是卡片、标签与错误由容器负责，输入框自己不该再套一层框 ——
+    /// 否则就变成「卡片里套白框」，比设计图多一层边框。
+    ///
+    /// 为什么必须经由这里而不是让页面直接写 `TextField`：
+    /// 门禁 G-13/G-14 禁止页面层出现裸 `TextField` / `SecureField`
+    /// （各页自己写会导致键盘类型、焦点行为、Dynamic Type 支持逐页漂移）。
+    /// 那条规则的用意是对的，不该为了一个新容器去绕过它 ——
+    /// 正确做法是把「无装饰的输入」也做成组件库的一个出口，也就是这个方法。
+    ///
+    /// ⚠️ `keyboardType` / `textContentType` / `textInputAutocapitalization`
+    /// 都是 iOS 专有。快照测试跑在 macOS 宿主上，不加条件编译整个库在那里编不过。
+    @ViewBuilder
+    public static func bareInput(
+        kind: Kind,
+        text: Binding<String>,
+        placeholder: String = ""
+    ) -> some View {
+        switch kind {
+        case .secure:
+            #if os(iOS)
+            SecureField(placeholder, text: text).textContentType(.password)
+            #else
+            SecureField(placeholder, text: text)
+            #endif
+        case .decimal:
+            #if os(iOS)
+            TextField(placeholder, text: text).keyboardType(.decimalPad)
+            #else
+            TextField(placeholder, text: text)
+            #endif
+        case .plain:
+            #if os(iOS)
+            TextField(placeholder, text: text)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            #else
+            TextField(placeholder, text: text)
+            #endif
+        }
+    }
+
     @ViewBuilder
     private var field: some View {
         switch kind {

@@ -218,18 +218,46 @@ final class SendParcelStructureTests: XCTestCase {
     func testHomeSendEntryAlsoInvokesExternalCallback() throws {
         let lines = try codeLines(of: homePath)
 
-        // 闭包不是标准声明行，不能套 `slice` 的声明前缀判定。
-        // 这里用朴素窗口：找到 `onSendEntry: {` 那一行，往后取到
-        // 同层的 `onCarryEntry:` 为止。
+        // ── 为什么这里用花括号配平，而不是找下一个参数名 ──────────────────
+        //
+        // 第一版写的是「从 `onSendEntry: {` 往后取到 `onCarryEntry:` 为止」。
+        // 那个锚点在 2026-12-11 断掉了：T168 把首页改成 4 Tab 之后，
+        // HomeView 不再有承运入口，`onCarryEntry` 这个参数整个消失，
+        // 于是 `firstIndex(where:)` 找不到结束位置，断言报「无法界定闭包范围」。
+        //
+        // 根因不在测试写错，在**锚定方式错**：锚在相邻的参数名上，
+        // 那个名字是签名的一部分，签名一变测试就废 —— 而它保护的逻辑
+        // （闭包里同时做两件事）根本没变。
+        //
+        // 改成配平花括号之后，锚点变成「这个闭包自己」，与周围参数无关。
+        // 以后再增删参数，这条测试不会跟着坏。
         guard let start = lines.firstIndex(where: { $0.contains("onSendEntry: {") }) else {
             XCTFail("HomeView 里找不到 onSendEntry: { 闭包——入口卡没接导航？")
             return
         }
-        guard let end = lines[start...].firstIndex(where: { $0.contains("onCarryEntry:") }) else {
-            XCTFail("找不到 onCarryEntry:，无法界定闭包范围")
+
+        // 从 `onSendEntry: {` 所在行开始，数花括号直到配平。
+        // 起始深度为 0，逐行累加 `{` 与 `}` 的差值，第一次回到 0 即为闭包结束。
+        var depth = 0
+        var end = start
+        var opened = false
+        for i in start..<lines.count {
+            let line = lines[i]
+            for ch in line {
+                if ch == "{" { depth += 1; opened = true }
+                if ch == "}" { depth -= 1 }
+            }
+            end = i
+            if opened && depth == 0 { break }
+        }
+
+        guard opened, depth == 0 else {
+            XCTFail("onSendEntry 闭包的花括号没有配平——源码结构可能被改坏了")
             return
         }
-        let block = Array(lines[start..<end])
+
+        // 含首尾行：闭包内容在 `{` 与 `}` 之间，两行都要算进来
+        let block = Array(lines[start...end])
 
         XCTAssertTrue(
             block.contains { $0.contains("onSendEntry()") },

@@ -2,6 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>a1.welcome.brand</key>
+	<string>Onway</string>
+	<key>a1.welcome.privacyNote</key>
+	<string>No payment goes through the app</string>
+	<key>a1.welcome.signIn</key>
+	<string>I already have one</string>
+	<key>a1.welcome.tagline</key>
+	<string>Shared delivery, on your way</string>
 	<key>a11y.button.loading</key>
 	<string>%@, loading</string>
 	<key>a11y.button.loadingHint</key>
@@ -188,12 +196,18 @@
 	<string>Tell us what you are sending and where it goes. Someone travelling your route can take it.</string>
 	<key>home.send.entry.title</key>
 	<string>Send a parcel</string>
+	<key>home.tab.carry</key>
+	<string>Carry</string>
 	<key>home.tab.home</key>
 	<string>Home</string>
 	<key>home.tab.me</key>
 	<string>Me</string>
 	<key>home.tab.orders</key>
 	<string>Orders</string>
+	<key>placeholder.carry.message</key>
+	<string>Publish a route and parcels going your way will appear here.</string>
+	<key>placeholder.carry.title</key>
+	<string>No trips yet</string>
 	<key>placeholder.me.message</key>
 	<string>Your account details will appear here.</string>
 	<key>placeholder.me.title</key>

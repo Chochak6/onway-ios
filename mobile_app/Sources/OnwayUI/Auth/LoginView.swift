@@ -73,9 +73,14 @@ public struct LoginView: View {
     // MARK: 依赖
 
     private let viewModel: AuthViewModel
-    private let prefilledEmail: String
     private let onAuthenticated: () -> Void
     private let onCreateAccount: () -> Void
+
+    /// 表单草稿与校验状态。
+    ///
+    /// 由**外壳**持有，因为底部主按钮也在这个文件里（footer 闭包）。
+    /// 内容层 `LoginContent` 拿到同一个实例，两处看到的永远是同一份草稿。
+    @State private var form: LoginFormState
 
     // MARK: 初始化
 
@@ -92,9 +97,11 @@ public struct LoginView: View {
         onCreateAccount: @escaping () -> Void = {}
     ) {
         self.viewModel = viewModel
-        self.prefilledEmail = prefilledEmail
         self.onAuthenticated = onAuthenticated
         self.onCreateAccount = onCreateAccount
+        // 预填邮箱直接落进共享草稿：注册成功后「账号已创建，请登录」会带过来，
+        // 用户不必凭记忆重打（function.md §2.1）。它不是"用户刚输入的"，不经过校验。
+        self._form = State(initialValue: LoginFormState(email: prefilledEmail))
     }
 
     // MARK: - Body
@@ -106,18 +113,59 @@ public struct LoginView: View {
         // 随导航栏一起移动，不再压住输入框。
         AppScreen(
             title: LoginCopy.title,
-            subtitle: LoginCopy.subtitle
-        ) {
-            LoginContent(
-                viewModel: viewModel,
-                prefilledEmail: prefilledEmail,
-                onCreateAccount: onCreateAccount
-            )
-        }
+            subtitle: LoginCopy.subtitle,
+            content: {
+                LoginContent(
+                    viewModel: viewModel,
+                    form: form,
+                    onCreateAccount: onCreateAccount
+                )
+            },
+            footer: {
+                // ── 主按钮固定在底栏，不在内容流里 ──────────────────────
+                //
+                // 这是「登录按钮会随着键盘往上推」那个缺陷的修复点。
+                //
+                // 旧位置：按钮是内容层的最后一个 block。内容被键盘挤压时，
+                //   按钮相对屏幕的 y 坐标 = f(内容总高度)，内容越高它越靠上，
+                //   位置完全由布局推导出来 —— 用户看到的就是"按钮在跑"。
+                //
+                // 新位置：`AppScreen` 把它放进 `safeAreaInset(edge: .bottom)`。
+                //   键盘弹出时系统把整个底栏顶到键盘上方，按钮相对键盘的距离恒定；
+                //   键盘收起时回到底部安全区。这是平台行为，不靠任何手算补偿量。
+                AppButton(
+                    LoginCopy.submitTitle,
+                    isLoading: viewModel.phase.isSubmitting,
+                    isEnabled: !viewModel.phase.isSubmitting
+                ) {
+                    submit()
+                }
+            }
+        )
         .onChange(of: viewModel.phase) { _, newPhase in
             if newPhase == .succeeded {
                 onAuthenticated()
             }
+        }
+    }
+
+    // MARK: - 提交
+
+    /// 提交登录。
+    ///
+    /// 校验分两层，顺序不能反：
+    ///   1. 本地先卡「非空 + 邮箱格式」（`form.isSubmittable`），省一次必然 401 的往返
+    ///   2. 通过后把**已确认的草稿**交给 ViewModel，由它做归一化与请求
+    ///
+    /// 为什么本地那层只判非空与格式、不判密码长度：登录不套注册的 8–64 规则。
+    /// 卡错了会把老账号挡在客户端门口，用户连 401 都收不到，永远查不出原因。
+    private func submit() {
+        form.hasAttemptedSubmit = true
+
+        guard form.isSubmittable else { return }
+
+        Task {
+            await viewModel.login(email: form.email, password: form.password)
         }
     }
 }

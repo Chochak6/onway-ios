@@ -57,7 +57,19 @@ STRING_LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 LOCALIZED_CALL = re.compile(r'(?:L10n\.text|NSLocalizedString)\(\s*"([^"]+)"')
 
 # 已知的 key 命名空间。新增命名空间时必须同步这里，否则那条会成为漏网。
-KEY_NAMESPACES = {"auth", "error", "field", "common", "a11y", "samples"}
+# 受保护的 key 命名空间。
+#
+# 申请加入这里的条件：该前缀下的 key 会在代码里被**当值传递**（不是直接写在
+# L10n.text("...") 里），因而规则 1（本地化调用上下文）抓不到。
+#
+# 2026-12-11 补 home / placeholder：
+#   `MainTab.carry.titleKey` 返回 "home.tab.carry" 这样的字符串，
+#   `CarryHomeView` 里也是 `L10n.text("placeholder.carry.title")` 走常量。
+#   它们不在清单里，所以 catalog 缺这三个 key 时 lint 报了 pass ——
+#   界面会原样显示 "home.tab.carry" 这串字。这是真实缺陷（R-20261111-0335），
+#   不是理论风险。加进来之后这个命名空间才真正被保护。
+KEY_NAMESPACES = {"auth", "error", "field", "common", "a11y", "samples",
+                  "home", "placeholder", "send", "carry", "order", "me"}
 
 
 def strip_comments(source: str) -> str:

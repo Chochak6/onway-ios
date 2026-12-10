@@ -2,6 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>a1.welcome.brand</key>
+	<string>Onway</string>
+	<key>a1.welcome.privacyNote</key>
+	<string>App 内不经手任何付款</string>
+	<key>a1.welcome.signIn</key>
+	<string>我已经有账号了</string>
+	<key>a1.welcome.tagline</key>
+	<string>顺路共运，随你抵达</string>
 	<key>a11y.button.loading</key>
 	<string>%@，加载中</string>
 	<key>a11y.button.loadingHint</key>
@@ -188,12 +196,18 @@
 	<string>说明要寄什么、寄到哪里，顺路的人可以接单。</string>
 	<key>home.send.entry.title</key>
 	<string>发布寄件请求</string>
+	<key>home.tab.carry</key>
+	<string>顺路带</string>
 	<key>home.tab.home</key>
 	<string>首页</string>
 	<key>home.tab.me</key>
 	<string>我的</string>
 	<key>home.tab.orders</key>
 	<string>订单</string>
+	<key>placeholder.carry.message</key>
+	<string>发布一条路线后，顺路可带的包裹会出现在这里。</string>
+	<key>placeholder.carry.title</key>
+	<string>还没有顺路行程</string>
 	<key>placeholder.me.message</key>
 	<string>你的账号信息会显示在这里。</string>
 	<key>placeholder.me.title</key>
