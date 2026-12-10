@@ -24,6 +24,16 @@ public struct AppButton: View {
         case secondary
         /// 文字操作（「再想想」「跳过」）
         case text
+        /// 淡底强调（设计图的「I have delivered it」这类次要主操作）。
+        ///
+        /// 视觉：`primaryContainer` 淡青底 + `primary` 文字，无描边。
+        /// 为什么需要它：设计图（DesignPreview 的 DKPrimaryButton.tinted）里有这个形态，
+        /// 而组件库此前只有 primary/secondary/text/danger 四档。
+        ///
+        /// 不加它的话，页面只能自己拼「text 样式 + 手铺 background」——
+        /// 那正是 gate G-13 要挡的「每页自己组一套 UI」。
+        /// 缺的样式应该补进组件库，不是让调用方绕过。
+        case tinted
         /// 危险操作（取消订单等破坏性动作）
         case danger
     }
@@ -134,6 +144,8 @@ public struct AppButton: View {
             return AppColor.primaryActionFill
         case .danger:
             return AppColor.danger
+        case .tinted:
+            return AppColor.primaryContainer
         case .secondary, .text:
             return .clear
         }
@@ -169,7 +181,7 @@ public struct AppButton: View {
             // 恰好与同样会反转的 textPrimary 填充凑成一对，深色下成了白底黑字。
             // 现在两边都用不反转的专用 token，关系恒定。
             return AppColor.primaryActionLabel
-        case .secondary, .text:
+        case .secondary, .text, .tinted:
             return AppColor.primary
         case .danger:
             return AppColor.onPrimary
