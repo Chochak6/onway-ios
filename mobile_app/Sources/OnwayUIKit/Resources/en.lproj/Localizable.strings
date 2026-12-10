@@ -196,10 +196,20 @@
 	<string>Share where you are heading and how much space you have. Parcels on your route can book it.</string>
 	<key>home.carry.entry.title</key>
 	<string>Carry along your route</string>
+	<key>home.empty.message</key>
+	<string>Send your first parcel and it will show up here.</string>
+	<key>home.empty.title</key>
+	<string>No trips yet</string>
 	<key>home.entry.sendSomething</key>
 	<string>Send something</string>
 	<key>home.entry.sendSomethingBody</key>
 	<string>Find a carrier already heading that way</string>
+	<key>home.error.message</key>
+	<string>Something went wrong. Please try again.</string>
+	<key>home.error.retry</key>
+	<string>Try again</string>
+	<key>home.error.title</key>
+	<string>Could not load</string>
 	<key>home.greeting.afternoon</key>
 	<string>Good afternoon</string>
 	<key>home.greeting.evening</key>

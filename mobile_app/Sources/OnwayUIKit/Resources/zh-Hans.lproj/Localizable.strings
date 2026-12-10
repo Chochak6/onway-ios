@@ -196,10 +196,20 @@
 	<string>说明你要去哪、还能带多少，同路线的包裹可以交给你。</string>
 	<key>home.carry.entry.title</key>
 	<string>发布承运路线</string>
+	<key>home.empty.message</key>
+	<string>寄出第一个包裹后，它会出现在这里。</string>
+	<key>home.empty.title</key>
+	<string>还没有行程</string>
 	<key>home.entry.sendSomething</key>
 	<string>寄个东西</string>
 	<key>home.entry.sendSomethingBody</key>
 	<string>找一个正好顺路的承运人</string>
+	<key>home.error.message</key>
+	<string>出了点问题，请重试。</string>
+	<key>home.error.retry</key>
+	<string>重试</string>
+	<key>home.error.title</key>
+	<string>加载失败</string>
 	<key>home.greeting.afternoon</key>
 	<string>下午好</string>
 	<key>home.greeting.evening</key>
