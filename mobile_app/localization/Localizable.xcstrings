@@ -1633,38 +1633,6 @@
         }
       }
     },
-    "placeholder.orders.message": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your delivery orders will appear here."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你的配送订单会显示在这里。"
-          }
-        }
-      }
-    },
-    "placeholder.orders.title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No orders yet"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有订单"
-          }
-        }
-      }
-    },
     "send.parcel.blocker.dimensions": {
       "localizations": {
         "en": {

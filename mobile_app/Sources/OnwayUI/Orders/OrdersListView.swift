@@ -563,19 +563,34 @@ public struct OrdersListView: View {
     }
 
     public var body: some View {
-        AppScreen(
-            title: OrdersListCopy.title,
-            // 副标题是**当前分段**的条数，不是总数：切到 Completed 还写
-            // Active 的条数，等于给用户一个对不上的数字。
-            subtitle: OrdersListCopy.countSubtitle(orders.count),
-            trailing: [searchAction]
-        ) {
-            OrdersListContent(
-                section: section,
-                orders: orders,
-                onSelectSection: { section = $0 },
-                onSelectOrder: onSelectOrder
-            )
+        // NavigationStack **必须包在外面**：`AppScreen` 用 `.navigationTitle`
+        // 渲染大标题、用 `.toolbar` 渲染右上搜索按钮，两者都要求栈祖先。
+        // 没有它页面照样能显示 —— 标题缩成正文、工具栏整块不渲染 —— 所以
+        // 编译、单测、内容层基线**全都发现不了**。
+        //
+        // 这个缺陷真实发生过（PR #44 评审打回）：四张基线拍的是内容层，
+        // 内容层里没有导航栏；而 `AppScreen` 因为 body 是 ScrollView 被判成
+        // 「外壳」豁免基线。结构豁免 + 内容层基线 = 导航栏落在双重盲区。
+        // 与 T159/T162 的键盘缺陷同一类：离屏渲染拍不到运行态的东西。
+        //
+        // 与 `HomeView` 的差别：本页本期没有子页面路由，所以不传 `path`。
+        // 将来接订单详情时在这里加 `path: $path` + `.navigationDestination`，
+        // 结构与 HomeView 一致。
+        NavigationStack {
+            AppScreen(
+                title: OrdersListCopy.title,
+                // 副标题是**当前分段**的条数，不是总数：切到 Completed 还写
+                // Active 的条数，等于给用户一个对不上的数字。
+                subtitle: OrdersListCopy.countSubtitle(orders.count),
+                trailing: [searchAction]
+            ) {
+                OrdersListContent(
+                    section: section,
+                    orders: orders,
+                    onSelectSection: { section = $0 },
+                    onSelectOrder: onSelectOrder
+                )
+            }
         }
     }
 }

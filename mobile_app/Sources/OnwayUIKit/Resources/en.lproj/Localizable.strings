@@ -274,10 +274,6 @@
 	<string>Your account details will appear here.</string>
 	<key>placeholder.me.title</key>
 	<string>Not signed in yet</string>
-	<key>placeholder.orders.message</key>
-	<string>Your delivery orders will appear here.</string>
-	<key>placeholder.orders.title</key>
-	<string>No orders yet</string>
 	<key>send.parcel.blocker.dimensions</key>
 	<string>Fill in all three dimensions to continue.</string>
 	<key>send.parcel.blocker.weight</key>

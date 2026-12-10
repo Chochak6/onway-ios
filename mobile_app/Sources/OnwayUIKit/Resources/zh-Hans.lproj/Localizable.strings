@@ -274,10 +274,6 @@
 	<string>你的账号信息会显示在这里。</string>
 	<key>placeholder.me.title</key>
 	<string>还没有登录信息</string>
-	<key>placeholder.orders.message</key>
-	<string>你的配送订单会显示在这里。</string>
-	<key>placeholder.orders.title</key>
-	<string>还没有订单</string>
 	<key>send.parcel.blocker.dimensions</key>
 	<string>请填写完整的长宽高</string>
 	<key>send.parcel.blocker.weight</key>
