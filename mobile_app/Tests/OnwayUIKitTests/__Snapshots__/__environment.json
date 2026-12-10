@@ -58,6 +58,8 @@
   "CardContainer_compact" : "macOS 27.2.1 arm64",
   "CardContainer_standard" : "macOS 27.2.1 arm64",
   "CardContainer_standard_dark" : "macOS 27.2.1 arm64",
+  "CarryHomeContent_default" : "macOS 27.2.1 arm64",
+  "CarryHomeContent_default_dark" : "macOS 27.2.1 arm64",
   "CarryRouteContent_empty" : "macOS 27.2.1 arm64",
   "CarryRouteContent_filled" : "macOS 27.2.1 arm64",
   "CarryRouteContent_filled_dark" : "macOS 27.2.1 arm64",
