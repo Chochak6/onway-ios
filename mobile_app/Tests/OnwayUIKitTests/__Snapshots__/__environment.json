@@ -64,6 +64,8 @@
   "LoadingIndicator_skeleton" : "macOS 27.2.1 arm64",
   "LoginContent_default" : "macOS 27.2.1 arm64",
   "LoginContent_default_dark" : "macOS 27.2.1 arm64",
+  "LoginStepContent_email" : "macOS 27.2.1 arm64",
+  "LoginStepContent_password" : "macOS 27.2.1 arm64",
   "OrderCard_carrier_delivered" : "macOS 27.2.1 arm64",
   "OrderCard_sender_cancelled" : "macOS 27.2.1 arm64",
   "OrderCard_sender_delivered" : "macOS 27.2.1 arm64",

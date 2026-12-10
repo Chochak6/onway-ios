@@ -18,6 +18,10 @@
 	<string>Close</string>
 	<key>a11y.list.loading</key>
 	<string>Loading list</string>
+	<key>auth.login.backToEmail</key>
+	<string>Use a different email</string>
+	<key>auth.login.continueTitle</key>
+	<string>Continue</string>
 	<key>auth.login.createAccountAction</key>
 	<string>Create an account</string>
 	<key>auth.login.createAccountPrompt</key>
@@ -28,6 +32,8 @@
 	<string>you@example.com</string>
 	<key>auth.login.passwordLabel</key>
 	<string>Password</string>
+	<key>auth.login.passwordStepSubtitle</key>
+	<string>Enter your password to continue.</string>
 	<key>auth.login.submitTitle</key>
 	<string>Sign in</string>
 	<key>auth.login.subtitle</key>
