@@ -94,6 +94,26 @@ public struct AppScreen<Content: View>: View {
                 // 而不是被垂直居中——居中会让表单看起来「飘在屏幕中间」。
                 stack
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    // 键盘避让（T152）。
+                    //
+                    // 为什么是 `safeAreaPadding` 而不是 `ignoresSafeArea(.keyboard)`：
+                    // 这两个方向是**相反**的。键盘弹出时 SwiftUI 会把键盘高度计入
+                    // 底部 safe area，内容因此被推上去——这正是我们要的。
+                    // `ignoresSafeArea(.keyboard)` 是让视图**无视**这个安全区，
+                    // 效果是内容**不上推**、被键盘盖住，恰好是本卡要解决的毛病。
+                    // 所以这里只能加 padding，不能忽略。
+                    //
+                    // 为什么加在 `stack` 上而不是外层 `Group` 上：
+                    // 外层同时包着 `scrolls == true` 的 `ScrollView` 分支。加在 Group 上
+                    // 会给那 23 个滚动页也加一层底部内边距——ScrollView 自己会处理键盘
+                    // 避让，再叠一层会让内容在键盘弹出时多空一段。加在这个 else 分支里，
+                    // `scrolls: true` 的行为才真正一个字不变。
+                    //
+                    // 用 safeAreaPadding 而不是 padding：前者把键盘高度**累加**到
+                    // 已有的安全区里（Home Indicator / Tab Bar 都在 `stack` 自己的
+                    // `.padding(.bottom, 96)` 之外），键盘收起时自动归零；
+                    // 后者是一个固定值，无法表达「键盘在不在」这个动态量。
+                    .safeAreaPadding(.bottom)
             }
         }
         .background(AppBackdrop())
