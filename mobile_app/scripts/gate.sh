@@ -571,6 +571,221 @@ else
   fi
 fi
 
+# ─────────────────────────────────────────────────────────
+# G-23 Tab 根页面必须在 body 内部套 NavigationStack
+#
+# 这一条是拿**三次**同类事故换来的（2026-12-11）：
+#
+#   第 1 次｜T173 的 OrdersListView：页面能显示，但**大标题与右上搜索按钮
+#           整块不渲染**，副标题直接顶在状态栏下面。元素树里连 NavigationBar
+#           节点都没有（同屏对照：Home Tab 有 NavigationBar name="Send"）。
+#   第 2 次｜CarryHomeView 的占位版：body 同样直接返回 AppScreen。
+#   第 3 次｜评审用 `grep NavigationStack CarryHomeView.swift` 判它「有这个，
+#           是对的」—— 命中在 95 行，那是 `#Preview` 里的，生产路径根本没有栈。
+#           检查方法本身就是错的，所以这条判据不能停在「文件里有」。
+#
+# 判据（三层，逐层收窄；任一命中即通过）：
+#   ① body 属性**内部**（从 `var body` 起按花括号配平到结束）出现 NavigationStack；
+#   ② 该 Tab 在 MainTabView 里的那一小段窗口内有 NavigationStack
+#      （即将来改成 Tab 壳统一套栈，也不误报）。
+#   `#Preview` 不算：它在 struct 之后，不在 body 区间里，所以天然被排除。
+#
+# 为什么 474 个测试全绿也拦不住（写清楚，免得下一个人再走一遍）：
+#   · AppScreen 的 body 是 ScrollView → G-16 的 is_shell_view 按结构判它是
+#     「外壳」，不要求像素基线；
+#   · 基线拍的是 *Content 内容层，而内容层里本来就没有导航栏；
+#   · 导航栏只活在运行态：.navigationTitle 与 .toolbar 都需要 NavigationStack 祖先。
+#   所以只能静态检查。
+#
+# 范围为什么是「Tab 根页面」，而不是「所有含 AppScreen( 的文件」（实测取舍）：
+#   全量扫会误报 6 处，而且每一处都是对的：
+#     · A1WelcomeView / LoginView / RegisterView / LoginStepView
+#       —— 祖先由 RootView 的 NavigationStack 提供（OnwayApp.swift:85）；
+#     · CarryRouteView / SendParcelView
+#       —— 由父页面 push 进父页面的栈。
+#   它们**不该**自己再套一层：多套一层标题会出现两次、返回键也会多一个。
+#   判据换成「谁挂在 Tab 上」就精确了：只有 Tab 根页面没有外层栈，
+#   也只有它必须自己套。子页面是否安全由父页面那条规则间接保证
+#   （父有栈 → 所有 push 进去的页面都有祖先）。
+#
+# 为什么从 MainTabView 现场读挂载列表，而不是写死 4 个名字：
+#   写死名单就是橡皮图章 —— 新增 Tab 时没人会回来加名字，规则于是静默漏掉新页面，
+#   而新页面正是最该被看守的那一页。这里读 OnwayApp 的 TabView 块，挂了谁就查谁。
+#
+# 不设豁免清单：这条规则抓到的红都是真问题。用别人的历史欠账卡住 PR 是坏取舍，
+# 但把真问题藏进清单是更坏的取舍 —— 由 Orchestrator 决定先合哪个修复 PR。
+# ─────────────────────────────────────────────────────────
+echo ""
+echo "--- Tab 根页面 NavigationStack 检查 ---"
+
+check_g23() {
+  # ── 找到 Tab 壳所在文件 ──
+  # 只认 OnwayApp/（真实 App 入口）。DesignPreview 是设计基准 App，里面有同名的
+  # MainTabView，扫它会把两套挂载混在一起，且它不发布、不承担运行态正确性。
+  local app="" f
+  for f in OnwayApp/*.swift; do
+    [ -f "$f" ] || continue
+    if grep -qE 'struct MainTabView' "$f" && grep -qE 'TabView\(' "$f"; then
+      app="$f"
+      break
+    fi
+  done
+
+  if [ -z "$app" ]; then
+    fail "G-23 无法定位 Tab 壳（OnwayApp/*.swift 里没找到同时含 struct MainTabView 与 TabView( 的文件）" \
+         "门禁不能因为「找不到检查对象」就放行 —— 那会让这条规则在重构后静默失效，而失效的样子和全绿一模一样" \
+         "如果 Tab 壳搬去了别处（例如拆成 OnwayApp/MainTabView.swift），把本函数开头这段的搜索范围同步过去，再重新跑一遍"
+    return 0
+  fi
+
+  # ── TabView 块的起止行：从 TabView( 起按花括号配平 ──
+  local span start end
+  span=$(awk '
+    /struct MainTabView/ { inmain = 1 }
+    inmain && !intab && /TabView\(/ { intab = 1; start = NR; depth = 0 }
+    intab {
+      line = $0
+      sub(/\/\/.*/, "", line)
+      opens = gsub(/\{/, "", line)
+      closes = gsub(/\}/, "", line)
+      depth += opens - closes
+      if (depth <= 0) { print start ":" NR; exit }
+    }
+  ' "$app")
+
+  if [ -z "$span" ]; then
+    fail "G-23 在 ${app} 的 MainTabView 里找不到 TabView 块" \
+         "找不到块 = 规则没有检查对象。这时候放过等于假绿，而假绿比红更危险：它会让人以为 Tab 根页面的导航已经有人看守" \
+         "确认 Tab 壳仍然是一条 TabView（不是改成了自定义 Tab 容器）。若真的换了容器，改本函数的解析规则；不要直接删检查"
+    return 0
+  fi
+
+  start=${span%%:*}
+  end=${span##*:}
+
+  # ── Tab 上挂了谁：块内「独占一行的零参构造」，如 `HomeView()` ──
+  # 带参调用（Label(...) / EmptyStateView(...)）不会命中，因为正则要求括号里为空。
+  local rows row
+  rows=$(awk -v s="$start" -v e="$end" '
+    NR >= s && NR <= e {
+      line = $0
+      sub(/\/\/.*/, "", line)
+      sub(/[[:space:]]+$/, "", line)
+      if (line ~ /^[[:space:]]*[A-Z][A-Za-z0-9_]*\(\)$/) {
+        sub(/^[[:space:]]*/, "", line)
+        sub(/\(\)$/, "", line)
+        print NR ":" line
+      }
+    }
+  ' "$app")
+
+  local -a g23_lns g23_names
+  for row in $rows; do
+    g23_lns[${#g23_lns[@]}]="${row%%:*}"
+    g23_names[${#g23_names[@]}]="${row#*:}"
+  done
+
+  local total=${#g23_lns[@]}
+  if [ "$total" -eq 0 ]; then
+    fail "G-23 在 ${app}:${start}-${end} 的 TabView 里没认出任何 Tab 内容" \
+         "认不出 = 没有检查对象。此时全绿是假的 —— 规则看着在跑，实际一个页面都没查" \
+         "Tab 内容若是换成了带参数的构造（例如 HomeView(store: ...)），把本函数里那条「独占一行的零参构造」正则放宽成允许参数；不要直接删检查"
+    return 0
+  fi
+
+  # ── 逐条判定 ──
+  local bad="" badcount=0 i=0
+  local name mount file an app_line body_start body_end nav_body ok prev next
+  while [ "$i" -lt "$total" ]; do
+    name="${g23_names[$i]}"
+    mount="${g23_lns[$i]}"
+
+    file=$(grep -rlE "struct ${name}[^A-Za-z0-9_]" OnwayApp Sources/OnwayUI 2>/dev/null | head -1)
+    if [ -z "$file" ]; then
+      bad="${bad}
+    - ${name}（挂载于 ${app}:${mount}，但找不到该 struct 的定义）"
+      badcount=$((badcount + 1))
+      i=$((i + 1))
+      continue
+    fi
+
+    # 只在 struct 内部算两件事：
+    #   app_line  —— 整个 struct 里第一次出现 AppScreen(（判断「是不是 AppScreen 外壳」）
+    #   nav_body  —— **body 属性内部**第一次出现 NavigationStack（判断「生产路径有没有栈」）
+    # body 区间靠花括号配平求出。注释先剥掉：本仓解释「为什么拆外壳」的注释里就写着 AppScreen(。
+    an=$(awk -v name="$name" '
+      $0 ~ ("struct " name "[^A-Za-z0-9_]") { inside = 1 }
+      inside {
+        line = $0
+        sub(/\/\/.*/, "", line)
+        if (app == 0 && line ~ /AppScreen\(/) { app = NR }
+        if (line ~ /var body[[:space:]]*:/) { inbody = 1; body_start = NR; opened = 0; depth = 0 }
+        if (inbody) {
+          # 用副本数括号：gsub 是破坏性的，直接在 line 上删花括号会让下面那条
+          # NavigationStack[[:space:]]*[({] 永远匹配不到（花括号已被删掉）。
+          raw = line
+          o = gsub(/\{/, "", raw)
+          c = gsub(/\}/, "", raw)
+          depth += o - c
+          if (o > 0) opened = 1
+          # 必须带 ( 或 {：只认真实构造，避免 NavigationStackStub 这类同名前缀误判
+          if (opened && nav == 0 && line ~ /NavigationStack[[:space:]]*[({]/) { nav = NR }
+          if (opened && depth <= 0) { body_end = NR; inbody = 0 }
+        }
+      }
+      inside && /^}/ { exit }
+      END { printf "%d %d %d %d\n", app, body_start, body_end, nav }
+    ' "$file")
+    read -r app_line body_start body_end nav_body <<< "$an"
+
+    # 不用 AppScreen 的 Tab 根页（自定义布局）不在本规则范围：它没有 AppScreen 的标题/toolbar
+    if [ "$app_line" -eq 0 ]; then
+      i=$((i + 1))
+      continue
+    fi
+
+    ok=0
+    # ① body 内部有 NavigationStack
+    if [ "$nav_body" -ne 0 ]; then
+      ok=1
+    fi
+    # ② Tab 壳统一套：看这一条 Tab 的窗口（上一条挂载之后 ~ 下一条挂载之前）
+    if [ "$ok" -eq 0 ]; then
+      prev="$start"
+      if [ "$i" -gt 0 ]; then prev="${g23_lns[$((i - 1))]}"; fi
+      next=$((end + 1))
+      if [ $((i + 1)) -lt "$total" ]; then next="${g23_lns[$((i + 1))]}"; fi
+      if sed -n "${prev},$((next - 1))p" "$app" | grep -qE 'NavigationStack[[:space:]]*[({]'; then
+        ok=1
+      fi
+    fi
+
+    if [ "$ok" -eq 0 ]; then
+      if [ "$body_start" -eq 0 ]; then
+        bad="${bad}
+    - ${name}：${file}:${app_line} 用了 AppScreen，但在这个 struct 里找不到 body，无法确认生产路径有导航栈（挂载于 ${app}:${mount}）"
+      else
+        bad="${bad}
+    - ${name}：${file}:${app_line} 用了 AppScreen，body（${file}:${body_start}-${body_end}）里没有 NavigationStack（挂载于 ${app}:${mount}）"
+      fi
+      badcount=$((badcount + 1))
+    fi
+
+    i=$((i + 1))
+  done
+
+  if [ "$badcount" -eq 0 ]; then
+    echo "  ✓ ${total} 个 Tab 根页面的 body 里都有 NavigationStack"
+  else
+    echo "${bad}"
+    fail "G-23 页面外壳缺少 NavigationStack（body 内部，共 ${badcount} 处）" \
+         "AppScreen 用 .navigationTitle + .toolbar 渲染大标题与右上按钮，两者都要求 NavigationStack 祖先。没有它，页面能显示但导航栏整块不渲染（T173 的订单页实测：元素树里没有 NavigationBar，副标题顶到状态栏下面）。474 个测试全绿也拦不住 —— 基线拍的是内容层（XxxContent），内容层本来就没有导航栏，而导航栏只活在运行态。注意：#Preview 里写 NavigationStack 不算 —— 那不是生产路径。CarryHomeView 就栽在这上面：文件里有（第 95 行），body 里没有" \
+         "在 body 最外层套 NavigationStack { AppScreen(...) }，参考 HomeView.swift:92-104（NavigationStack 在 body 里，AppScreen 在它包住的 homeScreen 里）。MainTabView 不提供外层栈（OnwayApp.swift:76-78），所以每个 Tab 根页面必须自己套一层"
+  fi
+}
+
+check_g23
+
 echo ""
 if [ $FAIL -eq 0 ]; then
   echo "✓ 全部门禁通过"
