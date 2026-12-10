@@ -104,22 +104,21 @@ public enum HomeCopy {
 
     // MARK: 区块标题
 
-    public static let inProgressTitle = "In progress"
-    public static let seeAllTitle = "See all"
-    public static let quickActionsTitle = "Quick actions"
+    public static var inProgressTitle: String { L10n.text("home.section.inProgress") }
+    public static var seeAllTitle: String { L10n.text("home.section.seeAll") }
+    public static var quickActionsTitle: String { L10n.text("home.section.quickActions") }
 
     // MARK: 快捷入口
 
-    public static let repeatTitle = "Repeat a past request"
-    public static let repeatSubtitle = "Pavilion KL → Mid Valley"
-    public static let savedAddressesTitle = "Saved addresses"
+    public static var repeatTitle: String { L10n.text("home.quick.repeat") }
+    public static var repeatSubtitle: String { L10n.text("home.quick.repeatSample") }
+    public static var savedAddressesTitle: String { L10n.text("home.quick.savedAddresses") }
 
     // MARK: 底部边界说明
 
     /// 本期只支持货到付款。这是**产品边界**，不是免责声明 ——
     /// 用户必须知道平台不经手资金，否则会以为钱走平台担保。
-    public static let paymentNote =
-        "Payment is cash on delivery. Onway does not process payments."
+    public static var paymentNote: String { L10n.text("home.note.cashOnly") }
 
     /// 本页所有可见文案。渲染顺序即清单顺序。
     ///

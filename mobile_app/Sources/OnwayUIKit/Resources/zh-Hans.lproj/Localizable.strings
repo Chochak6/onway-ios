@@ -136,16 +136,26 @@
 	<string>kg</string>
 	<key>carry.route.unit.litre</key>
 	<string>L</string>
+	<key>common.actionUnavailable</key>
+	<string>该操作暂不可用。</string>
 	<key>common.loadFailed</key>
 	<string>加载失败</string>
 	<key>common.loading</key>
 	<string>加载中…</string>
+	<key>common.moreModels</key>
+	<string>更多车型</string>
+	<key>common.newMatches</key>
+	<string>有新候选</string>
 	<key>common.noOptions</key>
 	<string>无可用选项</string>
+	<key>common.noVehicleModels</key>
+	<string>暂无车型</string>
 	<key>common.notEditable</key>
 	<string>不可修改</string>
 	<key>common.processing</key>
 	<string>处理中…</string>
+	<key>common.retry</key>
+	<string>重试</string>
 	<key>common.segmentedControl</key>
 	<string>分段切换</string>
 	<key>error.auth.emailAlreadyRegistered</key>
@@ -186,6 +196,24 @@
 	<string>说明你要去哪、还能带多少，同路线的包裹可以交给你。</string>
 	<key>home.carry.entry.title</key>
 	<string>发布承运路线</string>
+	<key>home.entry.sendSomething</key>
+	<string>寄个东西</string>
+	<key>home.entry.sendSomethingBody</key>
+	<string>找一个正好顺路的承运人</string>
+	<key>home.note.cashOnly</key>
+	<string>本期只支持货到付款，Onway 不经手资金。</string>
+	<key>home.quick.repeat</key>
+	<string>重复上次的请求</string>
+	<key>home.quick.repeatSample</key>
+	<string>Pavilion KL → Mid Valley</string>
+	<key>home.quick.savedAddresses</key>
+	<string>已保存的地址</string>
+	<key>home.section.inProgress</key>
+	<string>进行中</string>
+	<key>home.section.quickActions</key>
+	<string>快捷操作</string>
+	<key>home.section.seeAll</key>
+	<string>查看全部</string>
 	<key>home.segment.carry</key>
 	<string>承运</string>
 	<key>home.segment.send</key>
@@ -250,5 +278,13 @@
 	<string>千克</string>
 	<key>send.parcel.weight.label</key>
 	<string>重量</string>
+	<key>vehicle.label.access</key>
+	<string>进出方式</string>
+	<key>vehicle.label.model</key>
+	<string>车型</string>
+	<key>vehicle.label.temperature</key>
+	<string>温度</string>
+	<key>vehicle.label.volume</key>
+	<string>容积</string>
 </dict>
 </plist>

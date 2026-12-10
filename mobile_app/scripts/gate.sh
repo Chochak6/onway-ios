@@ -139,6 +139,26 @@ if grep -rln --include="*ViewModel.swift" 'import SwiftUI' Sources/OnwayUI/ 2>/d
 fi
 
 # ─────────────────────────────────────────────────────────
+# G-13 前置：文案不许焊死在代码里（中英双向）
+#
+# 为什么这条以前等于不存在：
+#   `scripts/lint-no-cjk-literals.py` 写好了，但 **gate.sh 从来没调过它**。
+#   它是个孤儿脚本，只有人主动跑才生效 —— 而没人会主动跑。
+#   后果是真实的：T170 重做首页时在 HomeContent.swift 里连写 8 处英文文案
+#   （"In progress" / "Quick actions" / "Payment is cash on delivery." …），
+#   门禁全绿，因为在 zh-Hans 下那些句子会原样显示英文。
+#
+# 现在接进来，并且脚本本身扩成双向：中文（CJK）+ 英文用户可见文案。
+# ─────────────────────────────────────────────────────────
+if [ -f scripts/lint-no-cjk-literals.py ]; then
+  if ! python3 scripts/lint-no-cjk-literals.py; then
+    fail "文案写死在代码里" \
+         "文案写进代码 = 把「用哪种语言和用户说话」焊死在逻辑里，zh-Hans 下会原样显示另一种语言" \
+         "搬进 localization/Localizable.xcstrings 与两个 .lproj/Localizable.strings，代码里只留 L10n.text(\"key\")"
+  fi
+fi
+
+# ─────────────────────────────────────────────────────────
 # G-13 页面层不得自己画样式（防「每个模块重新组一套 UI」）
 # 用户明确要求：大家只在框架里改，不要每模块重建一套
 # ─────────────────────────────────────────────────────────

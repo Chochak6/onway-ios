@@ -107,7 +107,7 @@ public struct StatusChip: View {
                     .fill(AppColor.info)
                     .frame(width: dotSize, height: dotSize)
                     .accessibilityHidden(true)
-                Text("New matches")
+                Text(L10n.text("common.newMatches"))
                     .font(AppFont.caption)
                     .foregroundStyle(AppColor.info)
             }
