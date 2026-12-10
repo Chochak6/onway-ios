@@ -440,7 +440,7 @@ public struct LoginStepView: View {
     }
 
     public var body: some View {
-        AppScreen(title: LoginStepCopy.title, scrolls: false) {
+        AppScreen(title: LoginStepCopy.title) {
             LoginStepContent(
                 viewModel: viewModel,
                 prefilledEmail: prefilledEmail,

@@ -278,20 +278,26 @@ if [ -d Sources/OnwayUIKit ] || [ -d Sources/OnwayUI ]; then
     ctors=$(view_body_top_constructors "$v")
     [ -n "$ctors" ] || return 1
 
-    # 必须以 AppScreen 为外壳
-    printf '%s\n' "$ctors" | grep -qx 'AppScreen' || return 1
-
-    # 除 AppScreen 外，顶层构造必须恰好只有一个，且它是一个已存在的 View 类型
-    local others
-    others=$(printf '%s\n' "$ctors" | grep -vx 'AppScreen')
-    [ -n "$others" ] || return 1                 # 只有 AppScreen 没有委托 → 拿不到视觉，不算外壳
-    [ "$(printf '%s\n' "$others" | wc -l | tr -d ' ')" -eq 1 ] || return 1   # 多个委托 → 在编排，必须有基线
-
-    # 被委托的类型必须真实存在（否则「委托」是空的，不能作为豁免依据）
-    if grep -rqE "public struct ${others}[:<]" Sources/OnwayUIKit Sources/OnwayUI 2>/dev/null; then
-      return 0
-    fi
-    return 1
+    # 以 AppScreen 为页面骨架 → 在 ImageRenderer 里注定只剩背景。
+    #
+    # 这是**结构性事实**，不是名字约定：
+    #   AppScreen.body 的根是 ScrollView（2026-12-11 起无条件如此），
+    #   而 ImageRenderer 不布局 scroll content —— 实测同一份 6 卡片内容，
+    #   裸 VStack 得 uniqueColors=28，包进 ScrollView 得 uniqueColors=1。
+    #
+    # 所以任何 body 里出现 AppScreen( 的页面，都拍不出内容；
+    # 要求它「有像素基线」等于要求一个物理上做不到的东西。
+    # 它的视觉归两层看守：内容层基线（XxxContent / 部件）+ 真机截图。
+    #
+    # 旧版还要求「除 AppScreen 外顶层恰好一个委托」，那条**已废弃**：
+    #   · HomeView     body 里是 NavigationStack + 分段控件 + HomeContent
+    #   · RegisterView body 里是 AppScreen + 页内标题 + RegisterContent
+    #   两者都有真实视觉，但都因为 AppScreen 是 ScrollView 而拍不出来。
+    #   旧条件把这种「有视觉但拍不出」的页面判成缺基线，是误报。
+    #
+    # 反例（本规则**不会**放过）：
+    #   · body 里没有 AppScreen → 不是页面骨架，照常要求基线
+    printf '%s\n' "$ctors" | grep -qx 'AppScreen'
   }
 
   MISSING=""

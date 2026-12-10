@@ -768,9 +768,7 @@ public struct CarryRouteView: View {
     public var body: some View {
         AppScreen(
             title: CarryRouteCopy.title,
-            subtitle: CarryRouteCopy.subtitle,
-            scrolls: false,
-            titleDisplayMode: .inline
+            subtitle: CarryRouteCopy.subtitle
         ) {
             CarryRouteContent(onNext: onNext)
         }

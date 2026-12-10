@@ -510,8 +510,7 @@ public struct SendParcelView: View {
     public var body: some View {
         AppScreen(
             title: SendParcelCopy.title,
-            subtitle: SendParcelCopy.subtitle,
-            scrolls: false
+            subtitle: SendParcelCopy.subtitle
         ) {
             SendParcelContent(onNext: onNext)
         }

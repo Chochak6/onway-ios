@@ -105,7 +105,7 @@ public struct HomeView: View {
         //
         // 标题用品牌字 "Onway"：SCREENS.md H-01「navigationTitle『Onway』
         // （或留空，用品牌字）」。品牌名不翻译，所以不走 L10n。
-        AppScreen(title: "Onway", scrolls: false) {
+        AppScreen(title: "Onway") {
             VStack(alignment: .leading, spacing: AppSpacing.lg) {
                 segmentControl
 

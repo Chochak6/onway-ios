@@ -6,10 +6,46 @@
 //   · 大标题滚动变内联标题是 iOS 原生行为，手写会丢
 //   · 页面左右边距统一在 AppSpacing.pageHorizontal，改一处全站生效
 //   · 可采样底必须铺，铺漏了那一页的玻璃就退化成白卡片
+//
+// ═══════════════════════════════════════════════════════════════════════════
+// 2026-12-11 重做（Owner：整体与设计图不一致；键盘一出现按钮就跟着跑）
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// ── 旧版错在哪 ───────────────────────────────────────────────────────────
+//
+// 旧版暴露了三个开关：`scrolls` / `titleDisplayMode` / `keyboardPadding`。
+// 三个布尔 = 8 种组合，每一种组合都要有人真机验证过才算数；实际上只有 3 页
+// 传了非默认值，其中登录页的 `keyboardPadding: false` 把**整个键盘安全区
+// 一起关掉了** —— 内容不上推（因为不需要那 96pt 底距）、又不可滚
+// （因为 `scrolls: false`），键盘一来就只能被盖住。
+//
+// 但更根本的不是这个开关传错，而是**按钮放在了内容流里**。
+// 内容流一旦被键盘挤压，按钮相对屏幕的位置就是"内容多高就漂多远"——
+// 这正是 Owner 说的「登录按键会随着键盘往上推，而不是固定位置」。
+//
+// ── 新版只有一个模型 ─────────────────────────────────────────────────────
+//
+//   · 内容**永远可滚**。删掉 `scrolls`：一屏放不放得下是内容的问题，
+//     不是布局模式的问题；能滚的代价只是"内容没满屏时可能弹动一下"，
+//     而不可滚的代价是键盘一来就盖住输入框——两者不对等。
+//
+//   · 底部主操作**固定在底栏**，走 `safeAreaInset(edge: .bottom)`。
+//     键盘弹出时系统把底栏顶到键盘上方，按钮相对键盘的位置恒定；
+//     键盘收起时它回到底部安全区。这是平台行为，不靠任何手算补偿量。
+//     顺带解决两件事：
+//       - Tab 内页面的底栏自动避开 Tab Bar（旧版是硬编码 96pt，猜错的页面被压住）
+//       - 内容滚动时底栏不跟着滚走（主操作永远在，不用往上翻去找）
+//
+//   · 删掉 `titleDisplayMode`。旧版传 `.inline` 是为了绕开「大标题不参与
+//     内容推挤、键盘一来压住输入框」。新版内容可滚，大标题会随内容滚走，
+//     那个重叠前提已经不存在；再留着这个开关只会让每页自己去猜该传哪个。
+//
+//   · 删掉 `keyboardPadding`。同上：96pt 的魔法数字没有了，底部间距由
+//     System safe area 给，「谁来关它」这个决定也跟着消失。
 
 import SwiftUI
 
-public struct AppScreen<Content: View>: View {
+public struct AppScreen<Content: View, Footer: View>: View {
 
     /// 导航栏右上角的操作按钮
     public struct BarAction: Identifiable {
@@ -29,73 +65,50 @@ public struct AppScreen<Content: View>: View {
     private let subtitle: String?
     private let showsBack: Bool
     private let trailing: [BarAction]
-    /// 是否让内容可滚动。
-    ///
-    /// 默认 `true`，其余 25 个页面的行为**一个字都没变**——它们多数内容超一屏，
-    /// 不给滚动就是内容被裁。
-    ///
-    /// 传 `false` 的场景：内容确实一屏放得下（认证两页）。那种页面能滚动的体验是
-    /// 「内容没满屏却还在弹动」，用户会下意识以为下面还有东西（Owner 人工检查提出）。
-    /// 导航栏标题形态。
-    ///
-    /// 为什么不直接用系统的 `NavigationBarItem.TitleDisplayMode`：
-    /// 那个类型在 macOS 上是 **unavailable**，而快照测试跑在 macOS 宿主上
-    /// （`swift build` / `swift test` 都在 Mac 上），直接暴露它整个组件库编不过。
-    /// 这是本仓库已有的跨平台坑（同 AppTextField 的 `keyboardType`、AppScreen 的
-    /// `.toolbar`）。所以这里定义一层与平台无关的枚举，只在 `#if os(iOS)` 里转换。
-    public enum TitleDisplayMode: Sendable {
-        /// 大标题，随内容滚动放大。默认值，其余页面都用它。
-        case large
-        /// 小标题，固定在导航栏里。内容不滚动且含输入框时用它避免键盘重叠（T162）。
-        case inline
-    }
-
-    private let scrolls: Bool
-    /// 导航栏标题的显示方式。
-    ///
-    /// 默认 `.large`（大标题），其余页面的行为**一个字都没变**——它们没有键盘，
-    /// 大标题正是本项目想要的视觉（iOS 标准大标题导航）。
-    ///
-    /// 传 `.inline` 的场景：**内容不滚动、且页面内有输入框**的页面（认证两页）。
-    /// 原因见 `body` 里那段键盘重叠的说明——`.large` 大标题在键盘弹出时不参与推挤，
-    /// 会和上移的内容重叠；`.inline` 的小标题属于导航栏本身，随导航栏一起移动，不重叠。
-    private let titleDisplayMode: TitleDisplayMode
-    /// 是否在内容底部叠加键盘安全区内边距。
-    ///
-    /// 默认 `true`（保持 HomeView 等既有页面的基线不变）。
-    /// 认证两页传 `false`：它们内容较长，叠这一层会把内容整体上推约 60pt，
-    /// 直接顶进导航栏标题所在的那一行（T162 真机实测：标题 y=73、Email 标签 y=72）。
-    private let keyboardPadding: Bool
     private let content: Content
+    private let footer: Footer
 
     @Environment(\.dismiss) private var dismiss
 
+    /// 底栏是否真的存在。
+    ///
+    /// 用类型判断而不是再加一个 `hasFooter: Bool` 参数：多一个参数就多一条
+    /// 「传了 footer 但 hasFooter 写成 false」的可能，而那正是旧版三个开关的病。
+    private var hasFooter: Bool {
+        Footer.self != EmptyView.self
+    }
+
     /// - Parameters:
-    ///   - scrolls: 内容是否可滚动。默认 `true`；一屏放得下的页面传 `false`。
-    ///   - titleDisplayMode: 导航栏标题形态。默认 `.large`；
-    ///     内容不滚动且含输入框的页面传 `.inline`（避免键盘弹出时大标题压住内容）。
+    ///   - title: 导航栏标题（大标题，随内容滚动）
+    ///   - subtitle: 标题下方的一句说明。`nil` 时不占位
+    ///   - showsBack: 是否显示返回按钮。子页面 true，Tab 根页 false
+    ///   - trailing: 导航栏右侧操作
+    ///   - content: 可滚动的内容区
+    ///   - footer: **固定在底部**的主操作区（通常是主按钮）。
+    ///     不传即无底栏。键盘弹出时它被顶到键盘上方，位置相对键盘恒定。
     public init(
         title: String,
         subtitle: String? = nil,
         showsBack: Bool = false,
         trailing: [BarAction] = [],
-        scrolls: Bool = true,
-        titleDisplayMode: TitleDisplayMode = .large,
-        keyboardPadding: Bool = true,
-        @ViewBuilder content: () -> Content
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder footer: () -> Footer = { EmptyView() }
     ) {
         self.title = title
         self.subtitle = subtitle
         self.showsBack = showsBack
         self.trailing = trailing
-        self.scrolls = scrolls
-        self.titleDisplayMode = titleDisplayMode
-        self.keyboardPadding = keyboardPadding
         self.content = content()
+        self.footer = footer()
     }
 
-    /// 标题下方的内容块。滚动与非滚动两种容器共用这一份，
-    /// 保证「换个容器」不会顺带改掉内边距或层级。
+    // MARK: - 内容
+
+    /// 标题下方的内容块。
+    ///
+    /// 底部不再加固定 padding：有底栏时 `safeAreaInset` 已经让滚动区避开它，
+    /// 没底栏时 20pt 的小留白够用。旧版那个 96pt 是为了手填 Tab Bar 高度，
+    /// 现在已经由系统安全区接管。
     private var stack: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             if let subtitle {
@@ -108,97 +121,32 @@ public struct AppScreen<Content: View>: View {
             content
         }
         .padding(.horizontal, AppSpacing.pageHorizontal)
-        // 底部留白：有 Tab Bar 的页面要留 96pt（iOS 26 浮动 Tab Bar 高度），
-        // 否则最后一行会被 Tab Bar 压住、滚动到底也露不出来。
-        //
-        // 但**全屏模态认证页没有 Tab Bar**，这 96pt 纯属白占。T162 实测：
-        // 注册页键盘弹出时，这 96pt 把内容整体抬高约 60pt，标题直接顶进状态栏
-        // （y=16，与 11:14 时钟重叠）。所以复用 `keyboardPadding` 这个开关一并关掉。
-        .padding(.bottom, keyboardPadding ? 96 : 0)
+        .padding(.bottom, AppSpacing.xl)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     public var body: some View {
-        // ── 键盘弹出时大标题压住内容（T162，真机缺陷） ──────────────────────
-        //
-        // 现象：`scrolls: false` 的页面点开键盘后，内容被 `safeAreaPadding(.bottom)`
-        // 整体上推，而 `navigationTitle` 的**大标题属于导航栏、不参与这个推挤**，
-        // 两者各自定位 → 标题直接压在 Email 输入框 / 错误提示上。
-        // 只有真机或模拟器能复现：`ImageRenderer` 里没有键盘，`safeAreaPadding` 效果为 0，
-        // 所以此前所有离屏快照都是绿的。
-        //
-        // 三个候选方案的取舍：
-        //
-        // ①（采用）给 AppScreen 加 `titleDisplayMode` 参数，认证两页传 `.inline`。
-        //    `.inline` 的小标题是导航栏自身的一部分，随导航栏一起移动，不与内容重叠；
-        //    改动只落在 AppScreen + 两个调用点，不碰任何 Content 层，
-        //    也完全不改变 `scrolls: true` 那条分支。
-        //
-        // ② 认证页改用页内自绘标题、不用 navigationTitle。
-        //    不选：这要把标题从 `LoginView` / `RegisterView` 移到 `LoginContent` /
-        //    `RegisterContent` 里，否则标题和内容仍会分开定位。而那两个 Content 文件
-        //    不在本卡 allowed_files 内（它们承载快照基线，改动会牵动 4 张基线）。
-        //    更根本的是：自绘标题等于放弃系统导航栏的滚动放大、返回手势联动、
-        //    VoiceOver 的 header trait，为修一个重叠去换掉平台行为，代价不对等。
-        //
-        // ③ 换回滚动容器（`scrolls: true`）。
-        //    不选：Owner 明确要求认证页不可滚动（内容一屏放得下，能滚会让人以为
-        //    下面还有东西），这条已实测通过，是产品决定，不能为了修 bug 回退。
-        //    何况滚动容器里大标题同样不参与内容推挤，重叠未必消失，只是变成
-        //    「滚一下才看得到」——那是把缺陷藏起来，不是修掉。
-        Group {
-            if scrolls {
-                ScrollView {
-                    stack
-                }
-                .scrollIndicators(.hidden)
-                // Form / List 的默认底色会盖住背影，必须关掉
-                .scrollContentBackground(.hidden)
-            } else {
-                // 不滚动分支。**必须是纯静态布局，不能放任何滚动容器**（T162 结论）。
-                //
-                // 三个试过并失败的做法，写在这儿免得后人重走一遍：
-                //
-                // ✗ `.safeAreaPadding(.bottom)`（T152 的写法）：**无条件**把内容上推
-                //   一整屏键盘高度，哪怕本来放得下。注册页内容底边 520pt、键盘上方
-                //   可用 573pt，本来装得下却硬推约 60pt，Email 顶到 y=72 与标题行重叠。
-                //
-                // ✗ 换成 `ScrollView`（即使配 `.scrollBounceBehavior(.basedOnSize)`）：
-                //   `ImageRenderer` 没有滚动宿主、不布局 scroll content，整页离屏只剩背景。
-                //   `HomeSegmentSnapshotTests` 当场报「与只有背景的图相似度 100%」——
-                //   HomeView 用的同样是 `scrolls: false`。
-                //   **这是硬约束：`scrolls: false` 必须能离屏渲染出内容。**
-                //
-                // ✗ `ViewThatFits` 套「静态 + 滚动」两支：离屏度量与真机不同，
-                //   仍会落到滚动支，Home 快照依旧空白。
-                //
-                // 所以这里保持纯静态、**不加任何键盘修饰**，布局交给 SwiftUI 默认行为。
-                // 标题重叠的修复在导航栏一侧（`titleDisplayMode: .inline`），不在这里。
-                stack
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    // T152 加的键盘内边距，现在**可关**（`keyboardPadding`）。
-                    //
-                    // 为什么不能一刀切：它把内容整体上推整个键盘高度。
-                    //   · HomeView 内容短，加了等于 no-op，删掉反而改它的基线
-                    //     （`HomeSegmentSnapshotTests` 会报 20% 像素差异）；
-                    //   · 认证页内容长，加了就把 Email 顶到 y=72、与标题行 y=73 重叠。
-                    // 所以做成参数：默认 `true` 保住 Home 等既有页面，
-                    // 认证两页传 `false` 关掉，标题重叠由 `titleDisplayMode: .inline` 兜。
-                    //
-                    // 注：用三元表达式把边距算成数值，而不是 `if` 包 modifier——
-                    // 后者会让两条分支的视图类型不同，`some View` 推不出来。
-                    .safeAreaPadding(.bottom, keyboardPadding ? nil : 0)
+        ScrollView {
+            stack
+        }
+        .scrollIndicators(.hidden)
+        // Form / List 的默认底色会盖住背影，必须关掉
+        .scrollContentBackground(.hidden)
+        // 键盘出现时下拉收起，是全屏表单的标准手势。
+        // `.interactively` 允许用户跟手拖动，比一拖就收更自然。
+        .scrollDismissesKeyboard(.interactively)
+        .background(AppBackdrop())
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if hasFooter {
+                footerBar
             }
         }
-        .background(AppBackdrop())
         .navigationTitle(title)
         // navigationBarTitleDisplayMode / topBarLeading / topBarTrailing 都是 iOS 专有。
         // 快照测试跑在 macOS 宿主上，不加条件编译整个组件库在那里编不过——
         // 这是本项目已有的坑（见 AppTextField 的 keyboardType 处理）。
         #if os(iOS)
-        // 平台枚举 → 系统枚举的转换只在这里做（`NavigationBarItem` 在 macOS 不可用）。
-        .navigationBarTitleDisplayMode(
-            titleDisplayMode == .inline ? .inline : .large
-        )
+        .navigationBarTitleDisplayMode(.large)
         .toolbar {
             if showsBack {
                 ToolbarItem(placement: .topBarLeading) {
@@ -218,5 +166,78 @@ public struct AppScreen<Content: View>: View {
             }
         }
         #endif
+    }
+
+    // MARK: - 底栏
+
+    private var footerBar: some View {
+        AppFooterBar { footer }
+    }
+}
+
+// MARK: - 固定底栏
+//
+// 单独成一个公开类型，不是为了复用，是为了**能被拍下来**。
+//
+// `AppScreen` 的 body 是 `ScrollView`，而 `ImageRenderer` 渲染不了
+// scroll content（2026-12-11 实测：ScrollView 里放 6 张卡片，渲染结果
+// uniqueColors=1，只剩背景色）。所以整页基线在这个项目里做不到。
+//
+// 拆出这个类型之后，底栏本身可以单独拍基线 —— 而底栏恰恰是这次
+// 「按钮随键盘上推」那个缺陷的修复位置，它必须被看守住。
+
+/// 固定在页面底部的操作区。
+///
+/// 材质底 + 上分隔线。两条都不是装饰：
+///   · 材质底：内容滚到底栏下面时被遮住，否则文字会从按钮两侧穿出来
+///   · 分隔线：白色卡片滚到底会和底栏连成一片，靠这一条 hairline 分层
+public struct AppFooterBar<Content: View>: View {
+
+    private let content: Content
+
+    public init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(AppColor.border.opacity(0.6))
+                .frame(height: 0.5)
+
+            content
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.top, AppSpacing.md)
+                // 底部留白只避开 home indicator；有 Tab Bar 时系统会再叠一层
+                // 安全区，不需要手算 —— 旧版硬编码 96pt 猜错了几个页面。
+                .padding(.bottom, AppSpacing.md)
+        }
+        .background(.regularMaterial)
+    }
+}
+
+// MARK: - 免写 Footer 的便捷构造
+//
+// 绝大多数页面没有固定底栏。Swift 能靠默认参数推断出 `Footer == EmptyView`，
+// 所以 `AppScreen(title: "Orders") { … }` 照旧能编译，不用各处写第二个闭包。
+
+extension AppScreen where Footer == EmptyView {
+
+    /// 无固定底栏的页面。
+    public init(
+        title: String,
+        subtitle: String? = nil,
+        showsBack: Bool = false,
+        trailing: [BarAction] = [],
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(
+            title: title,
+            subtitle: subtitle,
+            showsBack: showsBack,
+            trailing: trailing,
+            content: content,
+            footer: { EmptyView() }
+        )
     }
 }

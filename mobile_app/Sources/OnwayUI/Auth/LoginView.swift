@@ -106,10 +106,7 @@ public struct LoginView: View {
         // 随导航栏一起移动，不再压住输入框。
         AppScreen(
             title: LoginCopy.title,
-            subtitle: LoginCopy.subtitle,
-            scrolls: false,
-            titleDisplayMode: .inline,
-            keyboardPadding: false
+            subtitle: LoginCopy.subtitle
         ) {
             LoginContent(
                 viewModel: viewModel,
