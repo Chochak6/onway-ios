@@ -18,6 +18,10 @@
 	<string>关闭</string>
 	<key>a11y.list.loading</key>
 	<string>正在加载列表</string>
+	<key>auth.login.backToEmail</key>
+	<string>换个邮箱</string>
+	<key>auth.login.continueTitle</key>
+	<string>继续</string>
 	<key>auth.login.createAccountAction</key>
 	<string>创建账号</string>
 	<key>auth.login.createAccountPrompt</key>
@@ -28,6 +32,8 @@
 	<string>you@example.com</string>
 	<key>auth.login.passwordLabel</key>
 	<string>密码</string>
+	<key>auth.login.passwordStepSubtitle</key>
+	<string>输入密码以继续。</string>
 	<key>auth.login.submitTitle</key>
 	<string>登录</string>
 	<key>auth.login.subtitle</key>

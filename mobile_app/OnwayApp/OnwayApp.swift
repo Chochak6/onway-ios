@@ -64,7 +64,16 @@ struct AuthFlowRoot: View {
             )
 
         case .login(let prefillEmail):
-            LoginView(
+            // 登录走两步（先账号 → 下一页密码），依据 Owner 2026-12-10 的要求。
+            //
+            // 用 `LoginStepView` 而不是 `LoginView`：后者是邮箱+密码同屏的老表单。
+            //
+            // **注册入口必须一起带过来。** 原 `LoginView.onCreateAccount` 是
+            // `case .register` 的唯一入口；换成两步页后若不在这里接上，
+            // `.register` 就成了死代码，新用户无法注册。
+            // 这条已经踩过一次（T158 首版按错的卡面约束砍掉了注册入口），
+            // 所以下面这个 `onCreateAccount` 不是可选项。
+            LoginStepView(
                 viewModel: viewModel,
                 prefilledEmail: prefillEmail,
                 onAuthenticated: {},

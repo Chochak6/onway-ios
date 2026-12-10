@@ -129,6 +129,38 @@
         }
       }
     },
+    "auth.login.backToEmail": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a different email"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "换个邮箱"
+          }
+        }
+      }
+    },
+    "auth.login.continueTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续"
+          }
+        }
+      }
+    },
     "auth.login.createAccountAction": {
       "localizations": {
         "en": {
@@ -205,6 +237,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "密码"
+          }
+        }
+      }
+    },
+    "auth.login.passwordStepSubtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your password to continue."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入密码以继续。"
           }
         }
       }
@@ -577,6 +625,22 @@
         }
       }
     },
+    "common.segmentedControl": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segmented control"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分段切换"
+          }
+        }
+      }
+    },
     "error.auth.emailAlreadyRegistered": {
       "localizations": {
         "en": {
@@ -833,54 +897,6 @@
         }
       }
     },
-    "common.segmentedControl": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Segmented control"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分段切换"
-          }
-        }
-      }
-    },
-    "home.segment.send": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "寄件"
-          }
-        }
-      }
-    },
-    "home.segment.carry": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Carry"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "承运"
-          }
-        }
-      }
-    },
     "home.carry.entry.action": {
       "localizations": {
         "en": {
@@ -925,6 +941,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "发布承运路线"
+          }
+        }
+      }
+    },
+    "home.segment.carry": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carry"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承运"
+          }
+        }
+      }
+    },
+    "home.segment.send": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "寄件"
           }
         }
       }
