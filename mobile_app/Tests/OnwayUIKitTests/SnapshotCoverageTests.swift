@@ -567,4 +567,95 @@ final class SnapshotCoverageTests: XCTestCase {
             tolerance: 0.02
         )
     }
+
+    // MARK: - AppFormRow / AppFormDivider
+    //
+    // 这两个是「输入框形态收口」的载体（2026-12-11）。
+    // 设计图的输入区是「一张卡片里的多行 + 细分割线」，
+    // 此前每页自己拼「标签在上 + 描边白框」，形态漂移。
+    //
+    // 守三件事：
+    //   1. 无描边 —— 卡片已经是容器，行里不该出现第二个框
+    //   2. 图标槽与文字列的相对位置（图标 20pt，标签左边缘对齐）
+    //   3. 分割线的左侧缩进 —— 不缩进会从图标底下穿过，看起来像表格
+
+    @MainActor
+    func testAppFormRowDefault() throws {
+        try SnapshotHarness.assert(
+            stage(CardContainer {
+                VStack(spacing: 0) {
+                    AppFormRow(icon: AppIcon.Field.email, label: "Email") {
+                        Text("meng@example.com")
+                    }
+                    AppFormDivider()
+                    AppFormRow(icon: AppIcon.Field.lock, label: "Password") {
+                        Text("••••••••")
+                    }
+                }
+            }),
+            name: "AppFormRow_default",
+            size: CGSize(width: width, height: 150),
+            tolerance: 0.02
+        )
+    }
+
+    @MainActor
+    func testAppFormRowDark() throws {
+        try SnapshotHarness.assert(
+            stage(CardContainer {
+                VStack(spacing: 0) {
+                    AppFormRow(icon: AppIcon.Field.email, label: "Email") {
+                        Text("meng@example.com")
+                    }
+                    AppFormDivider()
+                    AppFormRow(icon: AppIcon.Field.lock, label: "Password") {
+                        Text("••••••••")
+                    }
+                }
+            }),
+            name: "AppFormRow_default_dark",
+            size: CGSize(width: width, height: 150),
+            scheme: .dark,
+            tolerance: 0.02
+        )
+    }
+
+    /// 行内错误态：错误文案必须对齐到**文字列**，不顶到图标下面。
+    ///
+    /// 这张基线守的是对齐。缩进写错的话错误提示会跑到图标底下，
+    /// 看起来像图标自己的说明，用户读不出「这一栏错了」。
+    @MainActor
+    func testAppFormRowWithError() throws {
+        try SnapshotHarness.assert(
+            stage(CardContainer {
+                AppFormRow(
+                    icon: AppIcon.Field.email,
+                    label: "Email",
+                    errorMessage: "Enter a valid email address."
+                ) {
+                    Text("not-an-email")
+                }
+            }),
+            name: "AppFormRow_error",
+            size: CGSize(width: width, height: 110),
+            tolerance: 0.02
+        )
+    }
+
+    // MARK: - AppFormDivider（不拍像素基线，理由见下）
+    //
+    // ⚠️ 这个组件**刻意没有像素基线**，不是漏了。
+    //
+    // 它是一条 0.5pt 的发丝线。`SnapshotHarness` 以 scale=1 渲染，
+    // 0.5pt 落在亚像素上 —— 实测两张基线各 142 字节，是纯背景，
+    // 肉眼与机器都看不出线在不在。给这种图挂基线，等于给组件配一个
+    // 「改了也绿」的假测试，比没有更糟（它让人以为被看守着）。
+    //
+    // 它真正要守的是三个 token 值，用结构断言更准：
+    //   1. 高度 0.5（不是 1，那是系统 Divider 的粗细）
+    //   2. 颜色取 AppColor.border（不是写死 hex）
+    //   3. 左侧缩进 = 图标槽 20 + AppSpacing.sm，与 AppFormRow 同源
+    //
+    // 第 3 条尤其重要：缩进若与 AppFormRow 分叉，线会从图标底下穿过去，
+    // 而那种偏差在 0.5pt 的像素图里根本看不出来 —— 只能靠数值断言。
 }
