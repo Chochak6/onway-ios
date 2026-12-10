@@ -70,6 +70,64 @@
 	<string>Create account</string>
 	<key>auth.register.title</key>
 	<string>Create account</string>
+	<key>carry.route.address.placeholder</key>
+	<string>Street, area, city</string>
+	<key>carry.route.address.required</key>
+	<string>Required</string>
+	<key>carry.route.address.title</key>
+	<string>Address</string>
+	<key>carry.route.arrival.label</key>
+	<string>Arrival</string>
+	<key>carry.route.arrival.select</key>
+	<string>Select arrival time</string>
+	<key>carry.route.blocker.arrival</key>
+	<string>Select an arrival time</string>
+	<key>carry.route.blocker.arrivalBeforeDeparture</key>
+	<string>Arrival must be later than departure</string>
+	<key>carry.route.blocker.departure</key>
+	<string>Select a departure time</string>
+	<key>carry.route.blocker.destination</key>
+	<string>Enter a drop-off point</string>
+	<key>carry.route.blocker.origin</key>
+	<string>Enter a pickup point</string>
+	<key>carry.route.capacity.exceedsLimit</key>
+	<string>Must be at most %@.</string>
+	<key>carry.route.capacity.notPositive</key>
+	<string>Enter a number greater than 0.</string>
+	<key>carry.route.capacity.volume.label</key>
+	<string>Capacity space</string>
+	<key>carry.route.capacity.weight.label</key>
+	<string>Capacity weight</string>
+	<key>carry.route.confirm</key>
+	<string>Confirm</string>
+	<key>carry.route.departure.label</key>
+	<string>Departure</string>
+	<key>carry.route.departure.select</key>
+	<string>Select departure time</string>
+	<key>carry.route.destination.hint</key>
+	<string>Type the address you end at</string>
+	<key>carry.route.destination.label</key>
+	<string>Drop-off</string>
+	<key>carry.route.destination.placeholder</key>
+	<string>Enter drop-off point</string>
+	<key>carry.route.error.arrivalBeforeDeparture</key>
+	<string>Arrival cannot be earlier than departure.</string>
+	<key>carry.route.next</key>
+	<string>Next</string>
+	<key>carry.route.origin.hint</key>
+	<string>Type the address you start from</string>
+	<key>carry.route.origin.label</key>
+	<string>Pickup</string>
+	<key>carry.route.origin.placeholder</key>
+	<string>Enter pickup point</string>
+	<key>carry.route.subtitle</key>
+	<string>Step 1 of 3</string>
+	<key>carry.route.title</key>
+	<string>Carry route</string>
+	<key>carry.route.unit.kg</key>
+	<string>kg</string>
+	<key>carry.route.unit.litre</key>
+	<string>L</string>
 	<key>common.loadFailed</key>
 	<string>Couldn’t load</string>
 	<key>common.loading</key>
