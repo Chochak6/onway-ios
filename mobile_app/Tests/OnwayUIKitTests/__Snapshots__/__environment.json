@@ -80,6 +80,8 @@
   "SectionHeader_default" : "macOS 27.2.1 arm64",
   "SectionHeader_withTrailing" : "macOS 27.2.1 arm64",
   "SectionHeader_withTrailing_dark" : "macOS 27.2.1 arm64",
+  "SendParcelContent_default" : "macOS 27.2.1 arm64",
+  "SendParcelContent_default_dark" : "macOS 27.2.1 arm64",
   "ServiceTypeBadge_allFive" : "macOS 27.2.1 arm64",
   "ServiceTypeBadge_allFive_dark" : "macOS 27.2.1 arm64",
   "StatusChip_allStates" : "macOS 27.2.1 arm64",

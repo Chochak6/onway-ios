@@ -1,0 +1,525 @@
+// OnwayUI —— B1 包裹信息页（发布寄件请求第一步，`/send/parcel`）
+//
+// 来源：docs/design/SCREENS.md §B1 + docs/design/IA-FLOW.md §4.1
+// - 层次：navigationTitle「Parcel」→ 三字段分组（类型 / 尺寸 / 重量）→ 底部 Next
+// - 组件：Picker(.menu)（包裹类型）+ 三个 TextField（长/宽/高）+ TextField（重量）+ 主按钮
+// - 三态落格 S3：前端校验（重量 ≤ 0、尺寸缺项）→ 字段行内 danger，**不发请求**
+// - 禁止项：负数不可提交；单位必须随数值出现，不允许裸数字
+//
+// ─────────────────────────────────────────────────────────────────
+// 为什么校验逻辑也在本文件里
+// ─────────────────────────────────────────────────────────────────
+//
+// 它与视图放一起**不是因为省事**，而是因为本卡 `allowed_files` 只给了这一个源文件。
+// 校验本身是纯逻辑（不依赖 SwiftUI），分成独立文件更干净；
+// 将来扩卡时应当把下面的 `ParcelValidation` / `ParcelDimensions` / `ParcelKind`
+// / `ParcelStepBlocker` 四个类型原样搬到 `SendParcelValidation.swift`，
+// 一行代码都不用改——它们本来就不 import SwiftUI 之外的任何视图 API。
+//
+// ─────────────────────────────────────────────────────────────────
+// 字段集合以 SCREENS.md 为准，不是任务卡
+// ─────────────────────────────────────────────────────────────────
+//
+// 卡面写「包裹名称 / 重量 / 尺寸 / 货物类型」四字段；
+// SCREENS.md §B1（282–284 行）只写「类型 / 尺寸 / 重量」三字段，**没有包裹名称**，
+// 且明确「三个 TextField（长/宽/高）」——尺寸是三个独立输入，不是一个。
+// 卡面自己授权「以文档为准并报告差异」，已按文档实现并开单 R-20261210-1207。
+// Domain 的 `RequestDraft.parcelName` 仍在，但 B1 不采集它。
+
+import SwiftUI
+import OnwayDomain
+import OnwayUIKit
+import Foundation
+import OnwayDomain
+
+// MARK: - 包裹尺寸
+
+/// 包裹三个边长（cm）。
+///
+/// 为什么三个边长各自独立而不是一个 `String`：
+/// SCREENS B1 明确「三个 TextField（长/宽/高）」，且「尺寸用 30 × 20 × 10 cm 形态」。
+/// 拆成三个字段才能在尺寸缺项时**指出缺哪一项**——合并成一个字符串，
+/// 用户看到「尺寸不完整」还得自己猜是哪一个没填。
+public struct ParcelDimensions: Equatable, Sendable {
+
+    /// 长（cm）。空串表示未填。
+    public var length: String
+    /// 宽（cm）。空串表示未填。
+    public var width: String
+    /// 高（cm）。空串表示未填。
+    public var height: String
+
+    public init(length: String = "", width: String = "", height: String = "") {
+        self.length = length
+        self.width = width
+        self.height = height
+    }
+
+    /// 三项是否都填了（不代表合法，只代表非空）。
+    public var isFilled: Bool {
+        !length.trimmingCharacters(in: .whitespaces).isEmpty
+            && !width.trimmingCharacters(in: .whitespaces).isEmpty
+            && !height.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    /// 三项都合法时给出整型三元组，否则 `nil`。
+    ///
+    /// 返回 `nil` 的理由不在这里区分——具体哪个字段错了由 `ParcelValidation` 逐字段报，
+    /// 这个方法只回答「整体能不能用」。
+    public var parsed: (length: Int, width: Int, height: Int)? {
+        guard let l = ParcelValidation.positiveCentimetres(length),
+              let w = ParcelValidation.positiveCentimetres(width),
+              let h = ParcelValidation.positiveCentimetres(height)
+        else { return nil }
+        return (l, w, h)
+    }
+
+    /// 供展示的 `30 × 20 × 10 cm` 形态。任一项不合法时返回 `nil`
+    /// （不拿非法值拼一个看起来正常的字符串骗人）。
+    public var displayText: String? {
+        guard let parsed else { return nil }
+        return "\(parsed.length) × \(parsed.width) × \(parsed.height) cm"
+    }
+}
+
+// MARK: - 包裹类型
+
+/// 货物类型。SCREENS B1 的 Picker 选项。
+///
+/// 为什么是 enum 而不是自由文本：SCREENS 明确用 `Picker(.menu)`，
+/// 且「选项 > 5 时用 .navigationLink」。枚举把「有哪些类型」收敛到一处，
+/// 文案走 L10n key，将来加类型编译器会指向所有需要处理的地方。
+public enum ParcelKind: String, CaseIterable, Sendable {
+
+    case documents
+    case parcel
+    case box
+    case fragile
+
+    /// 选项文案的 L10n key。
+    public var titleKey: String { "send.parcel.kind.\(rawValue)" }
+}
+
+// MARK: - 校验
+
+/// B1 三个字段的校验。
+///
+/// 设计取舍与 `AuthValidation` 一致：**每个字段返回各自的错误**，
+/// 因为界面上每个字段下方都有独立的一行提示位置。
+public enum ParcelValidation {
+
+    // MARK: 边界常量
+    //
+    // 这些数字是**契约约束**，不是风格偏好。SCREENS B1 的禁止项写明
+    // 「负数不可提交」，所以下限是 1；上限取一个现实可达的值，
+    // 不设上限就等于允许用户填 999999 然后被服务端 400 拒掉。
+
+    /// 尺寸（每个边长）上限，cm。
+    ///
+    /// 30 米已经远超任何「共享配送」场景能承载的东西。
+    /// 设上限的理由不是真实性，而是挡住输入法误触（多按一个 0 就变成 10 倍）。
+    public static let dimensionMaxCentimetres = 3000
+
+    /// 重量上限，kg。
+    ///
+    /// 与 `PositiveInt` 的类型约束配合：重量必须是正整数。
+    /// 500kg 已经超出普通家用车能顺路带的量级。
+    public static let weightMaxKilograms = 500
+
+    // MARK: 解析
+
+    /// 把一串输入解析成正整数（cm 或 kg 共用）。
+    ///
+    /// 只接受**纯数字**且 > 0。刻意不接受：
+    /// - 小数（`2.5`）：`PositiveInt` 是整型，`weightKg` 的契约也是整型
+    /// - 负数与零：SCREENS B1 禁止项「负数不可提交」
+    /// - 带单位的输入（`10cm`）：单位由组件另行显示，输入框里不该混进去
+    /// - 全角数字与空格：先 trim，再要求 `Int(...)` 能整体解析
+    ///
+    /// 返回 `nil` 表示「不能用」，不区分原因——原因由各字段的 `xxxError` 给。
+    public static func positiveCentimetres(_ raw: String) -> Int? {
+        guard let value = parseInt(raw), value > 0, value <= dimensionMaxCentimetres else {
+            return nil
+        }
+        return value
+    }
+
+    /// 重量解析（同样的规则，只是上限不同）。
+    public static func positiveKilograms(_ raw: String) -> Int? {
+        guard let value = parseInt(raw), value > 0, value <= weightMaxKilograms else {
+            return nil
+        }
+        return value
+    }
+
+    /// 把输入严格解析成整数。失败返回 `nil`。
+    ///
+    /// `Int("010")` 是 10，`Int(" 10 ")` 是 nil，`Int("10cm")` 是 nil——
+    /// 后者正是我们要的（带单位不接受），前者无害。所以先 trim 再 `Int(...)`。
+    private static func parseInt(_ raw: String) -> Int? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return Int(trimmed)
+    }
+
+    // MARK: 逐字段错误
+
+    /// 尺寸某一个边长的错误。
+    ///
+    /// - Parameter label: 这一项叫什么（Length / Width / Height），用于拼错误文案。
+    public static func dimensionError(_ raw: String, label: String) -> FieldError? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            return FieldError(field: "dimension.\(label)", code: .required)
+        }
+        guard let value = parseInt(trimmed) else {
+            return FieldError(field: "dimension.\(label)", code: .invalidFormat)
+        }
+        if value <= 0 {
+            // 「负数不可提交」——0 与负数同属非法，合并成一条提示足够：
+            // 用户看到「must be greater than 0」两种情况都能自救。
+            return FieldError(field: "dimension.\(label)", code: .tooShort, arguments: ["1"])
+        }
+        if value > dimensionMaxCentimetres {
+            return FieldError(
+                field: "dimension.\(label)",
+                code: .tooLong,
+                arguments: ["\(dimensionMaxCentimetres)"]
+            )
+        }
+        return nil
+    }
+
+    /// 重量的错误。
+    public static func weightError(_ raw: String) -> FieldError? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            return FieldError(field: "weight", code: .required)
+        }
+        guard let value = parseInt(trimmed) else {
+            return FieldError(field: "weight", code: .invalidFormat)
+        }
+        if value <= 0 {
+            return FieldError(field: "weight", code: .tooShort, arguments: ["1"])
+        }
+        if value > weightMaxKilograms {
+            return FieldError(
+                field: "weight",
+                code: .tooLong,
+                arguments: ["\(weightMaxKilograms)"]
+            )
+        }
+        return nil
+    }
+
+    // MARK: 整体判断
+
+    /// 当前步是否合法（决定「下一步」按钮是否可用）。
+    ///
+    /// **只校验尺寸与重量，不校验类型。** 依据是 SCREENS.md §B1 的 S3 落格原文：
+    /// 「前端校验（重量 ≤ 0、尺寸缺项）→ 字段下行内，**不发请求**」——
+    /// 枚举里只列了这两项，没有「类型未选」。
+    ///
+    /// 这与「Picker 没有空选项」是同一件事的两面：`Picker(.menu)` 永远有一项选中，
+    /// 所以不存在「类型未选」这个状态。第一版把它也当阻塞条件，结果是
+    /// **界面上明明显示已选 Parcel、下方却提示「请先选择包裹类型」**——
+    /// 自相矛盾，用户会以为界面坏了。这条矛盾是快照比对时看出来的。
+    public static func isStepValid(
+        dimensions: ParcelDimensions,
+        weight: String
+    ) -> Bool {
+        guard dimensions.parsed != nil else { return false }
+        guard positiveKilograms(weight) != nil else { return false }
+        return true
+    }
+}
+
+// MARK: - 按钮提示
+
+/// 「下一步」按钮为什么不可点。
+///
+/// 为什么需要这个：SCREENS §2.6「组件 5 态样本」的 Disabled 一行明确要求
+/// 「`.disabled(true)` + **必须有非颜色提示**（如"请先选择取件地"）」。
+/// 只把按钮变灰等于让用户自己猜哪里没填——色觉障碍用户甚至看不出变灰了。
+public enum ParcelStepBlocker: Equatable, Sendable {
+
+    /// 尺寸有缺项或非法
+    case dimensionsInvalid
+    /// 重量缺失或非法
+    case weightInvalid
+
+    /// 对应的 L10n key。
+    public var messageKey: String {
+        switch self {
+        case .dimensionsInvalid: return "send.parcel.blocker.dimensions"
+        case .weightInvalid:     return "send.parcel.blocker.weight"
+        }
+    }
+
+    /// 从当前输入推出「第一个」阻塞原因。全部合法时返回 `nil`（按钮可点）。
+    ///
+    /// 只报**一个**，按字段顺序取第一个：同时列出三条「你还没填完」的提示
+    /// 等于把表单变成一张错误清单，用户反而不知道先改哪个。
+    public static func first(
+        dimensions: ParcelDimensions,
+        weight: String
+    ) -> ParcelStepBlocker? {
+        if dimensions.parsed == nil { return .dimensionsInvalid }
+        if ParcelValidation.positiveKilograms(weight) == nil { return .weightInvalid }
+        return nil
+    }
+}
+
+// MARK: - 文案（唯一来源）
+
+/// B1 页面全部可见文案。全部走 L10n 真源，本文件不写字面量。
+public enum SendParcelCopy {
+
+    public static var title: String { L10n.text("send.parcel.title") }
+    /// 副标题里的「Step 1 of 4」。步数由 AppStepBar 视觉呈现，
+    /// 但读屏用户看不到那三根细条，所以标题下方必须有一句文字说明。
+    public static var subtitle: String { L10n.text("send.parcel.subtitle") }
+
+    public static var kindLabel: String { L10n.text("send.parcel.kind.label") }
+
+    public static var dimensionsLabel: String { L10n.text("send.parcel.dimensions.label") }
+    public static var lengthLabel: String { L10n.text("send.parcel.dimension.length") }
+    public static var widthLabel: String { L10n.text("send.parcel.dimension.width") }
+    public static var heightLabel: String { L10n.text("send.parcel.dimension.height") }
+
+    public static var weightLabel: String { L10n.text("send.parcel.weight.label") }
+
+    /// 单位后缀。SCREENS B1 禁止项：「单位必须随数值出现，不允许裸数字」，
+    /// 所以每个数字输入框都要通过 `AppTextField(unit:)` 带上它。
+    public static var centimetreUnit: String { L10n.text("send.parcel.unit.cm") }
+    public static var kilogramUnit: String { L10n.text("send.parcel.unit.kg") }
+
+    public static var nextTitle: String { L10n.text("send.parcel.next") }
+}
+
+// MARK: - 内容层
+
+/// B1 的全部视觉内容。**不含导航与滚动容器**（与本项目其他页面同一拆法）。
+///
+/// 为什么拆：`AppScreen` 内部是 ScrollView 家族，`ImageRenderer` 没有滚动宿主，
+/// 整页渲染只剩背景 → 拿不到像素基线（G-16 判 0 张）。内容层是普通 VStack，
+/// 可以离屏渲染。
+public struct SendParcelContent: View {
+
+    // MARK: 状态
+
+    /// 包裹类型。**非可选，默认 `.parcel`。**
+    ///
+    /// 为什么不是 `ParcelKind?`：`AppPicker` 的 selection 是 `Value` 不是 `Value?`，
+    /// 表达不了「未选」。第一版为了保住「未选」语义，让 Picker 显示 `.parcel`
+    /// 而状态仍是 `nil` —— 结果界面上写着已选 Parcel、提示却说「请先选择包裹类型」，
+    /// 自相矛盾（快照比对时看出来的）。
+    ///
+    /// 表单本来就该有一个合理默认值：这页叫「包裹信息」、发的是寄件请求，
+    /// 默认 `Parcel` 是安全的；用户要改就点一下。这也与 SCREENS B1 的
+    /// 校验清单一致——它只要求校验重量与尺寸，没要求校验类型。
+    @State private var kind: ParcelKind = .parcel
+    @State private var dimensions = ParcelDimensions()
+    @State private var weight = ""
+    /// 是否已经尝试点过「下一步」。
+    ///
+    /// 用途：必填提示不能一进页面就红一片——用户还没动手，先被指责一遍。
+    /// 点了按钮之后才展示行内错误。
+    @State private var hasAttemptedNext = false
+
+    // MARK: 依赖
+
+    private let onNext: () -> Void
+
+    public init(onNext: @escaping () -> Void = {}) {
+        self.onNext = onNext
+    }
+
+    // MARK: - Body
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            AppStepBar(current: 1, total: 4)
+
+            CardContainer {
+                VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                    kindField
+                    dimensionsField
+                    weightField
+                }
+            }
+
+            nextButton
+            blockerHint
+        }
+    }
+
+    // MARK: - 包裹类型
+
+    private var kindField: some View {
+        // 选项 4 个（≤5），所以用 .menu（SCREENS B1：>5 才用 .navigationLink）。
+        AppPicker(
+            label: SendParcelCopy.kindLabel,
+            selection: $kind,
+            options: ParcelKind.allCases.map {
+                AppPicker<ParcelKind>.Option($0, label: L10n.text($0.titleKey))
+            }
+        )
+    }
+
+    // MARK: - 尺寸（三个边长）
+
+    private var dimensionsField: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            Text(SendParcelCopy.dimensionsLabel)
+                .font(AppFont.subheadline)
+                .foregroundStyle(AppColor.textSecondary)
+
+            // SCREENS B1：三个 TextField（长/宽/高），
+            // 且「尺寸用 30 × 20 × 10 cm 形态，全数字 monospacedDigit()」。
+            //
+            // 三个并排而不是上下堆：并排才读得出「这是同一个物体的三个边长」。
+            // 每个都带 unit，满足「单位必须随数值出现，不允许裸数字」。
+            HStack(alignment: .top, spacing: AppSpacing.sm) {
+                AppTextField(
+                    label: SendParcelCopy.lengthLabel,
+                    text: $dimensions.length,
+                    kind: .decimal,
+                    unit: SendParcelCopy.centimetreUnit,
+                    errorMessage: dimensionErrorText(
+                        dimensions.length,
+                        label: SendParcelCopy.lengthLabel
+                    )
+                )
+                AppTextField(
+                    label: SendParcelCopy.widthLabel,
+                    text: $dimensions.width,
+                    kind: .decimal,
+                    unit: SendParcelCopy.centimetreUnit,
+                    errorMessage: dimensionErrorText(
+                        dimensions.width,
+                        label: SendParcelCopy.widthLabel
+                    )
+                )
+                AppTextField(
+                    label: SendParcelCopy.heightLabel,
+                    text: $dimensions.height,
+                    kind: .decimal,
+                    unit: SendParcelCopy.centimetreUnit,
+                    errorMessage: dimensionErrorText(
+                        dimensions.height,
+                        label: SendParcelCopy.heightLabel
+                    )
+                )
+            }
+        }
+    }
+
+    // MARK: - 重量
+
+    private var weightField: some View {
+        AppTextField(
+            label: SendParcelCopy.weightLabel,
+            text: $weight,
+            kind: .decimal,
+            unit: SendParcelCopy.kilogramUnit,
+            errorMessage: weightErrorText
+        )
+    }
+
+    // MARK: - 行内错误
+
+    private func dimensionErrorText(_ raw: String, label: String) -> String? {
+        guard hasAttemptedNext || !raw.trimmingCharacters(in: .whitespaces).isEmpty else {
+            return nil
+        }
+        guard let error = ParcelValidation.dimensionError(raw, label: label) else { return nil }
+        return FieldErrorText.text(for: error)
+    }
+
+    private var weightErrorText: String? {
+        guard hasAttemptedNext || !weight.trimmingCharacters(in: .whitespaces).isEmpty else {
+            return nil
+        }
+        guard let error = ParcelValidation.weightError(weight) else { return nil }
+        return FieldErrorText.text(for: error)
+    }
+
+    // MARK: - 底部按钮
+
+    /// 按钮是否可点。
+    ///
+    /// SCREENS B1：S3「前端校验（重量 ≤ 0、尺寸缺项）→ 字段行内，**不发请求**」。
+    /// 所以校验不过时按钮直接禁用，而不是点了之后才报错。
+    private var isNextEnabled: Bool {
+        ParcelValidation.isStepValid(dimensions: dimensions, weight: weight)
+    }
+
+    private var nextButton: some View {
+        AppButton(SendParcelCopy.nextTitle, isEnabled: isNextEnabled) {
+            hasAttemptedNext = true
+            // 双保险：即使有人把按钮的 isEnabled 接错，这里也不会在非法状态下前进。
+            guard isNextEnabled else { return }
+            onNext()
+        }
+    }
+
+    /// 按钮不可点时的**非颜色提示**。
+    ///
+    /// SCREENS §2.6 Disabled 一行明确要求「`.disabled(true)` + 必须有非颜色提示
+    /// （如"请先选择取件地"）」。只把按钮变灰等于让用户自己猜哪里没填，
+    /// 色觉障碍用户甚至看不出变灰了。
+    ///
+    /// 只在**还没点过**按钮时显示：点过之后行内错误已经把每一项都说清了，
+    /// 再挂一条笼统提示是重复噪音。
+    @ViewBuilder
+    private var blockerHint: some View {
+        if !hasAttemptedNext,
+           let blocker = ParcelStepBlocker.first(
+               dimensions: dimensions,
+               weight: weight
+           ) {
+            HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+                Image(systemName: AppIcon.Field.info)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .accessibilityHidden(true)
+                Text(L10n.text(blocker.messageKey))
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+// MARK: - 外壳
+
+/// B1 页面外壳。只套 `AppScreen` 与导航，视觉全在 `SendParcelContent`。
+///
+/// `scrolls: false`：SCREENS B1 是三字段 + 一个按钮，iPhone 一屏放得下；
+/// 且不滚动才能离屏渲染出基线（与 HomeView / LoginStepView 同一理由）。
+public struct SendParcelView: View {
+
+    private let onNext: () -> Void
+
+    public init(onNext: @escaping () -> Void = {}) {
+        self.onNext = onNext
+    }
+
+    public var body: some View {
+        AppScreen(
+            title: SendParcelCopy.title,
+            subtitle: SendParcelCopy.subtitle,
+            scrolls: false
+        ) {
+            SendParcelContent(onNext: onNext)
+        }
+    }
+}
+
+// MARK: - Previews
+
+#Preview("B1 Parcel") {
+    SendParcelView()
+}

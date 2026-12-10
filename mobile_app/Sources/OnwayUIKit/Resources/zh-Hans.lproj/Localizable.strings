@@ -144,5 +144,39 @@
 	<string>你的配送订单会显示在这里。</string>
 	<key>placeholder.orders.title</key>
 	<string>还没有订单</string>
+	<key>send.parcel.blocker.dimensions</key>
+	<string>请填写完整的长宽高</string>
+	<key>send.parcel.blocker.weight</key>
+	<string>请填写有效的重量</string>
+	<key>send.parcel.dimension.height</key>
+	<string>高</string>
+	<key>send.parcel.dimension.length</key>
+	<string>长</string>
+	<key>send.parcel.dimension.width</key>
+	<string>宽</string>
+	<key>send.parcel.dimensions.label</key>
+	<string>尺寸</string>
+	<key>send.parcel.kind.box</key>
+	<string>箱子</string>
+	<key>send.parcel.kind.documents</key>
+	<string>文件</string>
+	<key>send.parcel.kind.fragile</key>
+	<string>易碎品</string>
+	<key>send.parcel.kind.label</key>
+	<string>包裹类型</string>
+	<key>send.parcel.kind.parcel</key>
+	<string>包裹</string>
+	<key>send.parcel.next</key>
+	<string>下一步</string>
+	<key>send.parcel.subtitle</key>
+	<string>第 1 步，共 4 步</string>
+	<key>send.parcel.title</key>
+	<string>包裹</string>
+	<key>send.parcel.unit.cm</key>
+	<string>厘米</string>
+	<key>send.parcel.unit.kg</key>
+	<string>千克</string>
+	<key>send.parcel.weight.label</key>
+	<string>重量</string>
 </dict>
 </plist>
