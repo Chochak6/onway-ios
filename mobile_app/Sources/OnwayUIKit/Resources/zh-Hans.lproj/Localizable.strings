@@ -196,10 +196,20 @@
 	<string>说明你要去哪、还能带多少，同路线的包裹可以交给你。</string>
 	<key>home.carry.entry.title</key>
 	<string>发布承运路线</string>
+	<key>home.empty.message</key>
+	<string>寄出第一个包裹后，它会出现在这里。</string>
+	<key>home.empty.title</key>
+	<string>还没有行程</string>
 	<key>home.entry.sendSomething</key>
 	<string>寄个东西</string>
 	<key>home.entry.sendSomethingBody</key>
 	<string>找一个正好顺路的承运人</string>
+	<key>home.error.message</key>
+	<string>出了点问题，请重试。</string>
+	<key>home.error.retry</key>
+	<string>重试</string>
+	<key>home.error.title</key>
+	<string>加载失败</string>
 	<key>home.greeting.afternoon</key>
 	<string>下午好</string>
 	<key>home.greeting.evening</key>
@@ -240,6 +250,36 @@
 	<string>订单</string>
 	<key>home.title.send</key>
 	<string>寄件</string>
+	<key>me.action.signOut</key>
+	<string>退出登录</string>
+	<key>me.note.cashOnly</key>
+	<string>本版本仅支持现金</string>
+	<key>me.row.about</key>
+	<string>关于 Onway</string>
+	<key>me.row.help</key>
+	<string>帮助与支持</string>
+	<key>me.row.notifications</key>
+	<string>通知</string>
+	<key>me.row.orderHistory</key>
+	<string>订单历史</string>
+	<key>me.row.paymentMethod</key>
+	<string>支付方式</string>
+	<key>me.row.privacy</key>
+	<string>隐私</string>
+	<key>me.section.account</key>
+	<string>账户</string>
+	<key>me.section.support</key>
+	<string>支持</string>
+	<key>me.stat.completed</key>
+	<string>已完成</string>
+	<key>me.stat.rating</key>
+	<string>评分</string>
+	<key>me.stat.sent</key>
+	<string>已寄出</string>
+	<key>me.title</key>
+	<string>我的</string>
+	<key>me.version</key>
+	<string>版本 1.0（预览）</string>
 	<key>orders.count.one</key>
 	<string>1 个订单</string>
 	<key>orders.count.other</key>

@@ -196,10 +196,20 @@
 	<string>Share where you are heading and how much space you have. Parcels on your route can book it.</string>
 	<key>home.carry.entry.title</key>
 	<string>Carry along your route</string>
+	<key>home.empty.message</key>
+	<string>Send your first parcel and it will show up here.</string>
+	<key>home.empty.title</key>
+	<string>No trips yet</string>
 	<key>home.entry.sendSomething</key>
 	<string>Send something</string>
 	<key>home.entry.sendSomethingBody</key>
 	<string>Find a carrier already heading that way</string>
+	<key>home.error.message</key>
+	<string>Something went wrong. Please try again.</string>
+	<key>home.error.retry</key>
+	<string>Try again</string>
+	<key>home.error.title</key>
+	<string>Could not load</string>
 	<key>home.greeting.afternoon</key>
 	<string>Good afternoon</string>
 	<key>home.greeting.evening</key>
@@ -240,6 +250,36 @@
 	<string>Orders</string>
 	<key>home.title.send</key>
 	<string>Send</string>
+	<key>me.action.signOut</key>
+	<string>Sign out</string>
+	<key>me.note.cashOnly</key>
+	<string>Cash only in this version</string>
+	<key>me.row.about</key>
+	<string>About Onway</string>
+	<key>me.row.help</key>
+	<string>Help and support</string>
+	<key>me.row.notifications</key>
+	<string>Notifications</string>
+	<key>me.row.orderHistory</key>
+	<string>Order history</string>
+	<key>me.row.paymentMethod</key>
+	<string>Payment method</string>
+	<key>me.row.privacy</key>
+	<string>Privacy</string>
+	<key>me.section.account</key>
+	<string>Account</string>
+	<key>me.section.support</key>
+	<string>Support</string>
+	<key>me.stat.completed</key>
+	<string>Completed</string>
+	<key>me.stat.rating</key>
+	<string>Rating</string>
+	<key>me.stat.sent</key>
+	<string>Sent</string>
+	<key>me.title</key>
+	<string>Me</string>
+	<key>me.version</key>
+	<string>Version 1.0 (preview)</string>
 	<key>orders.count.one</key>
 	<string>1 order</string>
 	<key>orders.count.other</key>

@@ -13,6 +13,7 @@
   "AppButton_primary" : "macOS 27.2.1 arm64",
   "AppButton_secondary" : "macOS 27.2.1 arm64",
   "AppButton_text" : "macOS 27.2.1 arm64",
+  "AppButton_tinted" : "macOS 27.2.1 arm64",
   "AppDatePicker_default" : "macOS 27.2.1 arm64",
   "AppDatePicker_default_dark" : "macOS 27.2.1 arm64",
   "AppFooterBar_default" : "macOS 27.2.1 arm64",

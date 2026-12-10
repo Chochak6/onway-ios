@@ -89,6 +89,17 @@ final class SnapshotCoverageTests: XCTestCase {
         )
     }
 
+    /// 淡底强调样式（2026-12-11 新增，对应设计图的 tinted 按钮）。
+    @MainActor
+    func testAppButtonTinted() throws {
+        try SnapshotHarness.assert(
+            stage(AppButton("I have delivered it", style: .tinted) {}),
+            name: "AppButton_tinted",
+            size: CGSize(width: width, height: 80),
+            tolerance: 0.02
+        )
+    }
+
     @MainActor
     func testAppButtonDisabled() throws {
         // 禁用态必须与常态可区分（不只是降透明度，还要有非颜色提示）
