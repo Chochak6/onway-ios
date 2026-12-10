@@ -101,7 +101,16 @@ public struct LoginView: View {
 
     public var body: some View {
         // scrolls: false —— 登录页内容一屏放得下（Owner 2026-12-09 修订）。
-        AppScreen(title: LoginCopy.title, subtitle: LoginCopy.subtitle, scrolls: false) {
+        // titleDisplayMode: .inline —— 键盘弹出时大标题不随内容上推，会和 Email 字段
+        // 重叠（T162 真机缺陷，05-signin.png 实证）。.inline 的小标题属于导航栏，
+        // 随导航栏一起移动，不再压住输入框。
+        AppScreen(
+            title: LoginCopy.title,
+            subtitle: LoginCopy.subtitle,
+            scrolls: false,
+            titleDisplayMode: .inline,
+            keyboardPadding: false
+        ) {
             LoginContent(
                 viewModel: viewModel,
                 prefilledEmail: prefilledEmail,

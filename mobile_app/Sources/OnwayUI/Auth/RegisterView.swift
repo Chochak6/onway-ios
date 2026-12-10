@@ -125,12 +125,39 @@ public struct RegisterView: View {
     // MARK: - Body
 
     public var body: some View {
-        // scrolls: false —— 注册页内容一屏放得下（Owner 2026-12-09 修订）。
-        // 注意：这里的「一屏放得下」是就 4 个字段 + 按钮 + 一行入口而言；
-        // 错误态展开（409 提示卡、账号已创建卡）时会变高，届时靠 AX 字号下的
-        // 内容自适应，不靠滚动——两害相权，页面静止更符合表单页预期。
-        AppScreen(title: RegisterCopy.title, scrolls: false) {
-            RegisterContent(viewModel: viewModel, onSignIn: onSignIn)
+        // 注册页用**页内自绘标题**，导航栏不写标题（T162 最终修法，方案②）。
+        //
+        // 为什么必须换掉导航栏标题：注册页 4 个字段 + 键盘，可用高度约 510pt、
+        // 内容要 520pt，物理上放不下。`navigationTitle` 属于导航栏、不参与内容推挤，
+        // 键盘一出现就把内容顶到导航栏那一行 —— 实测标题 y=73、Email 标签 y=72，
+        // `Create account` 直接横穿在 Email 输入框上（t162-STILL-BAD-register.png）。
+        //
+        // 试过但不够的三种：
+        //   · `.safeAreaPadding` 调参 → 只是推多推少的差别，放不下就是放不下；
+        //   · `titleDisplayMode: .inline` → 登录页（字段少）够用，注册页仍重叠；
+        //   · 换滚动容器 → `ImageRenderer` 渲染不了 scroll content，
+        //     `HomeSegmentSnapshotTests` 判「与只有背景相似度 100%」，Hard fail。
+        //
+        // 自绘标题后，标题是内容流的一部分，键盘挤压时跟着一起被压缩/推移，
+        // 不可能再与字段重叠。代价是失去导航栏大标题的滚动放大效果——
+        // 但本页本来就不可滚动，那个效果原本也不存在。
+        AppScreen(title: "", scrolls: false, titleDisplayMode: .inline, keyboardPadding: false) {
+            VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                // 页内标题：字号与视觉沿用大标题档位（AppFont.titleLarge）。
+                Text(RegisterCopy.title)
+                    .font(AppFont.titleLarge)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+
+                RegisterContent(viewModel: viewModel, onSignIn: onSignIn)
+            }
+            // 内容超高时**优先从顶部裁**，而不是整体上移到状态栏下面。
+            // 没这行的话，键盘挤压会把标题推到 y=16，与状态栏时钟重叠
+            // （实测截图：Create account 压在 11:14 上）。
+            // `alignment: .top` 配合 `clipped()` 保证超出的部分在底部被裁，
+            // 顶部始终贴着安全区，不会越过状态栏。
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         // 注册 + 自动登录成功 → 交给外壳跳页。
         // 页面自己不导航：导航归 App 外壳，页面只管「这一次提交成不成功」。
