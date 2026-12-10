@@ -46,6 +46,16 @@ public struct HomeView: View {
     private let onSendEntry: () -> Void
     private let onCarryEntry: () -> Void
 
+    /// 本 Tab 内的导航路径。
+    ///
+    /// 为什么在 `HomeView` 自己身上放 `NavigationStack`，而不是让 `OnwayApp`
+    /// 统一管：三个根 Tab 各自是独立的导航栈（IA-FLOW §2.2「Tab 各自一栈」），
+    /// 在 `OnwayApp` 里放一个共用栈会让「从订单页返回」回到首页。
+    ///
+    /// 本卡只挂一条目的：`/send/parcel`（B1）。
+    /// 后续 B2–B4 依次压栈即可，不需要改这里的结构。
+    @State private var path: [HomeRoute] = []
+
     // MARK: 初始化
 
     /// - Parameters:
@@ -66,6 +76,21 @@ public struct HomeView: View {
     // MARK: - Body
 
     public var body: some View {
+        // NavigationStack 包在外面：AppScreen 的 `.navigationTitle` 需要栈祖先，
+        // 否则标题不会出现（与 OnwayApp 里那段注释是同一件事）。
+        //
+        // `path` 是类型化路由（数组），不走字符串硬编码——IA-FLOW §2.3
+        // 明确要求「路由要有唯一事实来源，禁止字符串硬编码」。
+        NavigationStack(path: $path) {
+            homeScreen
+                .navigationDestination(for: HomeRoute.self) { route in
+                    destination(for: route)
+                }
+        }
+    }
+
+    /// 首页那一屏本身（不含导航栈）。
+    private var homeScreen: some View {
         // scrolls: false —— 首页每段只有一张入口卡，一屏放得下，不需要滚动。
         //
         // 这不只是「用不上滚动」，而是**必须不滚动**：
@@ -91,10 +116,46 @@ public struct HomeView: View {
                 // 这里直接替换 content 视图即可——两段的块本来就没有滚动宿主。
                 HomeContent(
                     segment: segmentState.selected,
-                    onSendEntry: onSendEntry,
+                    // 点「发布寄件请求」→ 压入 B1。
+                    //
+                    // 外部回调（onSendEntry）与内部导航**都执行**：
+                    // 外部回调给宿主一个hook（将来接深链或埋点），
+                    // 内部 push 才是真正的页面跳转。只调外部回调的话，
+                    // 默认传空闭包的调用方那里按钮就是死的——
+                    // 正是这张卡要修的那个「点了没去处」。
+                    onSendEntry: {
+                        onSendEntry()
+                        path.append(.sendParcel)
+                    },
                     onCarryEntry: onCarryEntry
                 )
             }
+        }
+    }
+
+    // MARK: - 路由
+
+    /// 本 Tab 内可压栈的页面。
+    ///
+    /// 用 enum 而不是字符串：新增一个页面时 `destination(for:)` 的 switch
+    /// 会编译报错，逼着人把目标页补上。字符串路由漏一个只会静默什么都不发生。
+    ///
+    /// 现在只有一个 case，因为本卡只做 B1（任务卡边界：不做后续三步）。
+    /// B2–B4、C1 由后续卡各自加 case —— 加的时候这个 switch 会提醒。
+    enum HomeRoute: Hashable {
+        /// `/send/parcel` —— B1 包裹信息
+        case sendParcel
+    }
+
+    @ViewBuilder
+    private func destination(for route: HomeRoute) -> some View {
+        switch route {
+        case .sendParcel:
+            // B1 的「下一步」暂时什么也不做：后续 B2 未实现。
+            //
+            // 这里**不**假装成功、也不弹「敬请期待」——
+            // 一个明确的空回调比一个假提示诚实。后续卡接上 B2 时改这一行。
+            SendParcelView(onNext: {})
         }
     }
 
