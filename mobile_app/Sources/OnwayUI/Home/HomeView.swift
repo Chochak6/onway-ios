@@ -75,6 +75,18 @@ public struct HomeView: View {
         self.onSendEntry = onSendEntry
     }
 
+    // MARK: - 问候语
+
+    /// 副标题：「Good afternoon, Meng」。
+    ///
+    /// 用户名本期还没有真实会话（`RootView` 的登录态只有一个布尔），
+    /// 所以先不拼名字 —— 与其显示 "Good afternoon, " 后面空着、
+    /// 或者写死一个假名字，不如只显示问候语。
+    /// 接上真实用户后，这里改成 `L10n.text(key, [displayName])` 即可。
+    private var greetingSubtitle: String {
+        L10n.text(GreetingPeriod(date: Date()).greetingKey)
+    }
+
     // MARK: - Body
 
     public var body: some View {
@@ -93,9 +105,18 @@ public struct HomeView: View {
 
     /// 首页那一屏本身（不含导航栈）。
     private var homeScreen: some View {
-        // 标题用品牌字 "Onway"：SCREENS.md H-01「navigationTitle『Onway』
-        // （或留空，用品牌字）」。品牌名不翻译，所以不走 L10n。
-        AppScreen(title: "Onway") {
+        // 标题与副标题按设计图（DesignPreview/SendHomeScreen.swift）：
+        //
+        //     DKPage(title: "Send", subtitle: "Good afternoon, Meng")
+        //
+        // 旧版写的是品牌字 "Onway"（依据 SCREENS.md H-01 的旧口径）。
+        // 现在 Owner 要求整体以 DesignPreview 为准，所以改成 "Send"。
+        //
+        // 副标题是**问候语 + 用户名**，随时间变化：
+        //   时间段判断在 `GreetingPeriod`（纯函数，可单测），
+        //   文案在 catalog（home.greeting.morning / afternoon / evening）。
+        // 不在这里写 if —— 判断逻辑写进视图就没法单独测，也没法统一改边界。
+        AppScreen(title: L10n.text("home.title.send"), subtitle: greetingSubtitle) {
             // ─────────────────────────────────────────────────────────────
             // ⚠ 与 T170 的交接契约（本卡先按目标形态写，见下）
             // ─────────────────────────────────────────────────────────────

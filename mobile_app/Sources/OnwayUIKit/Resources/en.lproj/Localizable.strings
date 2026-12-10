@@ -200,6 +200,12 @@
 	<string>Send something</string>
 	<key>home.entry.sendSomethingBody</key>
 	<string>Find a carrier already heading that way</string>
+	<key>home.greeting.afternoon</key>
+	<string>Good afternoon</string>
+	<key>home.greeting.evening</key>
+	<string>Good evening</string>
+	<key>home.greeting.morning</key>
+	<string>Good morning</string>
 	<key>home.note.cashOnly</key>
 	<string>Payment is cash on delivery. Onway does not process payments.</string>
 	<key>home.quick.repeat</key>
@@ -232,6 +238,8 @@
 	<string>Me</string>
 	<key>home.tab.orders</key>
 	<string>Orders</string>
+	<key>home.title.send</key>
+	<string>Send</string>
 	<key>placeholder.carry.message</key>
 	<string>Publish a route and parcels going your way will appear here.</string>
 	<key>placeholder.carry.title</key>
