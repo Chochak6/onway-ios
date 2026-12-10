@@ -466,6 +466,78 @@ if [ ${#LINT_FW_FILES[@]} -gt 0 ]; then
   fi
 fi
 
+# ─────────────────────────────────────────────────────────
+# G-22 含输入框的页面必须在「键盘 × 布局验证矩阵」里有一行
+#
+# 这条规则是拿**两次**真实事故换来的：
+#
+#   第 1 次｜T159 给认证页加了 safeAreaPadding，离屏快照全绿，
+#           以为修好了。真机上标题压内容。
+#   第 2 次｜T162 才发现根因还有第二个 —— stack 里 96pt 的 Tab Bar
+#           留白在认证页白占，与 safeAreaPadding 叠加把标题顶进状态栏。
+#
+# 两次的共同点是：**离屏验证一定看不见**。
+#   ImageRenderer 里没有真实键盘，键盘一弹，安全区从「无」变成「有」，
+#   safeAreaPadding 的效果在离屏环境里恒为 0 —— 快照永远拍不出这个问题。
+#   所以这类缺陷要么真机跑一遍才发现，要么等用户撞上。
+#
+# 按守则阶段 7：同一条意见出现第二次，就转成机器检查。
+# 本规则不检查「键盘行为对不对」（机器判不了），只检查**有没有人真的去验过**：
+# 任何含输入框的页面，必须在
+#   .team/evidence/t165-keyboard-matrix.md
+# 里有对应的一行，且状态不能靠猜。
+#
+# 判据为什么不直接用裸 grep：
+#   AuthValidation.swift 的注释里就写着 `AppTextField`（解释错误提示为什么只有一行），
+#   裸 grep 会把它当成「有输入框的页面」误报。所以先剥掉行注释与整段块注释再数。
+#
+# 为什么文件缺失时不直接放过：
+#   矩阵被 gitignore（.team 不入库），CI 上必然没有这个文件。
+#   但本规则只在本地 pre-push 的 gate.sh 里跑（CI 走内联 grep，不调用本脚本），
+#   本地一定有 —— 缺失说明有人把 .team 软链弄坏了，那是更该报错的状态。
+# ─────────────────────────────────────────────────────────
+echo ""
+echo "--- 键盘×布局验证矩阵覆盖检查 ---"
+KBMATRIX="../.team/evidence/t165-keyboard-matrix.md"
+if [ ! -f "$KBMATRIX" ]; then
+  fail "禁止在缺少键盘验证矩阵的情况下提交含输入框的页面" \
+       "矩阵文件 $KBMATRIX 不存在。该文件记录每个含输入框页面的真机键盘验证状态，是这类缺陷唯一的验证记录处；文件缺失意味着验证链断了（常见原因：worktree 里的 .team 软链被误删，或有人在主工作区之外构建）" \
+       "恢复 .team 软链（在 worktree 根目录执行 ln -s <主仓库>/.team .team），或先按 T165 的格式建好矩阵再提交"
+else
+  # 剥注释后再判：去掉整行 // 注释、去掉 /* */ 块注释里的内容，
+  # 只看真实代码里有没有 AppTextField( / SecureField( 的调用。
+  # 不用 xargs/while 逐文件起子进程 —— 文件就几个，直接 for 循环，
+  # 且避免「子 shell 里 fail 计数传不回来」那个坑（G-20 踩过）。
+  KB_MISSING=""
+  KB_MISSING_COUNT=0
+  for kb_f in Sources/OnwayUI/*/*.swift Sources/OnwayUI/*.swift; do
+    [ -f "$kb_f" ] || continue
+    # 去掉块注释（同行的 /* ... */）与整行 // 注释，再找输入框调用
+    kb_stripped="$(sed -e 's://.*::' -e 's:/\*.*\*/::' "$kb_f")"
+    if printf '%s\n' "$kb_stripped" | grep -qE 'AppTextField\(|SecureField\('; then
+      # 矩阵里记的是相对 Sources/OnwayUI/ 的路径，如 Auth/LoginStepView.swift
+      kb_rel="${kb_f#Sources/OnwayUI/}"
+      # 只认**表格行**：矩阵正文里也会提到文件路径（比如解释内容层的那段备注），
+      # 拿整个文件 grep 会把「正文提及」误判成「已登记」——第一版就是这么假绿的
+      # （RegisterContent 只在备注里出现，表格里其实没有它那一行）。
+      # 表格行的判据：以 | 开头、且不含表头与分隔行。
+      if ! grep -E '^\|' "$KBMATRIX" | grep -vE '^\| *页面 *\||^\|[-: ]+\|' | grep -qF "$kb_rel"; then
+        KB_MISSING="$KB_MISSING
+    - Sources/OnwayUI/$kb_rel"
+        KB_MISSING_COUNT=$((KB_MISSING_COUNT + 1))
+      fi
+    fi
+  done
+  if [ "$KB_MISSING_COUNT" -gt 0 ]; then
+    echo "  缺 $KB_MISSING_COUNT 个页面：$KB_MISSING"
+    fail "禁止含输入框的页面不出现在键盘×布局验证矩阵里" \
+         "键盘弹出会改变安全区，而离屏快照（ImageRenderer）里没有真实键盘、safeAreaPadding 效果恒为 0 —— 这类布局缺陷离屏测试一律拍不到。同一问题已发生两次（T159 以为修好、T162 才发现第二个根因）" \
+         "在 $KBMATRIX 的矩阵表里给上面每个文件补一行（页面/源文件/有输入框/键盘状态/证据/跟踪卡），状态先写 未验证，真机验完再改成 已验证 或 已修复 并填证据路径"
+  else
+    echo "  ✓ 含输入框的页面都已在矩阵中登记"
+  fi
+fi
+
 echo ""
 if [ $FAIL -eq 0 ]; then
   echo "✓ 全部门禁通过"
