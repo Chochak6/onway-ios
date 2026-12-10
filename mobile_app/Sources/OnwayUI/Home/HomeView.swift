@@ -127,7 +127,10 @@ public struct HomeView: View {
                         onSendEntry()
                         path.append(.sendParcel)
                     },
-                    onCarryEntry: onCarryEntry
+                    onCarryEntry: {
+                        onCarryEntry()
+                        path.append(.carryRoute)
+                    }
                 )
             }
         }
@@ -140,11 +143,13 @@ public struct HomeView: View {
     /// 用 enum 而不是字符串：新增一个页面时 `destination(for:)` 的 switch
     /// 会编译报错，逼着人把目标页补上。字符串路由漏一个只会静默什么都不发生。
     ///
-    /// 现在只有一个 case，因为本卡只做 B1（任务卡边界：不做后续三步）。
-    /// B2–B4、C1 由后续卡各自加 case —— 加的时候这个 switch 会提醒。
+    /// 每条工作流的第一页各自一个 case。B2–B4、C2–C3 由后续卡接着加 ——
+    /// 加的时候这个 switch 会编译报错，提醒把目标页补上。
     enum HomeRoute: Hashable {
-        /// `/send/parcel` —— B1 包裹信息
+        /// `/send/parcel` —— B1 包裹信息（T163）
         case sendParcel
+        /// `/carry/route/places` —— C1 路线起终点与出行时间（T164）
+        case carryRoute
     }
 
     @ViewBuilder
@@ -156,6 +161,10 @@ public struct HomeView: View {
             // 这里**不**假装成功、也不弹「敬请期待」——
             // 一个明确的空回调比一个假提示诚实。后续卡接上 B2 时改这一行。
             SendParcelView(onNext: {})
+        case .carryRoute:
+            // C1 的「下一步」同样暂时什么也不做：C2 未实现。
+            // 与上面同一条取舍：空回调比假提示诚实。
+            CarryRouteView(onNext: { _ in })
         }
     }
 
