@@ -77,6 +77,34 @@ public enum AppColor {
     /// 主色之上的文字。深色下必须用深色字——白字对 #2DD4BF 只有 1.86:1，不可读
     public static let onPrimary = dynamic(light: 0xFFFFFF, dark: 0x04211D)
 
+    // MARK: - 主按钮（2026-12-11 新增，修深色模式视觉断裂）
+    //
+    // 为什么需要这一组，不能继续用 textPrimary / background 互相引用：
+    //
+    //   旧写法是「填充 = textPrimary，文字 = background」。浅色下结果正确
+    //   （深底白字），但深色下**两个值同时反向**：textPrimary 变近白
+    //   （#F1F5F9）、background 变深，于是按钮成了「白底黑字」——
+    //   在深色界面上是一块刺眼的纯白实心矩形，看起来像禁用态。
+    //
+    //   真机验证（VERIFY-20261211）截图实证：/tmp/onway-verify/x-dark-login.png。
+    //
+    // 根因不是算错，是**用语义色去表达一个不该反转的关系**。
+    // 主按钮要的是「深浅两种模式下都保持深底白字」这一条视觉事实，
+    // 那就得有一个专门表达它的 token，而不是靠两个会各自反转的语义色碰巧对上。
+    //
+    // 取值：
+    //   · 浅色：近黑（与 textPrimary 同值），深底白字，对比度高
+    //   · 深色：仍是深灰而非更深——深色模式下纯黑按钮会陷进背景里分不出边界，
+    //     用 #1F2937 让它在深底上仍有可见的块面
+
+    /// 主按钮填充色。深浅两种模式都保持「深底」。
+    public static let primaryActionFill = dynamic(light: 0x0F172A, dark: 0x1F2937)
+
+    /// 主按钮上的文字色。深浅两种模式都保持「白字」。
+    ///
+    /// 深色下不用纯白（#FFFFFF 在深灰底上偏刺眼），用略降一档的 #F8FAFC。
+    public static let primaryActionLabel = dynamic(light: 0xFFFFFF, dark: 0xF8FAFC)
+
     /// 页面背景
     public static let background = dynamic(light: 0xF8FAFC, dark: 0x0B1220)
 

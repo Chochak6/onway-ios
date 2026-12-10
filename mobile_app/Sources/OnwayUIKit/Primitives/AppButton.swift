@@ -122,11 +122,16 @@ public struct AppButton: View {
         }
         switch style {
         case .primary:
-            // 主按钮用**文字色**填充，不用品牌色。
-            // 这是 Grok 的做法，也是全站最省色的方案：黑色胶囊在任何背景下
+            // 主按钮用**专用的深底 token**，不用 brand 色。
+            // 这是 Grok 的做法，也是全站最省色的方案：深色胶囊在任何背景下
             // 都是最高对比，品牌青只留给「可点的文字」（secondary / text）。
             // 品牌色一旦铺满按钮，屏幕上就到处都是青，界面开始「像模板」。
-            return AppColor.textPrimary
+            //
+            // ⚠ 2026-12-11 改：以前这里返回 `AppColor.textPrimary`，
+            // 浅色正确、深色变成纯白实心块（textPrimary 深色下近白）。
+            // 现在用 `primaryActionFill` —— 深浅都保持深底，不再随模式反转。
+            // 实证：VERIFY-20261211 的 /tmp/onway-verify/x-dark-login.png
+            return AppColor.primaryActionFill
         case .danger:
             return AppColor.danger
         case .secondary, .text:
@@ -159,9 +164,11 @@ public struct AppButton: View {
         guard effectivelyEnabled else { return AppColor.textDisabled }
         switch style {
         case .primary:
-            // 深色下 textPrimary 是近白色，所以按钮上的字必须是深色——
-            // 直接写 Color.white 会在深色模式变成白底白字（不可读）。
-            return AppColor.background
+            // 与填充色配对：填充恒为深底 → 文字恒为浅字。
+            // 以前写 `AppColor.background`（浅色下是白，深色下是深色），
+            // 恰好与同样会反转的 textPrimary 填充凑成一对，深色下成了白底黑字。
+            // 现在两边都用不反转的专用 token，关系恒定。
+            return AppColor.primaryActionLabel
         case .secondary, .text:
             return AppColor.primary
         case .danger:

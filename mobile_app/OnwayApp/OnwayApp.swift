@@ -291,16 +291,23 @@ struct AuthFlowRoot: View {
             )
 
         case .login(let prefillEmail):
-            // 登录走两步（先账号 → 下一页密码），依据 Owner 2026-12-10 的要求。
+            // 登录用**一屏两字段**的 `LoginView`（Email + Password 同屏 + Sign in 固定底栏）。
             //
-            // 用 `LoginStepView` 而不是 `LoginView`：后者是邮箱+密码同屏的老表单。
+            // 2026-12-11 改回：推翻 2026-12-10 的「两步登录」（先账号 → 下一页密码）。
+            // 基准回到 DesignPreview/DesignPreview/Screens/A3LoginScreen.swift ——
+            // 设计图就是一屏两字段，改动前 Owner 明确要求整体以 DesignPreview 为准。
             //
-            // **注册入口必须一起带过来。** 原 `LoginView.onCreateAccount` 是
-            // `case .register` 的唯一入口；换成两步页后若不在这里接上，
-            // `.register` 就成了死代码，新用户无法注册。
-            // 这条已经踩过一次（T158 首版按错的卡面约束砍掉了注册入口），
-            // 所以下面这个 `onCreateAccount` 不是可选项。
-            LoginStepView(
+            // ⚠ 这里曾经接的是 `LoginStepView`（两步版），而 T169 重做的
+            // `LoginView` 新形态（AppFormRow + footer）**没有任何入口** ——
+            // 用户在真机上根本看不到它。这是真机验证（VERIFY-20261211）抓出来的：
+            // 「T169 标了 verified，但真机看不到它的成果」。
+            //
+            // `LoginStepView` 文件仍然保留（它有自己的测试），但不再是产品路径。
+            // 是否删除另开卡判断 —— 删它要先处理它那批 LoginStep* 测试。
+            //
+            // **注册入口必须带过来。** 它是 `case .register` 的唯一入口；
+            // 漏掉的话新用户无法注册（T158 踩过一次）。
+            LoginView(
                 viewModel: viewModel,
                 prefilledEmail: prefillEmail,
                 onAuthenticated: onAuthenticated,
