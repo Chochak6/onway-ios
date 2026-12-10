@@ -880,6 +880,102 @@
           }
         }
       }
+    },
+    "home.carry.entry.action": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish a carry route"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布承运路线"
+          }
+        }
+      }
+    },
+    "home.carry.entry.body": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share where you are heading and how much space you have. Parcels on your route can book it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说明你要去哪、还能带多少，同路线的包裹可以交给你。"
+          }
+        }
+      }
+    },
+    "home.carry.entry.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carry along your route"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布承运路线"
+          }
+        }
+      }
+    },
+    "home.send.entry.action": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a send request"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布寄件请求"
+          }
+        }
+      }
+    },
+    "home.send.entry.body": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tell us what you are sending and where it goes. Someone travelling your route can take it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说明要寄什么、寄到哪里，顺路的人可以接单。"
+          }
+        }
+      }
+    },
+    "home.send.entry.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a parcel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布寄件请求"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

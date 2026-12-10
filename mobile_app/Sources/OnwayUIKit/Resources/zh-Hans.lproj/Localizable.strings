@@ -108,9 +108,21 @@
 	<string>邮箱</string>
 	<key>field.password</key>
 	<string>密码</string>
+	<key>home.carry.entry.action</key>
+	<string>发布承运路线</string>
+	<key>home.carry.entry.body</key>
+	<string>说明你要去哪、还能带多少，同路线的包裹可以交给你。</string>
+	<key>home.carry.entry.title</key>
+	<string>发布承运路线</string>
 	<key>home.segment.carry</key>
 	<string>承运</string>
 	<key>home.segment.send</key>
 	<string>寄件</string>
+	<key>home.send.entry.action</key>
+	<string>发布寄件请求</string>
+	<key>home.send.entry.body</key>
+	<string>说明要寄什么、寄到哪里，顺路的人可以接单。</string>
+	<key>home.send.entry.title</key>
+	<string>发布寄件请求</string>
 </dict>
 </plist>
