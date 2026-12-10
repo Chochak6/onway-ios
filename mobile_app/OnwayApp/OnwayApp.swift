@@ -220,16 +220,29 @@ private struct MePlaceholderView: View {
 
 // MARK: - 认证流程入口
 
-/// 认证流程的最小宿主：注册页 / 登录页互相跳转。
+/// 认证流程的最小宿主：欢迎页 / 登录页 / 注册页三态切换。
 ///
 /// 用真实的 `AuthViewModel`，但仓储是 `AuthRepositoryMock`——
 /// 本期后端未接入，Mock 与 Live 共用同一个 `AuthRepository` 协议，
 /// 将来换成真实实现时这个文件一行都不用改。
 struct AuthFlowRoot: View {
 
+    /// 认证流程的三个落点。用 `enum` 而不是散落的布尔：
+    /// `switch` 能穷尽检查，将来加一步时编译器会指出所有需要补的地方。
+    ///
+    /// - `.welcome`：首屏。A1 欢迎页，两条入口（Create account / Sign in）
+    /// - `.login(prefillEmail:)`：登录两步流程，带一个预填邮箱
+    /// - `.register`：注册表单
+    ///
+    /// ⚠ 已知缺口：登录页 / 注册页**没有**回到 `.welcome` 的路径。
+    ///   那需要一个 `onBack` 闭包，而 `LoginStepView` / `RegisterView` 的
+    ///   `init` 里没有这个参数，`AppScreen` 的返回键又走 `@Environment(\.dismiss)`，
+    ///   需要 `NavigationStack` 祖先 —— 本结构是三态切换，不是导航栈。
+    ///   补齐要动那两个文件的签名，属于另一张卡，不在本卡范围内。
     private enum Step {
-        case register
+        case welcome
         case login(prefillEmail: String)
+        case register
     }
 
     /// 认证成功回调。由 `RootView` 传入，用于切到 Tab 壳。
@@ -242,12 +255,15 @@ struct AuthFlowRoot: View {
         self.onAuthenticated = onAuthenticated
     }
 
-    // 首屏是**登录**，不是注册（Owner 2026-12-09 修订）。
+    // 首屏是**欢迎页**（Owner 2026-12-11 修订，推翻 2026-12-09 的「首屏是登录」）。
     //
-    // 理由：老用户多于新用户。把注册放在首屏，等于让每一个回访用户
-    // 先看到「Create account」再找入口——他们每天都要多点一次。
-    // 新用户则只需从登录页点一次「Create account」，代价小得多。
-    @State private var step: Step = .login(prefillEmail: "")
+    // 上一版的理由（老用户多于新用户，注册页不该占首屏）至今成立，
+    // 但它推不出「首屏该是登录页」—— 设计图里首屏是 A1 欢迎页：
+    // icon 居中 + 品牌字 + 两个并列入口。登录与注册都从那里进，
+    // 两种用户各点一次，谁都不吃亏。
+    //
+    // 这不再是「注册 vs 登录谁占首屏」的二选一，因为首屏既不是注册也不是登录。
+    @State private var step: Step = .welcome
     @State private var viewModel = AuthViewModel(
         repository: AuthRepositoryMock(),
         tokenStore: InMemoryAuthTokenStore()
@@ -255,6 +271,18 @@ struct AuthFlowRoot: View {
 
     var body: some View {
         switch step {
+        case .welcome:
+            // A1 欢迎页。两个入口都是「往下走一步」，没有第三方登录、
+            // 没有「跳过」—— 未认证状态下 App 里没有别的地方可去。
+            //
+            // `onSignIn` 传空串而不是 `viewModel.lastSubmittedEmail`：
+            // 从欢迎页进来的是「还没提交过任何东西」的人，
+            // 预填一个上次的邮箱会让他以为自己填错了。
+            A1WelcomeView(
+                onCreateAccount: { step = .register },
+                onSignIn: { step = .login(prefillEmail: "") }
+            )
+
         case .register:
             RegisterView(
                 viewModel: viewModel,
