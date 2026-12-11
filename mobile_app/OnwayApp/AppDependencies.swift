@@ -40,6 +40,18 @@ final class AppDependencies {
     let routes: any RouteRepository
     let carry: any CarryRepository
 
+    /// 定位能力（M-03-02：定位是地图选点的主功能）。
+    ///
+    /// 单独一项而不是塞进某个仓储：它不是「业务数据读写」，
+    /// 而是设备能力，页面直接消费（`MapPickerView(locationProvider:)`）。
+    ///
+    /// ⚠️ `AppEnvironment.Mixed` 目前**没有** `location` 路由字段
+    /// （那个类型不在本卡边界内）。所以 `.mixed` 分支一律用 Mock 桩 ——
+    /// 否则要切换就只能改 AppEnvironment，那属于类型骨架。
+    /// 若将来需要 mixed 下单独切定位，请 Lead 在 `Mixed` 里加 `var location: Route = .mock`，
+    /// 然后把下面的 `makeLocationMock()` 换成 `makeLocation(mixed.location)`。
+    let location: any LocationProviding
+
     // MARK: - 初始化
 
     /// 按 `AppEnvironment.mode` 构造全部仓储。
@@ -52,6 +64,7 @@ final class AppDependencies {
             self.requests = RequestRepositoryMock()
             self.routes = RouteRepositoryMock()
             self.carry = CarryRepositoryMock()
+            self.location = Self.makeLocationMock()
 
         case .live(let config):
             // 真接口需要 token。这里用一个共享的 tokenStore，
@@ -74,6 +87,7 @@ final class AppDependencies {
             self.requests = RequestRepositoryLive(client: authed)
             self.routes = RouteRepositoryLive(client: authed)
             self.carry = CarryRepositoryLive(client: authed)
+            self.location = LocationServiceLive()
 
         case .mixed(let mixed):
             self.auth = Self.makeAuth(mixed.auth)
@@ -81,6 +95,8 @@ final class AppDependencies {
             self.requests = Self.makeRequests(mixed.requests)
             self.routes = Self.makeRoutes(mixed.routes)
             self.carry = Self.makeCarry(mixed.carry)
+            // Mixed 没有 location 路由字段（见属性注释），先用 Mock 桩。
+            self.location = Self.makeLocationMock()
         }
     }
 
@@ -179,4 +195,20 @@ final class AppDependencies {
             )
         }
     }
+
+    // MARK: - 定位
+
+    /// Mock 定位：固定吉隆坡市中心，让 UI 在没有真定位时也能演示。
+    ///
+    /// 为什么 Mock 必须**真的返回一个位置**而不是永远 `.idle`：
+    /// 「用我的当前位置」是这一页的一等按钮，永远拿不到位置的话
+    /// Mock 模式下它永远是禁用态 —— 那样连布局对不对都看不出来。
+    private static func makeLocationMock() -> any LocationProviding {
+        // 复用 OnwayUI 里那一个（`PreviewLocationProvider`），不再维护第二份。
+        // 两份固定位置的桩迟早会漂移 —— 一处改了精度、另一处没改，
+        // 于是 Mock 下截图与 Mock 下测试对不上，查起来毫无线索。
+        PreviewLocationProvider()
+    }
+}
+
 }

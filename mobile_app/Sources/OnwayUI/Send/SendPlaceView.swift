@@ -26,6 +26,7 @@
 // 视觉细节一律走 token；本文件不写裸数值与裸字符串。
 
 import SwiftUI
+import OnwayDomain
 import OnwayUIKit
 
 // MARK: - 草稿
@@ -85,6 +86,9 @@ public enum SendPlaceCopy {
     /// 对调按钮的无障碍标签。图标按钮必须有可读名称 —— 读屏用户看不到箭头。
     public static var swap: String { L10n.text("send.place.swap") }
 
+    /// 「在地图上选点」。M-03：地图是取送点的另一种填法。
+    public static var pickOnMap: String { L10n.text("send.place.pickOnMap") }
+
     public static var next: String { L10n.text("send.place.next") }
 
     public static var errorRequired: String { L10n.text("send.place.error.required") }
@@ -111,22 +115,35 @@ public struct SendPlaceContent: View {
 
     private let onNext: (SendPlaceDraft) -> Void
 
+    /// 定位能力。地图选点要把当前位置变成取件点，所以页面必须拿到它。
+    private let locationProvider: LocationProviding
+
+    /// 地图选点面板是否展开。
+    @State private var isMapPresented = false
+
     // MARK: 初始化
 
     public init(
         draft: Binding<SendPlaceDraft>,
+        locationProvider: LocationProviding = PreviewLocationProvider(),
         onNext: @escaping (SendPlaceDraft) -> Void = { _ in }
     ) {
         self._draft = draft
+        self.locationProvider = locationProvider
         self.onNext = onNext
     }
 
     /// 无状态版本，给快照与 Preview 用。
     public init(
         initial: SendPlaceDraft = SendPlaceDraft(),
+        locationProvider: LocationProviding = PreviewLocationProvider(),
         onNext: @escaping (SendPlaceDraft) -> Void = { _ in }
     ) {
-        self.init(draft: .constant(initial), onNext: onNext)
+        self.init(
+            draft: .constant(initial),
+            locationProvider: locationProvider,
+            onNext: onNext
+        )
     }
 
     // MARK: 派生
@@ -161,8 +178,39 @@ public struct SendPlaceContent: View {
                 }
             }
 
+            // 地图选点入口放在卡片下方、主按钮上方：
+            // 它是「另一种填法」，不是下一步动作，所以不该抢主按钮的位置，
+            // 也不该跑到卡片上方把两个输入框挤下去。
+            mapEntry
+
             nextButton
             blockerHint
+        }
+    }
+
+    // MARK: - 地图选点入口（M-03）
+
+    /// 「在地图上选点」按钮。
+    ///
+    /// **与上面的两个输入框并存，不替换它们** —— 这是 M-03-12 的要求：
+    /// 定位或地图不可用时（拒权、服务关闭、模拟器无定位）用户必须还能手打地址。
+    /// 若把手工输入换成地图，那批用户就完全用不了这一页。
+    private var mapEntry: some View {
+        AppButton(SendPlaceCopy.pickOnMap, style: .secondary) {
+            isMapPresented = true
+        }
+        .sheet(isPresented: $isMapPresented) {
+            MapPickerView(locationProvider: locationProvider) { pickupPoint, dropoffPoint in
+                // 选完自动填回原字段（卡面要求），然后关面板。
+                // 用 displayText：有反查地址就用地址，没有就退回坐标 ——
+                // 坐标虽然不好看，但它是事实，比留空或编地名诚实。
+                draft.pickup = pickupPoint.displayText
+                draft.dropoff = dropoffPoint.displayText
+                isMapPresented = false
+            } onBack: {
+                isMapPresented = false
+            }
+            .ignoresSafeArea(edges: .bottom)
         }
     }
 
@@ -259,13 +307,16 @@ public struct SendPlaceContent: View {
 public struct SendPlaceView: View {
 
     @State private var draft: SendPlaceDraft
+    private let locationProvider: LocationProviding
     private let onNext: (SendPlaceDraft) -> Void
 
     public init(
         initial: SendPlaceDraft = SendPlaceDraft(),
+        locationProvider: LocationProviding = PreviewLocationProvider(),
         onNext: @escaping (SendPlaceDraft) -> Void = { _ in }
     ) {
         self._draft = State(initialValue: initial)
+        self.locationProvider = locationProvider
         self.onNext = onNext
     }
 
@@ -274,7 +325,11 @@ public struct SendPlaceView: View {
             title: SendPlaceCopy.title,
             subtitle: SendPlaceCopy.subtitle
         ) {
-            SendPlaceContent(draft: $draft, onNext: onNext)
+            SendPlaceContent(
+                draft: $draft,
+                locationProvider: locationProvider,
+                onNext: onNext
+            )
         }
     }
 }
@@ -287,4 +342,37 @@ public struct SendPlaceView: View {
 
 #Preview("B2 Places · 已填") {
     SendPlaceView(initial: SendPlaceDraft(pickup: "Subang Jaya", dropoff: "Kuala Lumpur"))
+}
+
+// MARK: - 演示用定位桩
+
+/// OnwayUI 层的定位桩：固定吉隆坡市中心。
+///
+/// 为什么放在 OnwayUI 而不是 App 层：`SendPlaceView` / `CarryRouteView` 的
+/// `locationProvider` 参数需要一个默认值，而默认值必须是 **OnwayUI 看得见的类型**。
+/// App 层的 `LocationMock` 在另一个模块，这里引用不到。
+///
+/// 真实场景由 `AppDependencies` 注入（Live 用 `LocationServiceLive`，
+/// Mock 用 App 层那个桩），这个只服务于 Preview 与页面的默认参数。
+public struct PreviewLocationProvider: LocationProviding {
+
+    /// 吉隆坡市中心，与 `MapPickerView` 默认相机一致。
+    private static let center = GeoPoint(latitude: 3.1390, longitude: 101.6869)!
+
+    public init() {}
+
+    public func authorization() async -> LocationAuthorization { .authorized }
+
+    public func currentLocation() async -> LocationState {
+        .located(LocationFix(point: Self.center, horizontalAccuracyMeters: 45))
+    }
+
+    public func locationUpdates() -> AsyncStream<LocationState> {
+        AsyncStream { continuation in
+            continuation.yield(.located(LocationFix(
+                point: Self.center,
+                horizontalAccuracyMeters: 45
+            )))
+        }
+    }
 }
