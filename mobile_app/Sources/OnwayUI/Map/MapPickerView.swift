@@ -165,7 +165,6 @@ public enum MapPickerCopy {
     public static var restrictedMessage: String { L10n.text("map.picker.location.restricted") }
     public static var imprecise: String { L10n.text("map.picker.location.imprecise") }
     public static var retryLocation: String { L10n.text("map.picker.location.retry") }
-    public static var servicesDisabled: String { L10n.text("map.picker.location.servicesDisabled") }
 
     /// 全部文案，供测试断言「无身份名词」「全部已解析」。
     public static var allStrings: [String] {
@@ -174,7 +173,6 @@ public enum MapPickerCopy {
             pickup, dropoff, hint, swap, confirm, back, resolving,
             useCurrentLocation, locating, locatingHint, enableLocation,
             deniedMessage, restrictedMessage, imprecise, retryLocation,
-            servicesDisabled,
         ]
     }
 }
@@ -307,19 +305,24 @@ struct LocationBanner: View {
             )
 
         case .failed(let failure):
-            // `servicesDisabled` 重试一百次也没用（整机开关），只说明不給重试。
+            // `servicesDisabled`（整机开关被关）重试一百次也没用，只说明不给重试；
+            // `temporarilyUnavailable` / `timedOut` 才值得重试。
+            //
+            // 两种失败共用 `restrictedMessage`（「本机定位受限，请在地图上选点」）：
+            // 它们对用户的可操作结论是同一句 —— 定位这条路暂时不通，改用地图选点。
+            // 不为此再要一条 key：文案差异只在技术原因，而技术原因对用户没有用。
             if failure.isRetryable {
                 return Content(
                     symbol: AppIcon.Field.warning,
                     tint: AppColor.danger,
-                    message: MapPickerCopy.servicesDisabled,
+                    message: MapPickerCopy.restrictedMessage,
                     action: Action(title: MapPickerCopy.retryLocation) { onRetry() }
                 )
             }
             return Content(
                 symbol: AppIcon.Field.info,
                 tint: AppColor.textSecondary,
-                message: MapPickerCopy.servicesDisabled,
+                message: MapPickerCopy.restrictedMessage,
                 action: nil
             )
         }
