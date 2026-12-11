@@ -104,15 +104,45 @@ public enum WireErrorTranslator {
         return (.invalidFormat, [])
     }
 
-    /// 从文案里抠出数字，作为文案格式化的参数（如「上限 254 个字符」）。
+    /// 需要数字参数的错误码。
     ///
-    /// 取第一个连续数字。取不到就返回空数组 —— 文案里的占位符会退化成
-    /// 不带具体数字的表述，比显示一个猜的数字安全。
+    /// ⚠️ **取不到数字时退回 `.invalidFormat`，不能返回空参数。**
+    ///
+    /// 这几条文案的模板里带 `%@` 占位符（「Must be at least %@ characters.」）。
+    /// 如果给了 `.tooShort` 但参数是空的，界面会原样显示 `%@` —— 用户看到
+    /// 「Must be at least %@ characters.」，比「输入无效」糟得多。
+    ///
+    /// 服务端文案不一定带数字（「Password is too short.」就没有）。
+    /// 那种情况下我们只知道「太短了」，不知道具体下限，所以退回不需要参数的
+    /// `.invalidFormat`：位置仍然对，文案说「输入无效」，不显示占位符。
+    ///
+    /// 这条是被测试钉住的：
+    /// `testNoServerMessageEverRendersAPlaceholder`
+    /// `testTooLongBytesWithoutNumberNeverRendersPlaceholder`
     private static func argumentBearing(
         _ code: FieldErrorCode,
         in text: String
     ) -> (FieldErrorCode, [String]) {
-        let digits = text.split(whereSeparator: { !$0.isNumber }).first.map(String.init)
-        return (code, digits.map { [$0] } ?? [])
+        guard let number = firstNumber(in: text) else {
+            return (.invalidFormat, [])
+        }
+        return (code, [number])
+    }
+
+    /// 取文案里第一段连续数字。
+    ///
+    /// 不能用 `split(whereSeparator: { !$0.isNumber }).first` ——
+    /// 那个在「Value is below the minimum.」上会返回 `"V"` 之类的字母段。
+    /// 这里逐字符扫，只在遇到数字时累积、遇到非数字且已累积时收尾。
+    private static func firstNumber(in text: String) -> String? {
+        var current = ""
+        for character in text {
+            if character.isNumber {
+                current.append(character)
+            } else if !current.isEmpty {
+                return current
+            }
+        }
+        return current.isEmpty ? nil : current
     }
 }
