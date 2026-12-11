@@ -386,6 +386,48 @@
 	<string>我的</string>
 	<key>me.version</key>
 	<string>版本 1.0（预览）</string>
+	<key>order.detail.action.cancel</key>
+	<string>取消订单</string>
+	<key>order.detail.action.timeline</key>
+	<string>查看进度</string>
+	<key>order.detail.cargo.item</key>
+	<string>物品</string>
+	<key>order.detail.cargo.weight</key>
+	<string>重量</string>
+	<key>order.detail.carrier.call</key>
+	<string>致电</string>
+	<key>order.detail.milestone.accepted</key>
+	<string>已接单</string>
+	<key>order.detail.milestone.delivered</key>
+	<string>已送达</string>
+	<key>order.detail.milestone.pickedUp</key>
+	<string>已取件</string>
+	<key>order.detail.milestone.published</key>
+	<string>已发布</string>
+	<key>order.detail.price.cash</key>
+	<string>货到付款</string>
+	<key>order.detail.price.note</key>
+	<string>Onway 不经手货款</string>
+	<key>order.detail.route.deliver</key>
+	<string>送达</string>
+	<key>order.detail.route.distance</key>
+	<string>距离</string>
+	<key>order.detail.route.pickup</key>
+	<string>取件</string>
+	<key>order.detail.route.window</key>
+	<string>时间窗</string>
+	<key>order.status.accepted</key>
+	<string>已接单</string>
+	<key>order.status.cancelled</key>
+	<string>已取消</string>
+	<key>order.status.delivered</key>
+	<string>已送达</string>
+	<key>order.status.inTransit</key>
+	<string>运输中</string>
+	<key>order.status.pending</key>
+	<string>待接单</string>
+	<key>order.status.pickedUp</key>
+	<string>已取件</string>
 	<key>orders.count.one</key>
 	<string>1 个订单</string>
 	<key>orders.count.other</key>
