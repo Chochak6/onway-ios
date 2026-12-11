@@ -21,3 +21,6 @@ DerivedData/
 
 # 测试快照的临时差异图
 **/__Snapshots__/__diff__/
+
+# wf 工具目录（团队配置、PR 工具、worktree 都在这下面，不进仓库）
+.wf
