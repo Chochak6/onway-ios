@@ -87,6 +87,21 @@ cleanup() {
   local sig="${1:-EXIT}"
   if [ "$CLEANED" -eq 0 ]; then
     CLEANED=1
+
+    # ── 先杀本目录下残留的测试进程 ──
+    #
+    # 为什么必须杀：失败时 `KEEP_SCRATCH=1` 会**故意保留** $SCRATCH_DIR
+    # 供排障（见下方注释），但 `swift test` 派生的 xctest 子进程不会跟着退出，
+    # 而它 0% CPU 挂着、还占着测试宿主。
+    #
+    # 后果是实测的：Junior 移动端开发 4 的 T209 全量测试卡了 27 分钟，
+    # 机器上堆了 6 个这样的进程，最早的一个挂了 2 小时 15 分。
+    # 排查方向完全跑偏（先怀疑代码，其实是环境）。
+    #
+    # 只杀路径匹配 $SCRATCH_DIR 的那些 —— 不动别人的。
+    if [ -n "${SCRATCH_DIR:-}" ]; then
+      pkill -f "$SCRATCH_DIR" 2>/dev/null || true
+    fi
     # 失败保留：只在 EXIT 路径生效，且只有明确要求保留时才跳过删除。
     if [ "$sig" = "EXIT" ] && [ "$KEEP_SCRATCH" -eq 1 ]; then
       :

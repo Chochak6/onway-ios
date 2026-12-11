@@ -1,7 +1,212 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "order.cancel.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel order"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消订单"
+          }
+        }
+      }
+    },
+    "order.cancel.keep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep order"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留订单"
+          }
+        }
+      }
+    },
+    "order.cancel.note.accepted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The carrier is already on the way to pick up."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承运方已经在前往取件的路上了。"
+          }
+        }
+      }
+    },
+    "order.cancel.note.irreversible": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This cannot be undone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此操作不可撤销。"
+          }
+        }
+      }
+    },
+    "order.cancel.reason.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reason"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原因"
+          }
+        }
+      }
+    },
+    "order.cancel.reason.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其它"
+          }
+        }
+      }
+    },
+    "order.cancel.reason.planChanged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changed my mind"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改变主意了"
+          }
+        }
+      }
+    },
+    "order.cancel.reason.waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting too long"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等太久了"
+          }
+        }
+      }
+    },
+    "order.cancel.reason.wrongDetails": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrong details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "信息填错了"
+          }
+        }
+      }
+    },
+    "order.cancel.summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "order.cancel.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel this order?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消这一单？"
+          }
+        }
+      }
+    },
+    "order.cancel.warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repeated cancellations can affect your rating."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "反复取消可能影响你的评分。"
+          }
+        }
+      }
+    },
     "order.detail.action.cancel": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18,6 +223,7 @@
       }
     },
     "order.detail.action.timeline": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -28,12 +234,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看进度"
+            "value": "查看时间线"
           }
         }
       }
     },
     "order.detail.cargo.item": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -50,6 +257,7 @@
       }
     },
     "order.detail.cargo.weight": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -66,6 +274,7 @@
       }
     },
     "order.detail.carrier.call": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -76,12 +285,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "致电"
+            "value": "拨打"
           }
         }
       }
     },
     "order.detail.milestone.accepted": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -98,6 +308,7 @@
       }
     },
     "order.detail.milestone.delivered": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -114,6 +325,7 @@
       }
     },
     "order.detail.milestone.pickedUp": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -130,6 +342,7 @@
       }
     },
     "order.detail.milestone.published": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -146,6 +359,7 @@
       }
     },
     "order.detail.price.cash": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -162,6 +376,7 @@
       }
     },
     "order.detail.price.note": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -172,12 +387,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Onway 不经手货款"
+            "value": "Onway 不经手支付"
           }
         }
       }
     },
     "order.detail.route.deliver": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -194,6 +410,7 @@
       }
     },
     "order.detail.route.distance": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -210,6 +427,7 @@
       }
     },
     "order.detail.route.pickup": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -226,6 +444,7 @@
       }
     },
     "order.detail.route.window": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -242,6 +461,7 @@
       }
     },
     "order.status.accepted": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -258,6 +478,7 @@
       }
     },
     "order.status.cancelled": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -274,6 +495,7 @@
       }
     },
     "order.status.delivered": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -290,6 +512,7 @@
       }
     },
     "order.status.inTransit": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -300,12 +523,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "运输中"
+            "value": "运送中"
           }
         }
       }
     },
     "order.status.pending": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -322,6 +546,7 @@
       }
     },
     "order.status.pickedUp": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
