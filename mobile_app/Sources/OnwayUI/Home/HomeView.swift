@@ -67,6 +67,18 @@ public struct HomeView: View {
     /// 后续 B2–B4 依次压栈即可，不需要改这里的结构。
     @State private var path: [HomeRoute] = []
 
+    // MARK: - 寄件流程草稿
+    //
+    // 四步的输入沿流程往后传，所以状态提在本页持有。
+    // 每一步的 `onNext` 把当前草稿改掉再 push 下一页 —— 不用
+    // `@Observable` 模型类：四个值类型已经够表达，多一层对象只会
+    // 让「这一页的数据从哪来」变难追。
+    @State private var sendPlace: SendPlaceDraft = SendPlaceDraft()
+    @State private var sendTime: SendTimeDraft = SendTimeDraft()
+
+    // MARK: - 承运流程草稿
+    @State private var carryCapacity: CarryCapacityDraft = CarryCapacityDraft()
+
     // MARK: 初始化
 
     /// - Parameter onSendEntry: 点「发布寄件请求」时的外部回调（深链 / 埋点用）。
@@ -172,25 +184,124 @@ public struct HomeView: View {
     enum HomeRoute: Hashable {
         /// `/send/parcel` —— B1 包裹信息（T163）
         case sendParcel
+        /// `/send/place` —— B2 取件地与送达地
+        case sendPlace
+        /// `/send/time` —— B3 取件时间
+        case sendTime
+        /// `/send/review` —— B4 核对与提交
+        case sendReview
         /// `/carry/route/places` —— C1 路线起终点与出行时间（T164）
         case carryRoute
+        /// `/carry/route/capacity` —— C2 运输方式与可用容量
+        case carryCapacity
+        /// `/carry/route/restrictions` —— C3 货物限制与发布
+        case carryRestrictions
     }
 
     @ViewBuilder
     private func destination(for route: HomeRoute) -> some View {
         switch route {
+        // ── 寄件流程 B1 → B2 → B3 → B4 ──
         case .sendParcel:
-            // B1 的「下一步」暂时什么也不做：后续 B2 未实现。
-            //
-            // 这里**不**假装成功、也不弹「敬请期待」——
-            // 一个明确的空回调比一个假提示诚实。后续卡接上 B2 时改这一行。
-            SendParcelView(onNext: {})
+            SendParcelView(onNext: { path.append(.sendPlace) })
+        case .sendPlace:
+            SendPlaceView(initial: sendPlace) { draft in
+                sendPlace = draft
+                path.append(.sendTime)
+            }
+        case .sendTime:
+            SendTimeView(initial: sendTime) { draft in
+                sendTime = draft
+                path.append(.sendReview)
+            }
+        case .sendReview:
+            SendReviewView(
+                draft: reviewDraft(),
+                suggestedPrice: suggestedPrice
+            ) {
+                // 提交后回到首页。真正的建单要等后端接上（见 PRODUCT.md
+                // 的 M-04：提交后订单进 PENDING），本期只把流程走通。
+                path.removeAll()
+            }
+
+        // ── 承运流程 C1 → C2 → C3 ──
         case .carryRoute:
-            // C1 的「下一步」同样暂时什么也不做：C2 未实现。
-            // 与上面同一条取舍：空回调比假提示诚实。
-            CarryRouteView(onNext: { _ in })
+            CarryRouteView(onNext: { _ in path.append(.carryCapacity) })
+        case .carryCapacity:
+            CarryCapacityView(initial: carryCapacity) { draft in
+                carryCapacity = draft
+                path.append(.carryRestrictions)
+            }
+        case .carryRestrictions:
+            CarryRestrictionsView(
+                initial: CarryRestrictionsDraft(
+                    capacitySummary: carryCapacity.capacityText.isEmpty
+                        ? ""
+                        : "\(carryCapacity.capacityText) kg"
+                )
+            ) { _ in
+                path.removeAll()
+            }
         }
     }
+
+    // MARK: - 复核页数据
+
+    /// 把前三步的草稿拼成 B4 要的汇总行。
+    ///
+    /// 文案用本地化 key 对应的值：复核页展示的是「用户刚才填了什么」，
+    /// 标签走 L10n、值直接取草稿原文。
+    private func reviewDraft() -> SendReviewDraft {
+        var route: [SendReviewItem] = []
+        if !sendPlace.pickup.trimmingCharacters(in: .whitespaces).isEmpty {
+            route.append(.init(
+                id: "pickup",
+                label: L10n.text("send.review.pickup"),
+                value: sendPlace.pickup
+            ))
+        }
+        if !sendPlace.dropoff.trimmingCharacters(in: .whitespaces).isEmpty {
+            route.append(.init(
+                id: "dropoff",
+                label: L10n.text("send.review.dropoff"),
+                value: sendPlace.dropoff
+            ))
+        }
+
+        var when: [SendReviewItem] = []
+        let formatter = DateFormatter()
+        formatter.dateFormat = "dd MMM yyyy, HH:mm"
+        formatter.timeZone = TimeZone(identifier: "Asia/Kuala_Lumpur")
+        if sendTime.mode == .exact {
+            when.append(.init(
+                id: "exact",
+                label: L10n.text("send.time.mode.exact"),
+                value: formatter.string(from: sendTime.exact)
+            ))
+        } else {
+            when.append(.init(
+                id: "earliest",
+                label: L10n.text("send.time.earliest"),
+                value: formatter.string(from: sendTime.earliest)
+            ))
+            when.append(.init(
+                id: "latest",
+                label: L10n.text("send.time.latest"),
+                value: formatter.string(from: sendTime.latest)
+            ))
+        }
+
+        // 货物段暂缺：B1 的尺寸/重量是它自己的 `@State`，没对外暴露草稿。
+        // 等 B1 补一个 `onChange` 回传，或等后端接上后从订单读 —— 两者都不该
+        // 在本卡里硬猜。空数组让 B4 自动隐藏这一段（见 `SendReviewDraft`）。
+        return SendReviewDraft(route: route, when: when, cargo: [])
+    }
+
+    /// 建议价。本期没有真实计价（M-08 未实现），显示占位。
+    ///
+    /// 为什么不写「RM 0」：0 会被读成「免费」，而 Onway 是现金线下结算 ——
+    /// 一个假的 0 比一个明确的占位更误导。
+    private var suggestedPrice: String { "—" }
 }
 
 // MARK: - Previews

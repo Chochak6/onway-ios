@@ -78,6 +78,44 @@
 	<string>创建账号</string>
 	<key>auth.register.title</key>
 	<string>创建账号</string>
+	<key>carry.capacity.error.mustBePositive</key>
+	<string>容量必须大于 0</string>
+	<key>carry.capacity.mode.bicycle</key>
+	<string>自行车</string>
+	<key>carry.capacity.mode.car</key>
+	<string>汽车</string>
+	<key>carry.capacity.mode.walk</key>
+	<string>步行</string>
+	<key>carry.capacity.next</key>
+	<string>继续</string>
+	<key>carry.capacity.title</key>
+	<string>运力</string>
+	<key>carry.capacity.unit.kg</key>
+	<string>公斤</string>
+	<key>carry.capacity.valueLabel</key>
+	<string>可用容量</string>
+	<key>carry.capacity.vehicle.car</key>
+	<string>轿车</string>
+	<key>carry.capacity.vehicle.fourWheel</key>
+	<string>四轮</string>
+	<key>carry.capacity.vehicle.iveco</key>
+	<string>依维柯</string>
+	<key>carry.capacity.vehicle.large</key>
+	<string>大型</string>
+	<key>carry.capacity.vehicle.medium</key>
+	<string>中型</string>
+	<key>carry.capacity.vehicle.microCargo</key>
+	<string>微型货运</string>
+	<key>carry.capacity.vehicle.miniVan</key>
+	<string>小面包</string>
+	<key>carry.capacity.vehicle.motorcycle</key>
+	<string>摩托</string>
+	<key>carry.capacity.vehicle.small</key>
+	<string>小型</string>
+	<key>carry.capacity.vehicle.van</key>
+	<string>面包车</string>
+	<key>carry.capacity.vehicleLabel</key>
+	<string>车型</string>
 	<key>carry.home.activeJob</key>
 	<string>进行中任务</string>
 	<key>carry.home.capacity</key>
@@ -98,6 +136,30 @@
 	<string>本月</string>
 	<key>carry.home.willingToCarry</key>
 	<string>可承载</string>
+	<key>carry.restrictions.capacitySummary</key>
+	<string>可用容量</string>
+	<key>carry.restrictions.coldChain</key>
+	<string>冷链</string>
+	<key>carry.restrictions.noFragile</key>
+	<string>不接易碎品</string>
+	<key>carry.restrictions.noLimit</key>
+	<string>不限制</string>
+	<key>carry.restrictions.noLimitHint</key>
+	<string>开启后其余选项不可选</string>
+	<key>carry.restrictions.publish</key>
+	<string>发布路线</string>
+	<key>carry.restrictions.publishing</key>
+	<string>发布中…</string>
+	<key>carry.restrictions.selectedCount</key>
+	<string>已选</string>
+	<key>carry.restrictions.sharedDelivery</key>
+	<string>可参与拼单</string>
+	<key>carry.restrictions.smallCargo</key>
+	<string>小件货物</string>
+	<key>carry.restrictions.subtitle</key>
+	<string>你能承运什么</string>
+	<key>carry.restrictions.title</key>
+	<string>货物限制</string>
 	<key>carry.route.address.placeholder</key>
 	<string>街道、区域、城市</string>
 	<key>carry.route.address.required</key>
@@ -370,6 +432,72 @@
 	<string>千克</string>
 	<key>send.parcel.weight.label</key>
 	<string>重量</string>
+	<key>send.place.dropoff.hint</key>
+	<string>包裹要送去哪里</string>
+	<key>send.place.dropoff.label</key>
+	<string>送达地</string>
+	<key>send.place.dropoff.pasteHint</key>
+	<string>支持粘贴识别</string>
+	<key>send.place.dropoff.placeholder</key>
+	<string>填写卸货地址</string>
+	<key>send.place.error.required</key>
+	<string>取件地与送达地都要填</string>
+	<key>send.place.next</key>
+	<string>继续</string>
+	<key>send.place.pickup.edit</key>
+	<string>点击修改取件地</string>
+	<key>send.place.pickup.hint</key>
+	<string>包裹当前所在地</string>
+	<key>send.place.pickup.label</key>
+	<string>取件地</string>
+	<key>send.place.pickup.placeholder</key>
+	<string>填写取件地址</string>
+	<key>send.place.subtitle</key>
+	<string>第 2 步 / 共 4 步</string>
+	<key>send.place.swap</key>
+	<string>对调取件地与送达地</string>
+	<key>send.place.title</key>
+	<string>地点</string>
+	<key>send.review.dropoff</key>
+	<string>送达</string>
+	<key>send.review.pickup</key>
+	<string>取件</string>
+	<key>send.review.priceLabel</key>
+	<string>建议价</string>
+	<key>send.review.priceNote</key>
+	<string>线下现金结算</string>
+	<key>send.review.sectionCargo</key>
+	<string>货物</string>
+	<key>send.review.sectionRoute</key>
+	<string>路线</string>
+	<key>send.review.sectionWhen</key>
+	<string>时间</string>
+	<key>send.review.submit</key>
+	<string>提交请求</string>
+	<key>send.review.submitting</key>
+	<string>提交中…</string>
+	<key>send.review.subtitle</key>
+	<string>第 4 步 / 共 4 步</string>
+	<key>send.review.title</key>
+	<string>核对</string>
+	<key>send.time.date</key>
+	<string>日期</string>
+	<key>send.time.earliest</key>
+	<string>最早</string>
+	<key>send.time.error.latestBeforeEarliest</key>
+	<string>最晚时间不能早于最早时间。</string>
+	<key>send.time.latest</key>
+	<string>最晚</string>
+	<key>send.time.mode.exact</key>
+	<string>精确时刻</string>
+	<key>send.time.mode.window</key>
+	<string>时间段</string>
+	<key>send.time.next</key>
+	<string>继续</string>
+	<key>send.time.subtitle</key>
+	<string>第 3 步 / 共 4 步</string>
+	<key>send.time.title</key>
+	<string>时间</string>
 	<key>vehicle.label.access</key>
 	<string>进出方式</string>
 	<key>vehicle.label.model</key>

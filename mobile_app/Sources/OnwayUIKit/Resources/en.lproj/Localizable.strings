@@ -78,6 +78,44 @@
 	<string>Create account</string>
 	<key>auth.register.title</key>
 	<string>Create account</string>
+	<key>carry.capacity.error.mustBePositive</key>
+	<string>Capacity must be greater than 0</string>
+	<key>carry.capacity.mode.bicycle</key>
+	<string>Bicycle</string>
+	<key>carry.capacity.mode.car</key>
+	<string>Car</string>
+	<key>carry.capacity.mode.walk</key>
+	<string>Walk</string>
+	<key>carry.capacity.next</key>
+	<string>Continue</string>
+	<key>carry.capacity.title</key>
+	<string>Capacity</string>
+	<key>carry.capacity.unit.kg</key>
+	<string>kg</string>
+	<key>carry.capacity.valueLabel</key>
+	<string>Available capacity</string>
+	<key>carry.capacity.vehicle.car</key>
+	<string>Car</string>
+	<key>carry.capacity.vehicle.fourWheel</key>
+	<string>4-Wheel</string>
+	<key>carry.capacity.vehicle.iveco</key>
+	<string>Iveco</string>
+	<key>carry.capacity.vehicle.large</key>
+	<string>Large</string>
+	<key>carry.capacity.vehicle.medium</key>
+	<string>Medium</string>
+	<key>carry.capacity.vehicle.microCargo</key>
+	<string>Micro Cargo</string>
+	<key>carry.capacity.vehicle.miniVan</key>
+	<string>Mini Van</string>
+	<key>carry.capacity.vehicle.motorcycle</key>
+	<string>Motorcycle</string>
+	<key>carry.capacity.vehicle.small</key>
+	<string>Small</string>
+	<key>carry.capacity.vehicle.van</key>
+	<string>Van</string>
+	<key>carry.capacity.vehicleLabel</key>
+	<string>Vehicle</string>
 	<key>carry.home.activeJob</key>
 	<string>Active job</string>
 	<key>carry.home.capacity</key>
@@ -98,6 +136,30 @@
 	<string>This month</string>
 	<key>carry.home.willingToCarry</key>
 	<string>Willing to carry</string>
+	<key>carry.restrictions.capacitySummary</key>
+	<string>Available capacity</string>
+	<key>carry.restrictions.coldChain</key>
+	<string>Cold chain</string>
+	<key>carry.restrictions.noFragile</key>
+	<string>No fragile goods</string>
+	<key>carry.restrictions.noLimit</key>
+	<string>No restrictions</string>
+	<key>carry.restrictions.noLimitHint</key>
+	<string>Other options are disabled while this is on</string>
+	<key>carry.restrictions.publish</key>
+	<string>Publish route</string>
+	<key>carry.restrictions.publishing</key>
+	<string>Publishing…</string>
+	<key>carry.restrictions.selectedCount</key>
+	<string>Selected</string>
+	<key>carry.restrictions.sharedDelivery</key>
+	<string>Available for shared delivery</string>
+	<key>carry.restrictions.smallCargo</key>
+	<string>Small cargo</string>
+	<key>carry.restrictions.subtitle</key>
+	<string>What you can carry</string>
+	<key>carry.restrictions.title</key>
+	<string>Restrictions</string>
 	<key>carry.route.address.placeholder</key>
 	<string>Street, area, city</string>
 	<key>carry.route.address.required</key>
@@ -370,6 +432,72 @@
 	<string>kg</string>
 	<key>send.parcel.weight.label</key>
 	<string>Weight</string>
+	<key>send.place.dropoff.hint</key>
+	<string>Where the parcel should go</string>
+	<key>send.place.dropoff.label</key>
+	<string>Deliver to</string>
+	<key>send.place.dropoff.pasteHint</key>
+	<string>Paste recognition supported</string>
+	<key>send.place.dropoff.placeholder</key>
+	<string>Enter unloading address</string>
+	<key>send.place.error.required</key>
+	<string>Both addresses are required</string>
+	<key>send.place.next</key>
+	<string>Continue</string>
+	<key>send.place.pickup.edit</key>
+	<string>Tap to edit pickup</string>
+	<key>send.place.pickup.hint</key>
+	<string>Where the parcel is now</string>
+	<key>send.place.pickup.label</key>
+	<string>Pick up from</string>
+	<key>send.place.pickup.placeholder</key>
+	<string>Enter pickup address</string>
+	<key>send.place.subtitle</key>
+	<string>Step 2 of 4</string>
+	<key>send.place.swap</key>
+	<string>Swap pickup and drop-off</string>
+	<key>send.place.title</key>
+	<string>Places</string>
+	<key>send.review.dropoff</key>
+	<string>Drop-off</string>
+	<key>send.review.pickup</key>
+	<string>Pickup</string>
+	<key>send.review.priceLabel</key>
+	<string>Suggested price</string>
+	<key>send.review.priceNote</key>
+	<string>Paid in cash on delivery</string>
+	<key>send.review.sectionCargo</key>
+	<string>Cargo</string>
+	<key>send.review.sectionRoute</key>
+	<string>Route</string>
+	<key>send.review.sectionWhen</key>
+	<string>When</string>
+	<key>send.review.submit</key>
+	<string>Submit request</string>
+	<key>send.review.submitting</key>
+	<string>Submitting…</string>
+	<key>send.review.subtitle</key>
+	<string>Step 4 of 4</string>
+	<key>send.review.title</key>
+	<string>Review</string>
+	<key>send.time.date</key>
+	<string>Date</string>
+	<key>send.time.earliest</key>
+	<string>Earliest</string>
+	<key>send.time.error.latestBeforeEarliest</key>
+	<string>Latest cannot be earlier than earliest.</string>
+	<key>send.time.latest</key>
+	<string>Latest</string>
+	<key>send.time.mode.exact</key>
+	<string>Exact time</string>
+	<key>send.time.mode.window</key>
+	<string>Time window</string>
+	<key>send.time.next</key>
+	<string>Continue</string>
+	<key>send.time.subtitle</key>
+	<string>Step 3 of 4</string>
+	<key>send.time.title</key>
+	<string>Schedule</string>
 	<key>vehicle.label.access</key>
 	<string>Access</string>
 	<key>vehicle.label.model</key>
