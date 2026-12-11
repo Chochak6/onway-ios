@@ -2,7 +2,7 @@
 
 管理员查看全站用户与订单。**只读**，没有任何写操作；这两个接口是给运维排障用的临时入口，不是管理后台。
 
-> **依据**：`docs/api/BACKEND-SPEC.md` §7.11（另有 §5.6 分页、附录 A 错误码）。本文件是它的展开，冲突时以 `BACKEND-SPEC.md` 为准。
+> **依据**：`docs/api/BACKEND-SPEC.md` §7.11（接口与鉴权）、§5.6.1（列表项字段 `totalAmount` / `deliveredAt`）、§5.6（分页）、附录 A（错误码）。本文件是它的展开，冲突时以 `BACKEND-SPEC.md` 为准。
 
 ## 接口清单
 
@@ -127,6 +127,8 @@ Authorization: Bearer <admin-token>
 | `pageSize` | integer | 实际生效的页大小 |
 | `total` | integer | 总条数 |
 
+`totalAmount` 与 `deliveredAt` **不是本接口自创的字段**：字段定义在 **§5.6.1**（列表项结构，`GET /delivery-requests/available`、`GET /orders/mine` 共用同一套），§5.6.1 的注释说明了它们为什么必须是列表必备项。§7.11 只给了 `/admin/users` 的响应样例，`/admin/orders` 的字段按 §5.6.1 的列表项结构补齐。
+
 ```json
 {
   "items": [
@@ -175,5 +177,5 @@ Authorization: Bearer <admin-token>
 - `02-delivery-create.md`：`/admin/orders` 的行来自寄件请求创建
 - `06-order-status.md`：`/admin/orders` 的 `status` / `deliveredAt` 随状态流转变化
 - `09-errors.md`：错误码全集（`ADMIN_ONLY` 在此登记）
-- 权威定义：`docs/api/BACKEND-SPEC.md` §7.11（冲突时以它为准）
+- 权威定义：`docs/api/BACKEND-SPEC.md` §7.11（接口与鉴权）+ §5.6.1（列表项字段）+ §5.6（分页），冲突时以它为准
 - 上游约定：[后端总览](README.md)
