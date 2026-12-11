@@ -19,8 +19,7 @@ public enum AppSpacing {
     /// 32pt —— 大区块之间
     public static let xxl: CGFloat = 32
 
-    /// 页面内容左右边距
-    /// 页面左右边距。全 25 页统一 20，不逐页调。
+    /// 页面左右边距。全站统一 20，不逐页调整。
     public static let pageHorizontal: CGFloat = 20
     /// 卡片内部统一内边距
     public static let cardPadding: CGFloat = 16
