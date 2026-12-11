@@ -120,16 +120,49 @@ public enum HomeCopy {
     /// 用户必须知道平台不经手资金，否则会以为钱走平台担保。
     public static var paymentNote: String { L10n.text("home.note.cashOnly") }
 
+    // MARK: 空态（你还没有订单）
+
+    /// 空态标题。**说的是「还没有」，不是「出错了」。**
+    ///
+    /// 这两个措辞的差别不是文风问题：新用户第一次进首页就是空态，
+    /// 用错误措辞会让他以为 App 坏了、去点重试，而重试也变不出订单。
+    /// 所以空态与失败态各自一套文案，谁也不许复用谁的。
+    public static var emptyTitle: String { L10n.text("home.empty.title") }
+    public static var emptyMessage: String { L10n.text("home.empty.message") }
+
+    // MARK: 失败态（这次没加载出来）
+
+    public static var errorTitle: String { L10n.text("home.error.title") }
+    public static var errorMessage: String { L10n.text("home.error.message") }
+
+    /// 失败态的重试入口文案。空态**没有**这个按钮 ——
+    /// 重试一个「确实没有订单」的列表不会变出订单，只会让用户白点。
+    public static var errorRetry: String { L10n.text("home.error.retry") }
+
+    // MARK: 加载态
+
+    /// 加载态的无障碍朗读文案（页面上**不显示**任何字，见文件头「加载态」一节）。
+    ///
+    /// 视觉上只有骨架块，但读屏用户必须知道「正在加载」而不是「页面是空的」，
+    /// 所以这一条只进 `accessibilityLabel`，不进 `allStrings` ——
+    /// 后者是「屏幕上看得到的文案」的清单，混进来会让那条断言的含义变模糊。
+    public static var loadingAccessibilityLabel: String { L10n.text("a11y.list.loading") }
+
     /// 本页所有可见文案。渲染顺序即清单顺序。
     ///
     /// 供测试逐一断言「不含身份字样」。新增文案必须同时加进来，
     /// 否则那条断言就有漏网的位置。
+    ///
+    /// 注意：`loadingAccessibilityLabel` 刻意**不在**这里 —— 它不出现在屏幕上，
+    /// 由 `testLoadingHasNoVisibleCopy` 单独钉住「加载态屏幕上没有字」这条。
     public static var allStrings: [String] {
         [
             sendEntryTitle, sendEntryBody,
             inProgressTitle, seeAllTitle, quickActionsTitle,
             repeatTitle, repeatSubtitle, savedAddressesTitle,
             paymentNote,
+            emptyTitle, emptyMessage,
+            errorTitle, errorMessage, errorRetry,
         ]
     }
 
@@ -154,14 +187,63 @@ public enum HomeCopy {
 
 // MARK: - 首页样例数据（骨架展示数据，接真接口时替换）
 
+// MARK: - 页面状态
+
+/// 首页的四种形态。
+///
+/// ── 为什么必须是穷尽 enum，而不是几个 Bool ─────────────────────────────
+/// `isLoading` + `isEmpty` + `hasError` 三个 Bool 有 8 种组合，其中 4 种是
+/// **不可能也不该存在**的状态（「正在加载且已出错」「已出错且列表为空」…）。
+/// 每多写一个分支，就得猜一次这些矛盾组合该渲染成什么，猜错的形态没人测。
+///
+/// 用 enum 之后矛盾组合**在类型层面构造不出来**：同一时刻只有一个 case，
+/// 编译器的穷尽性检查逼着每个 case 都被渲染。这与 `AppError` / `OrderStatus`
+/// 同一取舍 —— 本项目反复用的是「用类型把错法堵死」，不是「用注释提醒别写错」。
+///
+/// ── 四种形态各自的语义 ────────────────────────────────────────────────
+///   · loading  还没有结果，**不是**「没有数据」。骨架块 + 无文字
+///   · loaded   有结果。**列表可能非空**，这就是现在的默认形态
+///   · empty    请求成功了，但确实一条都没有。说「你还没有订单」，不给重试
+///   · failed   请求没成功。说「加载失败」，**给**重试
+///
+/// `empty` 与 `failed` 必须分开：把它们合成一个「没内容」会把新用户第一次进
+/// 首页看到的正常空列表，显示成一处需要点重试的故障。
+public enum HomePhase: Equatable {
+    /// 加载中。页面上不出现任何文字，只出现骨架块（见 `HomeContent` 文件头）。
+    case loading
+
+    /// 加载完成，带本次结果。空数组按「没有进行中的订单」处理，
+    /// 走与 `.empty` 相同的渲染 —— 见 `HomeContent.inProgressSection`。
+    case loaded([HomeSampleOrder])
+
+    /// 加载成功但没有任何订单。
+    case empty
+
+    /// 加载失败。`message` 是给用户看的原因摘要（已经过 `ErrorMapper` 转义），
+    /// 不是原始 HTTP 错误 —— 门禁 G-05 禁止 UI 层碰状态码。
+    case failed(message: String)
+
+    /// 进度性：只有 `.loaded` 拿到结果。四处的骨架/空/失败判断都从这里读，
+    /// 不在视图里各自 `if case` 一遍。
+    public var isLoaded: Bool {
+        if case .loaded = self { return true }
+        return false
+    }
+}
+
 /// 进行中订单的一行展示数据。
 ///
-/// **这是 SDK 骨架的展示数据，接真接口时替换**成 `OrderSummary`（OnwayDomain）
-/// 或 ViewModel 的输出。字段刻意按设计图的展示粒度定，不预先照抄领域实体 ——
-/// 照抄会让人误以为「接口就是这个形状」。
-struct HomeSampleOrder: Identifiable, Equatable {
-    /// 单号，设计图右上角
-    let id: String
+/// `public` 是被 `HomePhase.loaded([HomeSampleOrder])` 需要的：公开 enum 的
+/// 关联值不能用 internal 类型。
+///
+/// 只开放「读」：`id` 必须是 public（`Identifiable` 的公开要求），其余字段与
+/// 构造器保持 internal。外面的模块拿得到这个类型，但**造不出一条假订单** ——
+/// 「本期没有数据源」这条边界因此落在类型层面，而不是靠注释提醒。
+public struct HomeSampleOrder: Identifiable, Equatable {
+    /// 单号，设计图右上角。
+    ///
+    /// `Identifiable` 要求 `id` 与协议同可见性，所以它不能是 internal。
+    public let id: String
     /// 六值状态，直接喂给 `StatusChip`
     let status: OrderStatus
     /// 是否有候选（只对 PENDING 生效，见 StatusChip）
@@ -182,11 +264,15 @@ struct HomeSampleOrder: Identifiable, Equatable {
 ///
 /// **这是 SDK 骨架的展示数据，接真接口时替换。**
 /// 刻意不做成 Repository：见文件头「订单数据为什么是静态样例」。
-enum HomeSampleData {
+///
+/// `public` 是因为它出现在 `HomeContent.init` 的**默认参数**里，
+/// 而默认参数在公开 API 上只能用公开符号。数据本身仍是静态常量，
+/// 没有任何读网络/读文件的路径。
+public enum HomeSampleData {
 
     /// 进行中的订单。设计图只展示前两条，这里就给两条 ——
     /// 多给一条会让「只展示 2 条」这条规格无处可验。
-    static let activeOrders: [HomeSampleOrder] = [
+    public static let activeOrders: [HomeSampleOrder] = [
         HomeSampleOrder(
             id: "GP-2614",
             status: .inTransit,
@@ -221,6 +307,10 @@ public struct HomeContent: View {
 
     // MARK: 依赖
 
+    /// 当前处于四态里的哪一种。默认 `.loaded(样例数据)` —— 与加状态之前**完全一致**，
+    /// 这是本卡的硬约束：现有 `HomeContent_redesign_default(_dark)` 基线必须仍然通过。
+    private let phase: HomePhase
+
     /// 点主操作卡 → B1 包裹信息
     private let onSendEntry: () -> Void
     /// 点进行中的订单卡 → 订单详情（本期无详情页，见下）
@@ -229,25 +319,34 @@ public struct HomeContent: View {
     private let onRepeatPastRequest: () -> Void
     /// 点「Saved addresses」
     private let onSavedAddresses: () -> Void
+    /// 失败态点「重试」。默认空闭包：骨架期没有数据源可重拉，
+    /// 但按钮**必须在**（用户要有一个「再试一次」的出口）。
+    private let onRetry: () -> Void
 
     // MARK: 初始化
 
     /// - Parameters:
+    ///   - phase: 四态。不传就是 `.loaded(样例数据)`，与加状态前的行为相同
     ///   - onSendEntry: 点主操作卡。`HomeView` 传进来的那个会 push B1
     ///   - onSelectOrder: 点订单卡，参数是单号。本期无详情页路由，
     ///     `HomeView` 暂时传空闭包（与 B2/C2 未实现时的取舍一致：空回调比假提示诚实）
     ///   - onRepeatPastRequest: 点「重复上一次请求」。本期无历史列表路由
     ///   - onSavedAddresses: 点「已保存地址」。本期无地址簿路由
+    ///   - onRetry: 失败态点重试。本期无数据源，空闭包
     public init(
+        phase: HomePhase = .loaded(HomeSampleData.activeOrders),
         onSendEntry: @escaping () -> Void = {},
         onSelectOrder: @escaping (String) -> Void = { _ in },
         onRepeatPastRequest: @escaping () -> Void = {},
-        onSavedAddresses: @escaping () -> Void = {}
+        onSavedAddresses: @escaping () -> Void = {},
+        onRetry: @escaping () -> Void = {}
     ) {
+        self.phase = phase
         self.onSendEntry = onSendEntry
         self.onSelectOrder = onSelectOrder
         self.onRepeatPastRequest = onRepeatPastRequest
         self.onSavedAddresses = onSavedAddresses
+        self.onRetry = onRetry
     }
 
     // MARK: - Body
@@ -255,6 +354,9 @@ public struct HomeContent: View {
     public var body: some View {
         // 区块之间 `xl`（24），区块内标题与内容之间靠 `SectionHeader` 自带的
         // 纵向 `sm` 留白 + 这里 `md` 的栈间距。全部走 token，不写裸数值。
+        //
+        // 主操作卡与快捷入口**四态都渲染**：它们不依赖订单列表，
+        // 加载中把它们藏起来反而会造成「加载完了页面突然长出一大截」的跳动。
         VStack(alignment: .leading, spacing: AppSpacing.xl) {
             mainActionCard
             inProgressSection
@@ -314,31 +416,168 @@ public struct HomeContent: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    // MARK: - 3 + 4. 进行中
+    // MARK: - 3 + 4. 进行中（四态在这里分发）
+    //
+    // 这一块是**整页唯一依赖订单数据的区域**。主操作卡、快捷入口、底部说明
+    // 都与数据无关，四态都照常渲染 —— 所以「加载完成会不会跳」这个问题，
+    // 答案就落在这个函数里：只要这里四种形态的**高度**一致，页面就不会跳。
+    //
+    // 具体做法见 `loadingCards` 的注释：骨架不是另画一套方块，
+    // 而是复用真实卡片本身（`.redacted` 盖成灰块）—— 高度不是在两个地方
+    // 各调一次调平的，而是**同一份布局**算出来的，改一处两边一起变。
 
     @ViewBuilder
     private var inProgressSection: some View {
-        // 没有进行中的订单时整块不渲染：一个空的分组标题比没有更糟
-        // （用户会去找「为什么下面是空的」）。空态归 Orders Tab 的 EmptyStateView。
-        if !HomeSampleData.activeOrders.isEmpty {
+        switch phase {
+        case .loading:
+            // 标题行照常渲染：加载中就把标题藏起来，数据到了标题会「长出来」，
+            // 下面所有内容跟着下移一截 —— 正是要避免的那种跳。
             VStack(alignment: .leading, spacing: AppSpacing.md) {
-                // 「See all」走 SectionHeader 的 trailingText：
-                // 它是**纯文字**，没有动作槽位。设计图里它是可点的强调色链接，
-                // 这里只能先做到视觉一致（位置与文案一致、颜色是次要色）。
-                // 要让它真的能点，需要 OnwayUIKit 给 SectionHeader 加一个
-                // trailing action 槽（归组件库，不在本卡边界），已上报 req。
-                SectionHeader(
-                    HomeCopy.inProgressTitle,
-                    trailingText: HomeCopy.seeAllTitle
-                )
+                sectionHeader
+                loadingCards
+            }
 
-                VStack(spacing: AppSpacing.md) {
-                    ForEach(HomeSampleData.activeOrders) { order in
-                        orderCard(order)
+        case .loaded(let orders):
+            // 空数组按空态处理：`.loaded([])` 与 `.empty` 在视觉上必须同义，
+            // 否则调用方传空数组过来会得到一块空白（没有卡片也没有说明）。
+            if orders.isEmpty {
+                emptyState
+            } else {
+                VStack(alignment: .leading, spacing: AppSpacing.md) {
+                    sectionHeader
+                    VStack(spacing: AppSpacing.md) {
+                        ForEach(orders) { order in
+                            orderCard(order)
+                        }
                     }
                 }
             }
+
+        case .empty:
+            emptyState
+
+        case .failed(let message):
+            failedState(message)
         }
+    }
+
+    /// 「In progress + See all」标题行。加载与有数据两态共用同一条，
+    /// 保证两态之间标题的位置、字号、高度完全一致。
+    private var sectionHeader: some View {
+        // 「See all」走 SectionHeader 的 trailingText：它是**纯文字**，没有动作槽位。
+        // 设计图里它是可点的强调色链接，这里只能先做到视觉一致。
+        // 要让它真的能点，需要 OnwayUIKit 给 SectionHeader 加 trailing action 槽
+        // （归组件库，不在本卡边界），已上报 req。
+        SectionHeader(
+            HomeCopy.inProgressTitle,
+            trailingText: HomeCopy.seeAllTitle
+        )
+    }
+
+    // MARK: 加载态
+
+    /// 加载态的订单区：两张与真实卡**同构同高**的骨架卡。
+    ///
+    /// ── 为什么不用一个居中 spinner / 一排手画的灰方块 ────────────────────
+    /// 首页这一块是「两张订单卡」，每张 3 行（状态+单号 / 货物+价格 / 起终点）。
+    /// 如果加载时画一个 80pt 高的 spinner，加载完成时这块会从 80pt 变成两张卡
+    /// 的高度（约 200pt），**页面下方所有内容整体下移** —— 用户看到的是
+    /// 「刚才那页不是这个」，会以为自己点错了。这正是本卡要消除的跳动。
+    ///
+    /// ── 为什么骨架复用 `orderCard` 而不是另写一套占位块 ──────────────────
+    /// 另写一套就得靠人把两边的内边距、行高、行间距调成一样，而人会忘：
+    /// 以后有人给订单卡加一行（比如「预计送达」），骨架不会跟着变，
+    /// 跳动就悄悄回来了，且没有任何测试会红。
+    ///
+    /// ── 为什么还要叠加一层「只参与布局」的幽灵卡 ─────────────────────────
+    /// `.redacted(reason: .placeholder)` 用灰块替换文字与图标、**基本**保留布局，
+    /// 但实测灰块的度量与字形不完全一致：每张卡比真实卡矮 1pt
+    /// （实测 99 vs 100，两张累积 2pt 位移 —— `testLoadingKeepsLowerPageLayoutStable`
+    /// 第一版就是这么红的）。
+    ///
+    /// 「差 1pt 忍一下」不行：这个差值随卡片行数与字号漂移，大字号下会放大，
+    /// 而且没人会记得它存在。所以这里把高度**钉死**：
+    ///
+    ///   · 第一层：真实卡片，`opacity(0)` —— 只参与布局，不画
+    ///   · 第二层：同一张卡 + `.redacted` —— 画出来给人看
+    ///
+    /// ZStack 取两者高度的较大值，于是「骨架高度 == 真实卡高度」是
+    /// **同一份布局算出来的结果**，不是两个地方各调一次调平的。
+    private var loadingCards: some View {
+        VStack(spacing: AppSpacing.md) {
+            // 两张：与设计图的订单条数一致。条数在这里是布局常量而不是数据 ——
+            // 加载中本来就不知道会有几条，取设计图的条数让最常见的情况零跳动。
+            ForEach(0..<2, id: \.self) { _ in
+                ZStack(alignment: .top) {
+                    orderCard(Self.skeletonOrder)
+                        .opacity(0)
+                        .accessibilityHidden(true)
+
+                    orderCard(Self.skeletonOrder)
+                        .redacted(reason: .placeholder)
+                }
+                // 骨架不可点：点一张灰卡去「打开订单详情」没有任何意义
+                .allowsHitTesting(false)
+            }
+        }
+        // 骨架里的文字对读屏是噪音（念出来是占位文案），整块合成一句「正在加载」
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(HomeCopy.loadingAccessibilityLabel)
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    /// 撑骨架用的占位行。
+    ///
+    /// **不是样例数据**：它的文字一个像素都不会显示出来（整块被 `.redacted` 盖住）。
+    /// 放在视图里而不是 `HomeSampleData` 里，是因为它表达的是**布局形状**
+    /// （一张订单卡有几行、每行什么结构），与「示例订单是什么」是两件事。
+    /// 混进样例数据会让人以为加载态要读数据。
+    private static let skeletonOrder = HomeSampleOrder(
+        id: "GP-0000",
+        status: .pending,
+        hasCandidates: false,
+        cargo: "Placeholder cargo",
+        weight: "0 kg",
+        price: "RM 0.00",
+        pickup: "Pickup point",
+        dropoff: "Drop-off point"
+    )
+
+    // MARK: 空态
+
+    /// 空态：请求成功、但一条进行中的订单都没有。
+    ///
+    /// 用 `.noData` 而**不是** `.routeFailure`：后者会带一个「重试」按钮，
+    /// 而这里重试不会变出订单 —— 新用户第一次进首页就会看到一个按了没用的按钮。
+    /// 文案走 `home.empty.*`（「你还没有订单」），不是「出错了」。
+    private var emptyState: some View {
+        EmptyStateView(
+            variant: .noData,
+            title: HomeCopy.emptyTitle,
+            message: HomeCopy.emptyMessage
+        )
+    }
+
+    // MARK: 失败态
+
+    /// 失败态：这次没加载出来。
+    ///
+    /// 与空态的差别只有两处，两处都必须是**语义**差别而不是配色差别：
+    ///   1. 变体是 `.routeFailure`（「没算出来，可重试」），不是 `.noData`
+    ///   2. **带重试按钮** —— 失败是有出口的，空列表没有
+    ///
+    /// `message` 优先用调用方给的具体原因（已经过 `ErrorMapper` 转义，
+    /// 不带 HTTP 状态码，见门禁 G-05）；没给就退回通用文案。
+    private func failedState(_ message: String) -> some View {
+        EmptyStateView(
+            variant: .routeFailure,
+            title: HomeCopy.errorTitle,
+            message: message.isEmpty ? HomeCopy.errorMessage : message,
+            primaryAction: EmptyAction(
+                title: HomeCopy.errorRetry,
+                handler: onRetry
+            )
+        )
     }
 
     /// 一张进行中的订单卡。
