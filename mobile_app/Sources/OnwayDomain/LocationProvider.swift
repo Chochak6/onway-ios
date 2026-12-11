@@ -75,8 +75,18 @@ public struct LocationFix: Equatable, Sendable {
     /// 阈值 100m 的依据：城市配送的取件点通常精确到楼栋，
     /// 而 GPS 在楼宇间漂移 30–50m 是常态。100m 以外基本就是
     /// 定位到了相邻街区，不该让用户直接接受。
+    ///
+    /// ## 为什么必须显式排除负值
+    ///
+    /// `CLLocation.horizontalAccuracy` 为负表示**这次定位无效**
+    /// （CoreLocation 的约定）。而 `-1 <= 100` 是真 ——
+    /// 只写 `<= 100` 会把「无效」判成「非常精确」，
+    /// 然后拿一个根本没定到位的坐标当取件点。
+    ///
+    /// 这不是理论问题：我按 `<= 100` 写完，自己那条边界测试立刻报红。
     public var isPreciseEnoughToUse: Bool {
-        horizontalAccuracyMeters <= 100
+        guard horizontalAccuracyMeters >= 0 else { return false }
+        return horizontalAccuracyMeters <= 100
     }
 }
 
