@@ -222,34 +222,47 @@ enum CarryHomeSampleData {
 
 /// 承运首页的全部视觉内容。**不含任何导航或滚动容器。**
 ///
-/// 三个交互点各一个回调，全部带默认值 —— 默认空闭包的意义是「骨架期点下去
-/// 没有去处」，不是「忘了接」：后续卡接真路由时只改 `CarryHomeView` 的传参，
-/// 本文件不动。
+/// ═══════════════════════════════════════════════════════════════════════════
+/// 三处交互点为什么只剩一个回调（T183）
+/// ═══════════════════════════════════════════════════════════════════════════
+/// 旧版三个回调都是 `= {}`，于是「点了没反应」：按钮长得能点、点下去毫无动静。
+/// 这比不画这个按钮更糟 —— 用户会以为 App 卡死了（R-20261211-0539）。
+///
+/// 三处的目标页处境不同，所以**处理方式必须不同**，不能一刀切：
+///
+///   | 交互点            | 目标是否存在        | 处理                     |
+///   |-------------------|--------------------|--------------------------|
+///   | `Edit`            | C1 已存在           | 接真路由（唯一保留的回调）|
+///   | 顺路任务整卡       | 候选列表页**没做**   | 去掉可点外观，改为纯展示  |
+///   | `I have delivered it` | 送达确认页**没做** | 保留按钮形状但 `isEnabled: false` |
+///
+/// 后两处为什么不统一成「都灰掉」或「都纯展示」：
+///   · 顺路任务卡本来就是「入口」语义（箭头 = 有下一页）。没有下一页时，
+///     最诚实的做法是把「入口」去掉 —— 留一个灰掉的箭头仍然在说「这里通向别处」，
+///     只是暂时不通，用户会反复去点。
+///   · `I have delivered it` 是这一屏唯一的动作，也是用户当下真想做的事。
+///     整个抽掉会让「在途订单」只剩一具空壳；而 `AppButton` 的禁用态本身
+///     就带 `.isStaticText` 无障碍特征与降透明度，是**平台既有**的「暂不可用」表达。
+///     保留形状 + 明确禁用，比凭空消失更容易理解。
+///
+/// 两处都不弹「敬请期待」、不造假页面：假页面会让「接做没做」这件事失去可查性，
+/// 而一句假提示只是把断点从按钮挪到了提示框。
 public struct CarryHomeContent: View {
 
     // MARK: 依赖
 
-    /// 点路线卡右侧 `Edit` → 去编辑路线（C1）。
+    /// 点路线卡右侧 `Edit` → 去编辑路线（C1，`CarryRouteView` 已存在）。
+    ///
+    /// **这是本页唯一真正的跳转**。另外两处没有目标页，因此不再接受回调 ——
+    /// 保留一个「接不上的空闭包」正是上一版「点了没反应」的来源。
     private let onEditRoute: () -> Void
-    /// 点顺路任务入口卡 → 去顺路任务列表。
-    private let onOpenNearbyJobs: () -> Void
-    /// 点 `I have delivered it` → 确认送达。
-    private let onDelivered: () -> Void
 
     // MARK: 初始化
 
-    /// - Parameters:
-    ///   - onEditRoute: 编辑路线
-    ///   - onOpenNearbyJobs: 查看顺路任务
-    ///   - onDelivered: 确认已送达
-    public init(
-        onEditRoute: @escaping () -> Void = {},
-        onOpenNearbyJobs: @escaping () -> Void = {},
-        onDelivered: @escaping () -> Void = {}
-    ) {
+    /// - Parameter onEditRoute: 点 `Edit` 时执行。默认空闭包仅用于快照与 Preview，
+    ///   此时 `Edit` 的可点范围照旧渲染（基线要拍出这一行文字），但不会真的跳页。
+    public init(onEditRoute: @escaping () -> Void = {}) {
         self.onEditRoute = onEditRoute
-        self.onOpenNearbyJobs = onOpenNearbyJobs
-        self.onDelivered = onDelivered
     }
 
     // MARK: - Body
@@ -259,7 +272,7 @@ public struct CarryHomeContent: View {
         // 区块内标题与内容的间距由 `SectionHeader` 自带的纵向留白承担。
         VStack(alignment: .leading, spacing: AppSpacing.xl) {
             routeCard
-            nearbyJobsEntryCard
+            nearbyJobsSummaryCard
             activeJobSection
             earningsSection
         }
@@ -329,42 +342,52 @@ public struct CarryHomeContent: View {
 
     // MARK: - 3. 顺路任务入口卡
 
-    /// 沿路线能接的任务数。整块可点。
+    /// 沿路线能接的任务数。**纯展示，不可点。**（T183）
     ///
-    /// accent 淡染的实现与 `HomeContent.mainActionCard` 完全一致：
-    /// `CardContainer(isInteractive:)` 负责合成朗读单元，本层只负责铺色。
-    /// 底色用**负内边距**撑到卡片边缘，再由卡片自己的 `clipShape` 裁成同一组圆角 ——
-    /// 这样不需要给 CardContainer 加 tint 参数（那属于共享原语）。
-    private var nearbyJobsEntryCard: some View {
-        CardContainer(isInteractive: true) {
-            HStack(spacing: AppSpacing.sm) {
-                VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                    Text(CarryHomeCopy.jobsAlongRoute(CarryHomeSampleData.jobsAlongRouteCount))
-                        .font(AppFont.headline)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+    /// ══════════════════════════════════════════════════════════════════
+    /// 为什么从「整块可点」改成纯展示
+    /// ══════════════════════════════════════════════════════════════════
+    /// 它原来的样子是一个**入口**：绿色淡染卡 + 右侧 `chevron.right`。
+    /// 视觉语言在说「这里能进去看清单」，而目标页（顺路任务列表）根本没做。
+    /// 用户点一下没反应 → 以为 App 卡了。
+    ///
+    /// 两种补救里选了「去掉入口感」而不是「灰掉」：
+    ///   · 灰掉仍然保留箭头与按钮外观，那是在说「这里通向别处，只是暂时不通」，
+    ///     用户会反复去点、反复去试；
+    ///   · 纯展示则是「这是一条信息」——「你路上有 3 单可接、最短绕行 0.8 km」
+    ///     本身就是有价值的结论，删掉它反而丢了信息。
+    ///
+    /// 具体的两处改动：
+    ///   1. `CardContainer(isInteractive:)` 不再传 true —— 它会加按压反馈
+    ///      与 `.isButton` 无障碍特征，两者都在暗示「可点」
+    ///   2. 去掉右侧 `chevron.right` —— 全站箭头一律表示「有下一页」
+    ///
+    /// 淡染底**保留**：它不是可点性的标志（可点性由按压反馈与箭头表达），
+    /// 而是「这一块是顺路相关的重点信息」的层级标记，与设计图的视觉意图一致。
+    ///
+    /// 顺路任务列表页做出来之后，把它改回 `CardContainer(isInteractive: true)`
+    /// + 箭头 + 回调即可 —— 那时 `CarryHomeContent` 要重新长回第二个回调参数。
+    private var nearbyJobsSummaryCard: some View {
+        CardContainer {
+            // 文案块仍然占满整行（不再给箭头留位），所以这里的 HStack 可以去掉，
+            // 直接让 VStack 撑满 —— 少一层容器也少一处将来会漂的间距。
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                Text(CarryHomeCopy.jobsAlongRoute(CarryHomeSampleData.jobsAlongRouteCount))
+                    .font(AppFont.headline)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
 
-                    Text(CarryHomeCopy.shortestDetour(CarryHomeSampleData.shortestDetourKm))
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                }
-
-                Spacer(minLength: AppSpacing.sm)
-
-                Image(systemName: AppIcon.Nav.forward)
+                Text(CarryHomeCopy.shortestDetour(CarryHomeSampleData.shortestDetourKm))
                     .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textDisabled)
-                    .accessibilityHidden(true)
+                    .foregroundStyle(AppColor.textSecondary)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
                     .fill(AppColor.primaryContainer.opacity(0.7))
                     .padding(-AppSpacing.cardPadding)
             }
         }
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onOpenNearbyJobs)
-        .accessibilityAddTraits(.isButton)
     }
 
     // MARK: - 5. 活跃任务
@@ -412,8 +435,30 @@ public struct CarryHomeContent: View {
                     // tinted：淡 accent 底 + accent 字。设计图的「次要主操作」形态。
                     // 它不抢 `primary` 的视觉权重（那留给真正的「下一步」），
                     // 但比 `secondary` 的描边按钮更强调「这是一件要你做的事」。
-                    AppButton(CarryHomeCopy.deliverAction, style: .tinted) {
-                        onDelivered()
+                    //
+                    // ══════════════════════════════════════════════════════
+                    // `isEnabled: false` —— 送达确认页还没做（T183）
+                    // ══════════════════════════════════════════════════════
+                    // 旧版这里是个空闭包：按钮长得完全正常，点下去毫无反应。
+                    // 用户最可能的推断是「App 卡了」，然后反复点。
+                    //
+                    // 为什么保留按钮、只禁用，而不是把它抽掉：
+                    //   · 这是这一屏唯一的动作，也是承运方当下真想做的事。
+                    //     整块消失会让「在途订单」只剩一具读数的空壳；
+                    //   · `AppButton` 的禁用态是**平台既有**的「暂不可用」表达：
+                    //     降透明度 + `textDisabled` 字色 + `.isStaticText`
+                    //     无障碍特征 + `allowsHitTesting(false)`。
+                    //     它和「可点但没反应」在视觉与朗读上都明确不同。
+                    //
+                    // 送达确认页做好后，把 `isEnabled` 去掉、接回回调即可。
+                    AppButton(
+                        CarryHomeCopy.deliverAction,
+                        style: .tinted,
+                        isEnabled: false
+                    ) {
+                        // 不可达：isEnabled: false 时 AppButton 已 allowsHitTesting(false)。
+                        // 保留空实现而不是删掉闭包，是因为 AppButton 的签名要求有 action，
+                        // 且将来接真实现时改这一处即可。
                     }
                 }
             }
@@ -481,21 +526,66 @@ public struct CarryHomeContent: View {
 /// 独立的导航栈（IA-FLOW §2.2「Tab 各自一栈」）。在 `OnwayApp` 里放一个共用栈，
 /// 会让「从订单页返回」回到首页。与 `HomeView` 的做法完全一致。
 ///
-/// 本卡只挂一条将来的路由：编辑路线（C1）。现在还没有目的地类型，
-/// 所以先只放 `NavigationStack { }`，不预先造一个空的 Route 枚举 ——
-/// 那会让「路由表」这件事看起来已经落地，实际没有。
+/// 路由表（T183）。**只有一个 case，因为只有一条能接的目的地。**
+///
+/// 为什么用 enum 而不是字符串：新增一页时 `destination(for:)` 的 switch
+/// 会编译报错，逼着人把目标页补上；字符串路由漏一个只会静默什么都不发生。
+/// 这是 `HomeView.HomeRoute` 已经定下的做法，照做。
+///
+/// 为什么现在才建这张表：上一版这里刻意留着 `NavigationStack { }`、
+/// 不造空枚举，理由是「造一个空路由表会让路由这件事看起来已经落地」。
+/// 现在 `Edit` 真的有目的地了（C1 的 `CarryRouteView` 已存在），
+/// 建表才有意义 —— 一个 case 也要有，因为它是**可验证的**：
+/// 点 Edit 真的会 push 出一个页面。
+///
+/// 顺路任务列表页 / 送达确认页做出来之后，各自往这里加一个 case。
 public struct CarryHomeView: View {
+
+    /// 本 Tab 的路由。`Hashable` 是 `navigationDestination(for:)` 的要求。
+    ///
+    /// 刻意做成 `public`：将来从别处（深链、通知）push 进 C1 时需要它。
+    /// 声明在 `CarryHomeView` 内部而不是文件级，是为了让「这是哪个栈的路由」
+    /// 在类型名上就看得出来（`CarryHomeView.Route`）。
+    public enum Route: Hashable {
+        /// `/carry/route/places` —— C1 路线起终点与出行时间。
+        ///
+        /// 与 `HomeView.HomeRoute.carryRoute` 指向同一个页面。
+        /// 两条路由各自存在于自己的栈里，互不影响：从 Carry Tab 进来的 C1
+        /// 返回时回到承运首页，从首页承运段进来的回到首页 —— 这正是
+        /// 「每个 Tab 各自一栈」想要的效果。
+        case carryRoute
+    }
+
+    /// 类型化路径。与 `HomeView` 同一写法（数组 push，不走字符串硬编码）。
+    @State private var path: [Route] = []
 
     public init() {}
 
     public var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             AppScreen(
                 title: CarryHomeCopy.title,
                 subtitle: CarryHomeCopy.subtitle
             ) {
-                CarryHomeContent()
+                CarryHomeContent(onEditRoute: { path.append(.carryRoute) })
             }
+            .navigationDestination(for: Route.self) { route in
+                destination(for: route)
+            }
+        }
+    }
+
+    /// 路由 → 页面。
+    ///
+    /// 现在只有一个 case，但仍写成 switch：加第二个 case 时编译器会在这里报
+    /// 「不穷尽」，比运行时静默什么都不发生好得多。
+    @ViewBuilder
+    private func destination(for route: Route) -> some View {
+        switch route {
+        case .carryRoute:
+            // C1 的「下一步」暂时什么也不做：C2 未实现。
+            // 与 `HomeView` 同一取舍 —— 空回调比假提示诚实。
+            CarryRouteView(onNext: { _ in })
         }
     }
 }
