@@ -801,6 +801,44 @@ check_g23() {
 
 check_g23
 
+# ═══════════════════════════════════════════════════════════════════════════
+# G-24 CI 数据源文件必须存在
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# 禁止：删掉 .github/workflows/ 里被裸读（readFileSync 固定路径）的文件
+#
+# 为什么：.github/workflows/code-review-approve.yml:121-123 用固定路径
+#         `readFileSync('docs/team/roles.json')` 读团队名单，没有 try/catch。
+#         文件不在 → 那个 job 直接抛异常 → 每个 PR 的「审批可见性」检查都是红的。
+#
+#         这个文件已经出过两次事：PR #57 打算删它、本轮又问一次。
+#         两次都是靠人发现，本地门禁全绿 —— 因为 gate 只查 mobile_app/。
+#
+# 该怎么做：
+#   · 需要改团队名单 → 改文件内容，不是删文件
+#   · 真要移除 → 同时改 CI，把裸读换成带兜底的读取，再来删
+#
+CI_REQUIRED_FILES=(
+  "docs/team/roles.json"
+)
+
+check_ci_required_files() {
+  echo "--- CI 数据源文件存在性检查 ---"
+
+  local f
+  for f in "${CI_REQUIRED_FILES[@]}"; do
+    if [ -f "${ROOT}/../${f}" ]; then
+      echo "  ✓ ${f} 存在"
+    else
+      fail "G-24 ${f} 不存在，但 CI 用固定路径裸读它" \
+           ".github/workflows/code-review-approve.yml:121-123 用 readFileSync('${f}') 读团队名单，没有 try/catch。文件不在，每个 PR 的「审批可见性」都会红。这个文件已经出过两次事（PR #57 打算删、本轮又问一次），两次都靠人发现 —— 本地门禁全绿，因为 gate 以前只查 mobile_app/。" \
+           "要改团队名单就改文件内容，不要删文件。真要移除，先改 CI 把裸读换成带兜底的读取，再来删。"
+    fi
+  done
+}
+
+check_ci_required_files
+
 echo ""
 if [ $FAIL -eq 0 ]; then
   echo "✓ 全部门禁通过"
