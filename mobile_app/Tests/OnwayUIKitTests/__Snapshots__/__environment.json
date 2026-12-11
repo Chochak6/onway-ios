@@ -9,6 +9,8 @@
   "AppBackdrop_light": "macOS 27.2.1 arm64",
   "AppButton_all_dark": "macOS 27.2.1 arm64",
   "AppButton_danger": "macOS 27.2.1 arm64",
+  "AppButton_destructive": "macOS 27.2.1 arm64",
+  "AppButton_destructive_dark": "macOS 27.2.1 arm64",
   "AppButton_disabled": "macOS 27.2.1 arm64",
   "AppButton_primary": "macOS 27.2.1 arm64",
   "AppButton_secondary": "macOS 27.2.1 arm64",
