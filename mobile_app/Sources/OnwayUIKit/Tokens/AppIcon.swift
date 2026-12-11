@@ -140,6 +140,13 @@ public enum AppIcon {
         public static let match     = "arrow.triangle.branch"
         public static let timeline  = "clock.arrow.circlepath"
         public static let distance  = "road.lanes"
+        /// 人像 + 对勾 —— 「另一个人接走了」。
+        ///
+        /// 与 `.person` 的区别是那个对勾：C5 的被抢态要说「被别人抢先」，
+        /// 光是人像只表示「有个人」，对勾才表示「他已经完成了接单动作」。
+        /// 设计稿 `C5TaskDetailScreen.swift` 用的就是这个符号。
+        public static let personChecked = "person.fill.checkmark"
+
         public static let capacity  = "shippingbox.fill"
         public static let confirm   = "checkmark"
         public static let retry     = "arrow.clockwise"
