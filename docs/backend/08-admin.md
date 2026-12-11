@@ -57,7 +57,7 @@ Authorization: Bearer <admin-token>
       "displayName": "Siti Aminah",
       "email": "siti.aminah@example.com",
       "isAdmin": false,
-      "createdAt": "2026-12-01T10:00:00+08:00"
+      "createdAt": "2026-12-01T02:00:00Z"
     }
   ],
   "page": 1,
@@ -140,8 +140,8 @@ Authorization: Bearer <admin-token>
       "carrierId": "U-b2c3d4e5",
       "hasCandidates": true,
       "totalAmount": { "cents": 1850, "currencyCode": "MYR" },
-      "createdAt": "2026-12-01T10:15:00+08:00",
-      "deliveredAt": "2026-12-02T14:20:00+08:00"
+      "createdAt": "2026-12-01T02:15:00Z",
+      "deliveredAt": "2026-12-02T06:20:00Z"
     }
   ],
   "page": 1,

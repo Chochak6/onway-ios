@@ -67,8 +67,8 @@
   "pickup":      { "latitude": 3.139,  "longitude": 101.6869, "label": "KL Sentral" },
   "destination": { "latitude": 3.1073, "longitude": 101.6649, "label": "Bangsar South" },
   "expectedPickupWindow": {
-    "start": "2026-12-02T08:00:00+08:00",
-    "end":   "2026-12-02T12:00:00+08:00"
+    "start": "2026-12-02T08:00:00Z",
+    "end":   "2026-12-02T12:00:00Z"
   }
 }
 ```
@@ -116,10 +116,10 @@
     "pickup":      { "latitude": 3.139,  "longitude": 101.6869, "label": "KL Sentral" },
     "destination": { "latitude": 3.1073, "longitude": 101.6649, "label": "Bangsar South" },
     "expectedPickupWindow": {
-      "start": "2026-12-02T08:00:00+08:00",
-      "end":   "2026-12-02T12:00:00+08:00"
+      "start": "2026-12-02T08:00:00Z",
+      "end":   "2026-12-02T12:00:00Z"
     },
-    "createdAt": "2026-12-01T10:15:00+08:00"
+    "createdAt": "2026-12-01T02:15:00Z"
   },
   "order": {
     "orderId": "MY-2026-1201-0001",
@@ -128,7 +128,7 @@
     "hasCandidates": false,
     "carrierId": null,
     "senderId": "U-a1b2c3d4",
-    "createdAt": "2026-12-01T10:15:00+08:00",
+    "createdAt": "2026-12-01T02:15:00Z",
     "suggestedPrice": { "cents": 1850, "currencyCode": "MYR" }
   },
   "routeStatus": {
@@ -153,10 +153,10 @@
     "pickup":      { "latitude": 3.0738, "longitude": 101.5183, "label": "Sunway Pyramid" },
     "destination": { "latitude": 3.1073, "longitude": 101.6649, "label": "Bangsar South" },
     "expectedPickupWindow": {
-      "start": "2026-12-03T09:00:00+08:00",
-      "end":   "2026-12-03T13:00:00+08:00"
+      "start": "2026-12-03T09:00:00Z",
+      "end":   "2026-12-03T13:00:00Z"
     },
-    "createdAt": "2026-12-01T15:30:00+08:00"
+    "createdAt": "2026-12-01T07:30:00Z"
   },
   "order": {
     "orderId": "MY-2026-1201-0007",
@@ -165,7 +165,7 @@
     "hasCandidates": false,
     "carrierId": null,
     "senderId": "U-a1b2c3d4",
-    "createdAt": "2026-12-01T15:30:00+08:00",
+    "createdAt": "2026-12-01T07:30:00Z",
     "suggestedPrice": null
   },
   "routeStatus": {
@@ -175,6 +175,14 @@
   }
 }
 ```
+
+**时间格式**：本文所有时间一律 ISO 8601 **UTC，带 `Z`**（`BACKEND-SPEC.md` §5.3）。原先这里是本地时区偏移写法，属于违反 §5.3，已统一改正。
+
+> **一处例外：`expectedPickupWindow` 的示例值不是偏移换算的结果。**
+> 本文示例的 `2026-12-02T08:00:00Z` / `2026-12-02T12:00:00Z` 与 `2026-12-03T09:00:00Z` / `2026-12-03T13:00:00Z`，与 `BACKEND-SPEC.md` §7.3 两个同场景示例（同名包裹、同一组坐标）**逐字相同**。
+> 原文档写的是「同样的数字 + 东八区偏移」，说明当初是把 SPEC 的 UTC 数字抄过来、又给后缀加了偏移——两件事各自发生。
+> 所以这里按**订正为与权威一致**处理，而不是把它当成「本地时间减 8 小时」的换算（按那种算法会得到 `00:00Z` / `04:00Z` 与 `01:00Z` / `05:00Z`，与权威文档不一致）。
+> 其余所有时间字段都是正常的偏移换算。
 
 ### 业务规则
 
