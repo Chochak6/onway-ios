@@ -159,6 +159,29 @@ if [ -f scripts/lint-no-cjk-literals.py ]; then
 fi
 
 # ─────────────────────────────────────────────────────────
+# G-25 代码引用的 L10n key 必须在 catalog 里存在
+#
+# 和上面 G-13 前置**完全同类**的失效：
+#   `scripts/lint-xcstrings-keys-used.py` 写好了、能准确报出漏掉的 key，
+#   但 gate.sh 从来没调过它 —— 又是个孤儿脚本。
+#
+# 后果是真实的：T212 的 C8 进度页三张基线**整页显示 key 原文**
+# （`carry.progress.status.accepted`），而当时：
+#   swift build ✓   swift test 563 项 ✓   gate.sh ✓ 全部门禁通过
+# 三项全绿、页面全废。发现它的唯一方式是有人把 PNG 打开看。
+#
+# 为什么必须靠机器：漏 key 不会让编译失败，也不会让测试失败 ——
+# 它只是让界面显示一串 key。这种「绿着坏掉」的形态人眼抓不住。
+# ─────────────────────────────────────────────────────────
+if [ -f scripts/lint-xcstrings-keys-used.py ]; then
+  if ! python3 scripts/lint-xcstrings-keys-used.py; then
+    fail "代码引用了 catalog 里不存在的 L10n key" \
+         "漏 key 不会让编译或测试失败，只会让界面显示 key 原文（如 carry.progress.status.accepted）——绿着坏掉" \
+         "把 key 加进 localization/Localizable.xcstrings 与 en/zh-Hans 两个 Localizable.strings 三处，或用已存在的 key"
+  fi
+fi
+
+# ─────────────────────────────────────────────────────────
 # G-13 页面层不得自己画样式（防「每个模块重新组一套 UI」）
 # 用户明确要求：大家只在框架里改，不要每模块重建一套
 # ─────────────────────────────────────────────────────────
