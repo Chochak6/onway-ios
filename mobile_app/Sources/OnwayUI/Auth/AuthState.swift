@@ -35,6 +35,12 @@ public enum AuthFailure: Equatable, Sendable {
     case network(retryable: Bool)
     /// 500 及其他
     case unexpected
+    /// 注册时 2xx 但响应读不出 —— **账号其实已经建好了**。
+    ///
+    /// 不能归进 `.unexpected`：那个语义是「账号没有被创建」，
+    /// 用户会重试注册 → 409「邮箱已注册」→ 困惑。
+    /// 正确处置：告诉用户「账号已创建，请直接登录」，并给登录入口。
+    case createdButUnreadable
 
     /// 是否值得重试。
     public var isRetryable: Bool {

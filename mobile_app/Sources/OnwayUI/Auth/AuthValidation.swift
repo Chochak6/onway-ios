@@ -329,6 +329,10 @@ public enum AuthFailureCopy {
             return "error.auth.unexpected"
         case .network(let retryable):
             return retryable ? "error.auth.networkRetryable" : "error.auth.networkOffline"
+        case .createdButUnreadable:
+            // 账号已创建、会话未得。文案要**明确说已创建**并引导去登录，
+            // 不能说「出错了」——那会让用户重试注册，然后撞 409。
+            return "error.auth.createdButUnreadable"
         case .unexpected:
             return "error.auth.unexpected"
         }
@@ -349,6 +353,9 @@ public enum AuthFailureCopy {
             return "error.auth.unexpected"
         case .network(let retryable):
             return retryable ? "error.auth.networkRetryable" : "error.auth.networkOffline"
+        case .createdButUnreadable:
+            // 登录不创建资源，不该出现。真出现归未知。
+            return "error.auth.unexpected"
         case .unexpected:
             return "error.auth.unexpected"
         }

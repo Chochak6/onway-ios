@@ -34,8 +34,31 @@ public struct AppButton: View {
         /// 那正是 gate G-13 要挡的「每页自己组一套 UI」。
         /// 缺的样式应该补进组件库，不是让调用方绕过。
         case tinted
-        /// 危险操作（取消订单等破坏性动作）
+        /// 实心红底的破坏性主操作（取消订单等）。
+        ///
+        /// **与 `.destructive` 的区别，两个都要留着**：
+        ///   · `.danger`       = 实心红底，用于「立即执行且不可撤销」的**主操作**
+        ///                        （取消订单：点下去就没了，所以必须刺眼）
+        ///   · `.destructive`  = 无底红字，用于「次要入口里的危险动作」
+        ///                        （退出登录：危险但不是不可撤销，重新登录即可）
+        /// 用错方向的代价是具体的：给「退出登录」套实心红块，等于把一个
+        /// 可逆动作画成不可逆的视觉重量，用户会不敢点；反过来给「取消订单」
+        /// 用无底红字，则会低估一次真正不可撤销的操作。
         case danger
+        /// 无底红字的危险动作（退出登录等）。
+        ///
+        /// 视觉：填充透明、文字 `AppColor.danger` —— 与 `.text` 的唯一区别就是
+        /// 文字色（`.text` 是品牌青）。
+        ///
+        /// 为什么单开一档而不是让页面自己 `foregroundStyle(.red)`：
+        /// 那正是门禁 G-13 要挡的「每页自己组一套 UI」。同理也不能复用 `.text`
+        /// 再在外面套颜色 —— `AppButton` 的文字色由 style 决定，
+        /// 外层覆写对自绘按钮无效（文字在 content 里，不在视图修饰器链上）。
+        ///
+        /// 为什么不做成 `.text(色: .danger)` 这种带参 case：`.text` 的语义是
+        /// 「文字操作」，把颜色变成参数之后，判定「这处该用什么颜色」就落到了
+        /// 25 个页面各自手里 —— 那正是色板漂移的起点。
+        case destructive
     }
 
     private let title: String
@@ -128,7 +151,7 @@ public struct AppButton: View {
     private var backgroundColor: Color {
         guard effectivelyEnabled else {
             // 禁用态：用边框色做底，文字用 textDisabled，保证不是纯色块
-            return style == .text ? .clear : AppColor.border.opacity(0.6)
+            return isTextOnlyStyle ? .clear : AppColor.border.opacity(0.6)
         }
         switch style {
         case .primary:
@@ -146,14 +169,31 @@ public struct AppButton: View {
             return AppColor.danger
         case .tinted:
             return AppColor.primaryContainer
-        case .secondary, .text:
+        case .secondary, .text, .destructive:
             return .clear
+        }
+    }
+
+    /// 是否「只画文字、不画底」的样式。
+    ///
+    /// 抽成一个属性而不是在两处各写一遍 `style == .text`：
+    /// 加 `.destructive` 时如果只改了一处，会出现「按钮没有背景色块、
+    /// 但禁用态却画了灰底」这种半对半错的状态 —— 而门禁与基线都抓不到
+    /// （禁用态的 `.destructive` 目前没有基线）。
+    ///
+    /// `backgroundShape` / `backgroundColor` 两处都读它，加新样式时不会漏。
+    private var isTextOnlyStyle: Bool {
+        switch style {
+        case .text, .destructive:
+            return true
+        case .primary, .secondary, .tinted, .danger:
+            return false
         }
     }
 
     @ViewBuilder
     private var backgroundShape: some View {
-        if style == .text {
+        if isTextOnlyStyle {
             Color.clear
         } else {
             RoundedRectangle(cornerRadius: AppRadius.button)
@@ -183,6 +223,13 @@ public struct AppButton: View {
             return AppColor.primaryActionLabel
         case .secondary, .text, .tinted:
             return AppColor.primary
+        case .destructive:
+            // 无底红字。用 `AppColor.danger` 与 `.danger` 同一个红：
+            // 两档的区别只该在**填充**，不该在红本身 ——
+            // 否则同一个 App 里会出现两种「危险红」，用户无从建立语义。
+            // 深浅色都由 danger 这个 dynamic token 自适应
+            // （light #B91C1C / dark #F87171），不在这里再写一层反转。
+            return AppColor.danger
         case .danger:
             return AppColor.onPrimary
         }
@@ -210,6 +257,11 @@ public struct AppButton: View {
 
 #Preview("Danger") {
     AppButton("取消订单", style: .danger) {}
+        .padding()
+}
+
+#Preview("Destructive") {
+    AppButton("退出登录", style: .destructive) {}
         .padding()
 }
 

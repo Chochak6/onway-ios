@@ -412,6 +412,16 @@ public struct CarryRouteContent: View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             AppStepBar(current: 1, total: 3)
 
+            // ── 一张卡片装下整张表单 ──────────────────────────────────
+            //
+            // 设计图 C1 是**一块玻璃面板**里放完所有字段（路由两行 + 出发时间 +
+            // Continue），不是「每类字段一张卡」。给容量单开一张卡会把面板拆成两层，
+            // 而且多出一圈卡片内边距 + 一层卡间距 ≈ 48pt —— 这一屏原本就贴着
+            // 测试画布底边，那 48pt 正好把底部那句阻塞提示挤出画面。
+            //
+            // 地址与时间是只读展示 / 日期控件（`AddressInputRow` / `AppDatePicker`），
+            // 容量是真输入（`AppFormRow`）。两种形态同处一张卡是设计图本来的样子；
+            // 容量那两行上方用一条发丝线跟时间区隔开，读起来仍是两组。
             CardContainer {
                 VStack(alignment: .leading, spacing: AppSpacing.lg) {
                     addressSection
@@ -557,24 +567,74 @@ public struct CarryRouteContent: View {
 
     // MARK: - 容量
 
+    /// 可载重量 / 可载空间。
+    ///
+    /// ─────────────────────────────────────────────────────────────────
+    /// 2026-12-11：从「两个并排的描边输入框」改成「卡内两行」
+    /// ─────────────────────────────────────────────────────────────────
+    ///
+    /// 旧版是一个 `HStack` 里放两个 `AppTextField`：每个自带 1pt 描边 + 外置标签，
+    /// 落在这张卡片里就成了「卡片里套两个白框」，而登录页 / 注册页 / 寄件页
+    /// 早就是「卡内行式」（`AppFormRow` + `AppFormDivider`）。
+    /// 同一个 app 出现两种输入形态，是 Owner 说过的那句「不协调」的真正来源。
+    ///
+    /// 现在收口到 `AppFormRow`：
+    ///   · 无描边 —— 行的外框就是卡片本身，不再套第二层框
+    ///   · 图标槽统一 20pt（`AppIcon.Field.weight` / `.capacity`）
+    ///   · 标签始终可见（HIG），错误挂在行内而不是框下
+    ///   · 行间用 `AppFormDivider`，它的左缩进与图标槽同源，不会从图标底下穿过
+    ///
+    /// 为什么改成**上下两行**而不是继续并排：行式表单的阅读顺序是纵向下扫，
+    /// 一行一个字段；并排会在窄屏把两个数字压到只剩两位宽。
+    /// 代价是纵向多占一行——这一屏放得下（见 `CarryRouteSnapshotTests` 的基线）。
     private var capacitySection: some View {
-        // 两个数字并排而不是上下堆：它们回答的是同一个问题
-        // （「这趟能带走多少」），并排才读得出是一组。与 B1 的三个边长同一切取。
-        HStack(alignment: .top, spacing: AppSpacing.sm) {
-            AppTextField(
+        VStack(spacing: 0) {
+            // 与上方的时间区分隔：容量这一组是「你真能带走多少」，
+            // 与「什么时候走」不是同一件事。发丝线的左缩进与图标槽同源，
+            // 不会从图标底下穿过（`AppFormDivider` 保证）。
+            AppFormDivider()
+
+            AppFormRow(
+                icon: AppIcon.Field.weight,
                 label: CarryRouteCopy.capacityWeightLabel,
-                text: $draft.capacityWeight,
-                kind: .decimal,
-                unit: CarryRouteCopy.kilogramUnit,
                 errorMessage: capacityErrorText(draft.capacityWeight, isWeight: true)
-            )
-            AppTextField(
+            ) {
+                measuredInput(
+                    text: $draft.capacityWeight,
+                    unit: CarryRouteCopy.kilogramUnit
+                )
+            }
+
+            AppFormDivider()
+
+            AppFormRow(
+                icon: AppIcon.Field.capacity,
                 label: CarryRouteCopy.capacityVolumeLabel,
-                text: $draft.capacityVolume,
-                kind: .decimal,
-                unit: CarryRouteCopy.litreUnit,
                 errorMessage: capacityErrorText(draft.capacityVolume, isWeight: false)
-            )
+            ) {
+                measuredInput(
+                    text: $draft.capacityVolume,
+                    unit: CarryRouteCopy.litreUnit
+                )
+            }
+        }
+    }
+
+    /// 带单位后缀的数字输入行内控件。
+    ///
+    /// 单位为什么由页面拼而不是给 `bareInput` 加参数：`bareInput` 的契约是
+    /// 「**只产出输入控件本身**」，标签 / 错误 / 单位都属于容器（见它的文档注释）。
+    /// 给共享原语加一个单位参数，等于让「哪种形态有单位」这件事在组件层分叉。
+    ///
+    /// 单位用 `caption` 而不是跟输入同字号：它是注解不是内容，
+    /// 与 `AppTextField` 原来的处理一致（AX3 下那边会挪到下一行，
+    /// 这里行内右侧本来就有空间，不额外分支）。
+    private func measuredInput(text: Binding<String>, unit: String) -> some View {
+        HStack(spacing: AppSpacing.sm) {
+            AppTextField.bareInput(kind: .decimal, text: text)
+            Text(unit)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
         }
     }
 
@@ -661,16 +721,37 @@ public struct CarryRouteContent: View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             // 抽屉里才出现真正的输入框。页面主屏不写 TextField（门禁 G-14）：
             // 地址行本身是只读展示 + 点击动作（`AddressInputRow` 的设计）。
-            AppTextField(
-                label: editing?.fieldLabel ?? CarryRouteCopy.originLabel,
-                text: $addressDraft,
-                placeholder: CarryRouteCopy.addressSheetPlaceholder
-            )
+            //
+            // 形态与页面上的地址行一致：同一套图标（起点 mappin / 终点 flag）、
+            // 同一个标签，只是「值」从只读文字换成了可编辑输入框。
+            // 用 `AppFormRow` 而不是裸 `AppTextField`：后者自带描边与外置标签，
+            // 抽屉里会再出现一次「卡片套白框」。
+            CardContainer {
+                AppFormRow(
+                    icon: addressSheetIcon,
+                    label: editing?.fieldLabel ?? CarryRouteCopy.originLabel
+                ) {
+                    AppTextField.bareInput(
+                        kind: .plain,
+                        text: $addressDraft,
+                        placeholder: CarryRouteCopy.addressSheetPlaceholder
+                    )
+                }
+            }
 
             AppButton(CarryRouteCopy.confirmTitle, style: .primary) {
                 commitAddressDraft()
             }
         }
+    }
+
+    /// 抽屉里该用哪个图标：与页面上那张地址行的图标保持一致。
+    ///
+    /// 起点 `mappin.and.ellipse` / 终点 `flag.checkered` —— 与
+    /// `AddressInputRow` 的 `AddressKind` 映射同源（`AppIcon.Field.pickup` / `.dropoff`）。
+    /// 不是新挑的图标：抽屉开着时用户刚点过那一行，图标变了会觉得进了另一个字段。
+    private var addressSheetIcon: String {
+        editing == .destination ? AppIcon.Field.dropoff : AppIcon.Field.pickup
     }
 
     private var timeSheet: some View {

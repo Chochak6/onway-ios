@@ -307,7 +307,10 @@ public final class AuthViewModel {
     // 登录场景不该出现，真出现了只能算 unexpected。
     // 合并成一个映射会让 401 在注册页被显示成「凭证错误」，误导用户。
 
-    private static func registrationFailure(from error: Error) -> AuthFailure {
+    /// 注册失败映射。internal（非 private）是为了能被测试直接验证语义 ——
+    /// 这两个映射的区分是安全相关的（409 注册 vs 登录含义不同），
+    /// 只靠集成测试覆盖不到所有分支。
+    static func registrationFailure(from error: Error) -> AuthFailure {
         guard let appError = error as? AppError else { return .unexpected }
 
         switch appError {
@@ -318,12 +321,15 @@ public final class AuthViewModel {
             return .emailAlreadyRegistered
         case .dependencyUnavailable(let retryable):
             return .network(retryable: retryable)
+        case .createdButUnreadable:
+            // 账号已创建、响应读不出。不能用 .unexpected（那是「没创建」）。
+            return .createdButUnreadable
         case .unauthenticated, .forbidden, .notFound, .unexpected:
             return .unexpected
         }
     }
 
-    private static func loginFailure(from error: Error) -> AuthFailure {
+    static func loginFailure(from error: Error) -> AuthFailure {
         guard let appError = error as? AppError else { return .unexpected }
 
         switch appError {
@@ -335,6 +341,10 @@ public final class AuthViewModel {
             return .validation(errors)
         case .dependencyUnavailable(let retryable):
             return .network(retryable: retryable)
+        case .createdButUnreadable:
+            // 登录不创建资源，这个 case 在登录路径上不该出现。
+            // 真出现说明服务端行为异常，归 unexpected。
+            return .unexpected
         case .forbidden, .notFound, .conflict, .unexpected:
             return .unexpected
         }

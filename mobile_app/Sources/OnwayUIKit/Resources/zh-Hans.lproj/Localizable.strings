@@ -78,6 +78,26 @@
 	<string>创建账号</string>
 	<key>auth.register.title</key>
 	<string>创建账号</string>
+	<key>carry.home.activeJob</key>
+	<string>进行中任务</string>
+	<key>carry.home.capacity</key>
+	<string>运载容量</string>
+	<key>carry.home.deliver</key>
+	<string>我已送达</string>
+	<key>carry.home.earningsNote</key>
+	<string>来自 %d 次配送，均已现金结算</string>
+	<key>carry.home.edit</key>
+	<string>编辑</string>
+	<key>carry.home.jobsAlongRoute</key>
+	<string>顺路任务 %d 单</string>
+	<key>carry.home.shortestDetour</key>
+	<string>最短绕行 +%@ 公里</string>
+	<key>carry.home.subtitle</key>
+	<string>路线已生效</string>
+	<key>carry.home.thisMonth</key>
+	<string>本月</string>
+	<key>carry.home.willingToCarry</key>
+	<string>可承载</string>
 	<key>carry.route.address.placeholder</key>
 	<string>街道、区域、城市</string>
 	<key>carry.route.address.required</key>
@@ -158,6 +178,8 @@
 	<string>重试</string>
 	<key>common.segmentedControl</key>
 	<string>分段切换</string>
+	<key>error.auth.createdButUnreadable</key>
+	<string>账号已创建，但未能完成登录。请直接登录。</string>
 	<key>error.auth.emailAlreadyRegistered</key>
 	<string>该邮箱已注册。</string>
 	<key>error.auth.networkOffline</key>
@@ -280,6 +302,32 @@
 	<string>我的</string>
 	<key>me.version</key>
 	<string>版本 1.0（预览）</string>
+	<key>orders.count.one</key>
+	<string>1 个订单</string>
+	<key>orders.count.other</key>
+	<string>%d 个订单</string>
+	<key>orders.empty.message</key>
+	<string>你寄出或承运的订单会显示在这里。</string>
+	<key>orders.empty.title</key>
+	<string>还没有订单</string>
+	<key>orders.note.arrivingToday</key>
+	<string>今天 %@ 送达</string>
+	<key>orders.note.cancelled</key>
+	<string>%@ 已取消</string>
+	<key>orders.note.delivered</key>
+	<string>%@ 已送达</string>
+	<key>orders.note.matchesFound</key>
+	<string>已找到 %d 个匹配</string>
+	<key>orders.note.onTheWayToPickup</key>
+	<string>正在前往取件</string>
+	<key>orders.note.pickedUp</key>
+	<string>%@ 已取件</string>
+	<key>orders.search</key>
+	<string>搜索订单</string>
+	<key>orders.segment.active</key>
+	<string>进行中</string>
+	<key>orders.segment.completed</key>
+	<string>已完成</string>
 	<key>placeholder.carry.message</key>
 	<string>发布一条路线后，顺路可带的包裹会出现在这里。</string>
 	<key>placeholder.carry.title</key>
@@ -288,10 +336,6 @@
 	<string>你的账号信息会显示在这里。</string>
 	<key>placeholder.me.title</key>
 	<string>还没有登录信息</string>
-	<key>placeholder.orders.message</key>
-	<string>你的配送订单会显示在这里。</string>
-	<key>placeholder.orders.title</key>
-	<string>还没有订单</string>
 	<key>send.parcel.blocker.dimensions</key>
 	<string>请填写完整的长宽高</string>
 	<key>send.parcel.blocker.weight</key>

@@ -78,6 +78,26 @@
 	<string>Create account</string>
 	<key>auth.register.title</key>
 	<string>Create account</string>
+	<key>carry.home.activeJob</key>
+	<string>Active job</string>
+	<key>carry.home.capacity</key>
+	<string>Capacity</string>
+	<key>carry.home.deliver</key>
+	<string>I have delivered it</string>
+	<key>carry.home.earningsNote</key>
+	<string>from %d deliveries, all collected in cash</string>
+	<key>carry.home.edit</key>
+	<string>Edit</string>
+	<key>carry.home.jobsAlongRoute</key>
+	<string>%d jobs along your route</string>
+	<key>carry.home.shortestDetour</key>
+	<string>Shortest detour +%@ km</string>
+	<key>carry.home.subtitle</key>
+	<string>Your route is live</string>
+	<key>carry.home.thisMonth</key>
+	<string>This month</string>
+	<key>carry.home.willingToCarry</key>
+	<string>Willing to carry</string>
 	<key>carry.route.address.placeholder</key>
 	<string>Street, area, city</string>
 	<key>carry.route.address.required</key>
@@ -158,6 +178,8 @@
 	<string>Retry</string>
 	<key>common.segmentedControl</key>
 	<string>Segmented control</string>
+	<key>error.auth.createdButUnreadable</key>
+	<string>Your account was created, but we could not finish signing you in. Please sign in.</string>
 	<key>error.auth.emailAlreadyRegistered</key>
 	<string>This email is already registered.</string>
 	<key>error.auth.networkOffline</key>
@@ -280,6 +302,32 @@
 	<string>Me</string>
 	<key>me.version</key>
 	<string>Version 1.0 (preview)</string>
+	<key>orders.count.one</key>
+	<string>1 order</string>
+	<key>orders.count.other</key>
+	<string>%d orders</string>
+	<key>orders.empty.message</key>
+	<string>Orders you send or carry will show up here.</string>
+	<key>orders.empty.title</key>
+	<string>No orders yet</string>
+	<key>orders.note.arrivingToday</key>
+	<string>Arriving today, %@</string>
+	<key>orders.note.cancelled</key>
+	<string>Cancelled on %@</string>
+	<key>orders.note.delivered</key>
+	<string>Delivered on %@</string>
+	<key>orders.note.matchesFound</key>
+	<string>%d matches found</string>
+	<key>orders.note.onTheWayToPickup</key>
+	<string>On the way to pickup</string>
+	<key>orders.note.pickedUp</key>
+	<string>Picked up at %@</string>
+	<key>orders.search</key>
+	<string>Search orders</string>
+	<key>orders.segment.active</key>
+	<string>Active</string>
+	<key>orders.segment.completed</key>
+	<string>Completed</string>
 	<key>placeholder.carry.message</key>
 	<string>Publish a route and parcels going your way will appear here.</string>
 	<key>placeholder.carry.title</key>
@@ -288,10 +336,6 @@
 	<string>Your account details will appear here.</string>
 	<key>placeholder.me.title</key>
 	<string>Not signed in yet</string>
-	<key>placeholder.orders.message</key>
-	<string>Your delivery orders will appear here.</string>
-	<key>placeholder.orders.title</key>
-	<string>No orders yet</string>
 	<key>send.parcel.blocker.dimensions</key>
 	<string>Fill in all three dimensions to continue.</string>
 	<key>send.parcel.blocker.weight</key>
