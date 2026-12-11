@@ -26,6 +26,8 @@
 	<string>关闭</string>
 	<key>a11y.list.loading</key>
 	<string>正在加载列表</string>
+	<key>a11y.task.accepting</key>
+	<string>接单中</string>
 	<key>auth.login.backToEmail</key>
 	<string>换个邮箱</string>
 	<key>auth.login.continueTitle</key>
@@ -288,6 +290,54 @@
 	<string>kg</string>
 	<key>carry.route.unit.litre</key>
 	<string>L</string>
+	<key>carry.task.accept</key>
+	<string>接这一单</string>
+	<key>carry.task.accept.note</key>
+	<string>接单后这单归你，接单后不能取消。</string>
+	<key>carry.task.bid.none</key>
+	<string>议价</string>
+	<key>carry.task.cargoInfo</key>
+	<string>货物信息</string>
+	<key>carry.task.deliver</key>
+	<string>送达</string>
+	<key>carry.task.detour</key>
+	<string>%1$@ · 绕路 %2$@</string>
+	<key>carry.task.failed.message</key>
+	<string>检查网络后重试。</string>
+	<key>carry.task.failed.retry</key>
+	<string>重试</string>
+	<key>carry.task.failed.title</key>
+	<string>接单没成功</string>
+	<key>carry.task.fitsRoute</key>
+	<string>顺路</string>
+	<key>carry.task.fitsRoute.yes</key>
+	<string>是，%@</string>
+	<key>carry.task.gone.back</key>
+	<string>回到可接任务</string>
+	<key>carry.task.gone.message</key>
+	<string>可能已被寄件方取消。</string>
+	<key>carry.task.gone.title</key>
+	<string>这一单已经没有了</string>
+	<key>carry.task.noExtraFees</key>
+	<string>佣金由寄件方承担 · 无附加费</string>
+	<key>carry.task.orderNote</key>
+	<string>订单备注</string>
+	<key>carry.task.pickup</key>
+	<string>取件</string>
+	<key>carry.task.sender</key>
+	<string>寄件人</string>
+	<key>carry.task.senderBid</key>
+	<string>寄件方出价</string>
+	<key>carry.task.taken.back</key>
+	<string>回到可接任务</string>
+	<key>carry.task.taken.footnote</key>
+	<string>任务先到先得，整天都会有新的出现在你的路线上。</string>
+	<key>carry.task.taken.message</key>
+	<string>另一位承运方接走了这单。你没有产生任何扣费。</string>
+	<key>carry.task.taken.title</key>
+	<string>这单被别人先接了</string>
+	<key>carry.task.window</key>
+	<string>时间窗</string>
 	<key>common.actionUnavailable</key>
 	<string>该操作暂不可用。</string>
 	<key>common.loadFailed</key>
