@@ -78,6 +78,28 @@
 	<string>创建账号</string>
 	<key>auth.register.title</key>
 	<string>创建账号</string>
+	<key>carry.available.change</key>
+	<string>换一条</string>
+	<key>carry.available.detour</key>
+	<string>仅绕行 %@</string>
+	<key>carry.available.empty.message</key>
+	<string>有人发布请求时会出现在这里。</string>
+	<key>carry.available.empty.title</key>
+	<string>这条路线暂时没有顺路的活</string>
+	<key>carry.available.error.message</key>
+	<string>检查网络后重试。</string>
+	<key>carry.available.error.title</key>
+	<string>没能加载任务</string>
+	<key>carry.available.loading</key>
+	<string>正在加载任务</string>
+	<key>carry.available.payout</key>
+	<string>RM %@</string>
+	<key>carry.available.retry</key>
+	<string>重试</string>
+	<key>carry.available.subtitle</key>
+	<string>今天顺路的活</string>
+	<key>carry.available.title</key>
+	<string>可接任务</string>
 	<key>carry.capacity.error.mustBePositive</key>
 	<string>容量必须大于 0</string>
 	<key>carry.capacity.mode.bicycle</key>

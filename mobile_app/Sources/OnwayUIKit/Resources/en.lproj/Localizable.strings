@@ -78,6 +78,28 @@
 	<string>Create account</string>
 	<key>auth.register.title</key>
 	<string>Create account</string>
+	<key>carry.available.change</key>
+	<string>Change</string>
+	<key>carry.available.detour</key>
+	<string>Only %@ off your route</string>
+	<key>carry.available.empty.message</key>
+	<string>New requests appear here as senders publish them.</string>
+	<key>carry.available.empty.title</key>
+	<string>Nothing along your route</string>
+	<key>carry.available.error.message</key>
+	<string>Check your connection and try again.</string>
+	<key>carry.available.error.title</key>
+	<string>Couldn't load jobs</string>
+	<key>carry.available.loading</key>
+	<string>Loading jobs</string>
+	<key>carry.available.payout</key>
+	<string>RM %@</string>
+	<key>carry.available.retry</key>
+	<string>Retry</string>
+	<key>carry.available.subtitle</key>
+	<string>Along your route today</string>
+	<key>carry.available.title</key>
+	<string>Available</string>
 	<key>carry.capacity.error.mustBePositive</key>
 	<string>Capacity must be greater than 0</string>
 	<key>carry.capacity.mode.bicycle</key>

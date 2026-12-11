@@ -128,7 +128,7 @@
 按下列顺序判定，任一不通过即返回对应错误码，不再往下判：
 
 1. **鉴权**：无 token / token 无效或过期 / 用户不存在 → `401 UNAUTHENTICATED`。
-2. **取订单**：`orderId` 不存在 → `404 ORDER_NOT_FOUND`。**先判存在，再判关系**——反过来会让「别人的订单」返回 409 而不是 403，泄漏订单存在性。
+2. **取订单**：`orderId` 不存在 → `404 ORDER_NOT_FOUND`。**先判存在，再判关系**。若把「状态合法性」提前到「关系校验」之前，别人的订单会先撞上状态判定、拿到 409，那就泄漏了订单的存在性与当前状态——本应先返回 403。
 3. **关系校验**：`orders.carrier_user_id ≠ JWT.sub` → `403 NOT_ASSIGNED_CARRIER`。sender 本人调用也落在这一条（sender 只能取消，不能推进状态）。
 4. **`status` 枚举校验**：不在六个值内 → `400 VALIDATION_FAILED`，`fieldErrors[].field = "status"`。`remark` 去空白后 > 200 字符同样 → `400`。
 5. **合法目标校验**：目标状态不是当前状态的唯一合法后继 → `409 ILLEGAL_STATUS_TRANSITION`，`currentState` 必须是**真实当前状态**。覆盖以下五类：
@@ -229,8 +229,12 @@
 4. **参数校验**：`reason` 去空白后 > 200 字符 → `400 VALIDATION_FAILED`。
 5. **可用状态校验**（§7.9）：
    - `PENDING` / `ACCEPTED` → 允许取消；
-   - `PICKED_UP` / `IN_TRANSIT` → `409 CANCELLATION_NOT_ALLOWED` + 真实 `currentState`（已取件，货在承运方手上，不能取消）；
-   - `DELIVERED` / `CANCELLED` → `409 ILLEGAL_STATUS_TRANSITION`（**终态，任何流转都非法**，不是「不能取消」而是「已经结束了」）；
+   - `PICKED_UP` / `IN_TRANSIT` / `DELIVERED` → `409 CANCELLATION_NOT_ALLOWED` + 真实 `currentState`
+     （附录 A 把该码的触发条件写死为「`PICKED_UP` 及之后」，`DELIVERED` 在其中。
+     语义上也对：用户点取消、单已送达，该说的是「已送达，无法取消」，
+     不是「状态冲突」）；
+   - `CANCELLED` → `409 ILLEGAL_STATUS_TRANSITION`
+     （同状态空操作，§6.3 里唯一有明确归属的一格）；
    - `CANCELLED` → `409 ILLEGAL_STATUS_TRANSITION`（同状态空操作，按 §6.3 归类；§7.9 的可用状态表只写「409（同状态空操作）」未指定码，见文末附）。
 6. **执行**：条件更新，语句**必须**是这一条（`carrier_user_id = NULL` 不是可选项）：
 
@@ -258,8 +262,8 @@
 | `UNAUTHENTICATED` | 无 token / token 无效 / 过期 | 清会话，回登录 |
 | `NOT_ORDER_SENDER` | 调用者不是该订单的 sender（含承运方试图取消） | 提示无权，不清会话；承运方没有退出路径，别给它造一个 |
 | `ORDER_NOT_FOUND` | 订单不存在 | 提示已不存在，回列表 |
-| `CANCELLATION_NOT_ALLOWED` | 已取件未送达（`PICKED_UP` / `IN_TRANSIT`） | 用 `currentState` 刷新，提示「已取件，无法取消」 |
-| `ILLEGAL_STATUS_TRANSITION` | 终态（`DELIVERED` / `CANCELLED`）、跳步、回退、同状态空操作 | 用 `currentState` 刷新，提示「当前状态不支持该操作」 |
+| `CANCELLATION_NOT_ALLOWED` | 已取件及之后（`PICKED_UP` / `IN_TRANSIT` / `DELIVERED`） | 用 `currentState` 刷新，提示「已取件/已送达，无法取消」 |
+| `ILLEGAL_STATUS_TRANSITION` | 跳步、回退、同状态空操作（含 `CANCELLED` 再取消） | 用 `currentState` 刷新，提示「当前状态不支持该操作」 |
 | `ILLEGAL_STATUS_TRANSITION` | 已取消再取消（同状态空操作） | 刷新为最新状态；界面按钮应已不可点 |
 | `INTERNAL_ERROR` | 未预期异常（如漏置 `carrier_user_id = NULL` 触发约束违反） | 通用提示 + 重试；同时说明这是实现缺陷，必须修 |
 
@@ -306,7 +310,8 @@ cancel：
 
 - [ ] `PENDING` 取消：`status = CANCELLED`、`carrierId = null`、历史 +1（`from_status = PENDING`）
 - [ ] `ACCEPTED` 取消：`carrierId` 变 `null`，历史 `from_status = ACCEPTED`，**无约束违反、无 500**
-- [ ] `PICKED_UP` / `IN_TRANSIT` / `DELIVERED` 取消 → 409 `CANCELLATION_NOT_ALLOWED`
+- [ ] `PICKED_UP` / `IN_TRANSIT` / `DELIVERED` 取消 → 409 `CANCELLATION_NOT_ALLOWED`（与上面业务规则一致）
+- [ ] `CANCELLED` 再取消 → 409 `ILLEGAL_STATUS_TRANSITION`
 - [ ] 已取消再取消 → 409，历史不新增
 - [ ] 承运方调用 → 403 `NOT_ORDER_SENDER`；sender 取消别人的单 → 403；不存在 → 404
 - [ ] 取消后 `GET /orders/mine` 仍能查到，`group=completed` 能筛出来
