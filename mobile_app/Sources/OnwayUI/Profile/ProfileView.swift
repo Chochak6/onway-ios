@@ -346,15 +346,18 @@ public struct ProfileContent: View {
 
     /// 退出登录。
     ///
-    /// 样式选 `AppButton.Style.text`（无底色、居中细文字），与设计图的
-    /// `DKPrimaryButton(style: .plain)` 是同一形态。
+    /// 样式 `AppButton.Style.destructive`：无底色、文字用 `AppColor.danger`，
+    /// 与设计图 `DKPrimaryButton(style: .plain)` + danger 色的形态一致。
     ///
-    /// ⚠️ 已知差异：设计图给这行字是 danger 色，而组件库的 `.text` 固定用
-    /// `AppColor.primary`（品牌青），`.danger` 又是实心红底 —— 两者都不等于
-    /// 「无底红字」。改 `AppButton` 不在本卡 allowed_files 内，先按形态最接近的
-    /// `.text` 交付，色差已上报，等组件库补一款 destructive-text 档再换。
+    /// 为什么是 `.destructive` 而不是另外两档（T181 补档后本条已落地）：
+    ///   · `.text`   —— 形态对（无底）但字是品牌青，与设计图的红不符
+    ///   · `.danger` —— 颜色对（红）但是实心红块，对一个可逆动作太重
+    ///   · `.destructive`（采用）—— 无底 + 红字，两者都对
+    ///
+    /// 「可逆」是这里判定的依据：退出登录之后重新登录就回来了，
+    /// 而 `.danger` 预留给取消订单那类点下去就没了的主操作。
     private var signOutButton: some View {
-        AppButton(MeCopy.actionSignOut, style: .text) {
+        AppButton(MeCopy.actionSignOut, style: .destructive) {
             onSignOut()
         }
         .padding(.top, AppSpacing.xs)
