@@ -426,16 +426,18 @@ public struct TaskDetailContent: View {
     /// 所以这一态自绘，只取 `EmptyStateView` 的排版节奏（图标→标题→说明→动作），
     /// 不复用它锁死的图标。
     ///
-    /// 用 `AppIcon.Field.person`（`person.crop.circle`）而不是设计稿的
-    /// `person.fill.checkmark`：后者没有登记在 `AppIcon` 里，而 `AppIcon`
-    /// 不在本卡的 allowed_files，不能自己加常量。人像已足以表达「另一个人」，
-    /// 差的只是那个对勾。已在汇报里列为待补。
+    /// 图标用 `AppIcon.Field.personChecked`（`person.fill.checkmark`），
+    /// 与设计稿一致。Lead 2026-12-12 补了这个常量，并写明它与 `.person` 的区别：
+    /// **光是人像只表示「有个人」，对勾才表示「他已完成接单动作」**。
+    ///
+    /// 这一态的核心信息正是「动作已经发生、发生在别人身上」，所以对勾不是装饰 ——
+    /// 少了它就是「这里有个寄件人」而不是「这单已经被人接走了」。
     private var personIcon: some View {
         ZStack {
             Circle()
                 .fill(AppColor.primaryContainer)
                 .frame(width: AppSpacing.xxl * 2, height: AppSpacing.xxl * 2)
-            Image(systemName: AppIcon.Field.person)
+            Image(systemName: AppIcon.Field.personChecked)
                 .font(AppFont.titleLarge)
                 .foregroundStyle(AppColor.primary)
         }
