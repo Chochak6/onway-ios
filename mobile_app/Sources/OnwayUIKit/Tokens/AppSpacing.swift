@@ -12,7 +12,11 @@ public enum AppSpacing {
     public static let sm: CGFloat = 8
     /// 12pt —— 组件内间距
     public static let md: CGFloat = 12
-    /// 16pt —— 卡片内边距、页面左右边距
+    /// 16pt —— 卡片内边距
+    ///
+    /// 只用于卡片内部，**不是页面左右边距** —— 那个是 `pageHorizontal`(20)。
+    /// 历史注释曾写「卡片内边距、页面左右边距」，但页面边距早就是 20 了，
+    /// 那半句会让人以为页面该用 16。
     public static let lg: CGFloat = 16
     /// 24pt —— 区块之间
     public static let xl: CGFloat = 24
