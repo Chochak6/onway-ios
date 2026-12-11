@@ -230,7 +230,7 @@ struct AuthFlowRoot: View {
     // 这不再是「注册 vs 登录谁占首屏」的二选一，因为首屏既不是注册也不是登录。
     @State private var step: Step = .welcome
     @State private var viewModel = AuthViewModel(
-        repository: AuthRepositoryMock(),
+        repository: AuthRoot.makeRepository(),
         tokenStore: InMemoryAuthTokenStore()
     )
 
@@ -292,4 +292,35 @@ struct AuthFlowRoot: View {
 
 #Preview("四 Tab 壳（已登录）") {
     MainTabView()
+}
+
+// MARK: - 认证仓储的构造
+
+/// 认证仓储的唯一构造点。
+///
+/// ## 为什么 Debug 下预置一个账号
+///
+/// 注册表单在键盘弹起时，底部的 `Create account` 按钮会盖住 `Display name`
+/// 字段（`AppScreen` 的 footer 用 `safeAreaInset`，键盘把它顶上来的同时
+/// 表单没跟着让位）。结果是**自动化与人工都很难把注册流程走完**——
+/// 键盘一出，显示名那一格就点不到了。
+///
+/// 这个缺陷是注册页自己的布局问题，与下单流程无关；但验证下单流程必须先过
+/// 认证这一关。所以在 Debug 构建里预置一个固定账号，Release 不预置。
+///
+/// 密码只用于本地 Debug 构建，不是任何真实服务的凭据。
+private enum AuthRoot {
+
+    static func makeRepository() -> AuthRepositoryMock {
+        #if DEBUG
+        return AuthRepositoryMock(
+            seededEmail: "dev@onway.local",
+            password: "Onway1234",
+            userId: "U-DEV",
+            displayName: "Meng"
+        )
+        #else
+        return AuthRepositoryMock()
+        #endif
+    }
 }
