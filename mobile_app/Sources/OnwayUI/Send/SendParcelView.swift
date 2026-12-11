@@ -290,7 +290,8 @@ public enum SendParcelCopy {
     public static var weightLabel: String { L10n.text("send.parcel.weight.label") }
 
     /// 单位后缀。SCREENS B1 禁止项：「单位必须随数值出现，不允许裸数字」，
-    /// 所以每个数字输入框都要通过 `AppTextField(unit:)` 带上它。
+    /// 所以每个数字输入框的值区域都要把单位排在右侧（T178 起由 `AppFormRow`
+    /// 的 field 闭包自己排，`bareInput` 不带单位参数）。
     public static var centimetreUnit: String { L10n.text("send.parcel.unit.cm") }
     public static var kilogramUnit: String { L10n.text("send.parcel.unit.kg") }
 
@@ -341,10 +342,19 @@ public struct SendParcelContent: View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             AppStepBar(current: 1, total: 4)
 
+            // 卡内是**行式**（2026-12-11，T178）：每行 = 图标 + 标签 + 值，
+            // 行间一条发丝线，行内不再套描边。
+            //
+            // 旧形态是「标签在上 + 外面再套一个 1pt 描边白框」，与登录/注册页
+            // 改完之后的形态不是同一种 —— 同一个 app 两种输入框，用户要重新学。
+            // 现在三行统一走 `AppFormRow` + `AppFormDivider`，那正是设计图
+            // `B1ParcelScreen.swift` 里 `fieldRow(icon:label:)` 的形状。
             CardContainer {
-                VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                VStack(alignment: .leading, spacing: 0) {
                     kindField
+                    AppFormDivider()
                     dimensionsField
+                    AppFormDivider()
                     weightField
                 }
             }
@@ -370,65 +380,132 @@ public struct SendParcelContent: View {
     // MARK: - 尺寸（三个边长）
 
     private var dimensionsField: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            Text(SendParcelCopy.dimensionsLabel)
-                .font(AppFont.subheadline)
-                .foregroundStyle(AppColor.textSecondary)
-
-            // SCREENS B1：三个 TextField（长/宽/高），
-            // 且「尺寸用 30 × 20 × 10 cm 形态，全数字 monospacedDigit()」。
-            //
-            // 三个并排而不是上下堆：并排才读得出「这是同一个物体的三个边长」。
-            // 每个都带 unit，满足「单位必须随数值出现，不允许裸数字」。
-            HStack(alignment: .top, spacing: AppSpacing.sm) {
-                AppTextField(
-                    label: SendParcelCopy.lengthLabel,
+        // 一行「Size」，值区域是三个数字 + `×` 分隔 + 单位 + 箭头。
+        //
+        // 为什么三个数字仍在同一行：SCREENS B1 规定的形态就是 `30 × 20 × 10 cm` ——
+        // 它是一个尺寸（长×宽×高），不是三个独立字段。拆成三行会让「这是同一个
+        // 物体的三个边长」这个语义消失，也正是设计图 `B1ParcelScreen.swift` 里
+        // `fieldRow(icon: DKIcon.Field.size, label: "Size")` 只占一行的原因。
+        //
+        // 每格仍带 placeholder（长/宽/高，取自既有 key）：三个紧挨的数字框若
+        // 全无标注，用户无法判断哪个是长。单位 `cm` 排在最后，满足 SCREENS B1
+        // 的「单位必须随数值出现，不允许裸数字」。
+        AppFormRow(
+            icon: AppIcon.Field.size,
+            label: SendParcelCopy.dimensionsLabel,
+            errorMessage: dimensionsErrorText
+        ) {
+            HStack(spacing: AppSpacing.xs) {
+                // 三个输入**逐个写开**，不抽一个 `dimensionInput(...)` 辅助函数：
+                // 抽出去之后源码里只剩一处 `AppTextField.bareInput(`，
+                // `SendParcelStructureTests` 的「三个边长各自一个输入框」就数不出来了
+                // —— 那条断言正是挡住「两个边长被合并成一个」的唯一机器检查，
+                // 为了少写三行重复而让它瞎掉不值得。
+                //
+                // `accessibilityLabel` 每格都给一遍：placeholder 在用户输入后就消失，
+                // 读屏用户不能靠它知道这是长还是宽。
+                AppTextField.bareInput(
+                    kind: .decimal,
                     text: $dimensions.length,
-                    kind: .decimal,
-                    unit: SendParcelCopy.centimetreUnit,
-                    errorMessage: dimensionErrorText(
-                        dimensions.length,
-                        label: SendParcelCopy.lengthLabel
-                    )
+                    placeholder: SendParcelCopy.lengthLabel
                 )
-                AppTextField(
-                    label: SendParcelCopy.widthLabel,
+                .monospacedDigit()
+                .accessibilityLabel(SendParcelCopy.lengthLabel)
+
+                dimensionSeparator
+
+                AppTextField.bareInput(
+                    kind: .decimal,
                     text: $dimensions.width,
-                    kind: .decimal,
-                    unit: SendParcelCopy.centimetreUnit,
-                    errorMessage: dimensionErrorText(
-                        dimensions.width,
-                        label: SendParcelCopy.widthLabel
-                    )
+                    placeholder: SendParcelCopy.widthLabel
                 )
-                AppTextField(
-                    label: SendParcelCopy.heightLabel,
+                .monospacedDigit()
+                .accessibilityLabel(SendParcelCopy.widthLabel)
+
+                dimensionSeparator
+
+                AppTextField.bareInput(
+                    kind: .decimal,
                     text: $dimensions.height,
-                    kind: .decimal,
-                    unit: SendParcelCopy.centimetreUnit,
-                    errorMessage: dimensionErrorText(
-                        dimensions.height,
-                        label: SendParcelCopy.heightLabel
-                    )
+                    placeholder: SendParcelCopy.heightLabel
                 )
+                .monospacedDigit()
+                .accessibilityLabel(SendParcelCopy.heightLabel)
+
+                // 单位**一个**，管这一行的三个数字（设计图的形态就是 `30 × 20 × 10 cm`）。
+                // 不是每个数字后面各跟一个 cm —— 那会变成 `30 cm × 20 cm × 10 cm`。
+                Text(SendParcelCopy.centimetreUnit)
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .accessibilityHidden(true)
+
+                Spacer(minLength: 0)
+
+                // 设计图这一行右侧有一个箭头（`DKIcon.Nav.forward`），暗示「可点开选择」。
+                //
+                // ⚠️ 这里是**纯装饰**：不加 Button、不加 onTapGesture、读屏隐藏。
+                //    本卡不做 Size 选择器（那是另一张卡），而一个看起来能点、
+                //    点了没反应的死按钮比没有箭头更糟 —— 那是可访问性缺陷，
+                //    不只是观感问题。箭头只是把设计图的视觉占位补上。
+                Image(systemName: AppIcon.Nav.forward)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textDisabled)
+                    .accessibilityHidden(true)
             }
         }
+    }
+
+    /// 三个边长之间的 `×`。纯排版符号，读屏跳过（数字之间的乘号没有信息量）。
+    private var dimensionSeparator: some View {
+        Text("×")
+            .font(AppFont.subheadline)
+            .foregroundStyle(AppColor.textDisabled)
+            .accessibilityHidden(true)
     }
 
     // MARK: - 重量
 
     private var weightField: some View {
-        AppTextField(
+        // 单值一行：值 + 单位（单位排右侧，`AppColor.textSecondary`）。
+        AppFormRow(
+            icon: AppIcon.Field.weight,
             label: SendParcelCopy.weightLabel,
-            text: $weight,
-            kind: .decimal,
-            unit: SendParcelCopy.kilogramUnit,
             errorMessage: weightErrorText
-        )
+        ) {
+            HStack(spacing: AppSpacing.xs) {
+                AppTextField.bareInput(
+                    kind: .decimal,
+                    text: $weight,
+                    placeholder: "0.0"
+                )
+                .monospacedDigit()
+                .accessibilityLabel(SendParcelCopy.weightLabel)
+
+                Text(SendParcelCopy.kilogramUnit)
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 
     // MARK: - 行内错误
 
+    /// 尺寸行该显示的错误文案。
+    ///
+    /// 三个数字共用一行，而 `AppFormRow` 只有一个 `errorMessage` 位置 ——
+    /// 所以按 长 → 宽 → 高 的顺序取**第一条**错误。不是把三条拼起来：
+    /// 一行红字下面再叠两行，用户只会看到一片红。
+    ///
+    /// 每条错误文案里都带着字段名（`ParcelValidation.dimensionError(_:label:)`
+    /// 把 label 写进了 arguments），所以取第一条也说得清是哪一格错了。
+    private var dimensionsErrorText: String? {
+        dimensionErrorText(dimensions.length, label: SendParcelCopy.lengthLabel)
+            ?? dimensionErrorText(dimensions.width, label: SendParcelCopy.widthLabel)
+            ?? dimensionErrorText(dimensions.height, label: SendParcelCopy.heightLabel)
+    }
+
+    /// 单格尺寸的错误文案。没点过「下一步」且这一格还是空的 → 不显示。
     private func dimensionErrorText(_ raw: String, label: String) -> String? {
         guard hasAttemptedNext || !raw.trimmingCharacters(in: .whitespaces).isEmpty else {
             return nil
