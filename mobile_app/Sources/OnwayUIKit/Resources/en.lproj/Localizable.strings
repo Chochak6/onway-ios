@@ -454,6 +454,38 @@
 	<string>Orders</string>
 	<key>home.title.send</key>
 	<string>Send</string>
+	<key>map.picker.back</key>
+	<string>Back</string>
+	<key>map.picker.confirm</key>
+	<string>Confirm</string>
+	<key>map.picker.distance</key>
+	<string>%1$@ · %2$@</string>
+	<key>map.picker.dropoff</key>
+	<string>Deliver to</string>
+	<key>map.picker.hint</key>
+	<string>Long press the map to drop a pin</string>
+	<key>map.picker.locating</key>
+	<string>Locating you…</string>
+	<key>map.picker.locatingHint</key>
+	<string>Finding your location…</string>
+	<key>map.picker.location.denied</key>
+	<string>Location is off — turn it on to use your current position. You can still pick a point on the map.</string>
+	<key>map.picker.location.enable</key>
+	<string>Turn on</string>
+	<key>map.picker.location.imprecise</key>
+	<string>Location is approximate — adjust the pin if needed.</string>
+	<key>map.picker.location.restricted</key>
+	<string>Location is restricted on this device. Pick a point on the map instead.</string>
+	<key>map.picker.location.retry</key>
+	<string>Retry</string>
+	<key>map.picker.pickup</key>
+	<string>Pick up</string>
+	<key>map.picker.resolving</key>
+	<string>Not set</string>
+	<key>map.picker.swap</key>
+	<string>Swap pickup and drop-off</string>
+	<key>map.picker.useCurrentLocation</key>
+	<string>Use my current location</string>
 	<key>matches.action.request</key>
 	<string>Request</string>
 	<key>matches.action.requesting</key>
@@ -466,6 +498,26 @@
 	<string>Cheapest</string>
 	<key>matches.count</key>
 	<string>%@ matches</string>
+	<key>matches.detail.capacity</key>
+	<string>Vehicle capacity</string>
+	<key>matches.detail.carrierRun</key>
+	<string>Carrier's run</string>
+	<key>matches.detail.extraDetour</key>
+	<string>Extra detour</string>
+	<key>matches.detail.from</key>
+	<string>From</string>
+	<key>matches.detail.request</key>
+	<string>Request this carrier</string>
+	<key>matches.detail.timeWindow</key>
+	<string>Time window</string>
+	<key>matches.detail.title</key>
+	<string>Route</string>
+	<key>matches.detail.tripDistance</key>
+	<string>Trip distance</string>
+	<key>matches.detail.vehicle</key>
+	<string>Vehicle</string>
+	<key>matches.detail.yourWindow</key>
+	<string>Your window</string>
 	<key>matches.disclaimer</key>
 	<string>Sending a request does not assign the job yet.</string>
 	<key>matches.empty.message</key>
@@ -520,6 +572,72 @@
 	<string>Me</string>
 	<key>me.version</key>
 	<string>Version 1.0 (preview)</string>
+	<key>order.cancel.confirm</key>
+	<string>Cancel order</string>
+	<key>order.cancel.keep</key>
+	<string>Keep order</string>
+	<key>order.cancel.note.accepted</key>
+	<string>The carrier is already on the way to pick up.</string>
+	<key>order.cancel.note.irreversible</key>
+	<string>This cannot be undone.</string>
+	<key>order.cancel.reason.label</key>
+	<string>Reason</string>
+	<key>order.cancel.reason.other</key>
+	<string>Other</string>
+	<key>order.cancel.reason.planChanged</key>
+	<string>Changed my mind</string>
+	<key>order.cancel.reason.waiting</key>
+	<string>Waiting too long</string>
+	<key>order.cancel.reason.wrongDetails</key>
+	<string>Wrong details</string>
+	<key>order.cancel.summary</key>
+	<string>%1$@ · %2$@</string>
+	<key>order.cancel.title</key>
+	<string>Cancel this order?</string>
+	<key>order.cancel.warning</key>
+	<string>Repeated cancellations can affect your rating.</string>
+	<key>order.detail.action.cancel</key>
+	<string>Cancel order</string>
+	<key>order.detail.action.timeline</key>
+	<string>View timeline</string>
+	<key>order.detail.cargo.item</key>
+	<string>Item</string>
+	<key>order.detail.cargo.weight</key>
+	<string>Weight</string>
+	<key>order.detail.carrier.call</key>
+	<string>Call</string>
+	<key>order.detail.milestone.accepted</key>
+	<string>Accepted</string>
+	<key>order.detail.milestone.delivered</key>
+	<string>Delivered</string>
+	<key>order.detail.milestone.pickedUp</key>
+	<string>Picked up</string>
+	<key>order.detail.milestone.published</key>
+	<string>Published</string>
+	<key>order.detail.price.cash</key>
+	<string>Cash on delivery</string>
+	<key>order.detail.price.note</key>
+	<string>Onway does not handle payment</string>
+	<key>order.detail.route.deliver</key>
+	<string>Deliver</string>
+	<key>order.detail.route.distance</key>
+	<string>Distance</string>
+	<key>order.detail.route.pickup</key>
+	<string>Pick up</string>
+	<key>order.detail.route.window</key>
+	<string>Window</string>
+	<key>order.status.accepted</key>
+	<string>Accepted</string>
+	<key>order.status.cancelled</key>
+	<string>Cancelled</string>
+	<key>order.status.delivered</key>
+	<string>Delivered</string>
+	<key>order.status.inTransit</key>
+	<string>In transit</string>
+	<key>order.status.pending</key>
+	<string>Pending</string>
+	<key>order.status.pickedUp</key>
+	<string>Picked up</string>
 	<key>orders.count.one</key>
 	<string>1 order</string>
 	<key>orders.count.other</key>
@@ -546,6 +664,18 @@
 	<string>Active</string>
 	<key>orders.segment.completed</key>
 	<string>Completed</string>
+	<key>orders.timeline.actor.carrier</key>
+	<string>Carrier</string>
+	<key>orders.timeline.actor.sender</key>
+	<string>Sender</string>
+	<key>orders.timeline.empty</key>
+	<string>No events yet</string>
+	<key>orders.timeline.empty.message</key>
+	<string>Status changes will appear here.</string>
+	<key>orders.timeline.noteFrom</key>
+	<string>Note from %@</string>
+	<key>orders.timeline.title</key>
+	<string>Timeline</string>
 	<key>placeholder.carry.message</key>
 	<string>Publish a route and parcels going your way will appear here.</string>
 	<key>placeholder.carry.title</key>

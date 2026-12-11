@@ -400,6 +400,76 @@ final class AuthViewModelTests: XCTestCase {
         repo.release()
         await first.value
     }
+
+    /// `release()` 先于 `register()` 时，`register` 必须立刻返回，不能挂起。
+    ///
+    /// ## 为什么这条测试比「跑 5 次不卡」更有说服力
+    ///
+    /// 原始缺陷是**竞态**：`waiting = true` 已经对外可见，但 continuation 还没登记；
+    /// 此时 `release()` 拿到的 continuation 是 nil，`resume()` 什么也没做，
+    /// 随后登记的 continuation 再没人唤醒 —— 永久挂起。
+    ///
+    /// 竞态要靠机器负载才打开窗口（本机连跑 5 次全量都没复现），所以「跑几次没卡」
+    /// 证明不了什么。这一条把最难命中的那个时序**固定下来**：
+    /// 先 `release()` 再 `register()`，等价于「放行发生在登记之前」。
+    ///
+    /// 旧写法在这条测试里**必然**挂起；新写法靠 `releasedAlready` 判定后立刻放行。
+    /// 所以它是一条确定性的、不依赖调度的回归护栏。
+    ///
+    /// ## 为什么不直接 `await`
+    ///
+    /// 真回归时 `register` 永远不会返回。直接 `await` 会把整个测试挂死
+    /// （CI 上表现为「卡住」而不是「失败」，这正是这个 bug 最初难查的原因）。
+    /// 所以放到后台任务里，主测试线程定时检查标记 —— 回归变成一条明确的失败。
+    func testReleaseBeforeRegisterDoesNotHang() async {
+        let repo = GatedAuthRepository()
+        // 先放行：等价于「放行发生在 register 登记 continuation 之前」。
+        repo.release()
+
+        let draft = RegistrationDraft(
+            displayName: "Siti Aminah",
+            email: seededEmail,
+            password: seededPassword
+        )
+
+        let latch = Latch()
+        let task = Task {
+            _ = try? await repo.register(draft)
+            latch.fire()
+        }
+
+        // 最多等约 2 秒。正常情况下 register 会立刻返回，第一次检查就退出。
+        for _ in 0..<200 {
+            if latch.isFired { break }
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+
+        XCTAssertTrue(
+            latch.isFired,
+            "release() 先于 register() 时，register 必须立刻返回；实际永久挂起 —— 说明判定与登记又分成了两次加锁"
+        )
+
+        // 回归时这个任务仍然挂着，取消它不影响断言（continuation 不会因为取消被唤醒，
+        // 这也正是必须用「检查标记」而不是「await」的原因）。
+        task.cancel()
+    }
+}
+
+/// 线程安全的「事件已发生」标记。
+///
+/// 只在 `testReleaseBeforeRegisterDoesNotHang` 里用：主测试线程轮询、后台任务置位，
+/// 两者跨线程，所以需要锁。
+private final class Latch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var fired = false
+
+    var isFired: Bool {
+        lock.withLock { fired }
+    }
+
+    func fire() {
+        lock.withLock { fired = true }
+    }
 }
 
 // MARK: - 测试替身
@@ -418,7 +488,19 @@ private final class GatedAuthRepository: AuthRepository, @unchecked Sendable {
 
     private let lock = NSLock()
     private var continuation: CheckedContinuation<Void, Never>?
+    /// `register` 是否正卡在 await 上。
+    ///
+    /// **只在 continuation 真正登记进 `continuation` 的那一个临界区里置 true**。
+    /// 以前是「先 `waiting = true` 放锁，再另起一个临界区登记 continuation」——
+    /// 中间那个窗口里 `isWaiting` 已经对外可见，但 `release()` 拿到的
+    /// `continuation` 还是 nil，`resume()` 什么都没做，随后登记的 continuation
+    /// 再也没人唤醒，测试就永久卡死。见下面的 `register`。
     private var waiting = false
+    /// `release()` 是否已经来过。
+    ///
+    /// 有了它，「判定」和「登记」就能放进同一个临界区：
+    /// 如果放行发生在登记之前，登记时看到这个标记就立刻 `resume()`，不挂起。
+    private var releasedAlready = false
     private var count = 0
 
     var isWaiting: Bool {
@@ -432,24 +514,43 @@ private final class GatedAuthRepository: AuthRepository, @unchecked Sendable {
     }
 
     func release() {
-        lock.lock()
-        let pending = continuation
-        continuation = nil
-        waiting = false
-        lock.unlock()
+        let pending: CheckedContinuation<Void, Never>? = lock.withLock {
+            // 标记与摘取在同一个临界区，`register` 那边才有一个确定的判据。
+            releasedAlready = true
+            waiting = false
+            let pending = continuation
+            continuation = nil
+            return pending
+        }
+        // 在锁外 resume：被唤醒的任务可能立刻去拿同一把锁（比如它自己的
+        // 收尾逻辑），持锁唤醒会和它抢。
         pending?.resume()
     }
 
     func register(_ draft: RegistrationDraft) async throws -> RegistrationResult {
-        lock.lock()
-        count += 1
-        waiting = true
-        lock.unlock()
+        // 计数在挂起**之前**自增：测试要在「请求进行中」读 `registerCallCount`，
+        // 而不是等它被放行之后。
+        lock.withLock { count += 1 }
 
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            lock.lock()
-            self.continuation = continuation
-            lock.unlock()
+            // 「是否已经被放行」的判定与「登记 continuation」必须在同一个临界区。
+            // 分成两次加锁就会留下窗口：判定时没被放行、登记前却来了 release，
+            // 那个 continuation 就永远不会被唤醒（测试永久卡死）。
+            let resumeImmediately: Bool = lock.withLock {
+                if releasedAlready {
+                    return true
+                }
+                self.continuation = continuation
+                // 只有真的挂起了才算「在等」。`isWaiting` 因此不再是一个
+                // 提前宣布的中间状态 —— 它变成「确实停在这里」的事实。
+                waiting = true
+                return false
+            }
+
+            // resume 放在锁外：在临界区里唤醒会让被唤醒的任务和这把锁抢。
+            if resumeImmediately {
+                continuation.resume()
+            }
         }
 
         throw AppError.unexpected
