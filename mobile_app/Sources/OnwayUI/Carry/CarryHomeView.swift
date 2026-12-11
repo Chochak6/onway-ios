@@ -554,10 +554,17 @@ public struct CarryHomeView: View {
         /// 返回时回到承运首页，从首页承运段进来的回到首页 —— 这正是
         /// 「每个 Tab 各自一栈」想要的效果。
         case carryRoute
+        /// `/carry/route/capacity` —— C2 运输方式与可用容量。
+        case carryCapacity
+        /// `/carry/route/restrictions` —— C3 货物限制与发布。
+        case carryRestrictions
     }
 
     /// 类型化路径。与 `HomeView` 同一写法（数组 push，不走字符串硬编码）。
     @State private var path: [Route] = []
+
+    /// 承运流程的草稿。与 `HomeView` 同一取舍：值类型提在栈宿主里持有。
+    @State private var capacity: CarryCapacityDraft = CarryCapacityDraft()
 
     public init() {}
 
@@ -583,9 +590,25 @@ public struct CarryHomeView: View {
     private func destination(for route: Route) -> some View {
         switch route {
         case .carryRoute:
-            // C1 的「下一步」暂时什么也不做：C2 未实现。
-            // 与 `HomeView` 同一取舍 —— 空回调比假提示诚实。
-            CarryRouteView(onNext: { _ in })
+            CarryRouteView(onNext: { _ in path.append(.carryCapacity) })
+        case .carryCapacity:
+            CarryCapacityView(initial: capacity) { draft in
+                capacity = draft
+                path.append(.carryRestrictions)
+            }
+        case .carryRestrictions:
+            CarryRestrictionsView(
+                initial: CarryRestrictionsDraft(
+                    capacitySummary: capacity.capacityText.isEmpty
+                        ? ""
+                        : "\(capacity.capacityText) kg"
+                )
+            ) { _ in
+                // 发布后回到承运首页。真正的建单要等后端接上（M-06-15）。
+                _ = path.popLast()
+                _ = path.popLast()
+                _ = path.popLast()
+            }
         }
     }
 }
