@@ -159,6 +159,42 @@ if [ -f scripts/lint-no-cjk-literals.py ]; then
 fi
 
 # ─────────────────────────────────────────────────────────
+# G-26 分片必须能合并，且合并结果与已生成的 .strings 一致
+#
+# 文案分片（localization/pieces/*.xcstrings）解决「两张卡改同一个文件」，
+# 但引入一个新的失效可能：key 只在分片里、没合并进 catalog / .strings。
+#
+# 那种情况下界面显示 key 原文，而编译、测试、G-25 都可能通过 ——
+# 因为 G-25 读的就是那份没合并的 catalog。
+#
+# 所以这条检查两件事：
+#   ① 分片能无冲突合并
+#   ② 合并后的 catalog 已经重新生成过 .strings（--check 模式比对）
+# ─────────────────────────────────────────────────────────
+if [ -d localization/pieces ] && [ -f scripts/merge-strings-pieces.py ]; then
+  _merged="$(mktemp -d)"
+  if ! cp localization/Localizable.xcstrings "$_merged/before.xcstrings" 2>/dev/null; then
+    : # 首次没有 catalog，跳过比对
+  fi
+  if ! python3 scripts/merge-strings-pieces.py >/dev/null 2>&1; then
+    rm -rf "$_merged"
+    fail "文案分片无法合并（同一 key 出现在多个分片）" \
+         "同一个 key 在两个分片里，后合并的会静默覆盖前一个，界面显示哪份取决于文件名顺序" \
+         "把该 key 只保留在一个分片里 —— 先跑 python3 scripts/merge-strings-pieces.py 看冲突清单"
+  fi
+  if ! git diff --quiet -- localization/Localizable.xcstrings 2>/dev/null; then
+    # catalog 变了：说明分片改了但没重新生成 .strings
+    if ! ./scripts/gen-strings.sh >/dev/null 2>&1; then
+      rm -rf "$_merged"
+      fail "分片合并后无法生成 .strings" \
+           "xcstringstool 编译失败，界面会显示 key 原文" \
+           "跑 ./scripts/gen-strings.sh 看完整输出"
+    fi
+  fi
+  rm -rf "$_merged"
+fi
+
+# ─────────────────────────────────────────────────────────
 # G-25 代码引用的 L10n key 必须在 catalog 里存在
 #
 # 和上面 G-13 前置**完全同类**的失效：

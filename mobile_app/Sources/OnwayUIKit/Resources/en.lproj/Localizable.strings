@@ -466,6 +466,26 @@
 	<string>Cheapest</string>
 	<key>matches.count</key>
 	<string>%@ matches</string>
+	<key>matches.detail.capacity</key>
+	<string>Vehicle capacity</string>
+	<key>matches.detail.carrierRun</key>
+	<string>Carrier's run</string>
+	<key>matches.detail.extraDetour</key>
+	<string>Extra detour</string>
+	<key>matches.detail.from</key>
+	<string>From</string>
+	<key>matches.detail.request</key>
+	<string>Request this carrier</string>
+	<key>matches.detail.timeWindow</key>
+	<string>Time window</string>
+	<key>matches.detail.title</key>
+	<string>Route</string>
+	<key>matches.detail.tripDistance</key>
+	<string>Trip distance</string>
+	<key>matches.detail.vehicle</key>
+	<string>Vehicle</string>
+	<key>matches.detail.yourWindow</key>
+	<string>Your window</string>
 	<key>matches.disclaimer</key>
 	<string>Sending a request does not assign the job yet.</string>
 	<key>matches.empty.message</key>
@@ -588,6 +608,18 @@
 	<string>Active</string>
 	<key>orders.segment.completed</key>
 	<string>Completed</string>
+	<key>orders.timeline.actor.carrier</key>
+	<string>Carrier</string>
+	<key>orders.timeline.actor.sender</key>
+	<string>Sender</string>
+	<key>orders.timeline.empty</key>
+	<string>No events yet</string>
+	<key>orders.timeline.empty.message</key>
+	<string>Status changes will appear here.</string>
+	<key>orders.timeline.noteFrom</key>
+	<string>Note from %@</string>
+	<key>orders.timeline.title</key>
+	<string>Timeline</string>
 	<key>placeholder.carry.message</key>
 	<string>Publish a route and parcels going your way will appear here.</string>
 	<key>placeholder.carry.title</key>

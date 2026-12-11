@@ -466,6 +466,26 @@
 	<string>最便宜</string>
 	<key>matches.count</key>
 	<string>%@ 个匹配</string>
+	<key>matches.detail.capacity</key>
+	<string>车辆容量</string>
+	<key>matches.detail.carrierRun</key>
+	<string>承运方行程</string>
+	<key>matches.detail.extraDetour</key>
+	<string>额外绕行</string>
+	<key>matches.detail.from</key>
+	<string>起点</string>
+	<key>matches.detail.request</key>
+	<string>请求这位承运方</string>
+	<key>matches.detail.timeWindow</key>
+	<string>时间窗</string>
+	<key>matches.detail.title</key>
+	<string>路线</string>
+	<key>matches.detail.tripDistance</key>
+	<string>行程距离</string>
+	<key>matches.detail.vehicle</key>
+	<string>车型</string>
+	<key>matches.detail.yourWindow</key>
+	<string>你的时间窗</string>
 	<key>matches.disclaimer</key>
 	<string>发出请求不代表已完成接单。</string>
 	<key>matches.empty.message</key>
@@ -588,6 +608,18 @@
 	<string>进行中</string>
 	<key>orders.segment.completed</key>
 	<string>已完成</string>
+	<key>orders.timeline.actor.carrier</key>
+	<string>承运方</string>
+	<key>orders.timeline.actor.sender</key>
+	<string>寄件方</string>
+	<key>orders.timeline.empty</key>
+	<string>还没有记录</string>
+	<key>orders.timeline.empty.message</key>
+	<string>状态变化会显示在这里。</string>
+	<key>orders.timeline.noteFrom</key>
+	<string>%@ 的备注</string>
+	<key>orders.timeline.title</key>
+	<string>时间线</string>
 	<key>placeholder.carry.message</key>
 	<string>发布一条路线后，顺路可带的包裹会出现在这里。</string>
 	<key>placeholder.carry.title</key>
