@@ -21,3 +21,4 @@ DerivedData/
 
 # 测试快照的临时差异图
 **/__Snapshots__/__diff__/
+.wf
