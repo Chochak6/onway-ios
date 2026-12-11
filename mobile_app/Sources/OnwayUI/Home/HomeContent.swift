@@ -296,16 +296,83 @@ public enum HomeSampleData {
     ]
 }
 
+// MARK: - 分段
+
+/// 首页顶部的两个视图。
+///
+/// ── 为什么叫 `send` / `carry` 而不是 `sender` / `carrier` ────────────────
+/// 名词听起来像**账号身份**，而本项目明确规定「同一个 User 账号的两种工作流，
+/// 不是账号属性」（IA-FLOW §3.1）。用动词从命名上就不容易滑向「我是承运方」
+/// 那个错误。分段标签同理只用 `Send` / `Carry`（SCREENS.md 禁止项）。
+///
+/// ── 这与 2026-12-11 删掉的那个 `HomeSegment` 是什么关系 ──────────────────
+/// 同名不同物，值得写清楚免得下一个人以为是回滚：
+///
+///   · 旧的 `HomeSegment`（已删）带一个 `HomeSegmentState` 状态机与
+///     `HomeSection.allCasesFor(_:)` 的区块归属表。那套东西的前提是
+///     「首页内容由数据决定渲染哪些块」，而 T170 之后首页内容是一段固定的视图，
+///     那个归属表没有对象可管了。
+///   · 现在这个 `HomeSegment` 只有两个 case，没有任何状态机 ——
+///     选中态由调用方（`HomeView` 的 `@State`）持有。
+///     视图层只负责「按传入的段渲染」，不持有状态，因此可离屏渲染、可拍快照。
+///
+/// 两者都叫 HomeSegment 是命名上的必然（「首页的两个段」），不是复刻。
+public enum HomeSegment: Hashable, Sendable, CaseIterable {
+    /// 寄件：我要发一个寄送请求
+    case send
+    /// 承运：我要发布一条顺路带货路线
+    case carry
+
+    /// 分段标签的本地化 key。key 在 catalog 里已存在，值就是动词 Send / Carry。
+    public var labelKey: String {
+        switch self {
+        case .send:  return "home.segment.send"
+        case .carry: return "home.segment.carry"
+        }
+    }
+}
+
 // MARK: - 首页内容
 
-/// 首页（Tab 1 · Send）的全部视觉内容。**不含任何导航或滚动容器。**
+/// 首页（Tab 1）的全部视觉内容。**不含任何导航或滚动容器。**
 ///
 /// 层次见文件头。四层交互各自一个回调，全部带默认值 ——
 /// 默认空闭包的意义是「骨架期点下去没有去处」，不是「忘了接」：
 /// 后续卡接真路由时只改 `HomeView` 的传参，本文件不动。
-public struct HomeContent: View {
+///
+/// ── 承运内容怎么进来（T191 的设计选择）──────────────────────────────
+/// `CarryHomeContent` 住在 `Carry/CarryHomeView.swift`，本卡不许改那个文件、
+/// 也不许把它的代码搬过来。两条路：
+///
+///   A. 本文件 import 并直接构造 `CarryHomeContent()` —— 依赖方向成立
+///      （同在 OnwayUI 模块内），但会让「HomeContent 认识承运页」变成硬编码，
+///      将来承运页换成别的实现就得回来改这里。
+///   B. 承运内容作为**参数**传进来（`@ViewBuilder` 闭包），本文件不认识
+///      `CarryHomeContent` 这个类型，由 `HomeView` 在外层组装。
+///
+/// **选了 B。** 理由：
+///   1. 本文件已经 730 行，是一个纯「寄件首页」的内容层。让它 import 承运页，
+///      等于把两页耦在一个文件里 —— 而这正是 T168 当初拆开它们要避免的。
+///   2. B 让「承运段渲染什么」变成调用方的决定。将来承运内容改版（换页、换参数、
+///      加回调），本文件一行不用动；A 则每次都要回来改。
+///   3. B 天然支持快照：测试可以传一个占位视图进来，单独验分段控件与寄件段，
+///      不必连带渲染 607 行的承运页。
+///
+/// 代价：默认值得给一个「讲清楚为什么空」的占位，不能悄悄渲染空白。
+public struct HomeContent<CarryContent: View>: View {
 
     // MARK: 依赖
+
+    /// 当前分段。默认 `.send` —— 与加分段之前**完全一致**，
+    /// 这是本卡硬约束：现有 `HomeContent_redesign_default(_dark)` 必须仍然通过。
+    private let segment: HomeSegment
+
+    /// 点另一个分段。默认空闭包 = 分段控件可点但由外部持有状态；
+    /// 不传时 `HomeView` 之外的地方（快照、Preview）仍能正常渲染。
+    private let onSelectSegment: (HomeSegment) -> Void
+
+    /// 承运段的内容。由调用方组装（见类型注释「承运内容怎么进来」）。
+    private let carryContent: CarryContent
 
     /// 当前处于四态里的哪一种。默认 `.loaded(样例数据)` —— 与加状态之前**完全一致**，
     /// 这是本卡的硬约束：现有 `HomeContent_redesign_default(_dark)` 基线必须仍然通过。
@@ -326,7 +393,10 @@ public struct HomeContent: View {
     // MARK: 初始化
 
     /// - Parameters:
+    ///   - segment: 当前分段。不传就是 `.send`，与加分段前行为相同
+    ///   - onSelectSegment: 点了另一个分段。选中态归调用方持有，本视图不存状态
     ///   - phase: 四态。不传就是 `.loaded(样例数据)`，与加状态前的行为相同
+    ///   - carryContent: 承运段的内容，由调用方组装（本视图不认识承运页的类型）
     ///   - onSendEntry: 点主操作卡。`HomeView` 传进来的那个会 push B1
     ///   - onSelectOrder: 点订单卡，参数是单号。本期无详情页路由，
     ///     `HomeView` 暂时传空闭包（与 B2/C2 未实现时的取舍一致：空回调比假提示诚实）
@@ -334,14 +404,20 @@ public struct HomeContent: View {
     ///   - onSavedAddresses: 点「已保存地址」。本期无地址簿路由
     ///   - onRetry: 失败态点重试。本期无数据源，空闭包
     public init(
+        segment: HomeSegment = .send,
+        onSelectSegment: @escaping (HomeSegment) -> Void = { _ in },
         phase: HomePhase = .loaded(HomeSampleData.activeOrders),
+        @ViewBuilder carryContent: () -> CarryContent,
         onSendEntry: @escaping () -> Void = {},
         onSelectOrder: @escaping (String) -> Void = { _ in },
         onRepeatPastRequest: @escaping () -> Void = {},
         onSavedAddresses: @escaping () -> Void = {},
         onRetry: @escaping () -> Void = {}
     ) {
+        self.segment = segment
+        self.onSelectSegment = onSelectSegment
         self.phase = phase
+        self.carryContent = carryContent()
         self.onSendEntry = onSendEntry
         self.onSelectOrder = onSelectOrder
         self.onRepeatPastRequest = onRepeatPastRequest
@@ -352,6 +428,56 @@ public struct HomeContent: View {
     // MARK: - Body
 
     public var body: some View {
+        // 分段控件与内容之间用 `xl`，与区块之间同一节奏。
+        //
+        // 分段控件**在四态之外**：它切换的是「看哪一段」，与订单数据的状态无关。
+        // 把它放进某个 phase 分支里，会让加载中时切换器消失、数据到了又出现 ——
+        // 那是比布局跳动更糟的事（用户会以为切换器坏了）。
+        VStack(alignment: .leading, spacing: AppSpacing.xl) {
+            segmentControl
+            content
+        }
+    }
+
+    /// 当前分段对应的内容。
+    ///
+    /// 用 `switch` 而不是 `if segment == .send`：将来加第三段时编译器会报错，
+    /// 逼着人回来把那一支补上；`if/else` 会让第三段静默落进 else 分支。
+    @ViewBuilder
+    private var content: some View {
+        switch segment {
+        case .send:
+            sendContent
+        case .carry:
+            carryContent
+        }
+    }
+
+    // MARK: - 分段控件
+
+    private var segmentControl: some View {
+        AppSegmentedControl(
+            // options 由 `HomeSegment.allCases` 生成：「有哪些分段」只有一处权威。
+            // 标签走既有 key（home.segment.send / home.segment.carry），
+            // 值就是动词 Send / Carry —— 名词 Sender / Carrier 在这里构造不出来。
+            options: HomeSegment.allCases.map {
+                AppSegmentedControl<HomeSegment>.Option(
+                    id: $0,
+                    label: L10n.text($0.labelKey)
+                )
+            },
+            selection: segment,
+            onSelect: onSelectSegment
+        )
+        // 两段等宽由原语负责（每段 `.frame(maxWidth: .infinity)`），
+        // 这里再撑满一次是为了让分段控件在页面里占满内容宽度，不按文案长短收缩。
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - 寄件段内容
+
+    /// 寄件首页的全部内容（设计图的 7 层里第 2–7 层）。
+    private var sendContent: some View {
         // 区块之间 `xl`（24），区块内标题与内容之间靠 `SectionHeader` 自带的
         // 纵向 `sm` 留白 + 这里 `md` 的栈间距。全部走 token，不写裸数值。
         //
@@ -532,16 +658,24 @@ public struct HomeContent: View {
     /// 放在视图里而不是 `HomeSampleData` 里，是因为它表达的是**布局形状**
     /// （一张订单卡有几行、每行什么结构），与「示例订单是什么」是两件事。
     /// 混进样例数据会让人以为加载态要读数据。
-    private static let skeletonOrder = HomeSampleOrder(
-        id: "GP-0000",
-        status: .pending,
-        hasCandidates: false,
-        cargo: "Placeholder cargo",
-        weight: "0 kg",
-        price: "RM 0.00",
-        pickup: "Pickup point",
-        dropoff: "Drop-off point"
-    )
+    ///
+    /// ⚠️ 必须是 `static var`（计算属性）而不是 `static let`：
+    /// T191 把 `HomeContent` 改成了泛型（承运内容作为参数进来），
+    /// 而 Swift **不允许泛型类型有静态存储属性**（每个泛型实参都得有一份，
+    /// 编译器拒绝为此分配）。写成计算属性即可 —— 它每次构造一个新值，
+    /// 但 `HomeSampleOrder` 是轻量值类型，且这段只在加载态被调用。
+    private static var skeletonOrder: HomeSampleOrder {
+        HomeSampleOrder(
+            id: "GP-0000",
+            status: .pending,
+            hasCandidates: false,
+            cargo: "Placeholder cargo",
+            weight: "0 kg",
+            price: "RM 0.00",
+            pickup: "Pickup point",
+            dropoff: "Drop-off point"
+        )
+    }
 
     // MARK: 空态
 
@@ -709,6 +843,53 @@ public struct HomeContent: View {
         .foregroundStyle(AppColor.textSecondary)
         .padding(.horizontal, AppSpacing.xs)
         .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - 无承运内容的构造（快照 / Preview / 旧调用方）
+
+extension HomeContent where CarryContent == EmptyView {
+
+    /// 不传承运内容时的构造。
+    ///
+    /// ── 为什么需要这个重载 ──────────────────────────────────────────────
+    /// 主 init 要求调用方把承运段内容传进来（`HomeView` 会传真的
+    /// `CarryHomeContent()`）。但另外两处调用方传不了、也不该传：
+    ///
+    ///   · **快照测试**：`HomeContentRedesignSnapshotTests` 拍的是寄件段的四态，
+    ///     它不该为了拍一张寄件页面而去渲染 607 行的承运页。而且那个测试文件
+    ///     不在本卡的 `allowed_files` 里 —— 主 init 若强制传参，测试当场编不过。
+    ///   · **Preview**：只关心寄件形态时，传一个假承运页没有意义。
+    ///
+    /// 把 `CarryContent == EmptyView` 收成一个条件重载，而不是给主 init 加
+    /// 默认参数：Swift 无法从默认参数推出泛型实参（会报
+    /// `generic parameter 'CarryContent' could not be inferred`），
+    /// 那种写法的错误信息离根因很远，下一个人会在这里耗很久。
+    ///
+    /// ⚠️ 用这个重载构造出来的视图，`.carry` 段是**空的**。这不是 bug，
+    /// 是「调用方没给承运内容」的直接结果。真页面必须走 `HomeView`
+    /// 那个传了 `CarryHomeContent()` 的构造。
+    public init(
+        segment: HomeSegment = .send,
+        onSelectSegment: @escaping (HomeSegment) -> Void = { _ in },
+        phase: HomePhase = .loaded(HomeSampleData.activeOrders),
+        onSendEntry: @escaping () -> Void = {},
+        onSelectOrder: @escaping (String) -> Void = { _ in },
+        onRepeatPastRequest: @escaping () -> Void = {},
+        onSavedAddresses: @escaping () -> Void = {},
+        onRetry: @escaping () -> Void = {}
+    ) {
+        self.init(
+            segment: segment,
+            onSelectSegment: onSelectSegment,
+            phase: phase,
+            carryContent: { EmptyView() },
+            onSendEntry: onSendEntry,
+            onSelectOrder: onSelectOrder,
+            onRepeatPastRequest: onRepeatPastRequest,
+            onSavedAddresses: onSavedAddresses,
+            onRetry: onRetry
+        )
     }
 }
 
