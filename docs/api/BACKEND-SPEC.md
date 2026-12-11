@@ -1245,6 +1245,24 @@ history(actor_user_id, from_status, to_status, note, created_at)
 |---|---|---|
 | `candidates[].score` | number | 0.0–1.0，保留 4 位小数 |
 | `candidates[].detour` | object | `meters` 必须 > 0 |
+| `candidates[].displayName` | string | 承运方姓名（**T210 补**，见下） |
+| `candidates[].vehicleModel` | string | 车型，如 `Cold Van` |
+| `candidates[].plateNumber` | string | 车牌，如 `WQK 8184` |
+| `candidates[].matchPercent` | integer | 0–100，**展示用百分比**。`score` 是 0.0–1.0 的原始分，两者都要给 |
+| `candidates[].priceRM` | object | `{cents, currencyCode}`，该候选的报价 |
+| `candidates[].etaMinutes` | integer | 到取件点的预计分钟数 |
+
+> **为什么候选必须带上承运方的展示字段（T210 补）**
+>
+> 产品 `docs/product/MODULES/M-08-智能匹配与建议价.md` M-08-07 明确要求
+> 候选卡片显示「姓名、车牌、18 min away、96% match、RM 189」。
+>
+> 而接口清单里**没有** `GET /carriers/{id}` —— 客户端拿不到承运方资料，
+> **无法自行 join**。这些字段只能由本接口一并返回。
+>
+> `score`（0.0–1.0）与 `matchPercent`（0–100）两个都要：
+> 前者用于排序与阈值判定，后者直接上屏。让客户端乘 100 会引入
+> 「谁负责四舍五入」的歧义，而这个数字用户会盯着看。
 | `candidates[].timeWindowFit` | number | 0.0–1.0 |
 | `candidateLimit` | integer | 候选集上限，默认 20 |
 

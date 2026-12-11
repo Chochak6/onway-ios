@@ -356,6 +356,40 @@
 	<string>Orders</string>
 	<key>home.title.send</key>
 	<string>Send</string>
+	<key>matches.action.request</key>
+	<string>Request</string>
+	<key>matches.action.requesting</key>
+	<string>Requesting…</string>
+	<key>matches.action.retry</key>
+	<string>Retry</string>
+	<key>matches.best</key>
+	<string>Best match</string>
+	<key>matches.cheapest</key>
+	<string>Cheapest</string>
+	<key>matches.count</key>
+	<string>%@ matches</string>
+	<key>matches.empty.message</key>
+	<string>Publish your request and we will notify you when someone matches.</string>
+	<key>matches.empty.title</key>
+	<string>No carriers along your route</string>
+	<key>matches.failed.message</key>
+	<string>Check your connection and try again.</string>
+	<key>matches.failed.title</key>
+	<string>Couldn't load matches</string>
+	<key>matches.fastest</key>
+	<string>Fastest</string>
+	<key>matches.label.away</key>
+	<string>%@ min away</string>
+	<key>matches.label.match</key>
+	<string>%@%% match</string>
+	<key>matches.loading</key>
+	<string>Loading matches</string>
+	<key>matches.retry</key>
+	<string>Retry</string>
+	<key>matches.subtitle</key>
+	<string>Carriers along your route</string>
+	<key>matches.title</key>
+	<string>Matches</string>
 	<key>me.action.signOut</key>
 	<string>Sign out</string>
 	<key>me.note.cashOnly</key>
