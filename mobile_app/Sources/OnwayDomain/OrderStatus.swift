@@ -22,6 +22,55 @@ public enum OrderStatus: String, CaseIterable, Codable, Sendable {
         case .pending, .accepted, .pickedUp, .inTransit: return false
         }
     }
+
+    /// 订单列表界面的分段归属。
+    ///
+    /// ## 为什么这个映射必须在 Domain，不能在 UI 里自己写
+    ///
+    /// 曾经有两套「进行中」的定义，各自都对，合起来是 bug：
+    ///
+    /// · UI（OrdersListView）用 `!isTerminal` 判 Active
+    ///   → 集合是 [PENDING, ACCEPTED, PICKED_UP, IN_TRANSIT]
+    /// · Domain 的 `OrderGroup` 是三值枚举（pending / active / completed）
+    ///   → `OrderGroup.active` 不含 PENDING，PENDING 有自己的组
+    ///
+    /// 差集是 `{PENDING}`。本期数据是静态样例，界面看着正常；
+    /// 接后端那天会面临两个都不满意的选择：要么 UI 发两次查询
+    /// （`.pending` + `.active`）再拼起来——概念泄漏到表现层；
+    /// 要么 PENDING 的单在 Active 段静默消失。
+    ///
+    /// **而 PENDING 是「有候选待确认」的状态，是最不能丢的那个。**
+    ///
+    /// 所以把「界面分段」这个派生概念放在 Domain：UI 依赖它，
+    /// 不再自己判 `isTerminal`，后端查询也能从这里推出该发哪几组。
+    ///
+    /// 注意：这不是把 `OrderGroup` 改成两值。`OrderGroup` 是**查询**维度
+    /// （后端按它分页），三段都合法；`ListSection` 是**展示**维度，只有两段。
+    /// 两者含义不同，不该合并成一个枚举。
+    public var listSection: OrderListSection {
+        isTerminal ? .completed : .active
+    }
+
+    /// 列表界面需要从 Domain 查询哪几个 `OrderGroup`。
+    ///
+    /// 用法：接后端时 `OrderListSection.active` → `[.pending, .active]`，
+    /// 发两次查询后合并——不需要 UI 自己知道 PENDING 属于哪一段。
+    public var queryGroups: [OrderGroup] {
+        switch listSection {
+        case .active:    return [.pending, .active]
+        case .completed: return [.completed]
+        }
+    }
+}
+
+/// 订单列表界面的分段。**只有两段**，与 `OrderGroup` 的三段不是一回事。
+///
+/// · `OrderGroup`（pending/active/completed）是后端查询维度
+/// · `OrderListSection`（active/completed）是界面展示维度
+///
+/// 映射规则：非终态都进 `active`（含 PENDING），终态都进 `completed`。
+public enum OrderListSection: String, Sendable, CaseIterable {
+    case active, completed
 }
 
 // MARK: - 非法状态流转

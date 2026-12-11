@@ -80,13 +80,28 @@ public enum OrdersListSection: String, CaseIterable, Hashable, Sendable {
 
     /// 某个状态属于本段吗。
     ///
-    /// 判据用 `OrderStatus.isTerminal` 而不是把六个状态名硬列一遍：
-    /// 终态只有一个定义，将来状态机改口径（比如新增一种终态）时，
-    /// 这里跟着走，不会出现「新状态哪一段都不属于」的空洞。
+    /// **判据来自 Domain，不在这里自己写。** 2026-12-11 改：
+    /// 原先这里写 `!status.isTerminal`，而 Domain 的 `OrderGroup.active`
+    /// 不含 PENDING（PENDING 是独立的一组）。两套「进行中」的定义差集是 {PENDING}，
+    /// 接后端时要么 UI 发两次查询再拼、要么 PENDING 的单在 Active 段静默消失。
+    ///
+    /// 现在映射收在 `OrderStatus.listSection` 一处，UI 只是把它翻译成枚举。
+    /// 新增状态或改终态口径时，改 Domain 一处即可，本文件不需要动。
     public func contains(_ status: OrderStatus) -> Bool {
+        switch status.listSection {
+        case .active:    return self == .active
+        case .completed: return self == .completed
+        }
+    }
+
+    /// 本段对应需要查询哪几个 `OrderGroup`。
+    ///
+    /// 接后端时用这个发查询：`.active` → `[.pending, .active]`（两次查询合并），
+    /// `.completed` → `[.completed]`。**UI 不需要知道 PENDING 属于哪一段。**
+    public var queryGroups: [OrderGroup] {
         switch self {
-        case .active:    return !status.isTerminal
-        case .completed: return status.isTerminal
+        case .active:    return [.pending, .active]
+        case .completed: return [.completed]
         }
     }
 }
