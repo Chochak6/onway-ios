@@ -62,6 +62,18 @@ struct RootView: View {
         case "c8":      nav(C8ProgressScreen())
         case "c9":      nav(C9CompleteScreen())
 
+        // —— 追踪（M-10-08 / 09 / 10）——
+        // 一页两视角：d2 = 承运方，d2s = 寄件方（无 Start Navigation）。
+        // d2load / d2err / d2cancel 是同一页的加载 / 错误 / 已取消三态，
+        // 录进去是为了四态能逐张截图，不是三张新页面。
+        // 注意：SCREENS.md §3.9 把 "D2" 用作「编辑资料」（本期不出稿），
+        // 文件名沿用任务卡的 D2TrackOrderScreen，页面编号是否重编待产品确认。
+        case "d2":      nav(D2TrackOrderScreen(viewer: .carrier))
+        case "d2s":     nav(D2TrackOrderScreen(viewer: .sender, status: .accepted))
+        case "d2load":  nav(D2TrackOrderScreen(viewer: .carrier, phase: .loading))
+        case "d2err":   nav(D2TrackOrderScreen(viewer: .carrier, phase: .error))
+        case "d2cancel": nav(D2TrackOrderScreen(viewer: .sender, status: .cancelled))
+
         // —— 其它 ——
         case "o1":      nav(O1OrderListScreen())
         case "d1":      nav(D1ProfileScreen())
