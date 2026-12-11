@@ -540,6 +540,72 @@
 	<string>Me</string>
 	<key>me.version</key>
 	<string>Version 1.0 (preview)</string>
+	<key>order.cancel.confirm</key>
+	<string>Cancel order</string>
+	<key>order.cancel.keep</key>
+	<string>Keep order</string>
+	<key>order.cancel.note.accepted</key>
+	<string>The carrier is already on the way to pick up.</string>
+	<key>order.cancel.note.irreversible</key>
+	<string>This cannot be undone.</string>
+	<key>order.cancel.reason.label</key>
+	<string>Reason</string>
+	<key>order.cancel.reason.other</key>
+	<string>Other</string>
+	<key>order.cancel.reason.planChanged</key>
+	<string>Changed my mind</string>
+	<key>order.cancel.reason.waiting</key>
+	<string>Waiting too long</string>
+	<key>order.cancel.reason.wrongDetails</key>
+	<string>Wrong details</string>
+	<key>order.cancel.summary</key>
+	<string>%1$@ · %2$@</string>
+	<key>order.cancel.title</key>
+	<string>Cancel this order?</string>
+	<key>order.cancel.warning</key>
+	<string>Repeated cancellations can affect your rating.</string>
+	<key>order.detail.action.cancel</key>
+	<string>Cancel order</string>
+	<key>order.detail.action.timeline</key>
+	<string>View timeline</string>
+	<key>order.detail.cargo.item</key>
+	<string>Item</string>
+	<key>order.detail.cargo.weight</key>
+	<string>Weight</string>
+	<key>order.detail.carrier.call</key>
+	<string>Call</string>
+	<key>order.detail.milestone.accepted</key>
+	<string>Accepted</string>
+	<key>order.detail.milestone.delivered</key>
+	<string>Delivered</string>
+	<key>order.detail.milestone.pickedUp</key>
+	<string>Picked up</string>
+	<key>order.detail.milestone.published</key>
+	<string>Published</string>
+	<key>order.detail.price.cash</key>
+	<string>Cash on delivery</string>
+	<key>order.detail.price.note</key>
+	<string>Onway does not handle payment</string>
+	<key>order.detail.route.deliver</key>
+	<string>Deliver</string>
+	<key>order.detail.route.distance</key>
+	<string>Distance</string>
+	<key>order.detail.route.pickup</key>
+	<string>Pick up</string>
+	<key>order.detail.route.window</key>
+	<string>Window</string>
+	<key>order.status.accepted</key>
+	<string>Accepted</string>
+	<key>order.status.cancelled</key>
+	<string>Cancelled</string>
+	<key>order.status.delivered</key>
+	<string>Delivered</string>
+	<key>order.status.inTransit</key>
+	<string>In transit</string>
+	<key>order.status.pending</key>
+	<string>Pending</string>
+	<key>order.status.pickedUp</key>
+	<string>Picked up</string>
 	<key>orders.count.one</key>
 	<string>1 order</string>
 	<key>orders.count.other</key>

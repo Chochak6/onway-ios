@@ -540,6 +540,72 @@
 	<string>我的</string>
 	<key>me.version</key>
 	<string>版本 1.0（预览）</string>
+	<key>order.cancel.confirm</key>
+	<string>取消订单</string>
+	<key>order.cancel.keep</key>
+	<string>保留订单</string>
+	<key>order.cancel.note.accepted</key>
+	<string>承运方已经在前往取件的路上了。</string>
+	<key>order.cancel.note.irreversible</key>
+	<string>此操作不可撤销。</string>
+	<key>order.cancel.reason.label</key>
+	<string>原因</string>
+	<key>order.cancel.reason.other</key>
+	<string>其它</string>
+	<key>order.cancel.reason.planChanged</key>
+	<string>改变主意了</string>
+	<key>order.cancel.reason.waiting</key>
+	<string>等太久了</string>
+	<key>order.cancel.reason.wrongDetails</key>
+	<string>信息填错了</string>
+	<key>order.cancel.summary</key>
+	<string>%1$@ · %2$@</string>
+	<key>order.cancel.title</key>
+	<string>取消这一单？</string>
+	<key>order.cancel.warning</key>
+	<string>反复取消可能影响你的评分。</string>
+	<key>order.detail.action.cancel</key>
+	<string>取消订单</string>
+	<key>order.detail.action.timeline</key>
+	<string>查看时间线</string>
+	<key>order.detail.cargo.item</key>
+	<string>物品</string>
+	<key>order.detail.cargo.weight</key>
+	<string>重量</string>
+	<key>order.detail.carrier.call</key>
+	<string>拨打</string>
+	<key>order.detail.milestone.accepted</key>
+	<string>已接单</string>
+	<key>order.detail.milestone.delivered</key>
+	<string>已送达</string>
+	<key>order.detail.milestone.pickedUp</key>
+	<string>已取件</string>
+	<key>order.detail.milestone.published</key>
+	<string>已发布</string>
+	<key>order.detail.price.cash</key>
+	<string>货到付款</string>
+	<key>order.detail.price.note</key>
+	<string>Onway 不经手支付</string>
+	<key>order.detail.route.deliver</key>
+	<string>送达</string>
+	<key>order.detail.route.distance</key>
+	<string>距离</string>
+	<key>order.detail.route.pickup</key>
+	<string>取件</string>
+	<key>order.detail.route.window</key>
+	<string>时间窗</string>
+	<key>order.status.accepted</key>
+	<string>已接单</string>
+	<key>order.status.cancelled</key>
+	<string>已取消</string>
+	<key>order.status.delivered</key>
+	<string>已送达</string>
+	<key>order.status.inTransit</key>
+	<string>运送中</string>
+	<key>order.status.pending</key>
+	<string>待接单</string>
+	<key>order.status.pickedUp</key>
+	<string>已取件</string>
 	<key>orders.count.one</key>
 	<string>1 个订单</string>
 	<key>orders.count.other</key>
