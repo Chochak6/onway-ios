@@ -165,8 +165,8 @@ struct MainTabView: View {
                 }
                 .tag(MainTab.carry)
 
-            // 订单与我的本轮只放占位页：不做业务，只为让壳结构完整可点。
-            OrdersPlaceholderView()
+            // 订单用**真实**的订单列表页（T173），不再是占位空态。
+            OrdersListView()
                 .tabItem {
                     Label(L10n.text(MainTab.orders.titleKey), systemImage: MainTab.orders.systemImage)
                 }
@@ -183,26 +183,13 @@ struct MainTabView: View {
 
 // MARK: - 占位页
 //
-// 两页都走 AppScreen + EmptyStateView，不自绘任何样式：
+// 只剩「我的」一页还是占位（T174 的活）。订单列表已经是真实页面
+// `OrdersListView`（OnwayUI/Orders/OrdersListView.swift），本文件不再有
+// OrdersPlaceholderView。
+//
+// 占位页走 AppScreen + EmptyStateView，不自绘任何样式：
 // 颜色/字号/间距全由两个组件提供（门禁 G-13/G-14 的要求）。
 // 标题走 .navigationTitle（AppScreen 负责），所以这里不需要额外导航栏。
-
-/// 订单 Tab 的占位页。
-///
-/// 用 `.noData` 变体：确实是「还没有订单」，不是「算不出结果」也不是「请求失败」——
-/// 后两者各自有专属变体与不同操作语义，混用会把「暂无数据」说成「出错了」。
-private struct OrdersPlaceholderView: View {
-
-    var body: some View {
-        AppScreen(title: L10n.text(MainTab.orders.titleKey)) {
-            EmptyStateView(
-                variant: .noData,
-                title: L10n.text("placeholder.orders.title"),
-                message: L10n.text("placeholder.orders.message")
-            )
-        }
-    }
-}
 
 /// 我的 Tab 的占位页。同样是 `.noData`。
 private struct MePlaceholderView: View {

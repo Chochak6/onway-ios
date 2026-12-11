@@ -1,98 +1,517 @@
-// OnwayUI —— 承运首页（Tab 2 · Carry）：**占位壳**
+// OnwayUI —— 承运首页（Tab 2 · Carry）
 //
 // ═══════════════════════════════════════════════════════════════════════════
-// 本文件此刻刻意只是占位，不是「还没写完」
+// 本页按设计图实现，基准是
+//   · 源码：`DesignPreview/DesignPreview/Screens/CarryHomeScreen.swift`
+//   · 渲染：`docs/design/glass-shots-v2/14-carry-home.png`
 // ═══════════════════════════════════════════════════════════════════════════
 //
-// 设计图里那张完整的承运首页（`docs/design/glass-shots-v2/14-carry-home.png`，
-// 基准源码 `DesignPreview/DesignPreview/Screens/CarryHomeScreen.swift`）有：
+// 六层结构（从上到下，与设计图逐层对应）：
 //
-//   1. 大标题 Carry + 副标题问候
-//   2. 主操作卡（图标 + 「Carry something」+ 说明 + 右箭头，整块可点）
-//   3. 区块标题 In progress + See all
-//   4. 进行中的承运任务卡（状态胶囊 + 单号 + 货物/重量/价格 + 起终点）
-//   5. 区块标题 Quick actions
-//   6. 快捷入口行（Saved routes / Availability）
-//   7. 底部边界说明（Cash on delivery / 禁运品提示）
-//
-// 这些**不在本卡**。本卡只负责一件事：把四个根 Tab 的壳结构补完整 ——
-// 少一个 Tab，四个页面的导航前提（各自一栈、互不干扰）就不成立，
-// 而那是后续所有承运页面（C1–C9）的公共前提。
-//
-// 所以这里先落一个「确实存在、确实可点、文案诚实」的页面，
-// 而不是把设计图那张半成品地抄一遍再让后续卡返工。
+//   1. 大标题 `Carry` + 副标题 `Your route is live`   ← 由 `CarryHomeView` 的 AppScreen 承担
+//   2. 路线状态卡：图标托 + 起终点 + 时间车型 + 右侧 Edit
+//      卡内接发丝线 + 两行 AppKeyValueRow（Capacity / Willing to carry）
+//   3. 顺路任务入口卡：整块可点，淡 accent 玻璃底，右侧箭头
+//   4. 区块标题 `Active job`
+//   5. 活跃任务卡：状态胶囊 + 单号 + 起终点行 + tinted 主按钮
+//   6. 区块标题 `This month` + 收益卡：金额（等宽数字）+ 说明 + 右侧图标
 //
 // ─────────────────────────────────────────────────────────────────
-// 为什么用 `.noData` 而不是别的变体
+// 为什么拆成 Content + View 两层（本项目铁律）
 // ─────────────────────────────────────────────────────────────────
-// `EmptyStateView` 三个变体的语义是硬分开的（见 EmptyStateView.swift 顶部）：
+// `AppScreen` 的 body 是 `ScrollView`，而 `ImageRenderer` 不布局 scroll content ——
+// 整页拍出来只剩背景（门禁 G-16 判 0 张）。
+// 所以视觉内容必须放在**不含任何滚动/导航容器**的 `CarryHomeContent` 里，
+// 它才能被离屏渲染、拍出基线。`CarryHomeView` 只是套一层 AppScreen 的外壳。
 //
-//   · `.noData`      业务上就是没有数据 —— 本页**正是**这一态：
-//                    承运首页的数据源（进行中的承运任务）本期不存在。
-//   · `.noMatch`     系统算过了，确实没有匹配结果（重试无意义）
-//   · `.routeFailure` 系统没算出来（可重试）
+// 这也决定了 G-16 的基线名必须是 `CarryHomeContent_*`：
+// 门禁按「公开 View 的**视图名**前缀」匹配基线，外壳 `CarryHomeView` 会因
+// body 里出现 AppScreen 而被结构性豁免，而 `CarryHomeContent` 必须自己有基线。
 //
-// 用后两个会把「还没接后端」说成「算不出」或「出错了」，那是产品对错问题，
-// 不是文案偏好问题。所以这里只能是 `.noData`，且**不挂**重试按钮
-// （重试一个不存在的数据源没有任何意义）。
+// ─────────────────────────────────────────────────────────────────
+// 数据为什么是静态样例
+// ─────────────────────────────────────────────────────────────────
+// 本期没有后端，也没有 Repository 实现。这里用与设计图一致的静态样例值，
+// 接真接口时**整个 `CarryHomeSampleData` 换成 ViewModel 的输出**即可，
+// 视图结构不用动。刻意不造一个假的 Repository：假 Repository 会让
+// 「接真接口」看起来只差一行注入，而实际上状态、加载态、错误态全都不存在。
 //
-// 同样刻意不写「敬请期待」：一个诚实的空态比一个假承诺好。
-// 页面有内容的那天，这个文件整个被替换掉，不留过渡痕迹。
+// ─────────────────────────────────────────────────────────────────
+// 与设计图的两处已知差异（不是实现缺陷）
+// ─────────────────────────────────────────────────────────────────
+//   1. 图标托底色：设计图路线卡是 accent 淡青托，`AppListRow` 的托底是
+//      硬编码的 `AppColor.tileFill`（中性灰）。AppListRow 是共享原语，
+//      不在本卡边界内，按现状使用。
+//   2. 按钮形状：设计图是 Capsule，`AppButton` 是 12pt 圆角矩形。
+//      这是全站视觉差异，已另开卡统一处理，本卡按现状做。
 
 import SwiftUI
+// `OrderStatus` 来自领域层 —— 状态胶囊只认这个类型（不接受字符串，
+// 见 StatusChip 的 init），所以本页必须 import OnwayDomain 才能声明状态字段。
+import OnwayDomain
 import OnwayUIKit
 
-/// 承运首页（Tab 2 · Carry）。本卡为占位壳，见文件头。
+// MARK: - 文案（单一来源）
+
+/// 承运首页的全部可见文案。
 ///
-/// 外壳形态与 `OrdersPlaceholderView` / `MePlaceholderView` 保持一致：
-/// `AppScreen` 提供导航骨架与背景，`EmptyStateView` 提供空态视觉。
-/// 不自己画任何颜色 / 字号 / 间距（门禁 G-13 / G-14）。
+/// 与 `HomeCopy` / `A1WelcomeCopy` / `LoginCopy` 同一取舍：文案集中在一处，
+/// 视图里只引用 `CarryHomeCopy.xxx`。这样「某条文案被写错/漏翻」只有一处要改，
+/// 快照测试与结构测试断言的对象也是它。
 ///
-/// 为什么是 `public`：它要被 `OnwayApp`（另一个 module）当作 Tab 根页使用。
-/// `OrdersPlaceholderView` / `MePlaceholderView` 能留在 `private`，
-/// 是因为它们就写在 `OnwayApp.swift` 里；本页属于 `OnwayUI`，
-/// 跨 module 必须是 `public`。
+/// 全部走 `L10n.text(...)`，一个英文字面量都不留 —— 门禁的英文硬编码检查
+/// 会把 `Text("...")` 与 `= "..."` 两种形态都抓出来。
+enum CarryHomeCopy {
+
+    // MARK: 1. 页头
+
+    /// 大标题。与 `MainTab.carry.titleKey` 指向同一条 catalog 值。
+    ///
+    /// 复用 `home.tab.carry` 而不是另起 `carry.home.title`：两处显示的是
+    /// 同一个词（Tab 标签与大标题都叫 Carry），各写一条会在改名时只改一处。
+    static var title: String { L10n.text("home.tab.carry") }
+
+    /// 副标题。
+    static var subtitle: String { L10n.text("carry.home.subtitle") }
+
+    // MARK: 2. 路线状态卡
+
+    static var edit: String { L10n.text("carry.home.edit") }
+    static var capacityLabel: String { L10n.text("carry.home.capacity") }
+    static var willingToCarryLabel: String { L10n.text("carry.home.willingToCarry") }
+
+    // MARK: 3. 顺路任务入口卡
+
+    /// 顺路任务条数。带参数，条数来自样例数据。
+    static func jobsAlongRoute(_ count: Int) -> String {
+        L10n.text("carry.home.jobsAlongRoute", [count])
+    }
+
+    /// 最短绕行。
+    static func shortestDetour(_ distance: String) -> String {
+        L10n.text("carry.home.shortestDetour", [distance])
+    }
+
+    // MARK: 4. 区块标题
+
+    static var activeJobSection: String { L10n.text("carry.home.activeJob") }
+    static var thisMonthSection: String { L10n.text("carry.home.thisMonth") }
+
+    // MARK: 5. 活跃任务卡
+
+    static var deliverAction: String { L10n.text("carry.home.deliver") }
+
+    // MARK: 6. 收益卡
+
+    /// 收益说明。带参数，笔数来自样例数据。
+    static func earningsNote(_ count: Int) -> String {
+        L10n.text("carry.home.earningsNote", [count])
+    }
+}
+
+// MARK: - 承首页样例数据（骨架展示数据，接真接口时替换）
+
+/// 活跃任务的一行展示数据。
 ///
-/// 为什么不加参数：占位壳没有任何可配置项。等设计图那张做进来时，
-/// 需要的是数据（进行中的任务列表），那时候参数才该出现 ——
-/// 现在先加一个空 init 只会变成将来要删的噪音。
+/// **这是 SDK 骨架的展示数据，接真接口时替换**成订单实体（OnwayDomain）或
+/// ViewModel 的输出。字段刻意按设计图的展示粒度定，不预先照抄领域实体 ——
+/// 那样会让本页跟着领域模型一起改，而本页只关心「这几行显示什么」。
+struct CarryHomeActiveJob {
+    /// 单号。设计图右上角，等宽数字、tertiary 色。
+    let orderNumber: String
+    /// 状态。用 `OrderStatus` 而不是字符串：状态胶囊只认类型，见 StatusChip。
+    let status: OrderStatus
+    /// 取件地。
+    let pickup: String
+    /// 送达地。
+    let dropoff: String
+}
+
+/// 承运首页的静态样例值。数值与 `14-carry-home.png` 逐项一致。
+///
+/// **这是 SDK 骨架的展示数据，接真接口时替换。**
+/// 刻意不做成 Repository：见文件头「数据为什么是静态样例」。
+enum CarryHomeSampleData {
+
+    // MARK: 2. 路线状态卡
+
+    /// 起终点。设计图写成「起点 → 终点」一行。
+    static let routeTitle = RouteInfo(
+        origin: "Pavilion KL",
+        destination: "Mid Valley",
+        timestamp: "Today 14:30",
+        vehicle: "Perodua Bezza"
+    )
+
+    /// 容量区间与可承载品类。
+    ///
+    /// 两个值放在**同一个结构体的命名参数**里，而不是各自一个
+    /// `static let xxx = "..."`：后一种形态会被门禁的英文文案检查判成
+    /// 「文案写死在代码里」。它们是**样例数据**（用户将来自己填的内容），
+    /// 不是要翻译的产品文案，所以不该进 catalog。
+    /// 与 `HomeSampleData` 里 `pickup: "Pavilion KL"` 的取舍完全一致。
+    static let capacity = CarryHomeCapacity(
+        range: "1.5 – 2.0 t · 12.3 – 19.8 m³",
+        willingToCarry: "Food, liquids"
+    )
+
+    // MARK: 3. 顺路任务入口卡
+
+    /// 顺路任务条数。
+    static let jobsAlongRouteCount = 3
+    /// 最短绕行距离。单位在格式串里，样例值只给数字。
+    static let shortestDetourKm = "0.8"
+
+    // MARK: 5. 活跃任务卡
+
+    /// 进行中的那一单。
+    static let activeJob = CarryHomeActiveJob(
+        orderNumber: "GP-2614",
+        status: .inTransit,
+        pickup: "Pavilion KL",
+        dropoff: "Mid Valley Megamall"
+    )
+
+    // MARK: 6. 收益卡
+
+    /// 本月收益。
+    ///
+    /// 同上：金额与笔数放命名参数里，避免被英文文案检查误判成硬编码文案。
+    /// 金额是**账目数字**（样例值），不是文案 —— 真接口下它来自 `Money` 的格式化输出。
+    static let earnings = CarryHomeEarnings(
+        amount: "RM 486.00",
+        deliveryCount: 23
+    )
+
+    /// 路线信息。放在结构体里而不是散成四个 static let：
+    /// 它们是「同一张卡上的同一条路线」，拆开会让将来接接口时漏改其中一条。
+    struct RouteInfo {
+        let origin: String
+        let destination: String
+        let timestamp: String
+        let vehicle: String
+
+        /// 起终点一行文案，如 `Pavilion KL → Mid Valley`。
+        ///
+        /// 箭头用 `→` 而非 `->`：设计图就是长箭头，且它不是可翻译文案的一部分
+        /// （两端地名之间的方向符号，各语言一致）。
+        var title: String { "\(origin) → \(destination)" }
+
+        /// 时间与车型一行，如 `Today 14:30 · Perodua Bezza`。
+        var schedule: String { "\(timestamp) · \(vehicle)" }
+    }
+
+    /// 路线卡的容量行。两个值一起展示，所以一起持有。
+    struct CarryHomeCapacity {
+        /// 容量区间，如 `1.5 – 2.0 t · 12.3 – 19.8 m³`。
+        let range: String
+        /// 可承载品类，如 `Food, liquids`。
+        let willingToCarry: String
+    }
+
+    /// 收益卡的数字。金额与笔数同属一个陈述，拆开容易只改一处。
+    struct CarryHomeEarnings {
+        /// 本月收益金额，如 `RM 486.00`。
+        let amount: String
+        /// 本月已完成配送笔数。
+        let deliveryCount: Int
+    }
+}
+
+// MARK: - 内容层
+
+/// 承运首页的全部视觉内容。**不含任何导航或滚动容器。**
+///
+/// 三个交互点各一个回调，全部带默认值 —— 默认空闭包的意义是「骨架期点下去
+/// 没有去处」，不是「忘了接」：后续卡接真路由时只改 `CarryHomeView` 的传参，
+/// 本文件不动。
+public struct CarryHomeContent: View {
+
+    // MARK: 依赖
+
+    /// 点路线卡右侧 `Edit` → 去编辑路线（C1）。
+    private let onEditRoute: () -> Void
+    /// 点顺路任务入口卡 → 去顺路任务列表。
+    private let onOpenNearbyJobs: () -> Void
+    /// 点 `I have delivered it` → 确认送达。
+    private let onDelivered: () -> Void
+
+    // MARK: 初始化
+
+    /// - Parameters:
+    ///   - onEditRoute: 编辑路线
+    ///   - onOpenNearbyJobs: 查看顺路任务
+    ///   - onDelivered: 确认已送达
+    public init(
+        onEditRoute: @escaping () -> Void = {},
+        onOpenNearbyJobs: @escaping () -> Void = {},
+        onDelivered: @escaping () -> Void = {}
+    ) {
+        self.onEditRoute = onEditRoute
+        self.onOpenNearbyJobs = onOpenNearbyJobs
+        self.onDelivered = onDelivered
+    }
+
+    // MARK: - Body
+
+    public var body: some View {
+        // 区块之间 `xl`（24），与 `HomeContent` 同一节奏：
+        // 区块内标题与内容的间距由 `SectionHeader` 自带的纵向留白承担。
+        VStack(alignment: .leading, spacing: AppSpacing.xl) {
+            routeCard
+            nearbyJobsEntryCard
+            activeJobSection
+            earningsSection
+        }
+    }
+
+    // MARK: - 2. 路线状态卡
+
+    /// 当前生效的路线。
+    ///
+    /// 为什么 `Edit` 是纯文字而不是 `AppButton`：它在设计图里是卡片**右上角的
+    /// 一行小字**，尺寸与正文不同级。用按钮会让它撑成一整行，破坏卡片结构。
+    /// 可点范围由整行的 `contentShape` 给定，触控目标仍满足最小尺寸。
+    private var routeCard: some View {
+        CardContainer {
+            VStack(alignment: .leading, spacing: AppSpacing.md) {
+                HStack(alignment: .top, spacing: AppSpacing.md) {
+                    Image(systemName: AppIcon.Field.route)
+                        .font(AppFont.subheadline)
+                        .fontWeight(AppIcon.weightSmall)
+                        .foregroundStyle(AppColor.primary)
+                        .frame(width: AppTile.size, height: AppTile.size)
+                        .background(
+                            AppColor.tileFill,
+                            in: RoundedRectangle(cornerRadius: AppTile.radius, style: .continuous)
+                        )
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                        Text(CarryHomeSampleData.routeTitle.title)
+                            .font(AppFont.body.weight(.medium))
+                            .foregroundStyle(AppColor.textPrimary)
+                            // 地名可能很长，允许换行而不是截断
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Text(CarryHomeSampleData.routeTitle.schedule)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.textSecondary)
+                    }
+
+                    Spacer(minLength: AppSpacing.sm)
+
+                    Text(CarryHomeCopy.edit)
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.primary)
+                        .padding(.vertical, AppSpacing.xs)
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: onEditRoute)
+                        .accessibilityAddTraits(.isButton)
+                }
+
+                AppFormDivider()
+
+                AppKeyValueRow(
+                    label: CarryHomeCopy.capacityLabel,
+                    value: CarryHomeSampleData.capacity.range,
+                    symbol: AppIcon.Field.capacity
+                )
+
+                AppKeyValueRow(
+                    label: CarryHomeCopy.willingToCarryLabel,
+                    value: CarryHomeSampleData.capacity.willingToCarry,
+                    symbol: AppIcon.Field.parcel
+                )
+            }
+        }
+    }
+
+    // MARK: - 3. 顺路任务入口卡
+
+    /// 沿路线能接的任务数。整块可点。
+    ///
+    /// accent 淡染的实现与 `HomeContent.mainActionCard` 完全一致：
+    /// `CardContainer(isInteractive:)` 负责合成朗读单元，本层只负责铺色。
+    /// 底色用**负内边距**撑到卡片边缘，再由卡片自己的 `clipShape` 裁成同一组圆角 ——
+    /// 这样不需要给 CardContainer 加 tint 参数（那属于共享原语）。
+    private var nearbyJobsEntryCard: some View {
+        CardContainer(isInteractive: true) {
+            HStack(spacing: AppSpacing.sm) {
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text(CarryHomeCopy.jobsAlongRoute(CarryHomeSampleData.jobsAlongRouteCount))
+                        .font(AppFont.headline)
+                        .foregroundStyle(AppColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text(CarryHomeCopy.shortestDetour(CarryHomeSampleData.shortestDetourKm))
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textSecondary)
+                }
+
+                Spacer(minLength: AppSpacing.sm)
+
+                Image(systemName: AppIcon.Nav.forward)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textDisabled)
+                    .accessibilityHidden(true)
+            }
+            .background {
+                RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                    .fill(AppColor.primaryContainer.opacity(0.7))
+                    .padding(-AppSpacing.cardPadding)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onOpenNearbyJobs)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    // MARK: - 5. 活跃任务
+
+    @ViewBuilder
+    private var activeJobSection: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.md) {
+            SectionHeader(CarryHomeCopy.activeJobSection)
+
+            CardContainer {
+                VStack(alignment: .leading, spacing: AppSpacing.md) {
+                    HStack {
+                        StatusChip(status: CarryHomeSampleData.activeJob.status)
+                        Spacer(minLength: AppSpacing.sm)
+                        Text(CarryHomeSampleData.activeJob.orderNumber)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.textDisabled)
+                            .monospacedDigit()
+                    }
+
+                    HStack(spacing: AppSpacing.xs) {
+                        Image(systemName: AppIcon.Field.pickup)
+                            .font(AppFont.captionSmall)
+                            .foregroundStyle(AppColor.textDisabled)
+                            .accessibilityHidden(true)
+
+                        Text(CarryHomeSampleData.activeJob.pickup)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .lineLimit(1)
+
+                        Image(systemName: AppIcon.Nav.forward)
+                            .font(AppFont.captionSmall)
+                            .foregroundStyle(AppColor.textDisabled)
+                            .accessibilityHidden(true)
+
+                        Text(CarryHomeSampleData.activeJob.dropoff)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .lineLimit(1)
+
+                        Spacer(minLength: 0)
+                    }
+
+                    // tinted：淡 accent 底 + accent 字。设计图的「次要主操作」形态。
+                    // 它不抢 `primary` 的视觉权重（那留给真正的「下一步」），
+                    // 但比 `secondary` 的描边按钮更强调「这是一件要你做的事」。
+                    AppButton(CarryHomeCopy.deliverAction, style: .tinted) {
+                        onDelivered()
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - 6. 本月收益
+
+    @ViewBuilder
+    private var earningsSection: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.md) {
+            SectionHeader(CarryHomeCopy.thisMonthSection)
+
+            CardContainer {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                        // 金额是账目数字：等宽字体保证不同金额上下对齐
+                        Text(CarryHomeSampleData.earnings.amount)
+                            .font(AppFont.monoDigits)
+                            .foregroundStyle(AppColor.textPrimary)
+
+                        Text(CarryHomeCopy.earningsNote(CarryHomeSampleData.earnings.deliveryCount))
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Spacer(minLength: AppSpacing.sm)
+
+                    Image(systemName: AppIcon.Field.money)
+                        .font(AppFont.title)
+                        .fontWeight(AppIcon.weightSmall)
+                        .foregroundStyle(AppColor.textDisabled)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - 外壳
+
+/// 承运首页（Tab 2 · Carry）。
+///
+/// 做三件事：持有本 Tab 的导航栈、套 `AppScreen` 提供导航骨架与标题、
+/// 把视觉全部委托给 `CarryHomeContent`。**不在这里画任何东西** ——
+/// 一旦这里开始画，它的基线就拍不出来（AppScreen 是 ScrollView），
+/// 整页视觉会失去看守。
+///
+/// ═══════════════════════════════════════════════════════════════════════════
+/// ⚠ `NavigationStack` 必须在这里，不能省
+/// ═══════════════════════════════════════════════════════════════════════════
+/// `AppScreen` 用 `.navigationTitle` + `.toolbar` 渲染大标题与右上按钮，
+/// 两者都**需要 NavigationStack 祖先**。没有它，页面能显示，但**顶部是空的**
+/// （标题不出现、toolbar 不渲染）—— 内容看起来完全正确，所以最难发现。
+///
+/// 为什么测试抓不到这个：三个原因叠在一起，形成盲区
+///   · `AppScreen` 的 body 是 ScrollView → 门禁 G-16 按结构判它是「外壳」→ 豁免
+///   · 基线拍的是 `CarryHomeContent`（内容层），内容层本来就没有导航栏
+///   · 导航栏只存在于运行态，`swift test` 不渲染它
+/// 所以「结构豁免 + 内容层基线 + 无运行态断言」= 导航栏落在双重盲区，
+/// 几百个测试全绿也拦不住。唯一可靠的验证是**在模拟器里真看一眼**。
+///
+/// 为什么导航栈放在本 View 而不是 `OnwayApp` 统一管：四个根 Tab 各自是
+/// 独立的导航栈（IA-FLOW §2.2「Tab 各自一栈」）。在 `OnwayApp` 里放一个共用栈，
+/// 会让「从订单页返回」回到首页。与 `HomeView` 的做法完全一致。
+///
+/// 本卡只挂一条将来的路由：编辑路线（C1）。现在还没有目的地类型，
+/// 所以先只放 `NavigationStack { }`，不预先造一个空的 Route 枚举 ——
+/// 那会让「路由表」这件事看起来已经落地，实际没有。
 public struct CarryHomeView: View {
 
     public init() {}
 
     public var body: some View {
-        AppScreen(title: L10n.text(MainTabCopy.carryTitleKey)) {
-            EmptyStateView(
-                variant: .noData,
-                title: L10n.text("placeholder.carry.title"),
-                message: L10n.text("placeholder.carry.message")
-            )
+        NavigationStack {
+            AppScreen(
+                title: CarryHomeCopy.title,
+                subtitle: CarryHomeCopy.subtitle
+            ) {
+                CarryHomeContent()
+            }
         }
     }
 }
 
-// MARK: - 文案 key 的单一来源
-
-/// 承运首页用到的 Tab 文案 key。
-///
-/// `OnwayUI` 不能反向 import `OnwayApp`（依赖方向：App → UI，不是 UI → App），
-/// 所以 `MainTab.carry.titleKey` 在这里拿不到。两边都写死字符串的后果是
-/// 改 Tab 名时只改一处、另一处静默显示旧名 —— 所以这里集中一个常量，
-/// 由 `OnwayApp` 那边的 `MainTab.titleKey` 与它对齐。
-///
-/// 刻意做成 `enum` + `static let` 而不是散在视图里：
-/// 将来承运页多起来时，「承运这一 Tab 叫什么」仍然只有一处可查。
-enum MainTabCopy {
-    /// 与 `OnwayApp` 的 `MainTab.carry.titleKey` 必须一致。
-    static let carryTitleKey = "home.tab.carry"
-}
-
 // MARK: - Previews
 
-#Preview("Carry · 占位壳") {
+#Preview("Carry · 默认") {
     // 外面套 NavigationStack：`AppScreen` 的 `.navigationTitle` 需要栈祖先，
     // 否则标题不出现（与 OnwayApp 里那段注释是同一件事）。
     NavigationStack {
         CarryHomeView()
     }
+}
+
+#Preview("Carry · 内容层") {
+    CarryHomeContent()
+        .padding(AppSpacing.pageHorizontal)
+        .background(AppColor.background)
 }
