@@ -570,7 +570,7 @@ final class AuthRepositoryLiveErrorTests: XCTestCase {
         ]
 
         for message in messages {
-            let (code, arguments) = AuthRepositoryLive.inferFieldErrorCode(from: message)
+            let (code, arguments) = WireErrorTranslator.inferCode(from: message)
             let rendered = try Self.renderFieldMessage(code: code, arguments: arguments)
             XCTAssertFalse(
                 Self.containsFormatPlaceholder(rendered),
@@ -593,7 +593,7 @@ final class AuthRepositoryLiveErrorTests: XCTestCase {
         ]
 
         for (message, expectedCode, expectedArguments) in cases {
-            let (code, arguments) = AuthRepositoryLive.inferFieldErrorCode(from: message)
+            let (code, arguments) = WireErrorTranslator.inferCode(from: message)
             XCTAssertEqual(code, expectedCode, "「\(message)」的 code 变了")
             XCTAssertEqual(arguments, expectedArguments, "「\(message)」的参数变了")
         }
@@ -753,7 +753,7 @@ final class AuthRepositoryLiveErrorTests: XCTestCase {
         for message: String,
         expectingCodeNot forbiddenCode: FieldErrorCode
     ) throws {
-        let (code, arguments) = AuthRepositoryLive.inferFieldErrorCode(from: message)
+        let (code, arguments) = WireErrorTranslator.inferCode(from: message)
         XCTAssertNotEqual(
             code, forbiddenCode,
             "「\(message)」没有数字，不该落到需要参数的 .\(forbiddenCode)"

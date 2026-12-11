@@ -1672,6 +1672,26 @@ UPDATE orders
 
 ---
 
+#### 取消被拒的状态分支（409）
+
+`/cancel` 只有一种 409 语义：**当前状态不允许取消**。按附录 A 的口径，
+`CANCELLATION_NOT_ALLOWED` 的触发条件是「`PICKED_UP` 及之后」：
+
+| 当前状态 | 返回 |
+|---|---|
+| `PENDING` / `ACCEPTED` | 200，取消成功 |
+| `PICKED_UP` / `IN_TRANSIT` / `DELIVERED` | 409 `CANCELLATION_NOT_ALLOWED`，带 `currentState` |
+| `CANCELLED` | 409 `ILLEGAL_STATUS_TRANSITION`（同状态空操作，见 §6.3） |
+
+> **`DELIVERED` 归 `CANCELLATION_NOT_ALLOWED` 而不是 `ILLEGAL_STATUS_TRANSITION`。**
+>
+> §6.3 首行的「从终态再流转」举的例子是 `DELIVERED → ACCEPTED`、`CANCELLED → PENDING`，
+> 那是 **PATCH 场景**的流转；而 `/cancel` 问的是「这单还能不能取消」。
+> 附录 A 把该码写死为「`PICKED_UP` 及之后」，`DELIVERED` 在其中。
+>
+> 对用户也说得通：点取消、单已送达，该提示「已送达，无法取消」，
+> 而不是「状态冲突，请刷新」。
+
 ### 7.10 `GET /orders/mine` — 我的订单 / 历史
 
 **鉴权**：必须登录。**成功**：`200`。

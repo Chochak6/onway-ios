@@ -17,7 +17,7 @@
   "code": "VALIDATION_FAILED",
   "message": "Please check the highlighted fields.",
   "fieldErrors": [
-    { "field": "email", "code": "INVALID_FORMAT", "message": "Enter a valid email address." }
+    { "field": "email", "message": "Enter a valid email address." }
   ],
   "traceId": "req-8f3e9a2c"
 }
@@ -28,7 +28,7 @@
 | `status` | 是 | HTTP 状态码，**必须与响应行一致** |
 | `code` | 是 | 稳定错误码（见 §2） |
 | `message` | 是 | 给用户看的安全文案 |
-| `fieldErrors` | 否 | 仅 400；每项含 `field` + `code` + 可选 `message` |
+| `fieldErrors` | 否 | 仅 400；每项含 `field` + `message`，**没有 code** |
 | `traceId` | 否 | 排查用，前端不展示 |
 
 ### 绝对不允许出现的字段
@@ -52,7 +52,7 @@
 | 401 | `INVALID_CREDENTIALS` | 登录时邮箱或密码错 | 表单顶部错误，不清 token |
 | 403 | `FORBIDDEN` | 有 token 但无权做这件事 | 提示无权，不跳转 |
 | 404 | `NOT_FOUND` | 资源不存在，**或无权查看** | 显示「找不到」 |
-| 409 | `EMAIL_ALREADY_EXISTS` | 注册时邮箱已占用 | 邮箱字段行内错误 |
+| 409 | `EMAIL_ALREADY_REGISTERED` | 注册时邮箱已占用 | 邮箱字段行内错误 |
 | 409 | `ORDER_NOT_EDITABLE` | 改一个已接单的订单 | 提示「订单已开始，无法修改」 |
 | 409 | `ORDER_NOT_CANCELLABLE` | 取消一个已取件的订单 | 提示不可取消 |
 | 409 | `ILLEGAL_STATUS_TRANSITION` | 状态跳变（如 ACCEPTED → DELIVERED） | 提示操作不合法 |
@@ -65,26 +65,23 @@
 | 500 | `INTERNAL_ERROR` | 未预期异常 | 「服务异常，请稍后重试」 |
 | 503 | `SERVICE_UNAVAILABLE` | 依赖不可用（数据库挂了） | 「服务暂时不可用」 |
 
-### 业务校验码（400 专用）
+### `fieldErrors` 没有 code —— 客户端怎么知道是哪种错
 
-这些是**字段级**错误，出现在 `fieldErrors[].code` 里：
+**契约只给 `field` 和 `message`，不给 code。**
 
-| `code` | 含义 | 客户端枚举 |
-|---|---|---|
-| `REQUIRED` | 必填项为空 | `FieldErrorCode.required` |
-| `INVALID_FORMAT` | 格式不对（邮箱、时间、坐标） | `.invalidFormat` |
-| `TOO_SHORT` | 字符数少于下限 | `.tooShort` |
-| `TOO_LONG` | 字符数超过上限 | `.tooLong` |
-| `TOO_LONG_BYTES` | UTF-8 字节数超上限（密码 72 字节） | `.tooLongBytes` |
-| `MISMATCH` | 两次输入不一致 | `.mismatch` |
-| `ALREADY_REGISTERED` | 邮箱已占用（409 的字段投影） | `.alreadyRegistered` |
+```json
+{ "field": "expectedPickupWindow.start", "message": "Pickup window cannot start in the past." }
+```
 
-**⚠️ 这张表必须与客户端 `FieldErrorCode` 一一对应。**
+客户端要做两件事：
+1. 用 `field`（点号路径）把错误挂到对应输入框下面
+2. 从 `message` **反推** `FieldErrorCode`，再渲染成本地化文案
 
-客户端代码在 `Sources/OnwayDomain/MatchResult.swift` 的 `FieldErrorCode`。
-后端加了新码，客户端要同步加，否则那条错误会被静默丢掉（客户端认不出 code 就不显示）。
+反推表在 `AuthRepositoryLive.swift` 的 `fieldError(fromWire:)` 里。
+反推不出时落到 `.invalidFormat` 兜底 —— 位置仍然对，只是文案变「输入无效」。
 
----
+**所以后端改 `message` 文案会让反推失效。** 文案要保持稳定，
+且每个 `code` 对应的 `message` 用词固定。
 
 ## 3. `isRetryable` 推导表（写死，不由接口自定义）
 
@@ -150,7 +147,7 @@
 - [ ] 邮箱不存在登录时返回 `INVALID_CREDENTIALS`（不是 `USER_NOT_FOUND`）
 - [ ] 500 响应里没有堆栈、类名、SQL
 - [ ] 400 带 `fieldErrors`，每项有 `field` 和 `code`
-- [ ] `fieldErrors[].field` 与请求字段名**逐字一致**
+- [ ] `fieldErrors[].field` 用点号路径，与请求体路径逐字一致（`pickup.latitude` 不是 `pickupLat`）
 - [ ] 查别人订单返回 404 `NOT_FOUND`（不是 403）
 - [ ] 空列表返回 200 + `items: []`（不是 404）
-- [ ] `fieldErrors[].code` 的取值在 §2 的表里，没有自造值
+- [ ] `fieldErrors` 元素只有 `field` 与 `message`，没有多余的 `code`

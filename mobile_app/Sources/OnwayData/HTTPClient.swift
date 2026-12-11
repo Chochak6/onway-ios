@@ -40,8 +40,44 @@ public struct HTTPClient: Sendable {
         self.baseURL = baseURL
         self.session = session
         self.timeoutSeconds = timeoutSeconds
-        self.decoder.keyDecodingStrategy = .convertFromSnakeCase
-        self.encoder.keyEncodingStrategy = .convertToSnakeCase
+        // ⚠️ **不要**加 `.convertFromSnakeCase` / `.convertToSnakeCase`。
+        //
+        // `docs/api/BACKEND-SPEC.md` §5.1 明确：JSON 层用 camelCase
+        // （`orderId` / `carrierId` / `hasCandidates`），数据库列才用 snake_case，
+        // 映射在服务端 DTO 层完成。原文：「**不要**用全局 SNAKE_CASE 命名策略，
+        // 避免同一字段两种写法导致契约漂移」。
+        //
+        // 这条不是风格偏好，是会直接坏事的：编码策略设成 `.convertToSnakeCase`
+        // 之后，Swift 的 `parcelName` 会被发成 `"parcel_name"`，而服务端等的是
+        // `"parcelName"` —— **所有带 body 的写请求全部 400**，且报错指向字段缺失，
+        // 很难看出根因在编解码策略上。
+        //
+        // 这个问题由 T201 的 Junior 4 实测发现（他复刻本文件配置跑了一遍
+        // 才看到实际输出）。解码方向同理，不做转换。
+        // 服务端给的是 ISO 8601 带时区偏移的字符串（`2026-12-12T10:30:00+08:00`），
+        // 不是数字时间戳。JSONDecoder 默认是 `.deferredToDate`，那期待的是
+        // Double 秒数 —— 不设这一行，任何解成 `Date` 的字段都会解码失败。
+        //
+        // 这个坑由 T198 的 Senior 2 报出来：他在自己的仓储里绕开了
+        // （当 String 取回来手动解析），但每个 Live 仓储各绕一次是债。
+        self.decoder.dateDecodingStrategy = .custom { decoder in
+            // `.iso8601` 不接受小数秒（`...:00.123+08:00`），而不少后端会带。
+            // 两种都收：先试带毫秒的，再退到标准 ISO8601。
+            let raw = try decoder.singleValueContainer().decode(String.self)
+            if let withFraction = Self.fractionalFormatter.date(from: raw) {
+                return withFraction
+            }
+            if let plain = Self.isoFormatter.date(from: raw) {
+                return plain
+            }
+            throw DecodingError.dataCorrupted(
+                .init(
+                    codingPath: decoder.codingPath,
+                    debugDescription: "Not a valid ISO 8601 date: \(raw)"
+                )
+            )
+        }
+        // 编码策略同样保持默认（原生 camelCase）—— 理由见上面那段注释。
     }
 
     // MARK: - 公有方法
@@ -107,49 +143,39 @@ public struct HTTPClient: Sendable {
 
     // MARK: - 私有
 
-    /// 从错误响应体里取 `fieldErrors`。取不到就返回空数组（不抛）。
+    /// 带小数秒的 ISO 8601。
+    private static let fractionalFormatter: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+
+    /// 标准 ISO 8601（不带小数秒）。
+    private static let isoFormatter: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f
+    }()
+
+    /// 从错误响应体里取 `fieldErrors`。
+    ///
+    /// 契约的 `fieldErrors` 元素只有 `{field, message}`，**没有 code**
+    /// （`BACKEND-SPEC.md` §5.7）。反推逻辑在 `WireErrorTranslator`，
+    /// 与 `AuthRepositoryLive` 共用一份 —— 两处各写一份必然漂移。
     ///
     /// 这里**不校验整个错误体的形状** —— mapper 只关心状态码与字段错误。
-    /// 校验形状是 M-12 §6.4 的事，且畸形体已经被 mapper 按 500 兜住。
+    /// 校验形状是 §5.7 的事，且畸形体已被 mapper 按 500 兜住。
     private static func parseFieldErrors(from data: Data) -> [FieldError] {
         struct Envelope: Decodable {
-            struct Item: Decodable {
-                let field: String
-                /// 稳定错误码，如 `INVALID_FORMAT`。服务端**必须**返回它 ——
-                /// 只给 `message` 原始文案的话，客户端没法本地化，
-                /// 也没法在两种语言下复用同一套校验逻辑。
-                let code: String?
-            }
-            let fieldErrors: [Item]?
+            let fieldErrors: [WireFieldError]?
         }
         let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        guard let envelope = try? decoder.decode(Envelope.self, from: data) else {
+        // 同 init 里的理由：JSON 层是 camelCase，不做命名转换。
+        guard let envelope = try? decoder.decode(Envelope.self, from: data),
+              let wires = envelope.fieldErrors else {
             return []
         }
-        return (envelope.fieldErrors ?? []).compactMap { item in
-            // 认不出的 code 直接跳过：塞一个瞎猜的 code 会造成
-            // 「必填」变「格式错」这类误导，比不显示更糟。
-            guard let code = item.code.flatMap(Self.fieldCode(from:)) else { return nil }
-            return FieldError(field: item.field, code: code)
-        }
-    }
-
-    /// 服务端的错误码 → 客户端的本地化枚举。
-    ///
-    /// 两边的取值**必须一一对应**，由 `docs/backend/api-12-errors.md` 约定。
-    /// 服务端加新码时这里也要加，否则那条错误会被静默丢掉。
-    private static func fieldCode(from raw: String) -> FieldErrorCode? {
-        switch raw.uppercased() {
-        case "REQUIRED":           return .required
-        case "INVALID_FORMAT":     return .invalidFormat
-        case "TOO_SHORT":          return .tooShort
-        case "TOO_LONG":           return .tooLong
-        case "TOO_LONG_BYTES":     return .tooLongBytes
-        case "MISMATCH":           return .mismatch
-        case "ALREADY_REGISTERED": return .alreadyRegistered
-        default:                   return nil
-        }
+        return WireErrorTranslator.fieldErrors(from: wires)
     }
 
     private func send<Response: Decodable>(

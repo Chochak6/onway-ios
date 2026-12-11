@@ -1,147 +1,112 @@
-# Onway 后端 API 规格
+# Onway 后端规格
 
-> 版本 v1.0 · 2026-12-12
-> 用途：交给后端实现。**照着这份文档做，不需要再看别的。**
-> 前端仓库：https://github.com/Chochak6/onway-ios
+> 交给后端实现团队。照着做，不需要看别的。
+>
+> **本目录是分文件的功能规格。** 一个功能一份，不合并成单一长文档 ——
+> 改一处只看那一份，review 时也分得清边界。
 
 ---
 
-## 怎么读这份文档
+## 权威文档与本目录的关系
 
-| 文件 | 内容 | 什么时候看 |
+仓库里另有一份 `docs/api/BACKEND-SPEC.md`（2183 行）。两者定位不同：
+
+| | `docs/api/BACKEND-SPEC.md` | 本目录 |
 |---|---|---|
-| `README.md`（本文件） | 通用约定、认证、分页、时间、错误 | **先读这个**，所有接口都依赖它 |
-| `api-01-auth.md` | 注册、登录 | 第一件事 |
-| `api-02-account.md` | 当前用户资料 | 第二件 |
-| `api-04-delivery.md` | 发布寄件请求 | 核心写接口之一 |
-| `api-06-routes.md` | 发布承运路线 | 核心写接口之二 |
-| `api-11-orders.md` | 我的订单列表、订单详情 | 核心读接口 |
-| `api-12-errors.md` | 错误码全集 | 所有接口共用 |
-| `data-dictionary.md` | 全部枚举值与字段说明 | 实现时对照 |
-| `db-schema.sql` | 建议的表结构 | 直接可用 |
+| 形态 | 单一长文档 | 一个功能一份 |
+| 作用 | **权威定义**，冲突时以它为准 | 按功能拆开，便于分工与 review |
+| 覆盖 | 12 个接口 + 并发/外部依赖/测试要求 | 同样 12 个接口，逐个展开字段与校验 |
 
-**实现顺序建议**：M-01 → M-02 → M-04 → M-06 → M-11。
-前面不通，后面的接口测不了。
+**冲突时一律以 `BACKEND-SPEC.md` 为准。**
+本目录是它的分文件展开，不是另一套标准。
 
 ---
 
-## 技术栈建议
+## 接口总表（12 个，与权威文档一致）
 
-**没有强制要求。** 下面只是建议：
-
-| 项 | 建议 | 理由 |
+| # | 接口 | 本文档 |
 |---|---|---|
-| 语言 | Node.js + TypeScript / Go / Swift Vapor | 团队熟悉哪个用哪个 |
-| 数据库 | PostgreSQL | 需要 PostGIS 做距离计算（M-08 匹配要用） |
-| 认证 | JWT（access token） | 无状态，前端已按 Bearer 实现 |
-| 密码哈希 | bcrypt(cost≥10) 或 argon2id | **不允许明文、不允许 MD5/SHA1** |
+| 1 | `POST /auth/register` | [01-auth.md](01-auth.md) |
+| 2 | `POST /auth/login` | [01-auth.md](01-auth.md) |
+| 3 | `POST /delivery-requests` | [02-delivery-create.md](02-delivery-create.md) |
+| 4 | `POST /routes` | [03-routes.md](03-routes.md) |
+| 5 | `GET /delivery-requests/available` | [04-delivery-browse.md](04-delivery-browse.md) |
+| 6 | `GET /delivery-requests/{id}` | [04-delivery-browse.md](04-delivery-browse.md) |
+| 7 | `POST /delivery-requests/{id}/accept` | [05-delivery-accept.md](05-delivery-accept.md) |
+| 8 | `PATCH /orders/{id}/status` | [06-order-status.md](06-order-status.md) |
+| 9 | `POST /orders/{id}/cancel` | [06-order-status.md](06-order-status.md) |
+| 10 | `GET /orders/mine` | [07-orders-mine.md](07-orders-mine.md) |
+| 11 | `GET /admin/users` | [08-admin.md](08-admin.md) |
+| 12 | `GET /admin/orders` | [08-admin.md](08-admin.md) |
 
-**如果暂时不想上 PostgreSQL**：SQLite 也能跑通前四个模块，但 M-08 的距离计算要自己写。
+**本表之外的路径不存在。** 特别提醒：
+
+- 没有 `POST /logout` —— 客户端清本地 token 即可
+- 没有 `POST /match` —— 匹配由服务端在创建请求后自动触发
+- 没有 `PUT /order/{id}/status` —— 状态更新是 `PATCH`
+- 没有 `GET /users/me` —— 用户资料随登录/注册响应返回
 
 ---
 
-## 通用约定（所有接口都遵守）
+## 通用约定（所有接口共用）
 
-### 1. Base URL
+### 请求头
 
-```
-开发：http://localhost:8080
-生产：待定
-```
-
-前端目前把 baseURL 写在 `AuthRepositoryLive` 里，接上后改一处即可。
-
-### 2. 请求头
-
-```
+```http
 Content-Type: application/json
-Authorization: Bearer <access_token>    ← 除注册/登录外，全部需要
-Accept-Language: en | zh-Hans            ← 可选，决定错误文案语言
+Authorization: Bearer <access_token>    ← 除注册/登录外全部需要
 ```
 
-### 3. 时间格式
+### 时间
 
-**全部用 ISO 8601 带时区偏移**：
+**ISO 8601 带时区偏移**：`2026-12-12T15:30:00+08:00`
 
-```
-2026-12-12T15:30:00+08:00
-```
+时区固定 `Asia/Kuala_Lumpur`（+08:00）。
 
-- 不允许 `2026-12-12`（没有时间）
-- 不允许 `2026-12-12 15:30:00`（没有 T，没有时区）
-- 时区固定 `Asia/Kuala_Lumpur`（+08:00），因为产品在马来西亚
+服务端返回带毫秒（`.250+08:00`）也能接受，客户端两种都解。
 
-### 4. 金额
+### 金额
 
-**单位 RM（马币），字符串传，两位小数**：
+**整数分，对象形态**：
 
 ```json
-{ "offeredPrice": "18.00" }
+{ "amount": { "cents": 1800, "currencyCode": "MYR" } }
 ```
 
-**为什么用字符串而不是浮点**：`0.1 + 0.2 = 0.30000000000000004`，钱不能这样。
-前端显示时直接当字符串用。
+`cents` 是整数分（18.00 RM = 1800 分），`currencyCode` 为 ISO 4217 三位码。
 
-### 5. ID 格式
+**不用浮点数，也不用字符串。** 权威定义见 `BACKEND-SPEC.md` §5.4 与 §5.6.1。
+客户端 `Money` 类型就是 `{ cents, currencyCode }`，与这个形态一一对应。
+
+### ID 格式
 
 | 实体 | 格式 | 示例 |
 |---|---|---|
 | 用户 | `U-` + 8 位 | `U-a1b2c3d4` |
-| 订单 | `MY-YYYY-MMDD-NNNN` | `MY-2026-1212-1842` |
-| 路线 | `R-` + 8 位 | `R-7f3e9a2c` |
+| 订单 | `MY-YYYY-MMDD-NNNN` | `MY-2026-1212-0001` |
 
-订单号格式照抄产品文档（PRD M-04 §5.3），日期段是**创建日**，末四位是当日自增序号。
+### 分页
 
-### 6. 分页
-
-**游标分页，不是 offset 分页。**
+**页码分页**（不是游标）：
 
 ```
-GET /orders/mine?limit=20&cursor=<opaque>
+GET /orders/mine?page=1&pageSize=20
 ```
-
-响应：
 
 ```json
 {
-  "items": [ ... ],
-  "nextCursor": "eyJpZCI6...",   // null 表示没有更多
-  "hasMore": true
+  "items": [],
+  "page": 1,
+  "pageSize": 20,
+  "total": 0
 }
 ```
 
-**为什么不用 offset**：用户翻到第 3 页时如果前面有新订单插入，offset 分页会重复或跳过。游标不会。
+`page` 从 1 开始，`pageSize` 上限 20，超过截断为 20。
 
-`cursor` 对客户端是**不透明字符串**——服务端怎么编码都行，客户端只负责原样回传。
+### 错误响应
 
-`limit` 默认 20，最大 100。
-
-### 7. 幂等
-
-**两个写接口支持幂等**（防止用户网络抖动重复提交）：
-
-```
-POST /delivery-requests
-POST /routes
-```
-
-请求头带：
-
-```
-Idempotency-Key: <客户端生成的 UUID>
-```
-
-服务端行为：
-- 第一次见到这个 key → 正常处理，把结果存起来
-- 再次见到同一个 key → **直接返回第一次的结果**，不重复创建
-
-TTL 建议 24 小时。
-
-**如果暂时不实现幂等**：至少保证同一个用户 5 秒内重复提交同样内容时，返回第一次的结果而不是创建两条。否则用户会看到两条一样的订单。
-
-### 8. 错误响应（所有接口统一）
-
-**任何非 2xx 都返回同一个结构**：
+所有非 2xx 都是同一个结构：
 
 ```json
 {
@@ -149,97 +114,85 @@ TTL 建议 24 小时。
   "code": "VALIDATION_FAILED",
   "message": "Please check the highlighted fields.",
   "fieldErrors": [
-    { "field": "pickupTimeExact", "code": "INVALID_FORMAT", "message": "Pickup time cannot be in the past." }
+    { "field": "email", "message": "Enter a valid email address." }
   ],
   "traceId": "req-8f3e9a2c"
 }
 ```
 
-| 字段 | 必填 | 说明 |
-|---|---|---|
-| `status` | 是 | HTTP 状态码，**必须与响应行一致** |
-| `code` | 是 | 稳定错误码，**前端靠它判断分支，不靠 message** |
-| `message` | 是 | 给用户看的安全文案，不含内部细节 |
-| `fieldErrors` | 否 | 仅 400 用；每项含 `field` + `code`（+ 可选 `message`） |
-| `traceId` | 否 | 排查用，前端**不展示** |
+**`fieldErrors` 元素只有 `field` 与 `message`，没有 `code`。**
+`field` 用点号路径指向具体字段（`pickup.latitude`、`expectedPickupWindow.start`），
+数组字段用方括号（`specialHandling[0]`）。只有一个错误时也返回数组，不退化成对象。
+
+客户端按 `message` 反推本地化的 `FieldErrorCode` —— 这条约定写在
+`AuthRepositoryLive.swift` 的注释里。**后端改文案会让反推落到兜底**，
+所以文案要稳定。
+
+完整错误码见 [09-errors.md](09-errors.md)。
 
 **绝对不允许返回**：`stackTrace`、`exception`、`className`、`sql`、`serverPath`、内部主机名。
 
-完整错误码见 `api-12-errors.md`。
+### 安全底线
 
-### 9. 认证流程
+**客户端提交的身份、状态、ID、时间戳一律忽略。**
 
-```
-1. POST /auth/register  → 返回 { user, accessToken }
-2. POST /auth/login     → 返回 { user, accessToken }
-3. 之后每个请求带 Authorization: Bearer <accessToken>
-4. token 过期 → 401 + code=UNAUTHENTICATED → 前端清 token 回登录页
-```
+| 字段 | 为什么 |
+|---|---|
+| `senderId` / `senderUserId` | 从 token 推导 |
+| `carrierId` / `carrierUserId` | 从 token 推导 |
+| `status` | 服务端状态机决定 |
+| `orderId` / `createdAt` / `updatedAt` | 服务端生成 |
 
-**本期不做 refresh token。** token 有效期建议 7 天，过期就重新登录。
-
-**为什么不做 refresh**：产品还没有「保持登录」的强需求，加 refresh 会让前端多一层状态机。等有需求再说。
-
-### 10. CORS
-
-如果前端从浏览器（不是 iOS App）调用，需要：
-
-```
-Access-Control-Allow-Origin: *
-Access-Control-Allow-Headers: Content-Type, Authorization, Idempotency-Key
-Access-Control-Allow-Methods: GET, POST, PATCH, DELETE, OPTIONS
-```
-
-iOS App 不需要 CORS，但加上方便调试。
+传了**静默忽略**，不报错 —— 前端常把详情接口返回的对象整体回传。
 
 ---
 
-## 接口总览
+## 目录
 
-| # | 方法 | 路径 | 说明 | 认证 |
-|---|---|---|---|---|
-| 1 | POST | `/auth/register` | 注册 | 否 |
-| 2 | POST | `/auth/login` | 登录 | 否 |
-| 3 | GET | `/users/me` | 当前用户资料 | 是 |
-| 4 | POST | `/delivery-requests` | 发布寄件请求 | 是 |
-| 5 | GET | `/delivery-requests/{id}` | 寄件请求详情 | 是 |
-| 6 | PATCH | `/delivery-requests/{id}` | 修改寄件请求 | 是 |
-| 7 | POST | `/delivery-requests/{id}/cancel` | 取消寄件请求 | 是 |
-| 8 | POST | `/routes` | 发布承运路线 | 是 |
-| 9 | GET | `/routes/{id}` | 承运路线详情 | 是 |
-| 10 | GET | `/routes/mine` | 我发布的路线 | 是 |
-| 11 | POST | `/routes/{id}/close` | 关闭路线 | 是 |
-| 12 | GET | `/orders/mine` | 我的订单列表 | 是 |
-| 13 | GET | `/orders/{id}` | 订单详情 | 是 |
-| 14 | GET | `/health` | 健康检查 | 否 |
-
-**本期不做**（前端没画入口，不要实现）：
-- 修改密码
-- 上传头像
-- 推送通知
-- 在线支付（产品明确「现金线下结算」）
+| 文件 | 内容 |
+|---|---|
+| [_TEMPLATE.md](_TEMPLATE.md) | 新增功能文档时复制这份 |
+| [01-auth.md](01-auth.md) | 注册、登录 |
+| [02-delivery-create.md](02-delivery-create.md) | 发布寄件请求 |
+| [03-routes.md](03-routes.md) | 发布承运路线 |
+| [04-delivery-browse.md](04-delivery-browse.md) | 浏览可接任务、请求详情 |
+| [05-delivery-accept.md](05-delivery-accept.md) | 接受任务（原子抢占） |
+| [06-order-status.md](06-order-status.md) | 更新订单状态、取消订单 |
+| [07-orders-mine.md](07-orders-mine.md) | 我的订单 / 历史 |
+| [08-admin.md](08-admin.md) | 管理员只读视图 |
+| [09-errors.md](09-errors.md) | 错误码全集 |
+| [10-data-dictionary.md](10-data-dictionary.md) | 枚举值速查（完整定义见 `BACKEND-SPEC.md` §3.4） |
+| 建表脚本 | **见 `docs/api/BACKEND-SPEC.md` §3.1**，不在这里重复 |
 
 ---
 
-## 一条最重要的约束
+## 实现顺序
 
-**`senderId` / `carrierUserId` / `status` / `orderId` / `createdAt` 这些字段，客户端提交了也要忽略。**
+必须按这个顺序，前面不通后面测不了：
 
-身份必须**从 token 推导**，不能信客户端传的 ID。这不是防御性编程，是唯一的正确做法——否则任何人改一个 ID 就能冒充别人下单。
-
-PRD M-04 §5.2 和 M-06 §6.3 都明确写了这条。
+```
+1. 01-auth        注册登录，拿到 token
+2. 07-orders-mine 最简单的一个读接口，验证认证链路
+3. 02-delivery-create  第一个写接口
+4. 04-delivery-browse  读接口
+5. 05-delivery-accept  第一个有并发要求的接口
+6. 06-order-status     状态机
+7. 03-routes      需要外部路线服务
+8. 08-admin       最后做，优先级最低
+```
 
 ---
 
-## 验证清单（交付前自查）
+## 交付前自查
 
-- [ ] 注册后能登录，返回的 token 能访问 `/users/me`
-- [ ] 不带 token 访问 `/users/me` → 401 + `UNAUTHENTICATED`
+- [ ] 12 个接口全部实现，路径与本文档逐字一致
+- [ ] 不带 token 访问受保护接口 → 401 `UNAUTHENTICATED`
 - [ ] token 乱写 → 401，不是 500
-- [ ] 提交寄件请求缺必填字段 → 400 + `fieldErrors` 指明哪个字段
-- [ ] 客户端传 `senderId` 被忽略（数据库里是 token 对应的用户）
-- [ ] 订单列表分页：第一页返回 `nextCursor`，用它请求第二页不重复
-- [ ] 同一条订单，用户 A 查不到用户 B 的（越权测试）
-- [ ] 500 响应里没有堆栈信息
-- [ ] 金额返回是字符串 `"18.00"` 不是数字 `18`
-- [ ] 时间返回带 `+08:00`
+- [ ] 客户端传 `senderId` 被忽略（查库确认）
+- [ ] 查别人的订单 → 404，不是 403
+- [ ] 分页：`page=2` 返回的确实是第二页
+- [ ] 空列表 → `200 + items: []`，不是 404
+- [ ] 金额是字符串 `"18.00"`
+- [ ] 时间是 ISO 8601 带 `+08:00`
+- [ ] 500 响应里没有堆栈
+- [ ] `fieldErrors[].code` 来自 `09-errors.md`，没有自造值
