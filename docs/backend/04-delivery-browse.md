@@ -1,201 +1,56 @@
 # 浏览可接任务 / 请求详情
 
-| 项 | 值 |
-|---|---|
-| 接口 | `GET /delivery-requests/available`、`GET /delivery-requests/{id}` |
-| 优先级 | P0 |
-| 依赖 | M-01 注册登录；详情页还依赖 M-08 匹配（没跑过一次匹配就看不到候选） |
-| 前端对应 | 承运首页 `CarryHomeView` 的「顺路任务」入口（列表页未建）；详情消费方是 `OrderRepository.fetchOrderDetail(id:)`，`mobile_app/Sources/OnwayUI/Protocols/OrderRepository.swift:95` 仍是 `fatalError` 空壳 |
-| 权威定义 | `docs/api/BACKEND-SPEC.md` §7.5、§7.6 |
+承运方看「有哪些顺路的单能接」（列表），以及点进去看这一单的包裹信息、匹配候选与路线状态（详情）。两个接口都只读，不改任何状态。
 
-承运方看「有哪些顺路的单能接」，以及点进去看这一单的包裹信息、匹配候选、路线状态。
+> **依据**：`docs/api/BACKEND-SPEC.md` §7.5、§7.6（另有 §5.6 分页、§3.3 `hasCandidates` 派生）。本文件是它的展开，冲突时以 `BACKEND-SPEC.md` 为准。
 
----
+## 接口清单
 
-## 1. 功能实现说明
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | /delivery-requests/available | 别人的、仍是 `PENDING` 且未被接走的请求，分页列表；空结果 `200` |
+| GET | /delivery-requests/{id} | 单条请求详情 + 匹配结果，三种形态都用 `200` |
 
-### 1.1 职责边界
+**列表页不逐条请求详情。** 列表项已内嵌 `request` 子对象，够展示包裹摘要；逐条打详情会把一屏翻页变成 N+1 次请求。
 
-| 做 | 不做 |
-|---|---|
-| `available` 返回**别人的、还是 `PENDING`、还没被接**的请求 | 不返回自己发的请求（服务端过滤，见 1.3） |
-| `available` 返回摘要 + 内嵌 `request` 子对象 | 不返回匹配候选（候选只在详情） |
-| 详情返回 `request` + `order` + `matchResult` + `routeStatus` | 不改变任何状态；这是只读接口 |
-| 详情区分「有候选 / 没合格候选 / 路线服务失败」三种形态 | 不把「没候选」和「系统算不出来」合并成空数组 |
-| 用 `matchResult.type` 判别形态 | 不用「数组是否为空」判别 |
+## GET /delivery-requests/available — 浏览可接任务
 
-**「没合格候选」不是错误。** 系统正常算过、硬过滤把候选全淘汰了，用户该看到
-「放宽条件」，而不是「出错了，请重试」。把它做成 404 / 空数组都是错的。
+**鉴权**：必须登录。**成功**：`200`。
 
-### 1.2 调用时序
+### 请求
 
-```
-承运方打开承运首页
-    → GET /delivery-requests/available?page=1&pageSize=20
-    → 渲染列表（含 request 子对象，够列表展示）
-    → 点某一单
-    → GET /delivery-requests/{id}
-    → 按 matchResult.type 渲染三态之一
-         CANDIDATES            → 候选卡片列表（按 score 降序）
-         NO_ELIGIBLE_CANDIDATE → 空态 +「放宽条件 / 稍后再试 / 取消请求」
-         ROUTE_SERVICE_FAILED  → 错误态 +「重试」
-```
-
-**列表页不逐条请求详情。** 列表项已经内嵌 `request` 子对象，够展示包裹摘要；
-逐条打详情会让一屏翻页变成 N+1 次请求。
-
-### 1.3 业务规则
-
-**`GET /delivery-requests/available`**
-
-- [ ] 返回集必须**同时**满足：`orders.status = 'PENDING'`、`orders.carrier_user_id IS NULL`、
-      `orders.sender_user_id <> 当前用户ID`
-- [ ] **自己的请求必须由服务端排除**，不是靠客户端过滤。
-      漏了这条会出现「自己接自己的单」，是评审必查项
-- [ ] 排序 `created_at DESC`；`created_at` 相同时按 `order_id DESC` 兜底，
-      否则翻页会出现同一条重复出现或漏掉
-- [ ] 分页参数 `page`（默认 1，≥1）、`pageSize`（默认 20，**上限 20**）。
-      `pageSize > 20` 由服务端**截断为 20**，不报错
-- [ ] 空结果是 **`200` + `items: []` + `total: 0`**，不是 404、不是 204
-- [ ] `total` 是**过滤后**的总条数，不是全表条数
-- [ ] 页码超出末页 → `200` + 空 `items`，`total` 仍是过滤后的真实总数
-
-**`GET /delivery-requests/{id}`**
-
-- [ ] 权限：必须是该请求的 **sender** 或该订单的 **carrier**；Admin 只读
-- [ ] 非本人非承运方 → **404 `REQUEST_NOT_FOUND`，不是 403**（理由见 1.5）
-- [ ] 请求确实不存在 → 同样 404 同一个 code（两种情况对外不可区分）
-- [ ] 必须返回三种形态之一，用 `matchResult.type` 区分：
-      `CANDIDATES` / `NO_ELIGIBLE_CANDIDATE` / `ROUTE_SERVICE_FAILED`
-- [ ] 候选按 `score` **严格降序**；同分按 `carrierId` 升序，保证稳定
-- [ ] `score` / `timeWindowFit` 取值 0.0–1.0，保留 4 位小数
-- [ ] `detour.meters` 必须 > 0
-- [ ] `candidateLimit` 为候选集上限，默认 20
-- [ ] 形态二 `NO_ELIGIBLE_CANDIDATE`：HTTP **200**，**不含 `retryable`**
-- [ ] 形态三 `ROUTE_SERVICE_FAILED`：HTTP **200**，`retryable: true`，
-      **不出现 `distance` 字段**，**不得把距离写成 0**
-
-### 1.4 错误分支
-
-| 接口 | 触发条件 | HTTP | code | 客户端处理 |
+| 字段 | 类型 | 必填 | 说明 | 约束 |
 |---|---|---|---|---|
-| available | 没登录 / token 无效 | 401 | `UNAUTHENTICATED` | 清 token 回登录页 |
-| available | 路线服务不可用 | 503 | `ROUTE_SERVICE_UNAVAILABLE` | 错误态 +「重试」 |
-| detail | 没登录 / token 无效 | 401 | `UNAUTHENTICATED` | 清 token 回登录页 |
-| detail | 请求不存在，**或**无权查看 | 404 | `REQUEST_NOT_FOUND` | 「这个请求已不存在」+ 回列表 |
-| 两者 | 未预期异常 | 500 | `INTERNAL_ERROR` | 通用提示 + 重试 |
+| `page` | integer | 否 | 页码 | ≥ 1，从 1 开始；默认 1；`0` 或负数 → `400`（不静默夹到 1） |
+| `pageSize` | integer | 否 | 每页条数 | 1–20，默认 20；**> 20 由服务端截断为 20，不报错** |
 
-**空结果不是错误分支**：available 的空结果是 `200`，详情三形态都是 `200`。
+请求示例：
 
-### 1.5 为什么越权返回 404 而不是 403
+```http
+GET /delivery-requests/available?page=1&pageSize=20
+Authorization: Bearer <access_token>
+```
 
-403 等于确认「这个请求存在，只是你不能看」。拿到一个 403，攻击者就知道自己猜中了
-一个真实 ID，可以继续枚举、统计、推断业务量。404 把「不存在」和「无权」压成同一个响应，
-拿不到任何额外信息。
+**本接口不接受**任何筛选参数（没有 `q` / `type` / `distance` / `status`）。契约只有分页两个参数，多传的忽略。
 
-代价是排障时看不出是「路径写错」还是「没权限」——用 `traceId` 在服务端日志里区分，
-不要把区别暴露在响应里。
-
-> 这与 `BACKEND-SPEC.md` §7.6 / 附录 A 的 `403 FORBIDDEN` 不同。本期按本文执行；
-> 客户端 mock 也只有 `detail_404`、没有 `detail_403`（`assets/mock/delivery_requests/`）。
-> SPEC 下一版需吸收这条，见 §5。
-
-### 1.6 分页语义
+### 响应
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `page` | integer | ≥ 1，从 1 开始 |
-| `pageSize` | integer | 1–20，**硬上限 20** |
-| `items` | array | 可为空数组，**空不是错误** |
-| `total` | integer | 过滤后的总条数，≥ 0 |
+| `items[].orderId` | string | 订单 ID |
+| `items[].requestId` | string | 请求 ID |
+| `items[].status` | string | 六个状态值之一；本接口只可能出现 `PENDING` |
+| `items[].hasCandidates` | boolean | 派生标志：`matching_records` 是否存在对应行；不是状态，不参与流转判断 |
+| `items[].carrierId` | null | 本接口恒为 `null`（被接走的单不会出现在这里） |
+| `items[].senderId` | string | 寄件方 ID（别人的 ID） |
+| `items[].createdAt` | string | ISO 8601 |
+| `items[].suggestedPrice` | object \| null | `{cents, currencyCode}` 整数分；路线服务失败时为 `null` |
+| `items[].request` | object | 请求实体，结构与 `02-delivery-create.md` 的 `request` 完全一致 |
+| `page` | integer | 当前页，回显请求值 |
+| `pageSize` | integer | 实际生效的页大小（被截断时回显 20） |
+| `total` | integer | **过滤后**的总条数，不是全表条数 |
 
-页码分页（不是游标）：`offset = (page - 1) * pageSize`。
-`total` 与 `items` 必须在**同一个快照**里取，否则前端算「还有没有下一页」会错。
-
----
-
-## 2. 字段说明
-
-### 2.1 查询参数（available）
-
-| 参数 | 类型 | 必填 | 默认 | 校验规则 |
-|---|---|---|---|---|
-| `page` | integer | 否 | 1 | ≥ 1；`0` 或负数按 1 处理或 400（二选一，实现须固定） |
-| `pageSize` | integer | 否 | 20 | 1–20；超过 20 截断为 20，不报错 |
-
-### 2.2 响应（available）
-
-| 字段 | 类型 | 必有 | 说明 |
-|---|---|---|---|
-| `items[].orderId` | string | 是 | 订单 ID |
-| `items[].requestId` | string | 是 | 请求 ID |
-| `items[].status` | string | 是 | 六值之一；本接口只可能出现 `PENDING` |
-| `items[].hasCandidates` | boolean | 是 | 派生标志 |
-| `items[].carrierId` | string \| null | 是 | 本接口固定 `null` |
-| `items[].senderId` | string | 是 | 别人的 ID |
-| `items[].createdAt` | string | 是 | ISO 8601 |
-| `items[].suggestedPrice` | object \| null | 是 | `{cents, currencyCode}` |
-| `items[].request` | object | 是 | 结构同 `02-delivery-create.md` §2.3 的 `request` |
-| `page` | integer | 是 | 当前页 |
-| `pageSize` | integer | 是 | 实际生效的页大小 |
-| `total` | integer | 是 | 过滤后总数 |
-
-### 2.3 响应（detail）
-
-| 字段 | 类型 | 必有 | 说明 |
-|---|---|---|---|
-| `request` | object | 是 | 结构同 `02-delivery-create.md` §2.3 |
-| `order` | object | 是 | 订单摘要（含 `suggestedPrice`） |
-| `matchResult.type` | string | 是 | `CANDIDATES` / `NO_ELIGIBLE_CANDIDATE` / `ROUTE_SERVICE_FAILED` |
-| `matchResult.evaluatedAt` | string | 是 | ISO 8601 |
-| `matchResult.candidates` | array | 仅形态一 | 候选列表；`type = CANDIDATES` 时才出现 |
-| `matchResult.candidates[].requestId` | string | 是 | 被匹配的请求 |
-| `matchResult.candidates[].carrierId` | string | 是 | 候选承运方 |
-| `matchResult.candidates[].score` | number | 是 | 0.0–1.0，4 位小数 |
-| `matchResult.candidates[].detour` | object | 是 | `{meters}`，必须 > 0 |
-| `matchResult.candidates[].timeWindowFit` | number | 是 | 0.0–1.0 |
-| `matchResult.candidateLimit` | integer | 仅形态一 | 默认 20 |
-| `matchResult.evaluatedCandidateCount` | integer | 仅形态二 | 一共算了几个候选 |
-| `matchResult.rejectedByHardFilter` | object | 仅形态二 | 淘汰原因 → 条数 |
-| `matchResult.reason` | string | 仅形态三 | 四个路线失败原因之一 |
-| `matchResult.retryable` | boolean | 仅形态三 | `true` |
-| `matchResult.failedAt` | string | 仅形态三 | ISO 8601 |
-| `matchResult.attemptCount` | integer | 仅形态三 | 已重试次数 |
-| `routeStatus.result` | string | 是 | `OK` / `FAILED` |
-| `routeStatus.distance` | object | 仅 `OK` | `{meters}`，必须 > 0 |
-| `routeStatus.duration` | object | 仅 `OK` | `{seconds}`，必须 > 0 |
-
-**`rejectedByHardFilter` 的键是闭集**：`INSUFFICIENT_CAPACITY` / `GOODS_RESTRICTION` /
-`TIME_WINDOW_UNSATISFIABLE`。值是条数，可为 0；不要新增未定义的键。
-
-### 2.4 客户端不得提交
-
-| 字段 | 为什么 |
-|---|---|
-| 无请求体 | 两个接口都是 `GET`，没有 body |
-| 客户端过滤自己发的单 | 服务端必须已经排除；客户端再过滤等于给漏写兜底，掩盖缺陷 |
-| 自己拼 `score` / `detour` 排序 | 服务端已按 score 降序；客户端重排会让「同分按 carrierId」失效 |
-
-### 2.5 单位与格式
-
-| 维度 | 正确写法 | 错误写法 |
-|---|---|---|
-| 距离 | `{ "meters": 8450 }`，必须 > 0 | ~~用 0 表示失败~~ ~~km~~ |
-| 时长 | `{ "seconds": 1620 }`，必须 > 0 | ~~分钟~~ |
-| 金额 | 整数分 `{cents, currencyCode}` | ~~`18.50` 浮点~~ |
-| 分数 | 0.0–1.0 小数，4 位 | ~~百分数 87~~ |
-| 时间 | ISO 8601（示例用 `+08:00`） | ~~时间戳~~ |
-
----
-
-## 3. 完整示例
-
-### 3.1 可接任务 `200`
-
-```http
-GET /delivery-requests/available?page=1&pageSize=20 HTTP/1.1
-Authorization: Bearer <token>
-```
+有数据时：
 
 ```json
 {
@@ -232,24 +87,103 @@ Authorization: Bearer <token>
 }
 ```
 
-### 3.2 没有可接任务 `200`
+没有可接任务时**也是 `200`**：
 
 ```json
 { "items": [], "page": 1, "pageSize": 20, "total": 0 }
 ```
 
-### 3.3 路线服务不可用 `503`
+### 业务规则
 
-```json
-{
-  "status": 503,
-  "code": "ROUTE_SERVICE_UNAVAILABLE",
-  "message": "Route calculation is temporarily unavailable. Please retry.",
-  "traceId": "req-8f3e9a2c"
-}
+按下列顺序判定：
+
+1. **鉴权**：无 token / token 无效或过期 → `401 UNAUTHENTICATED`。
+2. **取当前用户**：`userId` 只从 JWT 的 `sub` 取；查询参数里的任何用户 ID 一律忽略。
+3. **参数校验**：`page < 1`、`pageSize < 1`、任一带小数 → `400 VALIDATION_FAILED`，指向具体参数。`pageSize > 20` **不报错**，截断为 20 后继续。
+   > `page < 1` 归 400 是本节取的固定口径：权威 §7.5 只定义了 401 与 503，未写页码越界；按 §5.9「整数格式非法 → 400」处理，与 `08-admin.md` 保持一致。不要静默夹到 1——那会掩盖客户端的 bug。
+4. **强制过滤（安全底线）**：返回集必须**同时**满足
+   - `orders.status = 'PENDING'`
+   - `orders.carrier_user_id IS NULL`
+   - `orders.sender_user_id <> 当前用户ID`
+
+   第 3 条是硬要求：**自己的请求必须由服务端排除**，不能靠客户端过滤。漏了会出现「自己接自己的单」，是评审必查项。
+5. **排序（必须稳定）**：`ORDER BY created_at DESC, order_id DESC`。只按 `created_at` 排时，同一毫秒创建的多条记录顺序不保证稳定，翻页会重复或漏项；`order_id` 兜底成全序，索引按这个组合建。
+6. **计数**：`total` 用 `COUNT(*)` 配**与列表完全相同的 `WHERE`**（同用户、同状态条件），且与 `items` 在同一快照内取；两者条件不一致会出现「总共 3 条却翻不到第 3 条」。
+7. **分页**：页码分页（不是游标），`offset = (page - 1) * pageSize`。页码超过末页**不是错误**——返回 `200` + 空 `items`，`total` 仍是过滤后的真实总数。
+8. **空结果不是错误**：`200` + `items: []` + `total: 0`。**不得返回 404 或 204。**「没有顺路的单」是正常业务结果。
+9. **派生 `hasCandidates`**：实时用 `EXISTS (SELECT 1 FROM matching_records WHERE request_id = ...)` 计算，不读冗余列。
+10. **本接口明确不做**（已知限制，不要自行扩展）：
+    - 按距离 / 类型 / 时间窗筛选：契约只有 `page` / `pageSize`；
+    - 关键字搜索：没有 `q` 参数；
+    - 列表返回距离：距离只在详情的 `routeStatus` 里。
+
+### 错误码
+
+| 码 | 触发条件 | 处理建议 |
+|---|---|---|
+| `VALIDATION_FAILED` | `page < 1`、`pageSize < 1`、参数带小数 | 按 `fieldErrors` 修；页码超末页**不是** 400 |
+| `UNAUTHENTICATED` | 无 token / token 无效 / 过期 | 清本地会话，回登录页 |
+| `ROUTE_SERVICE_UNAVAILABLE` | 路线服务不可用，算不出距离 | 渲染错误态 +「重试」按钮；与「空结果」语义完全不同 |
+| `INTERNAL_ERROR` | 未预期异常 | 通用提示 + 重试；响应体不含堆栈、SQL、类名 |
+
+## GET /delivery-requests/{id} — 请求详情 + 匹配结果
+
+**鉴权**：必须登录。**权限**：必须是该请求的 `sender` 或该订单的 `carrier`；Admin 只读。**成功**：`200`。
+
+### 请求
+
+| 字段 | 类型 | 必填 | 说明 | 约束 |
+|---|---|---|---|---|
+| `id` | string | 是 | 路径参数，`requestId` | 必须存在；**不是 `orderId`** |
+
+没有请求体。客户端传的任何身份、`page`、`status` 参数一律忽略。
+
+请求示例：
+
+```http
+GET /delivery-requests/REQ-20261202-0001
+Authorization: Bearer <access_token>
 ```
 
-### 3.4 详情形态一：有候选 `200`
+### 响应
+
+三个形态共用 `request` + `order` + `matchResult` + `routeStatus` 四个顶层字段，**靠 `matchResult.type` 判别形态**。
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `request` | object | 请求实体，结构与 `02-delivery-create.md` 的 `request` 完全一致 |
+| `order` | object | 订单摘要（含 `suggestedPrice`），8 个字段与创建响应一致 |
+| `matchResult.type` | string | `CANDIDATES` / `NO_ELIGIBLE_CANDIDATE` / `ROUTE_SERVICE_FAILED` |
+| `matchResult.evaluatedAt` | string | ISO 8601；形态一、二有 |
+| `matchResult.candidates` | array | 仅形态一：候选列表 |
+| `matchResult.candidates[].requestId` | string | 被匹配的请求 |
+| `matchResult.candidates[].carrierId` | string | 候选承运方 ID |
+| `matchResult.candidates[].displayName` | string | 承运方姓名，直接上屏 |
+| `matchResult.candidates[].vehicleModel` | string | 车型，如 `Cold Van` |
+| `matchResult.candidates[].plateNumber` | string | 车牌，如 `WQK 8184` |
+| `matchResult.candidates[].score` | number | 0.0–1.0，保留 4 位小数；用于排序与阈值判定 |
+| `matchResult.candidates[].matchPercent` | integer | 0–100，**展示用百分比**；与 `score` 两个都要给 |
+| `matchResult.candidates[].priceRM` | object | `{cents, currencyCode}`，该候选的报价 |
+| `matchResult.candidates[].etaMinutes` | integer | 到取件点的预计分钟数 |
+| `matchResult.candidates[].detour` | object | `{meters}`，必须 > 0 |
+| `matchResult.candidates[].timeWindowFit` | number | 0.0–1.0 |
+| `matchResult.candidateLimit` | integer | 仅形态一：候选集上限，默认 20 |
+| `matchResult.evaluatedCandidateCount` | integer | 仅形态二：一共算了几个候选 |
+| `matchResult.rejectedByHardFilter` | object | 仅形态二：淘汰原因 → 条数 |
+| `matchResult.reason` | string | 仅形态三：四个路线失败原因之一 |
+| `matchResult.retryable` | boolean | 仅形态三：`true` |
+| `matchResult.failedAt` | string | 仅形态三：ISO 8601 |
+| `matchResult.attemptCount` | integer | 仅形态三：已重试次数 |
+| `routeStatus.result` | string | `OK` / `FAILED` |
+| `routeStatus.distance` | object | 仅 `OK`：`{meters}`，必须 > 0 |
+| `routeStatus.duration` | object | 仅 `OK`：`{seconds}`，必须 > 0 |
+
+**候选为什么要带承运方展示字段**：接口清单里没有 `GET /carriers/{id}`，客户端拿不到承运方资料，无法自行 join——姓名、车牌、百分比、报价只能由本接口一并返回。
+**`score` 与 `matchPercent` 都要给**：前者用于排序，后者直接上屏；让客户端乘 100 会引入「谁负责四舍五入」的歧义。
+
+**`rejectedByHardFilter` 的键是闭集**：`INSUFFICIENT_CAPACITY` / `GOODS_RESTRICTION` / `TIME_WINDOW_UNSATISFIABLE`。值是条数，可为 0；不要新增未定义的键。
+
+形态一 —— 有候选（`request` 与创建响应逐字相同，此处展开一次便于对照）：
 
 ```json
 {
@@ -285,16 +219,15 @@ Authorization: Bearer <token>
       {
         "requestId": "REQ-20261202-0001",
         "carrierId": "U-b2c3d4e5",
+        "displayName": "Ahmad Faizal",
+        "vehicleModel": "Cold Van",
+        "plateNumber": "WQK 8184",
         "score": 0.8700,
+        "matchPercent": 87,
+        "priceRM": { "cents": 18900, "currencyCode": "MYR" },
+        "etaMinutes": 18,
         "detour": { "meters": 1200 },
         "timeWindowFit": 0.9200
-      },
-      {
-        "requestId": "REQ-20261202-0001",
-        "carrierId": "U-c3d4e5f6",
-        "score": 0.7400,
-        "detour": { "meters": 3100 },
-        "timeWindowFit": 0.8100
       }
     ],
     "candidateLimit": 20
@@ -307,7 +240,7 @@ Authorization: Bearer <token>
 }
 ```
 
-### 3.5 形态二：无合格候选 `200`（同一形态的 `request`/`order` 与上例逐字相同，只列 `matchResult`）
+形态二 —— 无合格候选（**正常业务结果**，`200`）。`request` / `order` 同上，只列 `matchResult`：
 
 ```json
 {
@@ -329,7 +262,10 @@ Authorization: Bearer <token>
 }
 ```
 
-### 3.6 形态三：路线服务失败 `200`（同上，只列变化部分）
+注意此时 `routeStatus.result` **仍是 `OK`** —— 路线算出来了，只是没人顺路。这是两个独立判断。
+**不含 `retryable`**：这不是失败，客户端该渲染空态 +「放宽条件 / 稍后再试 / 取消请求」。
+
+形态三 —— 路线服务失败（可重试故障，**仍是 `200`**）：
 
 ```json
 {
@@ -348,59 +284,53 @@ Authorization: Bearer <token>
 }
 ```
 
-### 3.7 无权 / 不存在 `404`
+**不得退化成空数组，不得把距离写成 0**——响应里根本不出现 `distance` 键。
 
-```json
-{
-  "status": 404,
-  "code": "REQUEST_NOT_FOUND",
-  "message": "This delivery request no longer exists.",
-  "traceId": "req-8f3e9a2c"
-}
-```
+三种形态的判别式：
 
----
+| 维度 | 形态一 | 形态二 | 形态三 |
+|---|---|---|---|
+| `matchResult.type` | `CANDIDATES` | `NO_ELIGIBLE_CANDIDATE` | `ROUTE_SERVICE_FAILED` |
+| 是否错误 | 否 | **否** | 是 |
+| `retryable` | 不出现 | **不出现** | `true` |
+| 有无 `distance` | 有 | 有 | **无** |
+| 客户端主操作 | 查看候选 | 放宽条件 | 重试 |
 
-## 4. 验证清单
+### 业务规则
 
-- [ ] 自己发的单出现在 `available` 里 → **失败**（服务端过滤漏了）
-- [ ] 已被接走（`carrier_user_id` 非空）的单不在 `available` 里
-- [ ] 非 `PENDING` 的单不在 `available` 里
-- [ ] `pageSize=50` → 返回 20 条，`pageSize` 字段回 20，不报错
-- [ ] `page=2&pageSize=20` 返回的确实是第 21–40 条，且与第一页无重叠
-- [ ] 造两条 `created_at` 相同的单 → 翻页两次，不重不漏
-- [ ] `total` 等于过滤后的条数（不是全表）
-- [ ] 无单时 → `200` + `items: []` + `total: 0`
-- [ ] 详情：本人（sender）能看；承运方（carrier）能看
-- [ ] 详情：第三者 → **404 `REQUEST_NOT_FOUND`**，不是 403、不是 200
-- [ ] 详情：不存在的 id → 与越权**同一个** 404 code 与文案
-- [ ] 详情：`matchResult.type` 三值都覆盖到，且形态二/三都是 `200`
-- [ ] 形态二没有 `retryable` 字段
-- [ ] 形态三没有 `distance` 字段（不是 `distance: {meters: 0}`，是没有这个键）
-- [ ] 候选按 score 降序；两条同分时按 `carrierId` 升序
-- [ ] 列表接口与详情接口对同一条单的 `request` / `order` 字段逐字一致
-- [ ] 500 响应里没有堆栈、类名、SQL
+按下列顺序判定：
 
----
+1. **鉴权**：无 token / token 无效或过期 → `401 UNAUTHENTICATED`。
+2. **取请求与订单**：按 `requestId` 查；查不到 → `404 REQUEST_NOT_FOUND`。
+3. **关系校验**：必须是该请求的 `sender` 或该订单的 `carrier`。**非本人非承运方同样返回 `404 REQUEST_NOT_FOUND`，与「不存在」用同一个 code 和文案**——理由见下。
+4. **形态判定**：必须返回三种形态之一，用 `matchResult.type` 区分。**不得用「数组是否为空」判别**：把形态二和形态三合并成空数组，用户会看到「没有顺路的人」而实际是系统挂了。
+5. **候选排序**：按 `score` **严格降序**；同分按 `carrierId` 升序，保证稳定次序。客户端不得自行重排——重排会让「同分按 carrierId」失效。
+6. **形态二的语义**：系统正常算过、硬过滤把候选全淘汰。HTTP `200`，**不含 `retryable`**，**绝不可映射成任何错误码**。
+7. **形态三的语义**：外部依赖故障、系统没算出来。HTTP `200`，`retryable: true`，响应里**不出现 `distance`**。
+8. **`score` / `timeWindowFit` 取值** 0.0–1.0 保留 4 位小数；`detour.meters` 必须 > 0；`candidateLimit` 默认 20。
+9. **越权为什么用 404 而不是 403**：403 等于确认「这个请求存在，只是你不能看」；拿到 403 就知道猜中了一个真实 ID，可以继续枚举、统计、推断业务量。404 把「不存在」与「无权」压成同一个响应，拿不到额外信息。代价是排障分不清「路径写错」还是「没权限」——用 `traceId` 在服务端日志里区分，不要把区别暴露在响应里。
 
-## 5. 已知限制
+   > **与权威文档冲突（已知差异，待契约负责人裁定）**：`BACKEND-SPEC.md` §7.6 的失败响应写的是 `403 FORBIDDEN`（与该请求/订单无关时），附录 A 也把它挂在 `GET /delivery-requests/{id}` 上。本文件按**不泄露存在性**执行 404，客户端 mock 也只有 `detail_404`、没有 `detail_403`。要改成 403 必须先同步 SPEC 与客户端，不能只改这一行。
+10. **本接口明确不做**（已知限制，不要自行扩展）：
+    - 搜索 / 筛选：契约只有路径参数；
+    - 状态历史：契约没有 `history` 字段，历史只落库；
+    - 已取消 / 已完成的单仍可看：只要关系成立就能看，状态不限制可见性。
 
-| 没做 | 为什么 | 什么时候 |
+### 错误码
+
+| 码 | 触发条件 | 处理建议 |
 |---|---|---|
-| 按距离/类型/时间窗筛选可接任务 | 契约只有 `page` / `pageSize` 两个参数 | 待产品定义 |
-| 搜索 | 同上，没有 `q` 参数 | 不做 |
-| 列表返回距离 | 列表项不含 `distance`；距离在详情 `routeStatus` | 不做 |
-| 详情返回状态历史 | 契约没有 `history` 字段；历史只落库 | 待 M-13 扩展 |
-| 已取消/已完成的单在详情可见 | 只要关系成立就能看；状态不限制可见性 | 不做 |
+| `UNAUTHENTICATED` | 无 token / token 无效 / 过期 | 清本地会话，回登录页 |
+| `REQUEST_NOT_FOUND` | 请求不存在，**或**调用者既非 sender 也非 carrier | 「这个请求已不存在」+ 回列表；**两种情况对外不可区分** |
+| `INTERNAL_ERROR` | 未预期异常 | 通用提示 + 重试；响应体不含堆栈、SQL、类名 |
 
-**两处口径差异（已确认，以待同步）：**
+**形态二、三都不是错误码**：它们走 `200` + `matchResult.type`，不进这张表。
 
-1. **详情越权 404 而非 403**：见 §1.5。`BACKEND-SPEC.md` §7.6 的失败响应写了
-   `403 FORBIDDEN`，附录 A 也把它归到 `GET /delivery-requests/{id}`。
-   本期以本文为准（不泄露存在性），SPEC 需按 §1.5 的结论改；
-   `docs/backend/08-admin.md` §1.5 也已按「订单详情用 404」写了，两处一致。
-2. **详情形态三是 `200` 不是 `503`**：`docs/api/BACKEND-SPEC-DELIVERY.md` §5.3 的表格
-   把「路线服务失败」写成 `503`，与 `BACKEND-SPEC.md` §7.6 的 `200` 冲突。
-   本期按 §7.6：详情返回 `200` + `matchResult.type = ROUTE_SERVICE_FAILED`；
-   只有 `available` 才用 `503 ROUTE_SERVICE_UNAVAILABLE`。
-   客户端 mock 也是这个分法（`detail_200_route_failed.json` / `available_503_route_failed.json`）。
+## 依赖
+
+- `01-auth.md`：两个接口都需要有效 JWT，`userId` 从 `sub` 派生
+- `02-delivery-create.md`：本文件返回的 `request` / `order` 与创建响应结构完全一致（快照锁定）
+- `05-delivery-accept.md`：接单成功后该请求从 `available` 消失，详情仍可看
+- `08-admin.md`：Admin 对详情只读
+- 权威定义：`docs/api/BACKEND-SPEC.md` §7.5 / §7.6（冲突时以它为准）
+- 上游约定：[后端总览](README.md)
