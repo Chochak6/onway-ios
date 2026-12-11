@@ -33,11 +33,23 @@ public final class CarryRepositoryMock: CarryRepository, @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
 
-        let total = deliveries
+        // 显式写 Int，不用 `0` 让它推断 —— 推断失败时编译器报的是
+        // 「missing argument label 'into:'」，跟真实原因隔了好几层。
+        let total: Int = deliveries
             .filter { interval.contains($0.deliveredAt) }
-            .reduce(0) { $0 + $1.amount.minorUnits }
+            .reduce(0) { (sum: Int, item: (deliveredAt: Date, amount: Money)) in
+                sum + item.amount.cents
+            }
 
-        return Money(minorUnits: total)
+        // `Money` 是 failable init（负分会返回 nil）。累计出来不可能是负的，
+        // 但**不用 `!` 也不用 `?? 0`**：
+        //   · `!` 把「约束变了」变成崩溃
+        //   · `?? 0` 把「约束变了」变成一个假的零收益，用户看到「这月赚了 0」
+        // 抛错让问题在这里暴露，比两种掩盖都诚实。
+        guard let money = Money(cents: total) else {
+            throw AppError.unexpected
+        }
+        return money
     }
 
     // MARK: - 测试与 Preview
