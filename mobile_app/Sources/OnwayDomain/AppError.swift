@@ -22,12 +22,36 @@ public enum AppError: Error, Equatable, Sendable {
     /// 500 —— 不暴露内部细节
     case unexpected
 
+    /// **2xx 但响应体不可读** —— 服务端违约（形状不对）。
+    ///
+    /// ## 为什么不能复用 `.unexpected`
+    ///
+    /// 两者在 UI 上的含义**相反**：
+    ///
+    /// · `.unexpected`（5xx）= 请求没成功。用户重试是安全的。
+    /// · `.createdButUnreadable`（2xx）= **服务端那边已经创建了**，只是响应读不出来。
+    ///   用户重试 → 409「邮箱已注册」→ 困惑：「我刚才不是没注册成功吗？」
+    ///
+    /// 具体场景（AuthRepositoryLive 的 register）：201 表示资源已创建
+    /// （BACKEND-SPEC.md §5.8），但 body 解码失败。如果抛 `.unexpected`，
+    /// 上层 `AuthViewModel` 会映射成 `registrationFailed`，而那个 phase 的
+    /// 文档语义明确是「账号没有被创建」——**把成功说成失败**。
+    ///
+    /// 讽刺的是 `AuthPhase` 里早就有 `registeredButLoginFailed` 这个 phase，
+    /// 正是为这种情形设计的；只是 AppError 里没有能表达它的 case，
+    /// 于是这条路走不通。加这个 case 就是把那条设计接通。
+    case createdButUnreadable
+
     /// 是否可重试。
+    ///
+    /// `.createdButUnreadable` **不可重试**：东西已经建好了，重发只会撞 409。
+    /// 正确处置是让用户去登录。
     public var isRetryable: Bool {
         switch self {
         case .dependencyUnavailable(let retryable): return retryable
         case .unexpected: return true
-        case .validation, .unauthenticated, .forbidden, .notFound, .conflict: return false
+        case .validation, .unauthenticated, .forbidden, .notFound, .conflict, .createdButUnreadable:
+            return false
         }
     }
 

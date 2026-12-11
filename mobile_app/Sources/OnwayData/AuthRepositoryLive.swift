@@ -131,9 +131,16 @@ public final class AuthRepositoryLive: AuthRepository, @unchecked Sendable {
         let data = try await post(path: ["auth", "register"], body: body)
 
         guard let response = try? decoder.decode(RegisterResponseBody.self, from: data) else {
-            // 2xx 但响应体解不开 = 服务端违约（形状不对）。用户侧只能给通用提示，
-            // 不能把解析错误原文抛给 UI。
-            throw AppError.unexpected
+            // 2xx 但响应体解不开 = 服务端违约（形状不对）。
+            //
+            // **不能抛 `.unexpected`**：那个语义是「账号没有被创建」，上层会映射成
+            // `registrationFailed`。但 201 按 BACKEND-SPEC §5.8 就是「资源已创建」——
+            // 把成功说成失败，用户重试注册会撞 409，然后困惑「我不是没注册成功吗」。
+            //
+            // `.createdButUnreadable` 让上层路由到 `registeredButLoginFailed`：
+            // 告诉用户「账号已创建，请直接登录」。那个 phase 本来就在，
+            // 只是此前 AppError 里没有能表达它的 case。
+            throw AppError.createdButUnreadable
         }
 
         // 安全投影：只有 userId / displayName / email，**没有 token**

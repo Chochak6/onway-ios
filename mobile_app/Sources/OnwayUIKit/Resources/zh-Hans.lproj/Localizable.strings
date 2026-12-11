@@ -178,6 +178,8 @@
 	<string>重试</string>
 	<key>common.segmentedControl</key>
 	<string>分段切换</string>
+	<key>error.auth.createdButUnreadable</key>
+	<string>账号已创建，但未能完成登录。请直接登录。</string>
 	<key>error.auth.emailAlreadyRegistered</key>
 	<string>该邮箱已注册。</string>
 	<key>error.auth.networkOffline</key>

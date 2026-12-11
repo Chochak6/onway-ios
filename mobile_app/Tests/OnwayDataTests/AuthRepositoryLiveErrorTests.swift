@@ -639,6 +639,10 @@ final class AuthRepositoryLiveErrorTests: XCTestCase {
             key = "error.auth.emailAlreadyRegistered"
         case .dependencyUnavailable(let retryable):
             key = retryable ? "error.auth.networkRetryable" : "error.auth.networkOffline"
+        case .createdButUnreadable:
+            // 2026-12-11：2xx 但响应读不出。注册页有专门文案（明确说「已创建」），
+            // 登录页不该出现此 case，归未知。
+            key = page == .register ? "error.auth.createdButUnreadable" : "error.auth.unexpected"
         case .forbidden, .notFound, .unexpected:
             key = "error.auth.unexpected"
         }

@@ -178,6 +178,8 @@
 	<string>Retry</string>
 	<key>common.segmentedControl</key>
 	<string>Segmented control</string>
+	<key>error.auth.createdButUnreadable</key>
+	<string>Your account was created, but we could not finish signing you in. Please sign in.</string>
 	<key>error.auth.emailAlreadyRegistered</key>
 	<string>This email is already registered.</string>
 	<key>error.auth.networkOffline</key>
