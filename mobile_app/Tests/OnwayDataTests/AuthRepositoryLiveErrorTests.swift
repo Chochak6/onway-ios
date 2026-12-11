@@ -452,6 +452,325 @@ final class AuthRepositoryLiveErrorTests: XCTestCase {
         XCTAssertEqual(url.host, "localhost")
         XCTAssertEqual(url.port, 8080)
     }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // MARK: - P1：400 但没有任何逐字段错误
+    // ═══════════════════════════════════════════════════════════════════════
+    //
+    // 症状：按钮转一圈，屏幕上什么都不变。
+    // 成因：400 + 空 fieldErrors → `.validation([])`；UI 侧逐字段错误走行内、
+    //       整页提示按设计对 `.validation` 返回 nil → 一个字节都不显示。
+    //
+    // 这两条断言的是**用户能看到东西**，不是「抛了个错」。
+
+    /// 400 且响应体里没有 `fieldErrors` 键（服务端只给了 message）。
+    func testValidationWithoutFieldErrorsProducesAVisibleMessage() async throws {
+        StubURLProtocol.handler = { request in
+            let body = """
+            {"status":400,"code":"VALIDATION_FAILED",\
+            "message":"One or more fields are invalid."}
+            """
+            return try Self.response(for: request, status: 400, body: body)
+        }
+
+        do {
+            _ = try await makeRepository().register(draft())
+            XCTFail("400 必须抛错")
+        } catch let error as AppError {
+            XCTAssertNotEqual(
+                error, .validation([]),
+                "空数组的 validation 在 UI 上没有出口：行内没字段可画、整页提示又对它返回 nil，"
+                    + "用户屏幕上会一个字都没有"
+            )
+            XCTAssertEqual(error, .unexpected)
+            try Self.assertHasUserVisibleSentence(for: error, page: .register)
+        } catch {
+            XCTFail("必须抛 AppError，实际：\(error)")
+        }
+    }
+
+    /// 400 且 `fieldErrors` 是**显式空数组**（另一种常见畸形形状）。
+    func testValidationWithEmptyFieldErrorsArrayProducesAVisibleMessage() async throws {
+        StubURLProtocol.handler = { request in
+            let body = """
+            {"status":400,"code":"VALIDATION_FAILED",\
+            "message":"One or more fields are invalid.","fieldErrors":[]}
+            """
+            return try Self.response(for: request, status: 400, body: body)
+        }
+
+        do {
+            _ = try await makeRepository().login(email: "a@b.com", password: "x")
+            XCTFail("400 必须抛错")
+        } catch let error as AppError {
+            XCTAssertEqual(error, .unexpected)
+            try Self.assertHasUserVisibleSentence(for: error, page: .login)
+        } catch {
+            XCTFail("必须抛 AppError，实际：\(error)")
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // MARK: - P2：`%@` 不能原样显示给用户
+    // ═══════════════════════════════════════════════════════════════════════
+    //
+    // 症状：屏幕上出现 `Must be at least %@ characters.` 这种半截模板。
+    // 成因：`.tooShort` / `.tooLong` / `.tooLongBytes` 的 catalog 文案是模板，
+    //       `L10n.text(_:_:)` 在参数为空时**原样返回模板**
+    //       （`Localization.swift`：`guard !arguments.isEmpty else { return text(key) }`）。
+    //       所以「这三个 code + 空参数」= 必然漏 `%@`。
+
+    /// 「Password is too short.」——服务端没给数字。
+    func testTooShortWithoutNumberNeverRendersPlaceholder() throws {
+        try assertNoPlaceholder(
+            for: "Password is too short.",
+            expectingCodeNot: .tooShort
+        )
+    }
+
+    /// 「Password is too long.」——服务端没给数字。
+    func testTooLongWithoutNumberNeverRendersPlaceholder() throws {
+        try assertNoPlaceholder(
+            for: "Password is too long.",
+            expectingCodeNot: .tooLong
+        )
+    }
+
+    /// 「Password is too many bytes.」——服务端没给数字。
+    func testTooLongBytesWithoutNumberNeverRendersPlaceholder() throws {
+        try assertNoPlaceholder(
+            for: "Password is too many bytes.",
+            expectingCodeNot: .tooLongBytes
+        )
+    }
+
+    /// 全量不变量：**任何**一条服务端文案，渲染出来都不许带占位符、也不许为空。
+    ///
+    /// 这条比上面三条更宽：它不针对某个具体 code，而是把「带 %@ 的模板 + 空参数」
+    /// 这个组合整体堵死。以后有人给 inference 加新分支，只要忘了参数，这里就红。
+    func testNoServerMessageEverRendersAPlaceholder() throws {
+        let messages = [
+            // 契约里的正常文案（都带数字）
+            "Password must be at least 8 characters.",
+            "Password must be at most 64 characters.",
+            "Password must be at most 72 bytes.",
+            "Display name must not be empty.",
+            "Email format is invalid.",
+            "Email already in use.",
+            "Passwords do not match.",
+            // 畸形 / 变体文案：不带数字 —— 这正是 P2 的来源
+            "Password is too short.",
+            "Password is too long.",
+            "Password is too many bytes.",
+            "Too short.",
+            "Too long.",
+            "Value exceeds the limit.",
+            "Value is below the minimum.",
+            "",
+        ]
+
+        for message in messages {
+            let (code, arguments) = AuthRepositoryLive.inferFieldErrorCode(from: message)
+            let rendered = try Self.renderFieldMessage(code: code, arguments: arguments)
+            XCTAssertFalse(
+                Self.containsFormatPlaceholder(rendered),
+                "服务端文案「\(message)」渲染成了「\(rendered)」——占位符漏到界面上了"
+            )
+            XCTAssertFalse(
+                rendered.isEmpty,
+                "服务端文案「\(message)」渲染成了空串"
+            )
+        }
+    }
+
+    /// 契约里的正常文案仍然落到具体 code（修 P2 不能顺手把正常路径做糙）。
+    func testContractMessagesStillKeepTheirSpecificCodes() {
+        let cases: [(String, FieldErrorCode, [String])] = [
+            ("Password must be at least 8 characters.", .tooShort, ["8"]),
+            ("Password must be at most 64 characters.", .tooLong, ["64"]),
+            ("Password must be at most 72 bytes.", .tooLongBytes, ["72"]),
+            ("Email already in use.", .alreadyRegistered, []),
+        ]
+
+        for (message, expectedCode, expectedArguments) in cases {
+            let (code, arguments) = AuthRepositoryLive.inferFieldErrorCode(from: message)
+            XCTAssertEqual(code, expectedCode, "「\(message)」的 code 变了")
+            XCTAssertEqual(arguments, expectedArguments, "「\(message)」的参数变了")
+        }
+    }
+
+    /// 每个 `FieldErrorCode` 都必须在 catalog 里有文案（否则界面上显示 key 本身）。
+    ///
+    /// 这条同时守住上面那些渲染断言的**前提**：如果 key 不存在，渲染出来的
+    /// 是 "error.field.xxx" 而不是文案，`%@` 检查就变成了一句空话。
+    func testEveryFieldErrorCodeHasCatalogText() throws {
+        for code in FieldErrorCode.allCases {
+            let text = try Self.catalogText(forFieldErrorCode: code)
+            XCTAssertFalse(
+                text.isEmpty,
+                "FieldErrorCode.\(code) 没有 catalog 文案"
+            )
+            XCTAssertFalse(
+                text.hasPrefix("error.field."),
+                "FieldErrorCode.\(code) 的 catalog key 没解析出文案（拿到的是 key 本身）"
+            )
+        }
+    }
+
+    // MARK: - 文案渲染（与 OnwayUI 的 L10n 同规则）
+
+    /// 断言：这条语义在页面上确实有一句用户看得见的话。
+    ///
+    /// 数据层测试不该 import OnwayUI（`OnwayDataTests` 只依赖 Data + Domain），
+    /// 所以这里只做两件事：把 UI 侧那套「语义 → 文案 key」的映射照抄一遍，
+    /// 再从 catalog 取原文，按 `L10n.text` 的规则渲染，最后检查
+    /// 「非空 且 不含占位符」。
+    private static func assertHasUserVisibleSentence(
+        for error: AppError,
+        page: ErrorPage
+    ) throws {
+        let key: String
+        switch error {
+        case .validation:
+            key = ""   // 逐字段错误走行内，本函数不负责它
+        case .unauthenticated:
+            key = page == .register ? "error.auth.unexpected" : "error.credentials.invalid"
+        case .conflict:
+            key = "error.auth.emailAlreadyRegistered"
+        case .dependencyUnavailable(let retryable):
+            key = retryable ? "error.auth.networkRetryable" : "error.auth.networkOffline"
+        case .forbidden, .notFound, .unexpected:
+            key = "error.auth.unexpected"
+        }
+
+        XCTAssertFalse(key.isEmpty, "\(error) 在 \(page) 页没有任何整页提示 key")
+        let text = try catalogText(forKey: key)
+        XCTAssertFalse(text.isEmpty, "\(key) 取不到文案")
+        XCTAssertFalse(
+            containsFormatPlaceholder(text),
+            "\(key) 的文案里带占位符：\(text)"
+        )
+    }
+
+    /// 把 `FieldError` 渲染成用户在输入框下方看到的那句话。
+    ///
+    /// **必须逐分支复刻 `OnwayUI/Auth/FieldErrorText.text(for:)`**，不能只按
+    /// `L10n.text(_:_:)` 的通用规则推。差别在 `.required`：
+    ///
+    ///     case .required:
+    ///         return L10n.text("error.field.required", [fieldLabel])   // ← 传的是字段名
+    ///     case .tooShort:
+    ///         return L10n.text("error.field.tooShort", args)           // ← 传的是 error.arguments
+    ///
+    /// 也就是说 `.required` 的 `%@` 由 UI 用字段名填，`error.arguments` 为空是**正常**的；
+    /// 而 `.tooShort` / `.tooLong` / `.tooLongBytes` 只能靠 `error.arguments`，
+    /// 为空时 `L10n` 原样返回模板 —— P2 就出在这三个上。
+    ///
+    /// 第一版测试没区分这两类，把 `.required` 误报成了 `%@` 泄漏。这正好说明
+    /// 「渲染规则必须照抄 UI 的实现，而不是照抄 L10n 的通用规则」。
+    private static func renderFieldMessage(
+        code: FieldErrorCode,
+        arguments: [String],
+        field: String = "password"
+    ) throws -> String {
+        let template = try catalogText(forFieldErrorCode: code)
+
+        switch code {
+        case .required:
+            // UI 用字段名填这个 %@，与 error.arguments 无关
+            let label = field.isEmpty ? "value" : field
+            return String(format: template, label)
+
+        case .tooShort, .tooLong, .tooLongBytes:
+            // 这三个只能靠 error.arguments；为空时 L10n 返回模板原文 → %@ 上屏
+            guard !arguments.isEmpty else {
+                return template
+            }
+            return String(format: template, arguments: arguments)
+
+        case .invalidFormat, .mismatch, .alreadyRegistered:
+            return template
+        }
+    }
+
+    private static func catalogText(forFieldErrorCode code: FieldErrorCode) throws -> String {
+        try catalogText(forKey: catalogKey(forFieldErrorCode: code))
+    }
+
+    /// code → catalog key。与 `OnwayUI/Auth/FieldErrorText.swift` 的 switch 一一对应，
+    /// 并由 `testEveryFieldErrorCodeHasCatalogText` 核对 key 真的存在。
+    private static func catalogKey(forFieldErrorCode code: FieldErrorCode) -> String {
+        switch code {
+        case .required:          return "error.field.required"
+        case .invalidFormat:     return "error.field.invalidFormat"
+        case .tooShort:          return "error.field.tooShort"
+        case .tooLong:           return "error.field.tooLong"
+        case .tooLongBytes:      return "error.field.tooLongBytes"
+        case .mismatch:          return "error.field.mismatch"
+        case .alreadyRegistered: return "error.field.alreadyRegistered"
+        }
+    }
+
+    /// 从仓库里的 en catalog 取一条原文。
+    ///
+    /// 为什么不走 `L10n`：`L10n` 在 `OnwayUIKit`，而 `OnwayDataTests` 不依赖它。
+    /// 直接读源文件是结构测试的常规做法（同仓库已有先例：读源码做结构断言）。
+    private static func catalogText(forKey key: String) throws -> String {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()   // Tests/OnwayDataTests
+            .deletingLastPathComponent()   // Tests
+            .deletingLastPathComponent()   // mobile_app
+            .appendingPathComponent("Sources/OnwayUIKit/Resources/en.lproj/Localizable.strings")
+
+        guard let data = try? Data(contentsOf: url) else {
+            throw XCTSkip("找不到 catalog：\(url.path)")
+        }
+
+        let plist: Any
+        do {
+            plist = try PropertyListSerialization.propertyList(from: data, format: nil)
+        } catch {
+            throw XCTSkip("catalog 解析失败：\(error)")
+        }
+
+        guard let strings = plist as? [String: String] else {
+            throw XCTSkip("catalog 不是 [String: String]")
+        }
+        return strings[key] ?? ""
+    }
+
+    /// 文案里是否还有没被替换掉的格式占位符（`%@` / `%d` / `%1$@` …）。
+    static func containsFormatPlaceholder(_ text: String) -> Bool {
+        text.range(of: #"%[0-9]*\$?[@d]"#, options: .regularExpression) != nil
+    }
+
+    /// 断言：这条文案渲染出来不带占位符，且 code 不是那个「必须要数字」的 code。
+    private func assertNoPlaceholder(
+        for message: String,
+        expectingCodeNot forbiddenCode: FieldErrorCode
+    ) throws {
+        let (code, arguments) = AuthRepositoryLive.inferFieldErrorCode(from: message)
+        XCTAssertNotEqual(
+            code, forbiddenCode,
+            "「\(message)」没有数字，不该落到需要参数的 .\(forbiddenCode)"
+        )
+        XCTAssertTrue(
+            arguments.isEmpty,
+            "没有数字却带了参数：\(arguments)"
+        )
+        let rendered = try Self.renderFieldMessage(code: code, arguments: arguments)
+        XCTAssertFalse(
+            Self.containsFormatPlaceholder(rendered),
+            "「\(message)」渲染成了「\(rendered)」——占位符漏到界面上了"
+        )
+        XCTAssertFalse(rendered.isEmpty)
+    }
+
+    /// 断言里的「哪个页面」——注册与登录对同一个 `AppError` 的整页文案不同。
+    private enum ErrorPage {
+        case register
+        case login
+    }
 }
 
 // MARK: - URLProtocol 桩

@@ -239,6 +239,20 @@ public final class AuthRepositoryLive: AuthRepository, @unchecked Sendable {
 
         let mapped = HTTPErrorMapper.map(statusCode: statusCode, fieldErrors: fieldErrors)
 
+        // ── 400 但没有一条逐字段错误：屏幕上会一个字都没有 ──────────────
+        //
+        // `.validation([])` 在 UI 上是**不可见**的：逐字段错误走输入框行内，
+        // 而整页提示按设计对 `.validation` 返回 nil（见 AuthFailureCopy）。
+        // 于是「带空数组的 400」= 按钮转一圈、屏幕上什么都不变，用户会以为
+        // 点了没生效，然后反复点。实测这就是 P1 症状。
+        //
+        // 判据故意不写成「状态码是不是 400」：`HTTPErrorMapper` 是唯一允许
+        // 认识状态码的地方（门禁 G-05），这里只看**映射结果的形状**——
+        // 「validation 却没有任何字段错误」本身就自相矛盾，无论它由哪个码产生。
+        if case .validation(let errors) = mapped, errors.isEmpty {
+            return .unexpected
+        }
+
         guard case .conflict = mapped else {
             return mapped
         }
@@ -317,6 +331,12 @@ public final class AuthRepositoryLive: AuthRepository, @unchecked Sendable {
     ///
     /// 顺序有意义：`byte` 必须在 `at least` 之前判，否则
     /// 「must be at most 72 bytes」会被当成 tooShort。
+    ///
+    /// ⚠️ **带 `%@` 的三个 code 只在真的抽到数字时才用**，见
+    /// `argumentBearing`。服务端说「Password is too short.」不带数字时，
+    /// 若仍返回 `.tooShort` + 空参数，`L10n.text(_:_:)` 会因为参数为空
+    /// 直接返回模板原文 —— 用户屏幕上就出现 `Must be at least %@ characters.`
+    /// 这种半截模板（P2 症状）。
     static func inferFieldErrorCode(from message: String) -> (FieldErrorCode, [String]) {
         let text = message.lowercased()
 
@@ -324,14 +344,14 @@ public final class AuthRepositoryLive: AuthRepository, @unchecked Sendable {
             return (.alreadyRegistered, [])
         }
         if text.contains("byte") {
-            return (.tooLongBytes, firstNumber(in: text).map { [$0] } ?? [])
+            return argumentBearing(.tooLongBytes, in: text)
         }
         if text.contains("at least") || text.contains("too short") || text.contains("minimum") {
-            return (.tooShort, firstNumber(in: text).map { [$0] } ?? [])
+            return argumentBearing(.tooShort, in: text)
         }
         if text.contains("at most") || text.contains("too long")
             || text.contains("exceed") || text.contains("maximum") {
-            return (.tooLong, firstNumber(in: text).map { [$0] } ?? [])
+            return argumentBearing(.tooLong, in: text)
         }
         if text.contains("do not match") || text.contains("does not match")
             || text.contains("must match") {
@@ -343,6 +363,34 @@ public final class AuthRepositoryLive: AuthRepository, @unchecked Sendable {
         }
         // 兜底：位置仍然落在正确的字段上，只是文案具体不到「哪里错」。
         return (.invalidFormat, [])
+    }
+
+    /// 带数字参数的错误 —— **抽不到数字就不许用**。
+    ///
+    /// `.tooShort` / `.tooLong` / `.tooLongBytes` 的 catalog 文案都是
+    /// 「Must be at least %@ characters.」这类模板，**必须有参数**。
+    /// 而 `L10n.text(_:_:)` 在参数为空时是：
+    ///
+    ///     guard !arguments.isEmpty else { return text(key) }   // ← 原样返回模板
+    ///
+    /// 也就是说「空参数 + 模板 key」= 用户屏幕上直接看到 `%@`。
+    ///
+    /// 这里宁可**降级成不带参数的 `.invalidFormat`**（「Enter a valid value.」），
+    /// 也不给一个具体不到位的数字：
+    ///   · 猜一个默认值（例如硬填 8）是在替服务端宣布一条它没说的规则，
+    ///     服务端把下限改成 10 之后这句话就变成误导；
+    ///   · 显示 `%@` 更糟 —— 那不是文案，是模板漏到界面上。
+    ///
+    /// 代价是这种畸形响应下用户只看到「输入无效」而不知道具体是长度问题。
+    /// 契约 §5.7 的正常 400 响应都带数字，这条分支只在服务端违约时才走到。
+    private static func argumentBearing(
+        _ code: FieldErrorCode,
+        in text: String
+    ) -> (FieldErrorCode, [String]) {
+        guard let number = firstNumber(in: text) else {
+            return (.invalidFormat, [])
+        }
+        return (code, [number])
     }
 
     /// 取句子里第一个连续数字串。用于把「at least 8 characters」翻成参数 `8`。
