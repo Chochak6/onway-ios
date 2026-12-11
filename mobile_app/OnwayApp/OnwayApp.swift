@@ -172,35 +172,13 @@ struct MainTabView: View {
                 }
                 .tag(MainTab.orders)
 
-            MePlaceholderView()
+            // 「我的」用**真实**的个人中心页（T177），不再是占位空态。
+            // 四个 Tab 至此全部接上真实页面。
+            ProfileView()
                 .tabItem {
                     Label(L10n.text(MainTab.me.titleKey), systemImage: MainTab.me.systemImage)
                 }
                 .tag(MainTab.me)
-        }
-    }
-}
-
-// MARK: - 占位页
-//
-// 只剩「我的」一页还是占位（T174 的活）。订单列表已经是真实页面
-// `OrdersListView`（OnwayUI/Orders/OrdersListView.swift），本文件不再有
-// OrdersPlaceholderView。
-//
-// 占位页走 AppScreen + EmptyStateView，不自绘任何样式：
-// 颜色/字号/间距全由两个组件提供（门禁 G-13/G-14 的要求）。
-// 标题走 .navigationTitle（AppScreen 负责），所以这里不需要额外导航栏。
-
-/// 我的 Tab 的占位页。同样是 `.noData`。
-private struct MePlaceholderView: View {
-
-    var body: some View {
-        AppScreen(title: L10n.text(MainTab.me.titleKey)) {
-            EmptyStateView(
-                variant: .noData,
-                title: L10n.text("placeholder.me.title"),
-                message: L10n.text("placeholder.me.message")
-            )
         }
     }
 }
