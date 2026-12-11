@@ -1,0 +1,545 @@
+// OnwayUI —— B9 订单详情（M-05-03 / 06 / 07 / 08，`/orders/:orderId`）
+//
+// 规格来源：
+// - DesignPreview/DesignPreview/Screens/B9OrderDetailScreen.swift（98 行）
+// - docs/product/MODULES/M-05-管理我的寄件.md
+//
+// ─────────────────────────────────────────────────────────────────
+// 这一页最容易被写错的地方：动作条件散落在页面里
+// ─────────────────────────────────────────────────────────────────
+//
+// 「能不能取消」「能不能看时间线」「进度条走到第几个」**不在这里判断**。
+// 它们都在 `OrderDetail` 上：`canCancel` / `canViewTimeline` / `milestoneIndex`。
+//
+// 为什么强调：如果详情页、列表页、通知入口各自写
+// `if status == .pending || status == .accepted`，将来改状态机
+// （比如「已取件也能取消」）必然漏改一处 —— 而漏掉的那一处**不会报错**，
+// 它只会让用户看到一个本该消失的按钮。判定集中在一处，改一处、测一处。
+//
+// 所以本文件里**不允许**出现 `status == .pending`、`status == .accepted`
+// 这类判断（取消态是否画进度条除外 —— 那不是「能不能做某事」，是画什么）。
+//
+// ─────────────────────────────────────────────────────────────────
+// 空值处理（卡面硬要求）
+// ─────────────────────────────────────────────────────────────────
+//
+//   · `carrier == nil` → 承运人**整块隐藏**，不显示「待分配」占位。
+//     占位会让用户以为「正在分配，等一下就好」，而实际是「还没人接」。
+//   · `distanceText == nil` → 隐藏该行，不显示 `0 km`（0 是一个假数字）
+//   · `itemNote == nil` → 隐藏该行，不显示空串
+//   · `statusText == nil` → 不显示副文案那一行（不拿状态名再复述一遍）
+//   · `totalAmount == nil` → 显示 `--`（与订单列表同一口径，绝不显示 `RM 0.00`）
+
+import SwiftUI
+import OnwayDomain
+import OnwayUIKit
+
+// MARK: - 文案（唯一来源）
+
+/// B9 全部可见文案。集中在一位，便于测试对着清单断言。
+///
+/// 状态词（Pending / Accepted / …）走 `order.status.*`，
+/// 里程碑（Published / Accepted / Picked up / Delivered）走
+/// `order.detail.milestone.*` —— 两组词有重叠但**不是同一个概念**：
+/// 前者是「这一单现在什么状态」，后者是「进度条的四个刻度」。
+/// 合并成一组会让将来改状态词时把进度条也改掉。
+/// 进度圆点直径。设计稿（B9）指定 7pt。
+///
+/// 组件库没有这个尺寸的 token（`AppSpacing` 最小是 4pt，`AppTile` 是另一套），
+/// 但页面层**不该出现裸数字**（G-15 的精神）。写成具名常量：
+/// 值是设计稿定的，出处写在这里，而不是散在 `frame(width: 7, height: 7)` 里。
+private let milestoneDotDiameter: CGFloat = 7
+
+public enum OrderDetailCopy {
+
+    public static var routePickup: String { L10n.text("order.detail.route.pickup") }
+    public static var routeDeliver: String { L10n.text("order.detail.route.deliver") }
+    public static var routeDistance: String { L10n.text("order.detail.route.distance") }
+    public static var routeWindow: String { L10n.text("order.detail.route.window") }
+
+    public static var cargoWeight: String { L10n.text("order.detail.cargo.weight") }
+    public static var cargoItem: String { L10n.text("order.detail.cargo.item") }
+
+    public static var carrierCall: String { L10n.text("order.detail.carrier.call") }
+
+    public static var priceCash: String { L10n.text("order.detail.price.cash") }
+    public static var priceNote: String { L10n.text("order.detail.price.note") }
+
+    public static var actionTimeline: String { L10n.text("order.detail.action.timeline") }
+    public static var actionCancel: String { L10n.text("order.detail.action.cancel") }
+
+    /// 金额缺失时的占位。与 `OrdersListOrder.missingValue` 同一口径。
+    public static let missingAmount = "--"
+
+    /// 四个里程碑文案，索引与 `OrderDetail.milestoneIndex` 的 0-3 一一对应。
+    ///
+    /// 用数组而不是在视图里逐个取：顺序就是语义，写成一个常量后
+    /// 「第 2 个点是 Picked up」这件事只有一处定义。
+    public static var milestones: [String] {
+        [
+            L10n.text("order.detail.milestone.published"),
+            L10n.text("order.detail.milestone.accepted"),
+            L10n.text("order.detail.milestone.pickedUp"),
+            L10n.text("order.detail.milestone.delivered"),
+        ]
+    }
+
+    /// 状态词。六值一一对应，不写字符串拼接 —— 拼错的 key 会原样显示在界面上。
+    public static func statusTitle(_ status: OrderStatus) -> String {
+        switch status {
+        case .pending:   return L10n.text("order.status.pending")
+        case .accepted:  return L10n.text("order.status.accepted")
+        case .pickedUp:  return L10n.text("order.status.pickedUp")
+        case .inTransit: return L10n.text("order.status.inTransit")
+        case .delivered: return L10n.text("order.status.delivered")
+        case .cancelled: return L10n.text("order.status.cancelled")
+        }
+    }
+
+    public static var allStrings: [String] {
+        [
+            routePickup, routeDeliver, routeDistance, routeWindow,
+            cargoWeight, cargoItem,
+            carrierCall,
+            priceCash, priceNote,
+            actionTimeline, actionCancel,
+        ] + milestones + OrderStatus.allCases.map(statusTitle)
+    }
+}
+
+// MARK: - 内容层
+
+/// B9 的全部视觉内容。**无状态**：只接收 `OrderDetail` 与回调，
+/// 因此可以离屏渲染拍基线（`AppScreen` 的 body 是 ScrollView，拍不到）。
+public struct OrderDetailContent: View {
+
+    private let detail: OrderDetail
+    private let onViewTimeline: () -> Void
+    private let onCancel: () -> Void
+    private let onCallCarrier: (String) -> Void
+
+    /// - Parameters:
+    ///   - detail: 已经算好动作判定的订单详情
+    ///   - onViewTimeline: 「查看进度」
+    ///   - onCancel: 「取消订单」。是否显示按钮由 `detail.canCancel` 决定，
+    ///     本层不另判
+    ///   - onCallCarrier: 「致电承运方」，参数是电话号
+    public init(
+        detail: OrderDetail,
+        onViewTimeline: @escaping () -> Void = {},
+        onCancel: @escaping () -> Void = {},
+        onCallCarrier: @escaping (String) -> Void = { _ in }
+    ) {
+        self.detail = detail
+        self.onViewTimeline = onViewTimeline
+        self.onCancel = onCancel
+        self.onCallCarrier = onCallCarrier
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            statusCard
+            routeCard
+            cargoCard
+            carrierCard
+            priceCard
+            actionSection
+        }
+    }
+
+    // MARK: 1. 状态头 + 里程碑
+
+    private var statusCard: some View {
+        CardContainer {
+            VStack(alignment: .leading, spacing: AppSpacing.md) {
+                HStack(alignment: .top, spacing: AppSpacing.sm) {
+                    Image(systemName: statusSymbol)
+                        .font(AppFont.title)
+                        .foregroundStyle(statusTint)
+                        // 图标是状态词的重复，读屏不需要再念一遍符号名
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                        Text(OrderDetailCopy.statusTitle(detail.status))
+                            .font(AppFont.title)
+                            .foregroundStyle(AppColor.textPrimary)
+
+                        // 副文案由服务端给（`Arriving today, 16:20`）。
+                        // nil 时**不显示**——不拿状态名再复述一遍，那是废话。
+                        if let statusText = detail.statusText, !statusText.isEmpty {
+                            Text(statusText)
+                                .font(AppFont.subheadline)
+                                .foregroundStyle(AppColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+
+                    Spacer(minLength: 0)
+                }
+
+                // 取消的订单不画进度条：它没有走过四个里程碑，
+                // 画出来会让人以为「停在 Published」而不是「已取消」。
+                // 「取消态不画进度条」由 `OrderDetail.showsMilestones` 表达，
+                // 页面里不再出现任何状态判断 —— 否则「页面不许判状态」这条约定
+                // 就在这一行破了口子（改状态机时这里会被漏掉，且不报错）。
+                if detail.showsMilestones {
+                    milestoneRow
+                }
+            }
+        }
+    }
+
+    /// 四个里程碑 + 连接线。已完成的实心，未到的是空底。
+    ///
+    /// 判定只有 `index <= detail.milestoneIndex` 一处 —— 不在这里
+    /// 重新按 status 推一遍（`inTransit` 与 `pickedUp` 都停在 2，
+    /// 那是 `OrderDetail.milestoneIndex` 的既定语义）。
+    private var milestoneRow: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(Array(OrderDetailCopy.milestones.enumerated()), id: \.offset) { index, title in
+                VStack(spacing: AppSpacing.xs) {
+                    Circle()
+                        .fill(index <= detail.milestoneIndex ? AppColor.primary : AppColor.tileFill)
+                        .frame(width: milestoneDotDiameter, height: milestoneDotDiameter)
+
+                    Text(title)
+                        .font(AppFont.captionSmall)
+                        .foregroundStyle(
+                            index <= detail.milestoneIndex
+                                ? AppColor.textPrimary
+                                : AppColor.textSecondary
+                        )
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: .infinity)
+
+                // 连接线（设计稿有）：两点之间一根发丝线。
+                //
+                // 粗细走 `AppStroke.hairline`，**不写裸数值** —— 门禁 G-15 会拦
+                // `.frame(height: 1)`，而 4pt（`AppSpacing` 最小值）会比 7pt 的圆点
+                // 还粗，看起来像一排方块。这个 token 是这一轮为此补进组件库的。
+                //
+                // 颜色规则：这段区间两侧的里程碑都已完成才算实线，
+                // 否则是灰色的未完成引导线。纯装饰，语义已由圆点表达，读屏跳过。
+                if index < OrderDetailCopy.milestones.count - 1 {
+                    // 外层 `frame(height:)` 撑到与圆点同高，内层 1pt 线在中间 ——
+                    // 这样连接线与圆点中心严格对齐，不靠 padding 手调。
+                    Color.clear
+                        .frame(width: AppSpacing.md, height: milestoneDotDiameter)
+                        .overlay {
+                            Rectangle()
+                                .fill(
+                                    index < detail.milestoneIndex
+                                        ? AppColor.primary
+                                        : AppColor.border
+                                )
+                                .frame(height: AppStroke.hairline)
+                        }
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            Text(
+                OrderDetailCopy.milestones[min(detail.milestoneIndex, OrderDetailCopy.milestones.count - 1)]
+            )
+        )
+    }
+
+    /// 状态图标。
+    ///
+    /// 全部取自 `AppIcon` —— 裸 SF Symbol 字符串写错不报错、运行时渲染成空白，
+    /// 本项目已为此踩过两次。
+    private var statusSymbol: String {
+        switch detail.status {
+        case .pending:   return AppIcon.Field.clock
+        case .accepted:  return AppIcon.Field.confirm
+        case .pickedUp:  return AppIcon.Field.parcel
+        case .inTransit: return AppIcon.Field.truck
+        case .delivered: return AppIcon.Field.checkmarkCircle
+        case .cancelled: return AppIcon.Nav.close
+        }
+    }
+
+    private var statusTint: Color {
+        detail.status == .cancelled ? AppColor.textDisabled : AppColor.primary
+    }
+
+    // MARK: 2. 路线
+
+    private var routeCard: some View {
+        CardContainer {
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                AppKeyValueRow(
+                    label: OrderDetailCopy.routePickup,
+                    value: detail.pickupLabel,
+                    symbol: AppIcon.Field.pickup
+                )
+                AppKeyValueRow(
+                    label: OrderDetailCopy.routeDeliver,
+                    value: detail.dropoffLabel,
+                    symbol: AppIcon.Field.dropoff
+                )
+
+                // 距离算不出来就整行不显示。显示 `0 km` 是假数据，
+                // 而且会让用户以为「就在旁边」。
+                if let distanceText = detail.distanceText, !distanceText.isEmpty {
+                    AppKeyValueRow(
+                        label: OrderDetailCopy.routeDistance,
+                        value: distanceText,
+                        symbol: AppIcon.Field.distance
+                    )
+                }
+
+                if let windowText = detail.windowText, !windowText.isEmpty {
+                    AppKeyValueRow(
+                        label: OrderDetailCopy.routeWindow,
+                        value: windowText,
+                        symbol: AppIcon.Field.clock
+                    )
+                }
+            }
+        }
+    }
+
+    // MARK: 3. 货物
+
+    private var cargoCard: some View {
+        CardContainer {
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+                    Text(detail.cargoName)
+                        .font(AppFont.body.weight(.medium))
+                        .foregroundStyle(AppColor.textPrimary)
+
+                    Spacer(minLength: AppSpacing.xs)
+
+                    // 服务类型标签。`OrderDetail.serviceType` 是已格式化的字符串
+                    // （不是 `ServiceType` 枚举），所以这里只做视觉标签，不做枚举分支。
+                    if !detail.serviceType.isEmpty {
+                        // 文字色必须是 `primary`（品牌青），**不是** `primaryActionFill`。
+                        //
+                        // `primaryActionFill` 是「填充」色：浅色 #0F172A / 深色 #1F2937，
+                        // 压在 `primaryContainer` 上时浅色可读、深色是深灰字压深绿底
+                        // （#0B3B36），对比度约 1.1:1 —— 字基本消失。
+                        // 组件库 `AppButton.swift` 的 `.tinted` 注释写明了正确搭配：
+                        // 「`primaryContainer` 淡青底 + `primary` 文字」。
+                        Text(detail.serviceType)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.primary)
+                            .padding(.horizontal, AppSpacing.sm)
+                            .padding(.vertical, AppSpacing.xs)
+                            .background {
+                                RoundedRectangle(cornerRadius: AppRadius.capsule, style: .continuous)
+                                    .fill(AppColor.primaryContainer)
+                            }
+                    }
+                }
+
+                AppKeyValueRow(
+                    label: OrderDetailCopy.cargoWeight,
+                    value: detail.weightText,
+                    symbol: AppIcon.Field.weight
+                )
+
+                // 物品备注没有就不显示这一行，不显示空串。
+                if let itemNote = detail.itemNote, !itemNote.isEmpty {
+                    AppKeyValueRow(
+                        label: OrderDetailCopy.cargoItem,
+                        value: itemNote,
+                        symbol: AppIcon.Field.parcel
+                    )
+                }
+            }
+        }
+    }
+
+    // MARK: 4. 承运人
+
+    /// 承运人块。**未接单时整块不出现**（不是显示「待分配」）。
+    ///
+    /// 为什么这条重要：占位文字会让用户以为「系统正在分配，等一会儿就有」，
+    /// 而实际语义是「还没有人选这一单」。两种处境的下一步完全不同 ——
+    /// 前者该等，后者该改价或撤回。
+    @ViewBuilder
+    private var carrierCard: some View {
+        if let carrier = detail.carrier {
+            CardContainer {
+                HStack(alignment: .center, spacing: AppSpacing.sm) {
+                    Image(systemName: AppIcon.Field.person)
+                        .font(AppFont.title)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                        Text(carrier.displayName)
+                            .font(AppFont.body.weight(.medium))
+                            .foregroundStyle(AppColor.textPrimary)
+
+                        if let vehicleSummary = carrier.vehicleSummary, !vehicleSummary.isEmpty {
+                            Text(vehicleSummary)
+                                .font(AppFont.caption)
+                                .foregroundStyle(AppColor.textSecondary)
+                                .lineLimit(1)
+                        }
+                    }
+
+                    Spacer(minLength: AppSpacing.xs)
+
+                    // 电话只在已接单后由服务端下发（见 `CarrierBrief.phone` 的注释）。
+                    // 没有号码时**不画按钮** —— 画一个点了没反应的「致电」比没有更糟。
+                    if let phone = carrier.phone, !phone.isEmpty {
+                        Text(OrderDetailCopy.carrierCall)
+                            .font(AppFont.subheadline)
+                            .foregroundStyle(AppColor.primaryActionFill)
+                            .frame(minHeight: AppTouchTarget.minimum)
+                            .contentShape(Rectangle())
+                            .onTapGesture { onCallCarrier(phone) }
+                            .accessibilityAddTraits(.isButton)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: 5. 价格
+
+    private var priceCard: some View {
+        CardContainer {
+            HStack(alignment: .center, spacing: AppSpacing.sm) {
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text(OrderDetailCopy.priceCash)
+                        .font(AppFont.subheadline.weight(.medium))
+                        .foregroundStyle(AppColor.textPrimary)
+                    Text(OrderDetailCopy.priceNote)
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: AppSpacing.xs)
+
+                // 未定价显示 `--`，**不显示 `RM 0.00`** ——
+                // 后者会被读成「这单免费」。与订单列表同一口径。
+                Text(detail.totalAmount?.displayString ?? OrderDetailCopy.missingAmount)
+                    .font(AppFont.monoDigits)
+                    .foregroundStyle(AppColor.textPrimary)
+            }
+        }
+    }
+
+    // MARK: 6. 操作
+
+    @ViewBuilder
+    private var actionSection: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            if detail.canViewTimeline {
+                AppButton(OrderDetailCopy.actionTimeline, style: .secondary) {
+                    onViewTimeline()
+                }
+            }
+
+            // 「能不能取消」只有 `detail.canCancel` 一处判定，本层不写
+            // `status == .pending || status == .accepted`。
+            if detail.canCancel {
+                AppButton(OrderDetailCopy.actionCancel, style: .danger) {
+                    onCancel()
+                }
+            }
+        }
+    }
+}
+
+// MARK: - 外壳
+
+/// B9 页面外壳。套 `AppScreen`（大标题 = 订单号 + 返回），视觉全在内容层。
+public struct OrderDetailView: View {
+
+    private let detail: OrderDetail
+    private let onViewTimeline: () -> Void
+    private let onCancel: () -> Void
+    private let onCallCarrier: (String) -> Void
+
+    public init(
+        detail: OrderDetail,
+        onViewTimeline: @escaping () -> Void = {},
+        onCancel: @escaping () -> Void = {},
+        onCallCarrier: @escaping (String) -> Void = { _ in }
+    ) {
+        self.detail = detail
+        self.onViewTimeline = onViewTimeline
+        self.onCancel = onCancel
+        self.onCallCarrier = onCallCarrier
+    }
+
+    public var body: some View {
+        // 自己套 NavigationStack：`AppScreen` 的 `.navigationTitle` 与 `.toolbar`
+        // 都要求栈祖先，否则标题与返回按钮**根本不渲染**（T173/T192 真机实测）。
+        NavigationStack {
+            AppScreen(
+                title: detail.orderId,
+                showsBack: true
+            ) {
+                OrderDetailContent(
+                    detail: detail,
+                    onViewTimeline: onViewTimeline,
+                    onCancel: onCancel,
+                    onCallCarrier: onCallCarrier
+                )
+            }
+        }
+    }
+}
+
+// MARK: - Previews
+
+// 样例数据直接写在 #Preview 块里：
+//   1. 不往 `OrderDetail` 上加扩展 —— 那是 OnwayDomain 的类型，本卡边界只允许新建页面文件；
+//   2. `#Preview` 块不参与「文案不许写死」的 lint（它不进 App 包），
+//      所以样例值可以就地把英文写好看。
+
+#Preview("B9 · 运输中（有承运人）") {
+    NavigationStack {
+        OrderDetailContent(
+            detail: OrderDetail(
+                orderId: "GP-2614",
+                status: .inTransit,
+                statusText: "Arriving today, 16:20",
+                pickupLabel: "Pavilion KL",
+                dropoffLabel: "Mid Valley Megamall",
+                distanceText: "12.4 km",
+                windowText: "Today 14:00–18:00",
+                cargoName: "Small parcel",
+                serviceType: "Express",
+                weightText: "2 kg",
+                itemNote: "Birthday gift",
+                carrier: CarrierBrief(
+                    userId: "U-2",
+                    displayName: "Aiman R.",
+                    vehicleSummary: "Perodua Bezza · 4.9",
+                    phone: "01112345678"
+                ),
+                totalAmount: Money(cents: 1800)
+            )
+        )
+    }
+}
+
+#Preview("B9 · 待接单（无承运人）") {
+    NavigationStack {
+        OrderDetailContent(
+            detail: OrderDetail(
+                orderId: "GP-2603",
+                status: .pending,
+                statusText: "2 matches found",
+                pickupLabel: "Pavilion KL",
+                dropoffLabel: "Mid Valley Megamall",
+                cargoName: "Small parcel",
+                serviceType: "Open Bid",
+                weightText: "1.2 kg"
+            )
+        )
+    }
+}
