@@ -71,19 +71,7 @@ public struct OrderRepositoryLive: OrderRepository, Sendable {
         )
     }
 
-    /// 把 `OrderQuery` 翻成 api-11 §查询参数。
-    ///
-    /// ⚠️ 这里有一处**协议与后端规格的真实分歧**，写在这里防止下一个人以为是笔误：
-    ///
-    ///   · 协议 `OrderQuery` 是**页码分页**（`page` / `pageSize`）
-    ///   · 后端 `GET /orders/mine` 是**游标分页**（`limit` / `cursor`）
-    ///
-    /// 两者不能互相推导（页码 → 游标需要服务端状态）。本实现的处理：
-    ///   · `pageSize` → `limit`（语义等价，都是「一页要几条」）
-    ///   · 不传 `cursor`：协议里没有这个入参，所以每次都请求**第一页**
-    ///
-    /// 后果：`page > 1` 时拿到的仍是第一页数据。这不是可以悄悄忽略的小问题 ——
-    /// 已上报给 Lead，需要「协议加 cursor」或「后端支持页码」其中之一才能真翻页。
+    /// 把 `OrderQuery` 翻成查询参数（BACKEND-SPEC §5.6 页码分页）。
     private static func queryParameters(for query: OrderQuery) -> [String: String] {
         var params: [String: String] = [
             // `relationship` 必填。协议的 `.all`（双方都是我的）在后端枚举里
