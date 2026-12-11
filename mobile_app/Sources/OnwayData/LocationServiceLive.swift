@@ -329,10 +329,16 @@ public final class LocationServiceLive: NSObject, LocationProviding, @unchecked 
 
     /// 当前状态的快照（不发起任何请求）。只在主队列调用。
     private func snapshotOnMain(of manager: CLLocationManager) -> LocationState {
-        switch Self.authorization(from: manager.authorizationStatus) {
-        case .authorized:     return .locating
-        case .notDetermined:  return .idle
-        case .denied, .restricted: return .unauthorized(Self.authorization(from: manager.authorizationStatus))
+        // 只解析一次：先前这里在 denied/restricted 分支又调了一次
+        // `Self.authorization(from:)`，同一个值算两遍，且写法读起来像两个不同的判断。
+        let authorization = Self.authorization(from: manager.authorizationStatus)
+        switch authorization {
+        case .authorized:
+            return .locating
+        case .notDetermined:
+            return .idle
+        case .denied, .restricted:
+            return .unauthorized(authorization)
         }
     }
 
