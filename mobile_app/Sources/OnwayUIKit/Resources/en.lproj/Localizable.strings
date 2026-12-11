@@ -282,6 +282,8 @@
 	<string>Pickup</string>
 	<key>carry.route.origin.placeholder</key>
 	<string>Enter pickup point</string>
+	<key>carry.route.pickOnMap</key>
+	<string>Pick route on map</string>
 	<key>carry.route.subtitle</key>
 	<string>Step 1 of 3</string>
 	<key>carry.route.title</key>
@@ -730,6 +732,8 @@
 	<string>Both addresses are required</string>
 	<key>send.place.next</key>
 	<string>Continue</string>
+	<key>send.place.pickOnMap</key>
+	<string>Pick on map</string>
 	<key>send.place.pickup.edit</key>
 	<string>Tap to edit pickup</string>
 	<key>send.place.pickup.hint</key>
