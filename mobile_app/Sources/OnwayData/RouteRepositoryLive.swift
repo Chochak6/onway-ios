@@ -78,7 +78,7 @@ public struct RouteRepositoryLive: RouteRepository, Sendable {
             origin: PlaceBody(point: draft.origin, label: nil),
             destination: PlaceBody(point: draft.destination, label: nil),
             departureTime: iso8601.string(from: draft.departureTime),
-            arrivalWindow: WindowBody(
+            arrivalWindow: RouteArrivalWindowBody(
                 start: iso8601.string(from: draft.arrivalWindow.start),
                 end: iso8601.string(from: draft.arrivalWindow.end)
             ),
@@ -138,7 +138,7 @@ private struct RoutePublishBody: Encodable {
     let origin: PlaceBody
     let destination: PlaceBody
     let departureTime: String
-    let arrivalWindow: WindowBody
+    let arrivalWindow: RouteArrivalWindowBody
     let transportMode: String
     let capacityLiters: Int
     let restrictions: [String]
@@ -157,7 +157,7 @@ private struct PlaceBody: Encodable {
     }
 }
 
-private struct WindowBody: Encodable {
+private struct RouteArrivalWindowBody: Encodable {
     let start: String
     let end: String
 }
