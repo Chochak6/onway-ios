@@ -48,7 +48,7 @@ public struct RouteRepositoryLive: RouteRepository, Sendable {
     public func publishRoute(_ draft: RouteDraft) async throws -> RouteSummary {
         let response: RouteResponseDTO = try await client.post(
             "routes",
-            body: Self.publishBody(from: draft),
+            body: try Self.publishBody(from: draft),
             as: RouteResponseDTO.self
         )
         return try Self.summary(from: response)
@@ -56,38 +56,35 @@ public struct RouteRepositoryLive: RouteRepository, Sendable {
 
     /// 把 `RouteDraft` 翻成 §7.4 的请求体。
     ///
-    /// ─────────────────────────────────────────────────────────────────
-    /// ⚠️ `arrivalWindow` 是**协议缺口**，这里的处理是临时兜底
-    /// ─────────────────────────────────────────────────────────────────
-    /// §7.4 把 `arrivalWindow` 列为必填，且要求 `end > start`。
-    /// 但 `RouteDraft` 只有 `departureTime`，没有任何到达窗口的入参 ——
-    /// 于是这里只能从 `departureTime` 推一个窗口出来。
+    /// `arrivalWindow` 直接取 `draft.arrivalWindow` —— 它已经是类型的一部分
+    /// （Lead 2026-12-12 补进 `RouteDraft`）。
     ///
-    /// 我选了「出发时刻起 1 小时」这个默认窗口，理由：
-    ///   · 它是**唯一**不用编造业务语义的取值（不假装知道用户想几点到）
-    ///   · 1 小时是城市内短途的常见量级，填太短会被后端当作不可满足，
-    ///     填太长会让匹配到明显不顺路的候选
-    ///
-    /// 但这终究是猜的。正确修法是**给 `RouteDraft` 加 `arrivalWindow`**，
-    /// 那是类型骨架改动（归 Lead），不在本卡边界。已写进汇报。
-    private static let fallbackArrivalWindowSeconds: TimeInterval = 3600
-
-    private static func publishBody(from draft: RouteDraft) -> RoutePublishBody {
-        let start = draft.departureTime
-        let end = start.addingTimeInterval(fallbackArrivalWindowSeconds)
+    /// 早先这里用 `departureTime + 1 小时` 兜底，理由是「不假装知道用户想几点到」。
+    /// 但兜底出来的区间会**直接进数据库、再拿去跑匹配**：
+    /// 用户看到的是「有人顺路」，实际是我们拿一个编的窗口算出来的。
+    /// 所以协议补上字段后，兜底必须删掉，不是留着当 fallback。
+    private static func publishBody(from draft: RouteDraft) throws -> RoutePublishBody {
+        // §7.4：`start >= departureTime` 且 `end > start`。
+        // `DateInterval` 只保证 `start <= end`，所以这两条本地先拦。
+        // 服务端会再查一遍，但发一个明知非法的请求只会拿到 400，
+        // 不如在这里给调用方一个明确的 `AppError.validation`。
+        guard draft.isArrivalWindowValid else {
+            throw AppError.validation([
+                FieldError(field: "arrivalWindow", code: .invalidFormat)
+            ])
+        }
 
         return RoutePublishBody(
             origin: PlaceBody(point: draft.origin, label: nil),
             destination: PlaceBody(point: draft.destination, label: nil),
-            departureTime: iso8601.string(from: start),
+            departureTime: iso8601.string(from: draft.departureTime),
             arrivalWindow: WindowBody(
-                start: iso8601.string(from: start),
-                end: iso8601.string(from: end)
+                start: iso8601.string(from: draft.arrivalWindow.start),
+                end: iso8601.string(from: draft.arrivalWindow.end)
             ),
             transportMode: draft.transportMode.rawValue,
             capacityLiters: draft.capacityLiters.value,
-            // §7.4：`restrictions` 可选，默认 `[]`。这里原样透传，
-            // 不替协议补默认值 —— 空数组与「没传」在服务端是同一件事。
+            // §7.4：`restrictions` 可选，默认 `[]`。原样透传，不替协议补默认值。
             restrictions: draft.restrictions
         )
     }
@@ -292,21 +289,26 @@ private extension RouteRepositoryLive {
 
         // §7.6 只给 `score` 与 `timeWindowFit`，**没有**四项分项。
         // 协议要求 `MatchScoreBreakdown` 五项齐全，所以这里：
-        //   · timeCompatibility 用真实的 timeWindowFit
-        //   · total 用真实的 score
-        //   · 其余三项（routeSimilarity / capacityMatch / detourPenalty）
-        //     spec 没给，填 0 —— 不假装它们算过
+        //   · `timeCompatibility` 用真实的 `timeWindowFit`
+        //   · `total` 用真实的 `score`
+        //   · `routeSimilarity` / `capacityMatch` / `detourPenalty` 填 0
         //
-        // 这是 spec 缺口，已写进汇报：要么后端补这三项，要么协议把 breakdown
-        // 改成可选。填 0 会让「详情页分项展开」显示三个 0，与真实情况不符。
+        // ⚠️ TODO（等 docs/api/BACKEND-SPEC.md §7.6 补齐这三项）：
+        //   **服务端未返回，恒为 0，等 §7.6 补齐。**
+        //   这三项现在不是「分数很低」，而是「根本没有数据」。
+        //   详情页分项展开会显示三个 0，用户分辨不出「没数据」与「真的是 0」。
+        //   接手的人请先看 §7.6 是否已加 `matchScoreBreakdown`，
+        //   加了就把下面三行换成真实字段，别去追查「为什么分数是 0」。
         let timeFit = dto.timeWindowFit.flatMap { Score($0) } ?? Score(0) ?? score
-        let zero = Score(0) ?? score
+        // 「恒为 0」的那三个字段：服务端未返回（§7.6 只给 score + timeWindowFit）。
+        // 这不是算出来 0 分，是没有数据 —— 见上方 TODO。
+        let notProvided = Score(0) ?? score
         let breakdown = MatchScoreBreakdown(
-            routeSimilarity: zero,
-            capacityMatch: zero,
-            timeCompatibility: timeFit,
-            detourPenalty: zero,
-            total: score
+            routeSimilarity: notProvided,   // 服务端未返回，恒为 0，等 §7.6 补齐
+            capacityMatch: notProvided,     // 服务端未返回，恒为 0，等 §7.6 补齐
+            timeCompatibility: timeFit,     // 真实值，来自 timeWindowFit
+            detourPenalty: notProvided,     // 服务端未返回，恒为 0，等 §7.6 补齐
+            total: score                    // 真实值，来自 score
         )
 
         return MatchCandidate(
