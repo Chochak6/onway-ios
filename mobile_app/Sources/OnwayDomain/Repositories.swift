@@ -310,14 +310,37 @@ public struct RouteDraft: Equatable, Sendable {
     public var origin: GeoPoint
     public var destination: GeoPoint
     public var departureTime: Date
+
+    /// 预计到达时间窗。
+    ///
+    /// 为什么必须有这个字段：`POST /routes` 的权威定义（`docs/api/BACKEND-SPEC.md`
+    /// §7.4）把它列为**必填**，且 `start >= departureTime`、`end > start`。
+    /// 之前 `RouteDraft` 里没有它，实现方只能拿 `departureTime + 1 小时` 去猜 ——
+    /// 猜出来的区间会直接进数据库，然后拿去做匹配。那是拿假数据当契约。
+    ///
+    /// 用 `DateInterval` 而不是两个 `Date`：与 `RequestDraft.expectedPickupWindow`
+    /// 同一口径，且 `DateInterval` 自身保证 `start <= end`，
+    /// 只剩「严格大于」和「不早于出发」两条要另外校验。
+    public var arrivalWindow: DateInterval
+
     public var transportMode: TransportMode
     public var capacityLiters: PositiveInt
     public var restrictions: [String]
+
+    /// 到达时间窗是否满足服务端的两条约束。
+    ///
+    /// `DateInterval` 允许 `duration == 0`（起止相同），而 spec 要求**严格**大于；
+    /// 另外 `start` 不得早于 `departureTime`。
+    /// 这两条服务端会再查一遍，但本地先拦能给出更快的反馈。
+    public var isArrivalWindowValid: Bool {
+        arrivalWindow.duration > 0 && arrivalWindow.start >= departureTime
+    }
 
     public init(
         origin: GeoPoint,
         destination: GeoPoint,
         departureTime: Date,
+        arrivalWindow: DateInterval,
         transportMode: TransportMode,
         capacityLiters: PositiveInt,
         restrictions: [String] = []
@@ -325,6 +348,7 @@ public struct RouteDraft: Equatable, Sendable {
         self.origin = origin
         self.destination = destination
         self.departureTime = departureTime
+        self.arrivalWindow = arrivalWindow
         self.transportMode = transportMode
         self.capacityLiters = capacityLiters
         self.restrictions = restrictions
