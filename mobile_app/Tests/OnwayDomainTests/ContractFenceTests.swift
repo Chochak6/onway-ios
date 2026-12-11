@@ -15,6 +15,7 @@ final class ContractFenceTests: XCTestCase {
             parcelName: "Document",
             parcelType: "document",
             weightKg: PositiveInt(1)!,
+            dimensions: PackageDimensions(length: 30, width: 22, height: 3)!,
             pickup: GeoPoint(latitude: 3.139, longitude: 101.6869)!,
             destination: GeoPoint(latitude: 5.4141, longitude: 100.3288)!,
             expectedPickupWindow: DateInterval(start: Date(), duration: 3600)
@@ -111,5 +112,45 @@ final class ContractFenceTests: XCTestCase {
 
         // completed 分组对应的状态里绝不能出现 PENDING
         XCTAssertFalse(grouped[.completed]!.contains(.pending))
+    }
+}
+
+// MARK: - 包裹尺寸（M-04 / §7.3）
+
+/// `PackageDimensions` 的边界。
+///
+/// 这些测试钉的是**一件具体的事**：非法尺寸不能构造出来。
+///
+/// 为什么重要：`dimensionsCm` 是 §7.3 的必填字段，取值 1…300。
+/// 如果允许构造 0 或 5000，那个值会一路流到网络层、由后端返回 400，
+/// 用户看到「请求格式错误」而不是「尺寸不对」——错误位置错了，
+/// 排查成本就从「看一眼输入框」变成「查接口文档」。
+final class PackageDimensionsTests: XCTestCase {
+
+    func testAcceptsRangeBoundaries() {
+        XCTAssertNotNil(PackageDimensions(length: 1, width: 1, height: 1), "下界 1 应合法")
+        XCTAssertNotNil(PackageDimensions(length: 300, width: 300, height: 300), "上界 300 应合法")
+    }
+
+    func testRejectsZeroAndNegative() {
+        XCTAssertNil(PackageDimensions(length: 0, width: 10, height: 10), "0 不合法")
+        XCTAssertNil(PackageDimensions(length: 10, width: -1, height: 10), "负数不合法")
+    }
+
+    func testRejectsOverLimit() {
+        XCTAssertNil(PackageDimensions(length: 301, width: 10, height: 10), "超上界不合法")
+    }
+
+    /// 任一维非法就整个不合法。
+    ///
+    /// 这条防的是「只查了 length」这类写法：三维各自独立校验，
+    /// 少查一维就会放过一个 0 宽度、装不进任何车的包裹。
+    func testAnyInvalidDimensionRejectsWhole() {
+        XCTAssertNil(PackageDimensions(length: 30, width: 0, height: 3))
+        XCTAssertNil(PackageDimensions(length: 30, width: 22, height: 400))
+    }
+
+    func testVolume() {
+        XCTAssertEqual(PackageDimensions(length: 30, width: 22, height: 3)?.volumeCm3, 1980)
     }
 }

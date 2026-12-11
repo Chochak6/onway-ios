@@ -586,21 +586,35 @@ final class SnapshotEnvironmentTests: XCTestCase {
 
         XCTAssertFalse(pngNames.isEmpty, "基线目录里一张图都没有")
 
-        let envURL = dir.appendingPathComponent("__environment.json")
-        let data = try Data(contentsOf: envURL)
-        let map = try JSONDecoder().decode([String: String].self, from: data)
-
-        let missing = pngNames.filter { map[$0] == nil }.sorted()
+        // 走与运行期**完全相同**的读取顺序（先 sidecar，回落共享文件）。
+        //
+        // 为什么不在这里自己读 __environment.json：原来的写法就是这么干的，
+        // 而 recordEnvironment 改成只写 sidecar 之后，两侧分了叉 ——
+        // 任何新增基线都会被判「没登记」，而后台其实是登记过的。
+        // 那让每张新增基线的卡都卡死：改共享文件→越界，不改→CI 红。
+        let missing = pngNames
+            .filter { SnapshotHarness.loadRecordedEnvironment(for: $0) == nil }
+            .sorted()
         XCTAssertTrue(missing.isEmpty,
             """
             以下基线没有登记环境指纹：\(missing)
-            该怎么做：在该环境跑一次 UPDATE_SNAPSHOTS=1，会自动补登记。
+            该怎么做：在该环境跑一次 UPDATE_SNAPSHOTS=1，会自动补登记
+            （新格式写 <基线名>.env.json）。
             为什么必须挡：没登记的基线换台机器就会红，而根因不是产品坏了，
             是"没登记"——这种红会训练人忽略快照失败。
             """)
 
-        let orphaned = map.keys.filter { !pngNames.contains($0) }.sorted()
-        XCTAssertTrue(orphaned.isEmpty, "环境指纹里有已删除基线的残留：\(orphaned)")
+        // 残留检查只看**旧共享文件**。
+        //
+        // sidecar 是每基线一个文件，不会产生残留（基线删了文件跟着删）。
+        // 残留只可能出现在旧的共享 map 里：基线被删或改名后条目还在。
+        // 这一段保留是为了不让那份历史文件无限膨胀。
+        let envURL = dir.appendingPathComponent("__environment.json")
+        if let data = try? Data(contentsOf: envURL),
+           let map = try? JSONDecoder().decode([String: String].self, from: data) {
+            let orphaned = map.keys.filter { !pngNames.contains($0) }.sorted()
+            XCTAssertTrue(orphaned.isEmpty, "环境指纹里有已删除基线的残留：\(orphaned)")
+        }
     }
 
     /// 本次运行若发生跨环境跳过，把它打印出来。

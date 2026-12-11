@@ -278,10 +278,50 @@ public protocol CarryRepository: Sendable {
 // 关键：这些类型里**没有** userId 字段。
 // 客户端不可能提交身份——这是编译期防线，不是靠 code review 提醒。
 
+/// 包裹三边尺寸，单位 cm。
+///
+/// ## 为什么是三边而不是 volumeCm3
+///
+/// 权威 §7.3 的 `dimensionsCm` 就是 `{length, width, height}` 三个整数。
+/// 存体积会丢掉「某一维超长」这个信息 —— 而长杆、鱼竿这类物品
+/// 正是不超重、不超体积，只是某一维装不进车。
+///
+/// ## 为什么构造是 failable 的
+///
+/// §7.3 规定每一维 1 ≤ x ≤ 300。如果允许构造 0 或 5000，
+/// 那个非法值会一路流到网络层、由后端返回 400，用户看到的是
+/// 「请求格式错误」而不是「尺寸不对」。**在构造处拦住，错误位置就是对的。**
+public struct PackageDimensions: Equatable, Sendable {
+
+    /// 每一维的合法区间（权威 §7.3）。
+    public static let allowedRange = 1...300
+
+    public let length: Int
+    public let width: Int
+    public let height: Int
+
+    /// 任一维不在 1...300 内则返回 nil。
+    public init?(length: Int, width: Int, height: Int) {
+        guard Self.allowedRange.contains(length),
+              Self.allowedRange.contains(width),
+              Self.allowedRange.contains(height)
+        else { return nil }
+        self.length = length
+        self.width = width
+        self.height = height
+    }
+
+    /// 体积（cm³）。用于「车装不装得下」这类本地预检。
+    public var volumeCm3: Int { length * width * height }
+}
+
 public struct RequestDraft: Equatable, Sendable {
     public var parcelName: String
     public var parcelType: String
     public var weightKg: PositiveInt
+    /// 三边尺寸。**必填**（权威 §7.3），不是可选 ——
+    /// 缺它请求体不合法，后端会 400。
+    public var dimensions: PackageDimensions
     public var pickup: GeoPoint
     public var destination: GeoPoint
     public var expectedPickupWindow: DateInterval
@@ -291,6 +331,7 @@ public struct RequestDraft: Equatable, Sendable {
         parcelName: String,
         parcelType: String,
         weightKg: PositiveInt,
+        dimensions: PackageDimensions,
         pickup: GeoPoint,
         destination: GeoPoint,
         expectedPickupWindow: DateInterval,
@@ -299,6 +340,7 @@ public struct RequestDraft: Equatable, Sendable {
         self.parcelName = parcelName
         self.parcelType = parcelType
         self.weightKg = weightKg
+        self.dimensions = dimensions
         self.pickup = pickup
         self.destination = destination
         self.expectedPickupWindow = expectedPickupWindow
