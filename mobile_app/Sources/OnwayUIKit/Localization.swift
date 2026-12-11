@@ -24,6 +24,9 @@ public enum L10n {
     public static var bundle: Bundle { .module }
 
     /// 取一条文案。
+    ///
+    /// 取不到时返回 key 本身 —— 那正是门禁 G-25 要拦的状态（界面显示 key 原文）。
+    /// 所以新增 key 必须同时进 catalog，不能只写代码。
     public static func text(_ key: String) -> String {
         NSLocalizedString(key, bundle: bundle, comment: "")
     }

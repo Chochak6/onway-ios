@@ -22,7 +22,24 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 SOURCE="localization/Localizable.xcstrings"
+PIECES="localization/pieces"
 DEST="Sources/OnwayUIKit/Resources"
+
+# ── 先把分片合并成单一 catalog ──
+#
+# 作者按功能改 localization/pieces/<feature>.xcstrings，
+# 这里合并成 Localizable.xcstrings 再编译。
+#
+# 为什么分片：`Localizable.strings` 原来只有一个文件，任何要加文案的卡
+# 都得改它，于是两张卡永远无法并行（一天内撞了四次：T176 / T191 /
+# T210 / T208+T209）。分片后不同功能的卡改不同物理文件。
+#
+# 为什么仍然合并成单表：所有调用点都是 NSLocalizedString(key, bundle:)，
+# 改成分表要动 300+ 处，任何一处漏改都会让界面显示 key 原文。
+# 所以只分「编辑」，不分「运行期表」。
+if [ -d "$PIECES" ]; then
+  python3 scripts/merge-strings-pieces.py || exit 2
+fi
 
 if [ ! -f "$SOURCE" ]; then
   echo "✗ 找不到源文件：$SOURCE" >&2
