@@ -109,11 +109,14 @@ public final class CarryRepositoryLive: CarryRepository {
     ///
     /// - Parameter month: 要统计的月份区间，**由调用方给**（协议注释里说明了
     ///   为什么不在这一层推算：日历与时区的选择属于表现层）。
-    /// - Returns: 该区间内已送达订单的 `totalAmount` 之和，币种随服务端返回。
+    /// - Returns: 该区间内已送达订单的 `totalAmount` 之和。币种取自第一笔金额，
+  ///   之后每一笔都要与之相同，不同直接抛错（不同币种的分值不能相加）。
     /// - Throws: `AppError`。任何一处数据读不懂都抛错，不返回部分和。
     public func monthlyEarnings(in month: DateInterval) async throws -> Money {
         var page = 1
         var totalCents = 0
+        /// 已累加金额的币种。第一笔时确定，之后每一笔都要与之相同。
+        var summedCurrency: String?
         // 偏移分页在「边翻边变」的列表上会把边界行算两次：按 createdAt 倒序时，
         // 新订单插在最前面，后面每一页的窗口整体后移一格。服务端没有游标，
         // 客户端只能按 orderId 去重兜住「多算」。**少算**兜不住（取消会把行
@@ -156,6 +159,24 @@ public final class CarryRepositoryLive: CarryRepository {
                         // 「这单不值钱」和「这单的钱读不到」是两件事。
                         throw AppError.createdButUnreadable
                     }
+                    // 币种必须全程一致。
+                    //
+                    // `Money` 的 `currencyCode` 默认是 MYR，如果这里不显式比对，
+                    // 服务端将来引入非 MYR 的订单时，不同币种的分值会被直接
+                    // 相加再标成 MYR —— 那不是舍入误差，是**完全错误的数字**，
+                    // 而且没有任何地方会报错。
+                    //
+                    // 本期产品是马来西亚单币种，这条检查永远不会触发；
+                    // 它的价值是在引入多币种的那一天，让问题在第一次请求时炸出来，
+                    // 而不是先算错几个月的账。
+                    if let currency = summedCurrency {
+                        guard currency == amount.currencyCode else {
+                            throw AppError.createdButUnreadable
+                        }
+                    } else {
+                        summedCurrency = amount.currencyCode
+                    }
+
                     let (sum, overflowed) = totalCents.addingReportingOverflow(amount.cents)
                     guard !overflowed else { throw AppError.createdButUnreadable }
                     totalCents = sum
@@ -184,7 +205,12 @@ public final class CarryRepositoryLive: CarryRepository {
             page += 1
         }
 
-        guard let money = Money(cents: totalCents) else {
+        // 一单都没有时 `summedCurrency` 为 nil —— 那是「这个月没挣到钱」，
+        // 用默认币种构造零值即可（零在哪个币种下都是零）。
+        guard let money = Money(
+            cents: totalCents,
+            currencyCode: summedCurrency ?? "MYR"
+        ) else {
             // `Money` 只拒绝负数分与空币种。求和的每一项都非负，
             // 所以走不到；写成 guard 是因为金额上的崩溃无法向用户解释。
             throw AppError.unexpected
