@@ -78,6 +78,26 @@
 	<string>创建账号</string>
 	<key>auth.register.title</key>
 	<string>创建账号</string>
+	<key>carry.home.activeJob</key>
+	<string>进行中任务</string>
+	<key>carry.home.capacity</key>
+	<string>运载容量</string>
+	<key>carry.home.deliver</key>
+	<string>我已送达</string>
+	<key>carry.home.earningsNote</key>
+	<string>来自 %d 次配送，均已现金结算</string>
+	<key>carry.home.edit</key>
+	<string>编辑</string>
+	<key>carry.home.jobsAlongRoute</key>
+	<string>顺路任务 %d 单</string>
+	<key>carry.home.shortestDetour</key>
+	<string>最短绕行 +%@ 公里</string>
+	<key>carry.home.subtitle</key>
+	<string>路线已生效</string>
+	<key>carry.home.thisMonth</key>
+	<string>本月</string>
+	<key>carry.home.willingToCarry</key>
+	<string>可承载</string>
 	<key>carry.route.address.placeholder</key>
 	<string>街道、区域、城市</string>
 	<key>carry.route.address.required</key>
