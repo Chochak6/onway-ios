@@ -92,18 +92,38 @@ public enum AppColor {
     // 主按钮要的是「深浅两种模式下都保持深底白字」这一条视觉事实，
     // 那就得有一个专门表达它的 token，而不是靠两个会各自反转的语义色碰巧对上。
     //
-    // 取值：
-    //   · 浅色：近黑（与 textPrimary 同值），深底白字，对比度高
-    //   · 深色：仍是深灰而非更深——深色模式下纯黑按钮会陷进背景里分不出边界，
-    //     用 #1F2937 让它在深底上仍有可见的块面
+    // 取值：**深浅反相**，与 DesignPreview 的 `DKPrimaryButton` 一致。
+    //
+    //   · 浅色：底近黑 `#0F172A` + 字白 `#FFFFFF`
+    //   · 深色：底近白 `#F8FAFC` + 字近黑 `#0F172A`
+    //
+    // ## 为什么要反相（这是修一个实测缺陷）
+    //
+    // 原来的深色值是「底 `#1F2937` 深灰 + 字白」，注释理由是
+    // 「纯黑按钮会陷进背景里分不出边界，用 #1F2937 让它在深底上仍有可见的块面」。
+    //
+    // 但实测：`#1F2937` 对页面底 `#0B1220` 只有 **1.28:1**。
+    // WCAG 1.4.11 对非文本 UI 组件要求 **3:1** 起步 —— 1.28 连一半都不到。
+    // 也就是说那个改动为了避开「纯黑陷进背景」，掉进了一个**更糟**的结果：
+    // 主按钮看起来像一块禁用态。
+    //
+    // ## 为什么以 DesignPreview 为准
+    //
+    // 它用的是 `Color.primary`（系统动态色）+ `Color(.systemBackground)` 做文字，
+    // 也就是天然的深浅反相。用户明确指定它是视觉基准。
+    //
+    // 而 `DESIGN-SYSTEM.md` §1.3 写的是「深色主按钮 = 底 #2DD4BF + 字 #04211D」，
+    // 那是另一套方案（品牌青）。两份文档在这一处冲突，以 DesignPreview 为准，
+    // 冲突已在 DESIGN-SYSTEM.md 里标注（见该节末尾的注）。
 
-    /// 主按钮填充色。深浅两种模式都保持「深底」。
-    public static let primaryActionFill = dynamic(light: 0x0F172A, dark: 0x1F2937)
+    /// 主按钮填充色。**深浅反相**：浅色近黑，深色近白。
+    public static let primaryActionFill = dynamic(light: 0x0F172A, dark: 0xF8FAFC)
 
-    /// 主按钮上的文字色。深浅两种模式都保持「白字」。
+    /// 主按钮上的文字色。**深浅反相**：浅色白，深色近黑。
     ///
-    /// 深色下不用纯白（#FFFFFF 在深灰底上偏刺眼），用略降一档的 #F8FAFC。
-    public static let primaryActionLabel = dynamic(light: 0xFFFFFF, dark: 0xF8FAFC)
+    /// 深色下不用纯黑（`#000000` 压在近白底上对比过强、边缘发涩），
+    /// 用与浅色填充同值的 `#0F172A`，两端对称。
+    public static let primaryActionLabel = dynamic(light: 0xFFFFFF, dark: 0x0F172A)
 
     /// 页面背景
     public static let background = dynamic(light: 0xF8FAFC, dark: 0x0B1220)

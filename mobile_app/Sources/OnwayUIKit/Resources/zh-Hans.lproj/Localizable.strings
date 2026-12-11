@@ -466,6 +466,26 @@
 	<string>最便宜</string>
 	<key>matches.count</key>
 	<string>%@ 个匹配</string>
+	<key>matches.detail.capacity</key>
+	<string>车辆容量</string>
+	<key>matches.detail.carrierRun</key>
+	<string>承运方行程</string>
+	<key>matches.detail.extraDetour</key>
+	<string>额外绕行</string>
+	<key>matches.detail.from</key>
+	<string>起点</string>
+	<key>matches.detail.request</key>
+	<string>请求这位承运方</string>
+	<key>matches.detail.timeWindow</key>
+	<string>时间窗</string>
+	<key>matches.detail.title</key>
+	<string>路线</string>
+	<key>matches.detail.tripDistance</key>
+	<string>行程距离</string>
+	<key>matches.detail.vehicle</key>
+	<string>车型</string>
+	<key>matches.detail.yourWindow</key>
+	<string>你的时间窗</string>
 	<key>matches.disclaimer</key>
 	<string>发出请求不代表已完成接单。</string>
 	<key>matches.empty.message</key>
@@ -525,25 +545,67 @@
 	<key>order.cancel.keep</key>
 	<string>保留订单</string>
 	<key>order.cancel.note.accepted</key>
-	<string>承运方已在前往取件的路上。</string>
+	<string>承运方已经在前往取件的路上了。</string>
 	<key>order.cancel.note.irreversible</key>
-	<string>此操作不可撤销，你需要重新发布一次寄件请求。</string>
+	<string>此操作不可撤销。</string>
 	<key>order.cancel.reason.label</key>
 	<string>原因</string>
 	<key>order.cancel.reason.other</key>
-	<string>其他</string>
+	<string>其它</string>
 	<key>order.cancel.reason.planChanged</key>
 	<string>改变主意了</string>
 	<key>order.cancel.reason.waiting</key>
-	<string>等待太久</string>
+	<string>等太久了</string>
 	<key>order.cancel.reason.wrongDetails</key>
-	<string>订单信息有误</string>
+	<string>信息填错了</string>
 	<key>order.cancel.summary</key>
 	<string>%1$@ · %2$@</string>
 	<key>order.cancel.title</key>
-	<string>取消这个订单？</string>
+	<string>取消这一单？</string>
 	<key>order.cancel.warning</key>
-	<string>频繁取消会影响你的评分。</string>
+	<string>反复取消可能影响你的评分。</string>
+	<key>order.detail.action.cancel</key>
+	<string>取消订单</string>
+	<key>order.detail.action.timeline</key>
+	<string>查看时间线</string>
+	<key>order.detail.cargo.item</key>
+	<string>物品</string>
+	<key>order.detail.cargo.weight</key>
+	<string>重量</string>
+	<key>order.detail.carrier.call</key>
+	<string>拨打</string>
+	<key>order.detail.milestone.accepted</key>
+	<string>已接单</string>
+	<key>order.detail.milestone.delivered</key>
+	<string>已送达</string>
+	<key>order.detail.milestone.pickedUp</key>
+	<string>已取件</string>
+	<key>order.detail.milestone.published</key>
+	<string>已发布</string>
+	<key>order.detail.price.cash</key>
+	<string>货到付款</string>
+	<key>order.detail.price.note</key>
+	<string>Onway 不经手支付</string>
+	<key>order.detail.route.deliver</key>
+	<string>送达</string>
+	<key>order.detail.route.distance</key>
+	<string>距离</string>
+	<key>order.detail.route.pickup</key>
+	<string>取件</string>
+	<key>order.detail.route.window</key>
+	<string>时间窗</string>
+	<key>order.status.accepted</key>
+	<string>已接单</string>
+	<key>order.status.cancelled</key>
+	<string>已取消</string>
+	<key>order.status.delivered</key>
+	<string>已送达</string>
+	<key>order.status.inTransit</key>
+	<string>运送中</string>
+	<key>order.status.pending</key>
+	<string>待接单</string>
+	<key>order.status.pickedUp</key>
+	<string>已取件</string>
 	<key>orders.count.one</key>
 	<string>1 个订单</string>
 	<key>orders.count.other</key>
@@ -570,6 +632,18 @@
 	<string>进行中</string>
 	<key>orders.segment.completed</key>
 	<string>已完成</string>
+	<key>orders.timeline.actor.carrier</key>
+	<string>承运方</string>
+	<key>orders.timeline.actor.sender</key>
+	<string>寄件方</string>
+	<key>orders.timeline.empty</key>
+	<string>还没有记录</string>
+	<key>orders.timeline.empty.message</key>
+	<string>状态变化会显示在这里。</string>
+	<key>orders.timeline.noteFrom</key>
+	<string>%@ 的备注</string>
+	<key>orders.timeline.title</key>
+	<string>时间线</string>
 	<key>placeholder.carry.message</key>
 	<string>发布一条路线后，顺路可带的包裹会出现在这里。</string>
 	<key>placeholder.carry.title</key>
