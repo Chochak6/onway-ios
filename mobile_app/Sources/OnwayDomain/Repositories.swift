@@ -575,3 +575,145 @@ public struct OrderDetail: Equatable, Sendable {
         }
     }
 }
+
+// MARK: - 可接任务详情（M-09 / C5）
+//
+// 承运方在列表里点 View 进来，看到任务全貌，决定接不接。
+
+/// 一条可接任务的完整信息（承运方视角）。
+///
+/// 为什么不是 `OrderDetail`：两者字段有交集但语义不同 ——
+/// 这里的「对方」是寄件人（可能是陌生人），电话要**接受后**才给；
+/// 而 `OrderDetail` 的「对方」是承运方，电话在接单后本来就该有。
+/// 合成一个类型会让「什么阶段给电话」这件事变成运行时判断。
+public struct TaskDetail: Equatable, Sendable {
+
+    public let requestId: String
+
+    // MARK: 货物
+
+    public let cargoName: String
+    /// 规格摘要，如 `Birthday gift · 2 kg · Medium`。
+    public let specText: String
+    public let serviceType: String
+
+    // MARK: 路线
+
+    public let pickupLabel: String
+    public let dropoffLabel: String
+    /// 到取件点的距离文案，如 `12.4 km away`。
+    public let pickupDistanceText: String?
+    public let windowText: String?
+
+    // MARK: 顺路判定
+
+    /// 是否顺路（服务端算的）。false 时页面不该给接单入口。
+    public let fitsRoute: Bool
+    /// 绕行文案，如 `+1.2 km`。算不出为 nil。
+    public let detourText: String?
+
+    // MARK: 价格
+
+    /// 寄件方的出价。为空表示议价（`Open Bid`）。
+    public let offeredPrice: Money?
+
+    // MARK: 寄件人
+
+    public let senderName: String
+    /// 电话。**接单前一律 nil**（M-09-03：接受后才给）。
+    public let senderPhone: String?
+
+    // MARK: 补充
+
+    public let cargoInfo: String?
+    public let orderNote: String?
+
+    public init(
+        requestId: String,
+        cargoName: String,
+        specText: String,
+        serviceType: String,
+        pickupLabel: String,
+        dropoffLabel: String,
+        pickupDistanceText: String? = nil,
+        windowText: String? = nil,
+        fitsRoute: Bool,
+        detourText: String? = nil,
+        offeredPrice: Money? = nil,
+        senderName: String,
+        senderPhone: String? = nil,
+        cargoInfo: String? = nil,
+        orderNote: String? = nil
+    ) {
+        self.requestId = requestId
+        self.cargoName = cargoName
+        self.specText = specText
+        self.serviceType = serviceType
+        self.pickupLabel = pickupLabel
+        self.dropoffLabel = dropoffLabel
+        self.pickupDistanceText = pickupDistanceText
+        self.windowText = windowText
+        self.fitsRoute = fitsRoute
+        self.detourText = detourText
+        self.offeredPrice = offeredPrice
+        self.senderName = senderName
+        self.senderPhone = senderPhone
+        self.cargoInfo = cargoInfo
+        self.orderNote = orderNote
+    }
+
+    /// 能否接单。
+    ///
+    /// **只有顺路才能接。** 不顺路的任务出现在列表里就是 bug，
+    /// 但接口不该因为「列表已经过滤过」就假定这里一定顺路 ——
+    /// 深链、推送、返回栈都可能把一个不顺路的任务带到这一页。
+    public var canAccept: Bool { fitsRoute }
+}
+
+/// 接单动作的状态。
+///
+/// ## 为什么要做成枚举，而不是几个 Bool
+///
+/// `isSubmitting` + `hasConflict` 两个 Bool 有四种组合，其中
+/// 「正在提交且已冲突」是表达不了的态 —— 用 Bool 就一定有人写出那个分支。
+///
+/// 更实际的：M-09-12 要求「首个请求发出后按钮禁用，防重复提交」。
+/// 把「禁用」绑在 `.submitting` 这一个 case 上，UI 不可能忘。
+public enum AcceptState: Equatable, Sendable {
+
+    /// 还没点。按钮可点（前提是 `TaskDetail.canAccept`）。
+    case idle
+
+    /// 请求已发出，等响应。**按钮必须禁用**，这是防重复提交的唯一手段。
+    case submitting
+
+    /// 接单成功。页面应跳走。
+    case accepted(orderId: String)
+
+    /// 被抢先了（409）。
+    ///
+    /// 设计稿有一整屏专门画这个：`Someone got there first` +
+    /// `Back to available jobs`。**这不是普通错误提示** ——
+    /// 用户刚决定要接，结果被别人抢先，他需要知道「不是你操作错了，
+    /// 是这单没了」，以及下一步点哪里。
+    case takenByOther
+
+    /// 任务已不存在（404）。
+    case gone
+
+    /// 其它失败（网络、500）。可重试。
+    case failed
+
+    /// 按钮是否该禁用。
+    ///
+    /// `.accepted` / `.takenByOther` / `.gone` 都是终态 —— 页面要跳走或换内容，
+    /// 留在原按钮上会让用户以为还能再点。
+    public var isButtonDisabled: Bool {
+        switch self {
+        case .submitting, .accepted, .takenByOther, .gone:
+            return true
+        case .idle, .failed:
+            return false
+        }
+    }
+}
