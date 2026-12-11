@@ -143,6 +143,9 @@ public enum AppIcon {
         public static let capacity  = "shippingbox.fill"
         public static let confirm   = "checkmark"
         public static let retry     = "arrow.clockwise"
+        /// 对调两个值（B2 的取件地 ↔ 送达地）。
+        /// 放在 Field 组而不是 Nav 组：它是表单内的操作，不是页面跳转。
+        public static let swap      = "arrow.up.arrow.down"
         public static let empty     = "tray"
         public static let info      = "info.circle"
         public static let lock      = "lock.shield"
@@ -197,7 +200,7 @@ public enum AppIcon {
         names += [Field.parcel, Field.weight, Field.size, Field.pickup, Field.dropoff,
                   Field.route, Field.clock, Field.truck, Field.fuel, Field.temp,
                   Field.money, Field.match, Field.timeline, Field.distance,
-                  Field.capacity, Field.confirm, Field.retry, Field.empty, Field.info,
+                  Field.capacity, Field.confirm, Field.retry, Field.swap, Field.empty, Field.info,
                   Field.lock, Field.notify, Field.settings, Field.offline, Field.warning,
                   Field.person, Field.phone, Field.saved, Field.repeatReq]
 

@@ -1,112 +1,113 @@
 {
-  "_说明": "职业 ID -> 职组 映射，approval 检查用它判定「同组」。role 名字必须与 PR 里写的完全一致。",
+  "_说明": "由 dsh-orchestrator-agent-team 自动生成。group 决定 wf 的同组判定；改成空会让这个角色无法参与评审。",
   "_主Agent": {
     "name": "lead",
     "session": "session-1a273495-f8c9-4d54-979f-d4846c86df23"
   },
   "groups": [
-    "产品",
-    "设计",
-    "移动端",
-    "后端",
-    "质量"
+    "产品组",
+    "设计组",
+    "移动开发组",
+    "后端开发组",
+    "测试组",
+    "CI测试组"
   ],
   "roles": {
     "产品经理": {
       "bot_id": "bot_mxhwpv0q95nec",
-      "group": "产品"
-    },
-    "产品经理 2": {
-      "bot_id": "bot_mxhwpv0qw0uwd",
-      "group": "产品"
+      "group": "产品组"
     },
     "Lead 设计": {
       "bot_id": "bot_mxhwpv0q7dbsb",
-      "group": "设计"
+      "group": "设计组"
     },
     "交互设计师": {
       "bot_id": "bot_mxhwpv0qc69p3",
-      "group": "设计"
+      "group": "设计组"
     },
     "视觉设计师": {
       "bot_id": "bot_mxhwpv0q9menw",
-      "group": "设计"
+      "group": "设计组"
     },
     "动效设计师": {
       "bot_id": "bot_mxhwpv0q0xn6k",
-      "group": "设计"
+      "group": "设计组"
     },
     "Lead 移动端开发": {
       "bot_id": "bot_mxhwpv0qhl25q",
-      "group": "移动端"
+      "group": "移动开发组"
     },
     "Senior 移动端开发 1": {
       "bot_id": "bot_mxhwpv0qirx86",
-      "group": "移动端"
+      "group": "移动开发组"
     },
     "Senior 移动端开发 2": {
       "bot_id": "bot_mxhwq7xchh3dd",
-      "group": "移动端"
+      "group": "移动开发组"
     },
     "Junior 移动端开发 1": {
       "bot_id": "bot_mxhwq7xcw7jze",
-      "group": "移动端"
+      "group": "移动开发组"
     },
     "Junior 移动端开发 2": {
       "bot_id": "bot_mxhwq7xcdyl07",
-      "group": "移动端"
+      "group": "移动开发组"
     },
     "Junior 移动端开发 3": {
       "bot_id": "bot_mxhwq7xcqouk2",
-      "group": "移动端"
+      "group": "移动开发组"
     },
     "Junior 移动端开发 4": {
       "bot_id": "bot_mxhwq7xcjihqi",
-      "group": "移动端"
+      "group": "移动开发组"
     },
     "Junior 移动端开发 5": {
       "bot_id": "bot_mxhwq7xcvu19a",
-      "group": "移动端"
+      "group": "移动开发组"
     },
     "Lead 后端开发": {
       "bot_id": "bot_mxhwq7xcr155p",
-      "group": "后端"
+      "group": "后端开发组"
     },
     "Senior 后端开发": {
       "bot_id": "bot_mxhwq7xccwo2s",
-      "group": "后端"
+      "group": "后端开发组"
     },
     "Junior 后端开发": {
       "bot_id": "bot_mxhwqlo75ogl7",
-      "group": "后端"
+      "group": "后端开发组"
     },
     "Lead 测试": {
       "bot_id": "bot_mxhwqlo7c83p1",
-      "group": "质量"
+      "group": "测试组"
     },
     "测试工程师 1": {
       "bot_id": "bot_mxhwqlo7galt6",
-      "group": "质量"
+      "group": "测试组"
     },
     "测试工程师 2": {
       "bot_id": "bot_mxhwqlo7jmuzz",
-      "group": "质量"
+      "group": "测试组"
     },
     "测试工程师 3": {
       "bot_id": "bot_mxhwqlo7hfj8g",
-      "group": "质量"
+      "group": "测试组"
     },
     "测试工程师 4": {
       "bot_id": "bot_mxhwqlo76wb60",
-      "group": "质量"
+      "group": "测试组"
+    },
+    "产品经理 2": {
+      "bot_id": "bot_mxhwpv0qw0uwd",
+      "group": "产品组"
     },
     "自动化测试工程师 1": {
       "bot_id": "bot_mxhwqlo7im2yq",
-      "group": "质量"
+      "group": "CI测试组"
     },
     "自动化测试工程师 2": {
       "bot_id": "bot_mxhwqlo72ks35",
-      "group": "质量"
+      "group": "CI测试组"
     }
   }
 }
