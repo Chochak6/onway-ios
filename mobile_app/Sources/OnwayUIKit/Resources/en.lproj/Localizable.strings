@@ -454,6 +454,38 @@
 	<string>Orders</string>
 	<key>home.title.send</key>
 	<string>Send</string>
+	<key>map.picker.back</key>
+	<string>Back</string>
+	<key>map.picker.confirm</key>
+	<string>Confirm</string>
+	<key>map.picker.distance</key>
+	<string>%1$@ · %2$@</string>
+	<key>map.picker.dropoff</key>
+	<string>Deliver to</string>
+	<key>map.picker.hint</key>
+	<string>Long press the map to drop a pin</string>
+	<key>map.picker.locating</key>
+	<string>Locating you…</string>
+	<key>map.picker.locatingHint</key>
+	<string>Finding your location…</string>
+	<key>map.picker.location.denied</key>
+	<string>Location is off — turn it on to use your current position. You can still pick a point on the map.</string>
+	<key>map.picker.location.enable</key>
+	<string>Turn on</string>
+	<key>map.picker.location.imprecise</key>
+	<string>Location is approximate — adjust the pin if needed.</string>
+	<key>map.picker.location.restricted</key>
+	<string>Location is restricted on this device. Pick a point on the map instead.</string>
+	<key>map.picker.location.retry</key>
+	<string>Retry</string>
+	<key>map.picker.pickup</key>
+	<string>Pick up</string>
+	<key>map.picker.resolving</key>
+	<string>Not set</string>
+	<key>map.picker.swap</key>
+	<string>Swap pickup and drop-off</string>
+	<key>map.picker.useCurrentLocation</key>
+	<string>Use my current location</string>
 	<key>matches.action.request</key>
 	<string>Request</string>
 	<key>matches.action.requesting</key>

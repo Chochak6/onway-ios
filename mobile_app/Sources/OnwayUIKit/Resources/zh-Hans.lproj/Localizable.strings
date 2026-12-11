@@ -454,6 +454,38 @@
 	<string>订单</string>
 	<key>home.title.send</key>
 	<string>寄件</string>
+	<key>map.picker.back</key>
+	<string>返回</string>
+	<key>map.picker.confirm</key>
+	<string>确认</string>
+	<key>map.picker.distance</key>
+	<string>%1$@ · %2$@</string>
+	<key>map.picker.dropoff</key>
+	<string>送达点</string>
+	<key>map.picker.hint</key>
+	<string>长按地图落点</string>
+	<key>map.picker.locating</key>
+	<string>正在定位…</string>
+	<key>map.picker.locatingHint</key>
+	<string>正在获取你的位置…</string>
+	<key>map.picker.location.denied</key>
+	<string>定位已关闭，开启后可用当前位置。仍可在地图上选点。</string>
+	<key>map.picker.location.enable</key>
+	<string>开启定位</string>
+	<key>map.picker.location.imprecise</key>
+	<string>定位不够精确，可拖动标记微调。</string>
+	<key>map.picker.location.restricted</key>
+	<string>本机定位受限，请在地图上选点。</string>
+	<key>map.picker.location.retry</key>
+	<string>重试</string>
+	<key>map.picker.pickup</key>
+	<string>取件点</string>
+	<key>map.picker.resolving</key>
+	<string>未设置</string>
+	<key>map.picker.swap</key>
+	<string>互换取件与送达点</string>
+	<key>map.picker.useCurrentLocation</key>
+	<string>用我的当前位置</string>
 	<key>matches.action.request</key>
 	<string>请求</string>
 	<key>matches.action.requesting</key>
