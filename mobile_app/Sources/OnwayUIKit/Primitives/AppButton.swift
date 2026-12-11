@@ -144,6 +144,22 @@ public struct AppButton: View {
                     .foregroundStyle(foregroundColor)
             }
         }
+        // 横向内边距。
+        //
+        // ## 为什么必须有（这是个真实的显示缺陷）
+        //
+        // 原来这里没有任何 padding。全宽用法（`.frame(maxWidth: .infinity)`）
+        // 时外层有大量空白，看不出问题；但 `CandidateCard` 这类横排场景会用
+        // `.fixedSize(horizontal: true)` 把按钮收成理想宽度 —— 那时宽度正好
+        // 等于文字宽度，**零内边距**，紧接着的
+        // `.clipShape(RoundedRectangle(cornerRadius: 12))` 就直接切进文字：
+        // 「Request」两端的 R 和 t 被圆角吃掉。
+        //
+        // 已复现在 `CandidateCard_default.png`（那是修之前的基线）。
+        //
+        // 用 `AppSpacing.lg`（16pt）而不是更小的值：圆角是 12pt，
+        // 内边距小于圆角时文字必然进入圆角切掉的区域。
+        .padding(.horizontal, AppSpacing.lg)
     }
 
     // MARK: - 背景

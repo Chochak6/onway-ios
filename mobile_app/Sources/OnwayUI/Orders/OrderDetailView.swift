@@ -179,7 +179,10 @@ public struct OrderDetailContent: View {
 
                 // 取消的订单不画进度条：它没有走过四个里程碑，
                 // 画出来会让人以为「停在 Published」而不是「已取消」。
-                if detail.status != .cancelled {
+                // 「取消态不画进度条」由 `OrderDetail.showsMilestones` 表达，
+                // 页面里不再出现任何状态判断 —— 否则「页面不许判状态」这条约定
+                // 就在这一行破了口子（改状态机时这里会被漏掉，且不报错）。
+                if detail.showsMilestones {
                     milestoneRow
                 }
             }
@@ -316,9 +319,16 @@ public struct OrderDetailContent: View {
                     // 服务类型标签。`OrderDetail.serviceType` 是已格式化的字符串
                     // （不是 `ServiceType` 枚举），所以这里只做视觉标签，不做枚举分支。
                     if !detail.serviceType.isEmpty {
+                        // 文字色必须是 `primary`（品牌青），**不是** `primaryActionFill`。
+                        //
+                        // `primaryActionFill` 是「填充」色：浅色 #0F172A / 深色 #1F2937，
+                        // 压在 `primaryContainer` 上时浅色可读、深色是深灰字压深绿底
+                        // （#0B3B36），对比度约 1.1:1 —— 字基本消失。
+                        // 组件库 `AppButton.swift` 的 `.tinted` 注释写明了正确搭配：
+                        // 「`primaryContainer` 淡青底 + `primary` 文字」。
                         Text(detail.serviceType)
                             .font(AppFont.caption)
-                            .foregroundStyle(AppColor.primaryActionFill)
+                            .foregroundStyle(AppColor.primary)
                             .padding(.horizontal, AppSpacing.sm)
                             .padding(.vertical, AppSpacing.xs)
                             .background {

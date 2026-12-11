@@ -158,6 +158,54 @@
 	<string>This month</string>
 	<key>carry.home.willingToCarry</key>
 	<string>Willing to carry</string>
+	<key>carry.progress.advance.delivered</key>
+	<string>I have delivered it</string>
+	<key>carry.progress.advance.onTheWay</key>
+	<string>I am on the way</string>
+	<key>carry.progress.advance.pickup</key>
+	<string>I have picked up the parcel</string>
+	<key>carry.progress.call</key>
+	<string>Call</string>
+	<key>carry.progress.collectCash</key>
+	<string>Collect cash</string>
+	<key>carry.progress.complete.message</key>
+	<string>Collect %@ in cash from the sender.</string>
+	<key>carry.progress.complete.title</key>
+	<string>Job complete</string>
+	<key>carry.progress.dropoff</key>
+	<string>Deliver</string>
+	<key>carry.progress.forwardOnly</key>
+	<string>Status can only move forward. You cannot undo this.</string>
+	<key>carry.progress.hint.arriving</key>
+	<string>Arriving today, %@</string>
+	<key>carry.progress.hint.deliver</key>
+	<string>Deliver to %@</string>
+	<key>carry.progress.hint.delivered</key>
+	<string>Delivered</string>
+	<key>carry.progress.hint.pickup</key>
+	<string>Head to %@ to collect</string>
+	<key>carry.progress.nextStep</key>
+	<string>Next step</string>
+	<key>carry.progress.parcel</key>
+	<string>Parcel</string>
+	<key>carry.progress.pickup</key>
+	<string>Pick up</string>
+	<key>carry.progress.senderRole</key>
+	<string>Sender</string>
+	<key>carry.progress.status.accepted</key>
+	<string>Accepted</string>
+	<key>carry.progress.status.cancelled</key>
+	<string>Cancelled</string>
+	<key>carry.progress.status.delivered</key>
+	<string>Delivered</string>
+	<key>carry.progress.status.inTransit</key>
+	<string>On the way</string>
+	<key>carry.progress.status.pending</key>
+	<string>Waiting for a carrier</string>
+	<key>carry.progress.status.pickedUp</key>
+	<string>Picked up</string>
+	<key>carry.progress.title</key>
+	<string>Active job</string>
 	<key>carry.restrictions.capacitySummary</key>
 	<string>Available capacity</string>
 	<key>carry.restrictions.coldChain</key>
@@ -368,6 +416,8 @@
 	<string>Cheapest</string>
 	<key>matches.count</key>
 	<string>%@ matches</string>
+	<key>matches.disclaimer</key>
+	<string>Sending a request does not assign the job yet.</string>
 	<key>matches.empty.message</key>
 	<string>Publish your request and we will notify you when someone matches.</string>
 	<key>matches.empty.title</key>
