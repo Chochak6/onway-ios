@@ -153,6 +153,9 @@ struct CreateRequestBody: Encodable, Sendable {
     let parcelName: String
     let parcelType: String
     let weightKg: Int
+    /// 三边尺寸（spec §7.3 必填）。`RequestDraft.dimensions` 已保证
+    /// 每一维在 1...300，这里直接展开即可，不需要再校验。
+    let dimensionsCm: DimensionsBody
     let specialHandling: [String]
     let pickup: LocationBody
     let destination: LocationBody
@@ -168,11 +171,25 @@ struct CreateRequestBody: Encodable, Sendable {
         // 五种 cargoType 就不是一一对应，收敛是另一张卡的事）。
         self.parcelType = draft.parcelType.uppercased()
         self.weightKg = draft.weightKg.value
+        self.dimensionsCm = DimensionsBody(draft.dimensions)
         self.specialHandling = []
         self.pickup = LocationBody(draft.pickup)
         self.destination = LocationBody(draft.destination)
         self.expectedPickupWindow = WindowBody(draft.expectedPickupWindow)
         self.userOfferedPrice = draft.userOfferedPrice.map(MoneyBody.init)
+    }
+}
+
+/// 三边尺寸（spec §7.3 `dimensionsCm`）。
+struct DimensionsBody: Encodable, Sendable {
+    let length: Int
+    let width: Int
+    let height: Int
+
+    init(_ dimensions: PackageDimensions) {
+        self.length = dimensions.length
+        self.width = dimensions.width
+        self.height = dimensions.height
     }
 }
 

@@ -315,7 +315,15 @@ public enum SnapshotHarness {
         baselineDirectory.appendingPathComponent("\(name).env.json")
     }
 
-    private static func loadRecordedEnvironment(for name: String) -> String? {
+    /// 读取某张基线登记的环境指纹。
+    ///
+    /// **public 是刻意的**：`testEveryBaselineHasEnvironmentFingerprint`
+    /// 必须用与运行期**完全相同**的读取顺序，否则会出现
+    /// 「测试说没登记、运行期却能读到」的分叉 —— 那正是本方法改成
+    /// sidecar 时踩过的：写侧切了、读侧的测试没跟着切，
+    /// 于是任何新增基线的卡都被判红，且卡在一个死锁里
+    /// （改共享文件→越界，不改→CI 红）。
+    public static func loadRecordedEnvironment(for name: String) -> String? {
         // 先读新格式
         if let data = try? Data(contentsOf: envSidecarURL(for: name)),
            let map = try? JSONDecoder().decode([String: String].self, from: data),
