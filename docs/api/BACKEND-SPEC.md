@@ -525,6 +525,19 @@ Claim 结构：
 | `createdAt` | string | ISO 8601 UTC |
 | `suggestedPrice` | object \| null | `{cents, currencyCode}` |
 | `request` | object | 请求实体，结构见 §7.3 的 `request` |
+| `totalAmount` | object | **订单金额** `{cents, currencyCode}`，口径同 §5.4。产品 §6.2 明确要求；承运方侧同名，**不得叫 `earnings`** |
+| `deliveredAt` | string \| null | 送达时刻，ISO 8601。未送达为 `null`（字段必有，值可空） |
+
+> **`totalAmount` 与 `deliveredAt` 为什么必须有（T198 补）**
+>
+> 产品 `docs/product/MODULES/M-11-订单历史.md` §6.2 把两者列为列表响应**必备**：
+> `totalAmount` 是卡片上的金额，`deliveredAt` 是「Delivered on …」副文案的数据源。
+>
+> 承运方的月收益也依赖它们：`suggestedPrice` 是**建议价**且可空，
+> 拿它加总会把「还没定的价」算成收入；`createdAt` 是下单时刻，
+> 按它归月会把 11 月下单、12 月送达的单算进 11 月 —— 而钱是送达时才该算挣到。
+>
+> 这两个字段在库里都有（见 §3.1 的 `orders` 表），此前只是没在本接口暴露。
 
 | 字段 | 类型 | 约束 |
 |---|---|---|

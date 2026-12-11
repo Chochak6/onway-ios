@@ -102,6 +102,8 @@ Authorization: Bearer <access_token>
 | `items[].senderId` | string | 服务端派生，客户端不可提交 |
 | `items[].createdAt` | string | ISO 8601 UTC |
 | `items[].suggestedPrice` | object \| null | `{cents, currencyCode}` 整数分；路线服务失败或未定价时为 `null` |
+| `items[].totalAmount` | object | **订单金额** `{cents, currencyCode}`，口径同权威 §5.4。承运方侧同名，**字段名不得叫 `earnings`** |
+| `items[].deliveredAt` | string \| null | 送达时刻，ISO 8601；未送达为 `null`（字段必有，值可空） |
 | `items[].request` | object | 请求实体，字段见下表 |
 | `request.parcelName` | string | 包裹名称 |
 | `request.parcelType` | string | `DOCUMENT` / `ELECTRONICS` / `FOOD` / `APPAREL` / `GENERAL` |

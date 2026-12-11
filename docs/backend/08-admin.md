@@ -105,7 +105,7 @@
 | `senderId` | string | 是 | |
 | `carrierId` | string \| null | 是 | 未接单为 `null` |
 | `hasCandidates` | boolean | 是 | |
-| `totalAmount` | string | 是 | 两位小数字符串 |
+| `totalAmount` | object | 是 | **订单金额** `{cents, currencyCode}`，口径同权威 §5.4。**不是字符串** |
 | `createdAt` | string | 是 | |
 | `deliveredAt` | string \| null | 是 | 字段必有，值可为 `null` |
 
