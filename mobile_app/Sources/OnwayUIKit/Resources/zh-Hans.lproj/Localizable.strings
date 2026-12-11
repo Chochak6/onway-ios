@@ -356,6 +356,40 @@
 	<string>订单</string>
 	<key>home.title.send</key>
 	<string>寄件</string>
+	<key>matches.action.request</key>
+	<string>请求</string>
+	<key>matches.action.requesting</key>
+	<string>请求中…</string>
+	<key>matches.action.retry</key>
+	<string>重试</string>
+	<key>matches.best</key>
+	<string>最佳匹配</string>
+	<key>matches.cheapest</key>
+	<string>最便宜</string>
+	<key>matches.count</key>
+	<string>%@ 个匹配</string>
+	<key>matches.empty.message</key>
+	<string>发布请求后，有人匹配我们会通知你。</string>
+	<key>matches.empty.title</key>
+	<string>这条路线暂时没有承运方</string>
+	<key>matches.failed.message</key>
+	<string>检查网络后重试。</string>
+	<key>matches.failed.title</key>
+	<string>没能加载匹配结果</string>
+	<key>matches.fastest</key>
+	<string>最快</string>
+	<key>matches.label.away</key>
+	<string>%@ 分钟到达</string>
+	<key>matches.label.match</key>
+	<string>匹配度 %@%%</string>
+	<key>matches.loading</key>
+	<string>正在加载匹配</string>
+	<key>matches.retry</key>
+	<string>重试</string>
+	<key>matches.subtitle</key>
+	<string>这条路线上的承运方</string>
+	<key>matches.title</key>
+	<string>匹配结果</string>
 	<key>me.action.signOut</key>
 	<string>退出登录</string>
 	<key>me.note.cashOnly</key>

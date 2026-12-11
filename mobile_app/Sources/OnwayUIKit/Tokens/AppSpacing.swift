@@ -56,6 +56,30 @@ public enum AppRadius {
     public static let card: CGFloat = 12
 }
 
+/// 描边粗细。
+///
+/// 为什么单独一个 token 而不是让各处写 `lineWidth: 1`：
+///
+///   页面层（`OnwayUI/`）有门禁 G-15 禁止裸数值 —— 那是为了防止 4pt 网格
+///   被破坏。但描边粗细不是间距，写 `AppSpacing.xs`（4pt）当连接线会比
+///   7pt 的进度点还粗。项目此前没有这个 token，导致页面层想画一条 1pt
+///   分隔线或时间线连接线时**无 token 可用**，只能放任裸数值或干脆不画。
+///
+///   补这个 token 之前，`OnwayUIKit/` 的 5 个原语各自写 `lineWidth: 1`
+///   （CardContainer、AppTextField、AppButton、AppDatePicker）——
+///   不是它们违规（原语层不受 G-15 约束），而是同一个值散落 5 处，
+///   将来视觉调整要改 5 个地方。
+///
+/// 依据：`docs/design/COMPONENTS.md:454`「可选描边 `outline` 1pt」，
+/// `docs/design/DESIGN-SYSTEM.md:52`「`outline` → 分割线、输入框描边」。
+public enum AppStroke {
+    /// 1pt —— 分隔线、时间线连接线、可选描边。
+    ///
+    /// 刻意不做 `@ScaledMetric`：描边是结构线，不随字号变化。
+    /// 放大字号时让内容变大、线条保持，是排版该有的样子。
+    public static let hairline: CGFloat = 1
+}
+
 public enum AppTouchTarget {
     /// HIG 底线 44pt（不可低于）
     public static let minimum: CGFloat = 44

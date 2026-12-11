@@ -43,6 +43,13 @@ import OnwayUIKit
 /// `order.detail.milestone.*` —— 两组词有重叠但**不是同一个概念**：
 /// 前者是「这一单现在什么状态」，后者是「进度条的四个刻度」。
 /// 合并成一组会让将来改状态词时把进度条也改掉。
+/// 进度圆点直径。设计稿（B9）指定 7pt。
+///
+/// 组件库没有这个尺寸的 token（`AppSpacing` 最小是 4pt，`AppTile` 是另一套），
+/// 但页面层**不该出现裸数字**（G-15 的精神）。写成具名常量：
+/// 值是设计稿定的，出处写在这里，而不是散在 `frame(width: 7, height: 7)` 里。
+private let milestoneDotDiameter: CGFloat = 7
+
 public enum OrderDetailCopy {
 
     public static var routePickup: String { L10n.text("order.detail.route.pickup") }
@@ -190,7 +197,7 @@ public struct OrderDetailContent: View {
                 VStack(spacing: AppSpacing.xs) {
                     Circle()
                         .fill(index <= detail.milestoneIndex ? AppColor.primary : AppColor.tileFill)
-                        .frame(width: 7, height: 7)
+                        .frame(width: milestoneDotDiameter, height: milestoneDotDiameter)
 
                     Text(title)
                         .font(AppFont.captionSmall)
@@ -204,16 +211,30 @@ public struct OrderDetailContent: View {
                 }
                 .frame(maxWidth: .infinity)
 
-                // 设计稿的四点之间还有一根 1pt 连接线，这里**没有画**。
+                // 连接线（设计稿有）：两点之间一根发丝线。
                 //
-                // 原因：`Sources/OnwayUI/` 里禁止裸数值（门禁 G-15），而项目没有
-                // 「描边粗细」这类 token（`AppSpacing` 只有间距，最小是 xs=4pt），
-                // 拿 4pt 当连接线会和 7pt 的圆点一样粗，看起来像一排方块。
+                // 粗细走 `AppStroke.hairline`，**不写裸数值** —— 门禁 G-15 会拦
+                // `.frame(height: 1)`，而 4pt（`AppSpacing` 最小值）会比 7pt 的圆点
+                // 还粗，看起来像一排方块。这个 token 是这一轮为此补进组件库的。
                 //
-                // 连接线是纯装饰：第几个点实心已经由圆点本身表达，
-                // 语义没有丢。要还原它，正确的做法是给组件库补一个
-                // `AppStroke.hairline`（或一个 `AppMilestoneBar` 原语），
-                // 而不是在页面里写 `.frame(height: 1)` —— 那正是 G-15 挡的事。
+                // 颜色规则：这段区间两侧的里程碑都已完成才算实线，
+                // 否则是灰色的未完成引导线。纯装饰，语义已由圆点表达，读屏跳过。
+                if index < OrderDetailCopy.milestones.count - 1 {
+                    // 外层 `frame(height:)` 撑到与圆点同高，内层 1pt 线在中间 ——
+                    // 这样连接线与圆点中心严格对齐，不靠 padding 手调。
+                    Color.clear
+                        .frame(width: AppSpacing.md, height: milestoneDotDiameter)
+                        .overlay {
+                            Rectangle()
+                                .fill(
+                                    index < detail.milestoneIndex
+                                        ? AppColor.primary
+                                        : AppColor.border
+                                )
+                                .frame(height: AppStroke.hairline)
+                        }
+                        .accessibilityHidden(true)
+                }
             }
         }
         .accessibilityElement(children: .ignore)

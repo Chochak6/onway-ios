@@ -180,7 +180,7 @@ if [ -d Sources/OnwayUI ]; then
   if grep -rn --include="*.swift" -E '\.padding\([0-9]+\)|\.frame\(height: [0-9]+\)' Sources/OnwayUI/ 2>/dev/null | grep -v '^[^:]*:[0-9]*: *//'; then
     fail "页面层不得使用裸数值间距" \
          "4pt 网格是设计体系的基础，裸数值会破坏节奏" \
-         "用 AppSpacing.xs/sm/md/lg/xl 或 AppRadius.*"
+         "用 AppSpacing.xs/sm/md/lg/xl、AppRadius.* 或 AppStroke.hairline（描边粗细）"
   fi
 fi
 
