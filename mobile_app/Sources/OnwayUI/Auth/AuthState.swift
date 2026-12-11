@@ -58,11 +58,11 @@ public enum AuthFailure: Equatable, Sendable {
 ///
 /// 注意 `read()` 是 `throws` 的：设备锁定时 Keychain 读取会失败，
 /// function.md §3.1 明确要求这种情况「进登录页，**不崩**」。
-public protocol AuthTokenStore: Sendable {
-    func read() throws -> String?
-    func write(_ token: String) throws
-    func clear() throws
-}
+// `AuthTokenStore` 协议已移到 `OnwayDomain/AuthTokenStore.swift`。
+//
+// 为什么搬：`OnwayData` 只依赖 `OnwayDomain`，看不见 `OnwayUI`。
+// 协议留在这里时，`HTTPClient` 与未来的 `*RepositoryLive` 都取不到 token ——
+// 「接后端只换实现、UI 一行不改」这条路会被直接堵死。
 
 /// 内存 token 存储。仅供测试与骨架阶段使用，**不持久化**。
 public final class InMemoryAuthTokenStore: AuthTokenStore, @unchecked Sendable {
