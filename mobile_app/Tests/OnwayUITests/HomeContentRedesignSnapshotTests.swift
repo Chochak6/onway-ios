@@ -62,6 +62,42 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         )
     }
 
+    // MARK: - 四态的另外三张（T176）
+    //
+    // `HomeContent_redesign_default(_dark)` 两张**不重录**：它们守的是
+    // 「默认仍是 loaded」这条硬约束，重录等于把这条约束一起删掉。
+    // 默认态万一被改错，这两张会红 —— 那正是它们该做的事。
+
+    @MainActor
+    func testHomeContentLoading() throws {
+        try SnapshotHarness.assert(
+            stage(HomeContent(phase: .loading)),
+            name: "HomeContent_loading",
+            size: canvasSize,
+            tolerance: 0.02
+        )
+    }
+
+    @MainActor
+    func testHomeContentEmpty() throws {
+        try SnapshotHarness.assert(
+            stage(HomeContent(phase: .empty)),
+            name: "HomeContent_empty",
+            size: canvasSize,
+            tolerance: 0.02
+        )
+    }
+
+    @MainActor
+    func testHomeContentFailed() throws {
+        try SnapshotHarness.assert(
+            stage(HomeContent(phase: .failed(message: ""))),
+            name: "HomeContent_failed",
+            size: canvasSize,
+            tolerance: 0.02
+        )
+    }
+
     /// 内容层加页面底色与页边距，与 `AppScreen` 里的实际排布一致。
     ///
     /// 少了这两样，玻璃材质没有可采样的底，基线会比真机暗一整档 ——
@@ -85,7 +121,7 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
     /// 像素基线会红，但看 diff 图很难一眼发现少的是哪一行字。
     func testAllSevenLayersArePresent() {
         let strings = HomeCopy.allStrings
-        XCTAssertEqual(strings.count, 9, "文案条数变了：新增或删除层都要同步更新这条断言")
+        XCTAssertEqual(strings.count, 14, "文案条数变了：新增或删除层都要同步更新这条断言")
 
         // 2. 主操作卡
         XCTAssertTrue(strings.contains(HomeCopy.sendEntryTitle), "缺主操作卡标题")
@@ -196,6 +232,227 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             SnapshotHarness.pixelDifferenceRatio(light, dark),
             0.01,
             "深浅两色渲染结果几乎相同，说明深色下有颜色没走 token"
+        )
+    }
+
+    // MARK: - 四态的语义（T176）
+    //
+    // 像素基线只能回答「变了没有」，回答不了「变对没变对」。
+    // 下面这几条把四态里最容易做错的几条判断钉死。
+
+    /// 默认必须是 `.loaded`，且就是样例数据那两条。
+    ///
+    /// 这条是本卡的硬约束：加了状态之后，现有行为一点不能变。
+    /// 直接拿「不传 phase」与「显式传 .loaded(样例数据)」比像素 ——
+    /// 两者差一个像素都说明默认值不是 loaded，或者 loaded 分支被改过。
+    @MainActor
+    func testDefaultPhaseIsLoaded() throws {
+        let implicit = try XCTUnwrap(
+            SnapshotHarness.render(stage(HomeContent()), size: canvasSize),
+            "默认构造渲染失败"
+        )
+        let explicit = try XCTUnwrap(
+            SnapshotHarness.render(
+                stage(HomeContent(phase: .loaded(HomeSampleData.activeOrders))),
+                size: canvasSize
+            ),
+            "显式 loaded 渲染失败"
+        )
+        XCTAssertEqual(
+            SnapshotHarness.pixelDifferenceRatio(implicit, explicit),
+            0,
+            "HomeContent() 的默认状态不是 .loaded(HomeSampleData.activeOrders) —— "
+            + "加了四态之后默认行为变了，这违反本卡「现有行为一点不能变」的约束"
+        )
+    }
+
+    /// `.loaded([])` 与 `.empty` 必须渲染成同一张图。
+    ///
+    /// 两处含义相同（都是「一条进行中的订单都没有」），如果渲染不同，
+    /// 调用方传空数组就会得到一块「既没卡片也没说明」的空白 ——
+    /// 而那是最难被 review 发现的一种空页。
+    @MainActor
+    func testLoadedWithEmptyArrayRendersAsEmpty() throws {
+        let emptyArray = try XCTUnwrap(
+            SnapshotHarness.render(stage(HomeContent(phase: .loaded([]))), size: canvasSize),
+            "loaded([]) 渲染失败"
+        )
+        let explicitEmpty = try XCTUnwrap(
+            SnapshotHarness.render(stage(HomeContent(phase: .empty)), size: canvasSize),
+            "empty 渲染失败"
+        )
+        XCTAssertEqual(
+            SnapshotHarness.pixelDifferenceRatio(emptyArray, explicitEmpty),
+            0,
+            ".loaded([]) 与 .empty 必须同一形态，否则空数组会渲染成一块空白"
+        )
+    }
+
+    /// 空态与失败态必须**长得不一样**。
+    ///
+    /// 两者都用 `EmptyStateView`，很容易被「顺手合并成一个分支」。
+    /// 一旦合并，新用户第一次进首页（空列表）会看到「加载失败 + 重试」，
+    /// 而重试永远不会变出订单。
+    @MainActor
+    func testEmptyAndFailedLookDifferent() throws {
+        let empty = try XCTUnwrap(
+            SnapshotHarness.render(stage(HomeContent(phase: .empty)), size: canvasSize),
+            "empty 渲染失败"
+        )
+        let failed = try XCTUnwrap(
+            SnapshotHarness.render(stage(HomeContent(phase: .failed(message: ""))), size: canvasSize),
+            "failed 渲染失败"
+        )
+        XCTAssertGreaterThan(
+            SnapshotHarness.pixelDifferenceRatio(empty, failed),
+            0.005,
+            "空态与失败态渲染几乎相同 —— 说明两者被合并了；"
+            + "空态是「你还没有订单」（不给重试），失败态是「加载失败」（必须给重试）"
+        )
+    }
+
+    /// 空态与失败态的**文案**必须是两套，不能复用。
+    ///
+    /// 光看图不一样还不够：如果有人把空态的 message 换成
+    /// `home.error.message`（「出了点问题，请重试」），图会变，
+    /// 但「新用户看到 bug 提示」这个产品错误没人拦。
+    func testEmptyAndFailedCopyAreDistinct() {
+        XCTAssertNotEqual(
+            HomeCopy.emptyTitle, HomeCopy.errorTitle,
+            "空态与失败态标题不能相同"
+        )
+        XCTAssertNotEqual(
+            HomeCopy.emptyMessage, HomeCopy.errorMessage,
+            "空态与失败态说明不能相同"
+        )
+        XCTAssertFalse(
+            HomeCopy.emptyMessage.lowercased().contains("error")
+            || HomeCopy.emptyMessage.lowercased().contains("retry"),
+            "空态文案不能说「出错/重试」—— 空列表不是故障"
+        )
+    }
+
+    /// 四种形态必须落在 `HomePhase` 的四个 case 上，不是几个 Bool 拼出来的。
+    ///
+    /// 这条看起来像在测语言特性，实际测的是**这张卡的核心要求**：
+    /// 一旦有人把 `HomePhase` 换成 `isLoading` + `isEmpty` + `errorMessage`
+    /// 三个字段，`switch` 的穷尽性就没了，四个矛盾组合（比如「加载中且出错」）
+    /// 会静默落进某个 else 分支。这条断言把那个改动变成编译失败。
+    func testHomePhaseIsExhaustiveEnum() {
+        // 逐个 case 走一遍：新增第五个 case 时，这个 switch 会报
+        // 「switch must be exhaustive」，逼着人回来同时更新视图与测试。
+        func describe(_ phase: HomePhase) -> String {
+            switch phase {
+            case .loading:              return "loading"
+            case .loaded(let orders):   return "loaded(\(orders.count))"
+            case .empty:                return "empty"
+            case .failed(let message):  return "failed(\(message))"
+            }
+        }
+
+        XCTAssertEqual(describe(.loading), "loading")
+        XCTAssertEqual(describe(.loaded(HomeSampleData.activeOrders)), "loaded(2)")
+        XCTAssertEqual(describe(.empty), "empty")
+        XCTAssertEqual(describe(.failed(message: "boom")), "failed(boom)")
+
+        // isLoaded 只在 loaded 为真 —— 它被视图用来判断「要不要画数据区」，
+        // 一旦写成 `!loading` 之类的宽松条件，空态就会被当成有数据。
+        XCTAssertTrue(HomePhase.loaded([]).isLoaded)
+        XCTAssertFalse(HomePhase.loading.isLoaded)
+        XCTAssertFalse(HomePhase.empty.isLoaded)
+        XCTAssertFalse(HomePhase.failed(message: "").isLoaded)
+    }
+
+    /// 失败态的 message 为空时，必须退回通用文案，不能显示一片没有说明的空态。
+    ///
+    /// 调用方可能只知道「失败了」而说不出原因；那种情况把空字符串直接喂给
+    /// `EmptyStateView` 会得到一个只有标题、下面空一行的怪页面。
+    @MainActor
+    func testFailedWithEmptyMessageFallsBackToGenericCopy() throws {
+        let blank = try XCTUnwrap(
+            SnapshotHarness.render(stage(HomeContent(phase: .failed(message: ""))), size: canvasSize),
+            "failed(\"\") 渲染失败"
+        )
+        let generic = try XCTUnwrap(
+            SnapshotHarness.render(
+                stage(HomeContent(phase: .failed(message: HomeCopy.errorMessage))),
+                size: canvasSize
+            ),
+            "failed(通用文案) 渲染失败"
+        )
+        XCTAssertEqual(
+            SnapshotHarness.pixelDifferenceRatio(blank, generic),
+            0,
+            "失败态空 message 没有退回通用文案，页面会缺一行说明"
+        )
+    }
+
+    // MARK: - 加载态不能引起布局跳动（本卡评审重点）
+
+    /// 加载态与有数据态，**订单区以下的内容必须在同一个位置**。
+    ///
+    /// ── 这条测的是什么 ────────────────────────────────────────────────
+    /// 首页自上而下是「主操作卡 / In progress / Quick actions / 底部说明」。
+    /// 加载态如果把订单区画成一个居中 spinner（80pt），加载完成时这块变成
+    /// 两张订单卡（约 190pt），下面所有内容整体下移 110pt ——
+    /// 用户看到的是「页面刚才不是这样」，会以为自己点错了。
+    ///
+    /// 这条断言把画面底部那段（Quick actions + 底部说明）逐像素比对：
+    /// 只要加载态与有数据态的订单区**高度不同**，那一段就会错位，这里立刻红。
+    ///
+    /// ── 为什么切下半张图而不是整张 ────────────────────────────────────
+    /// 上半张本来就该不同（骨架灰块 vs 真实文字），整张比会永远不相等，
+    /// 断言就只能放宽到一个很大的容差 —— 而那等于没测。
+    @MainActor
+    func testLoadingKeepsLowerPageLayoutStable() throws {
+        let loading = try XCTUnwrap(
+            SnapshotHarness.render(stage(HomeContent(phase: .loading)), size: canvasSize),
+            "loading 渲染失败"
+        )
+        let loaded = try XCTUnwrap(
+            SnapshotHarness.render(stage(HomeContent()), size: canvasSize),
+            "loaded 渲染失败"
+        )
+
+        // 下半张：Quick actions 标题 + 两行快捷入口 + 底部说明。
+        // 从 62% 处切 —— 这个比例是靠人眼看基线图定的，
+        // 保证切点落在订单卡下方、Quick actions 上方那片留白里。
+        let band = CGRect(
+            x: 0,
+            y: canvasSize.height * 0.62,
+            width: canvasSize.width,
+            height: canvasSize.height * 0.38
+        )
+        let loadingBand = try XCTUnwrap(loading.cropping(to: band), "loading 下半张裁剪失败")
+        let loadedBand = try XCTUnwrap(loaded.cropping(to: band), "loaded 下半张裁剪失败")
+
+        XCTAssertEqual(
+            SnapshotHarness.pixelDifferenceRatio(loadingBand, loadedBand),
+            0,
+            """
+            加载态的订单区高度与有数据态不同 —— 加载完成时页面下方的 \
+            Quick actions 与底部说明会整体位移，用户会以为点错了。
+
+            改法：骨架必须复用真实卡片（见 HomeContent.loadingCards），\
+            不要另画一套灰方块或居中 spinner。当前两态的卡片高度差导致下半张错位。
+            """
+        )
+    }
+
+    /// 加载态屏幕上不得出现任何文字。
+    ///
+    /// 「加载中显示 Loading… 字样」是本卡明确不要的做法：占位文字会和数据
+    /// 一起消失、又和新内容一起出现，视觉上比骨架块更吵。
+    /// 这条钉的是「加文案时别顺手把它写进屏幕」，读屏文案走
+    /// `loadingAccessibilityLabel`，它不在 `allStrings` 里。
+    func testLoadingShowsNoVisibleCopy() {
+        XCTAssertFalse(
+            HomeCopy.allStrings.contains(HomeCopy.loadingAccessibilityLabel),
+            "加载态的无障碍文案混进了可见文案清单 —— 说明它会被画到屏幕上"
+        )
+        XCTAssertFalse(
+            HomeCopy.loadingAccessibilityLabel.isEmpty,
+            "加载态必须有读屏文案，否则读屏用户听到的是一片空白"
         )
     }
 
