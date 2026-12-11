@@ -40,8 +40,44 @@ public struct HTTPClient: Sendable {
         self.baseURL = baseURL
         self.session = session
         self.timeoutSeconds = timeoutSeconds
-        self.decoder.keyDecodingStrategy = .convertFromSnakeCase
-        self.encoder.keyEncodingStrategy = .convertToSnakeCase
+        // ⚠️ **不要**加 `.convertFromSnakeCase` / `.convertToSnakeCase`。
+        //
+        // `docs/api/BACKEND-SPEC.md` §5.1 明确：JSON 层用 camelCase
+        // （`orderId` / `carrierId` / `hasCandidates`），数据库列才用 snake_case，
+        // 映射在服务端 DTO 层完成。原文：「**不要**用全局 SNAKE_CASE 命名策略，
+        // 避免同一字段两种写法导致契约漂移」。
+        //
+        // 这条不是风格偏好，是会直接坏事的：编码策略设成 `.convertToSnakeCase`
+        // 之后，Swift 的 `parcelName` 会被发成 `"parcel_name"`，而服务端等的是
+        // `"parcelName"` —— **所有带 body 的写请求全部 400**，且报错指向字段缺失，
+        // 很难看出根因在编解码策略上。
+        //
+        // 这个问题由 T201 的 Junior 4 实测发现（他复刻本文件配置跑了一遍
+        // 才看到实际输出）。解码方向同理，不做转换。
+        // 服务端给的是 ISO 8601 带时区偏移的字符串（`2026-12-12T10:30:00+08:00`），
+        // 不是数字时间戳。JSONDecoder 默认是 `.deferredToDate`，那期待的是
+        // Double 秒数 —— 不设这一行，任何解成 `Date` 的字段都会解码失败。
+        //
+        // 这个坑由 T198 的 Senior 2 报出来：他在自己的仓储里绕开了
+        // （当 String 取回来手动解析），但每个 Live 仓储各绕一次是债。
+        self.decoder.dateDecodingStrategy = .custom { decoder in
+            // `.iso8601` 不接受小数秒（`...:00.123+08:00`），而不少后端会带。
+            // 两种都收：先试带毫秒的，再退到标准 ISO8601。
+            let raw = try decoder.singleValueContainer().decode(String.self)
+            if let withFraction = Self.fractionalFormatter.date(from: raw) {
+                return withFraction
+            }
+            if let plain = Self.isoFormatter.date(from: raw) {
+                return plain
+            }
+            throw DecodingError.dataCorrupted(
+                .init(
+                    codingPath: decoder.codingPath,
+                    debugDescription: "Not a valid ISO 8601 date: \(raw)"
+                )
+            )
+        }
+        // 编码策略同样保持默认（原生 camelCase）—— 理由见上面那段注释。
     }
 
     // MARK: - 公有方法
@@ -107,6 +143,20 @@ public struct HTTPClient: Sendable {
 
     // MARK: - 私有
 
+    /// 带小数秒的 ISO 8601。
+    private static let fractionalFormatter: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+
+    /// 标准 ISO 8601（不带小数秒）。
+    private static let isoFormatter: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f
+    }()
+
     /// 从错误响应体里取 `fieldErrors`。取不到就返回空数组（不抛）。
     ///
     /// 这里**不校验整个错误体的形状** —— mapper 只关心状态码与字段错误。
@@ -123,7 +173,7 @@ public struct HTTPClient: Sendable {
             let fieldErrors: [Item]?
         }
         let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        // 同 init 里的理由：JSON 层是 camelCase，不做命名转换。
         guard let envelope = try? decoder.decode(Envelope.self, from: data) else {
             return []
         }

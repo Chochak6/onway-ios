@@ -35,6 +35,12 @@ final class ContractFenceTests: XCTestCase {
             origin: GeoPoint(latitude: 3.139, longitude: 101.6869)!,
             destination: GeoPoint(latitude: 5.4141, longitude: 100.3288)!,
             departureTime: Date(),
+            // 到达窗是权威 spec §7.4 的必填字段。给一个合法区间：
+            // 出发后 30 分钟到 1 小时之间到达。
+            arrivalWindow: DateInterval(
+                start: Date().addingTimeInterval(1800),
+                duration: 1800
+            ),
             transportMode: .car,
             capacityLiters: PositiveInt(50)!
         )
