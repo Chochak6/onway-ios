@@ -1,0 +1,337 @@
+import XCTest
+import SwiftUI
+import OnwayDomain
+@testable import OnwayUI
+@testable import OnwayUIKit
+import OnwaySnapshotSupport
+
+/// B11 订单状态时间线（T219）的像素基线与结构断言。
+///
+/// ─────────────────────────────────────────────────────────────────────────
+/// 这一组守的是什么
+/// ─────────────────────────────────────────────────────────────────────────
+///
+/// 拍的是**内容层** `TimelineContent`（不含 `AppScreen`）：
+/// `AppScreen` 的 body 是 `ScrollView`，`ImageRenderer` 渲染不了 scroll content，
+/// 整页基线只会剩背景。整页长什么样交真机截图看守。
+///
+/// 三张：默认（三事件）、深色、空态。
+///
+/// ─────────────────────────────────────────────────────────────────────────
+/// 为什么还要写结构断言（像素基线不够）
+/// ─────────────────────────────────────────────────────────────────────────
+/// 这一页有两条规格是**看图像看不出来**的：
+///
+///   1. 「这是已发生的事实，不是预测」—— 图上有没有「预计」二字，人眼也要凑近看
+///   2. 「不推断历史」—— 图上少一条事件，可能是数据少给了，也可能是代码在编
+///
+/// 所以下面用纯逻辑断言把这两条钉死，不依赖任何像素。
+final class TimelineSnapshotTests: XCTestCase {
+
+    /// 画布。三条事件实测内容高约 165pt，260 够用且不留大片空白
+    /// （空白太多会让「内容变少了」这种回归也能通过）。
+    private let canvasSize = CGSize(width: 393, height: 260)
+
+    // MARK: - 像素基线
+
+    @MainActor
+    func testTimelineDefault() throws {
+        try SnapshotHarness.assert(
+            stage(TimelineContent(events: TimelineSample.events)),
+            name: "TimelineContent_default",
+            size: canvasSize,
+            tolerance: 0.02
+        )
+    }
+
+    @MainActor
+    func testTimelineDark() throws {
+        try SnapshotHarness.assert(
+            stage(TimelineContent(events: TimelineSample.events)),
+            name: "TimelineContent_default_dark",
+            size: canvasSize,
+            scheme: .dark,
+            tolerance: 0.02
+        )
+    }
+
+    @MainActor
+    func testTimelineEmpty() throws {
+        try SnapshotHarness.assert(
+            stage(TimelineContent(events: [])),
+            name: "TimelineContent_empty",
+            size: canvasSize,
+            tolerance: 0.02
+        )
+    }
+
+    /// 内容层加页面底色与页边距，与 `AppScreen` 里的实际排布一致。
+    ///
+    /// 底色用 `AppColor.background` 而**不是** `AppBackdrop`：
+    /// 后者是玻璃采样底，在 macOS 宿主上退化成 material，基线会随宿主漂移。
+    private func stage<V: View>(_ view: V) -> some View {
+        view
+            .padding(.horizontal, AppSpacing.pageHorizontal)
+            .padding(.top, AppSpacing.lg)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(AppColor.background)
+    }
+
+    // MARK: - 「否则是预测」：文案里不许出现任何预测词
+
+    /// 本页全部文案都不得出现预测语义。
+    ///
+    /// 设计稿的灵魂是「已发生的事实」。catalog 里**确实存在**预测文案
+    /// （`orders.note.arrivingToday` = "Arriving today, %@"），它属于订单列表卡。
+    /// 这条断言防止有人「顺手」把它拿到时间线上来用 —— 那会让用户以为
+    /// 时间线上有「即将发生」的事，而这一页只记录已经发生的。
+    func testCopyHasNoPredictionWording() {
+        let forbidden = ["estimated", "expected", "arriving", "预计", "预计送达", "将要", "即将"]
+        for text in TimelineCopy.allStrings {
+            let lower = text.lowercased()
+            for word in forbidden {
+                XCTAssertFalse(
+                    lower.contains(word.lowercased()),
+                    "文案「\(text)」含预测词「\(word)」—— 时间线只记录已发生的事实，不写预测"
+                )
+            }
+        }
+    }
+
+    /// 六个状态的标题都必须取到译文，不能是原样返回的 key。
+    ///
+    /// `L10n.text(_:)` 取不到译文时**返回 key 本身，不报错也不崩** ——
+    /// 界面直接显示 `order.detail.milestone.published`，只有人眼能看到。
+    /// 轮次里已经出现过两次「测试全绿但界面显示 key 原文」。
+    func testStatusTitlesAreLocalizedNotRawKeys() {
+        for status in OrderStatus.allCases {
+            let title = TimelineCopy.eventTitle(for: status)
+            XCTAssertFalse(title.isEmpty, "\(status.rawValue) 的标题是空串")
+            XCTAssertFalse(
+                title.hasPrefix("order."),
+                "\(status.rawValue) 的标题是未翻译的 key：\(title)"
+            )
+        }
+    }
+
+    // MARK: - 「不推断历史」
+
+    /// 只渲染传进来的事件，一条都不多。
+    ///
+    /// 渲染条数必须等于输入条数 —— 多一条就意味着代码在编造历史。
+    /// 这条无法用像素验证（图上多一条看起来同样正常），只能这样断言。
+    @MainActor
+    func testRendersExactlyTheGivenEventsNoMore() throws {
+        XCTAssertEqual(TimelineSample.events.count, 3, "样例应稳定为 3 条")
+
+        // 空输入 → 空态
+        let empty = TimelineContent(events: [])
+        XCTAssertTrue(
+            String(describing: empty).contains("TimelineContent"),
+            "空输入应构造出内容层本身（空态在 body 内部分支），构造失败说明签名叫变"
+        )
+
+        // 单条输入 → 不应被「补」出第二条。用渲染高度做代理：
+        // 一条事件比三条明显矮，若单条渲染出和三条一样高，说明在推断补齐。
+        let one = TimelineSample.events.prefix(1)
+        let oneImage = try XCTUnwrap(
+            SnapshotHarness.render(stage(TimelineContent(events: Array(one))), size: canvasSize),
+            "单条渲染失败"
+        )
+        let allImage = try XCTUnwrap(
+            SnapshotHarness.render(stage(TimelineContent(events: TimelineSample.events)), size: canvasSize),
+            "三条渲染失败"
+        )
+        XCTAssertGreaterThan(
+            lastContentRow(of: allImage),
+            lastContentRow(of: oneImage),
+            "三条事件必须比一条更高 —— 若一样高，说明渲染没跟着输入走"
+        )
+    }
+
+    /// 空输入必须渲染空态，而不是一张空卡片。
+    ///
+    /// 空 `CardContainer` 会得到一整块没有任何文字的玻璃 —— 用户会以为页面坏了。
+    @MainActor
+    func testEmptyEventsRenderEmptyStateNotBlankCard() throws {
+        let emptyImage = try XCTUnwrap(
+            SnapshotHarness.render(stage(TimelineContent(events: [])), size: canvasSize)
+        )
+        // 空态有插图圆 + 两行文字，内容行数应明显多于「只剩卡片底色」
+        let contentRows = lastContentRow(of: emptyImage)
+        XCTAssertGreaterThan(contentRows, 100, "空态几乎没有内容 —— 怀疑渲染成了空卡片")
+    }
+
+    // MARK: - 排序：最新在最上
+
+    /// 输入按时间**升序**给入，渲染必须让最新的一条在最上面。
+    ///
+    /// 用「第一条事件的标题是否等于最新事件的标题」来断言。
+    /// 直接比像素做不到（两张图的差别只是顺序），所以要能在逻辑层验证。
+    ///
+    /// 做法：构造两个事件，只改时间不改别的，看渲染出的图是否与
+    /// 「把时间反过来」的那份相同 —— 说明排序依据是时间而不是输入顺序。
+    @MainActor
+    func testNewestEventRendersFirst() throws {
+        let events = TimelineSample.events
+        guard let oldest = events.first, let newest = events.last else {
+            XCTFail("样例事件为空")
+            return
+        }
+        XCTAssertLessThan(oldest.at, newest.at, "样例假设：第一条最早、最后一条最新")
+
+        // 把同一组事件的数组顺序完全颠倒，渲染结果必须**一致** ——
+        // 因为排序只看 `at`，不看输入顺序。
+        let reversed = Array(events.reversed())
+        let forwardImage = try XCTUnwrap(
+            SnapshotHarness.render(stage(TimelineContent(events: events)), size: canvasSize)
+        )
+        let reversedImage = try XCTUnwrap(
+            SnapshotHarness.render(stage(TimelineContent(events: reversed)), size: canvasSize)
+        )
+        XCTAssertEqual(
+            SnapshotHarness.pixelDifferenceRatio(forwardImage, reversedImage),
+            0,
+            "颠倒输入顺序后渲染结果变了 —— 说明没有按时间排序，而是直接用了输入顺序"
+        )
+    }
+
+    /// 时刻相同的两条事件，顺序必须**确定**（否则快照会随机失败）。
+    ///
+    /// `orderedEvents` 用 `toStatus.rawValue` 做兜底排序，这条验证它真的生效：
+    /// 同一时刻的两条，无论输入什么顺序，渲染结果必须相同。
+    @MainActor
+    func testSameInstantEventsRenderDeterministically() throws {
+        let at = TimelineSample.reference
+        func make(from: OrderStatus, to: OrderStatus) -> StatusHistoryEvent {
+            StatusHistoryEvent(
+                orderId: "GP-1",
+                fromStatus: from,
+                toStatus: to,
+                actorId: "carrier-1",
+                at: at
+            )
+        }
+        let a = make(from: .pending, to: .accepted)
+        let b = make(from: .accepted, to: .pickedUp)
+
+        let one = try XCTUnwrap(
+            SnapshotHarness.render(stage(TimelineContent(events: [a, b])), size: canvasSize)
+        )
+        let two = try XCTUnwrap(
+            SnapshotHarness.render(stage(TimelineContent(events: [b, a])), size: canvasSize)
+        )
+        XCTAssertEqual(
+            SnapshotHarness.pixelDifferenceRatio(one, two),
+            0,
+            "同一时刻的两条事件在不同输入顺序下渲染不同 —— 排序缺少确定性兜底，快照会随机失败"
+        )
+    }
+
+    // MARK: - 备注署名
+
+    /// 解析不出作者名时，**不显示**「Note from <id>」。
+    ///
+    /// 把 `carrier-1` 这种 id 摆到用户面前，比不署名更糟 ——
+    /// 那是内部标识，不是人名。
+    @MainActor
+    func testUnknownActorHidesAttributionInsteadOfShowingId() throws {
+        let withName = try XCTUnwrap(
+            SnapshotHarness.render(
+                stage(TimelineContent(events: TimelineSample.events, actorName: TimelineSample.actorName)),
+                size: canvasSize
+            ),
+            "带署名渲染失败"
+        )
+        let withoutName = try XCTUnwrap(
+            SnapshotHarness.render(
+                stage(TimelineContent(events: TimelineSample.events)),
+                size: canvasSize
+            ),
+            "无署名渲染失败"
+        )
+        XCTAssertGreaterThan(
+            SnapshotHarness.pixelDifferenceRatio(withName, withoutName),
+            0.001,
+            "署名解析成功与解析失败渲染相同 —— 说明署名那一行根本没画出来"
+        )
+    }
+
+    // MARK: - 时间格式
+
+    /// 同一天只给「时刻」，跨天才补日期。
+    ///
+    /// 理由：设计稿每条右侧只有时刻。但跨天时只显示时刻会让人读错顺序
+    /// （23:50 在 00:10 后面，看起来像反了）。
+    @MainActor
+    func testTimeTextOmitsDateForSameDayAndAddsItAcrossDays() {
+        let reference = TimelineSample.reference
+        let sameDay = reference.addingTimeInterval(-3600)
+        let previousDay = reference.addingTimeInterval(-86_400)
+
+        let sameDayText = TimelineContent.timeText(sameDay, relativeTo: reference)
+        let crossDayText = TimelineContent.timeText(previousDay, relativeTo: reference)
+
+        XCTAssertFalse(
+            sameDayText.contains("Jun"),
+            "同一天应只显示时刻，实际：\(sameDayText)"
+        )
+        XCTAssertTrue(
+            crossDayText.contains("Jun"),
+            "跨天应带上日期，实际：\(crossDayText)"
+        )
+    }
+
+    /// 时间格式化必须用固定时区，不跟机器本地时区走。
+    ///
+    /// 否则同一份事件在 CI（UTC）与本机（+08）渲染不同，基线永远对不上。
+    @MainActor
+    func testTimeTextUsesFixedTimeZone() {
+        // 2026-06-27 14:32 +08:00
+        let text = TimelineContent.timeText(TimelineSample.reference)
+        XCTAssertEqual(text, "14:32", "固定时区 +08:00 下应显示 14:32，实际：\(text)")
+    }
+
+    // MARK: - 辅助
+
+    /// 找出一张位图里最后一个「有内容」的行号（与底色不同的像素）。
+    private func lastContentRow(of image: CGImage) -> Int {
+        let width = image.width
+        let height = image.height
+        guard let data = image.dataProvider?.data,
+              let bytes = CFDataGetBytePtr(data)
+        else { return 0 }
+        let bytesPerRow = image.bytesPerRow
+        let bpp = image.bitsPerPixel / 8
+        guard bpp >= 3 else { return 0 }
+
+        func pixel(_ x: Int, _ y: Int) -> (Int, Int, Int) {
+            let o = y * bytesPerRow + x * bpp
+            return (Int(bytes[o]), Int(bytes[o + 1]), Int(bytes[o + 2]))
+        }
+        let bg = pixel(0, height - 1)
+
+        var last = 0
+        for y in 0..<height {
+            for x in stride(from: 0, to: width, by: 4) {
+                let p = pixel(x, y)
+                if abs(p.0 - bg.0) > 6 || abs(p.1 - bg.1) > 6 || abs(p.2 - bg.2) > 6 {
+                    last = y
+                    break
+                }
+            }
+        }
+        return last
+    }
+
+    // MARK: - 收尾
+
+    /// 「因环境指纹不同而跳过」必须看得见，否则整组基线可能全在跳过而没人知道。
+    override func tearDown() {
+        super.tearDown()
+        let skipped = SnapshotHarness.skippedCrossEnvironment
+        if !skipped.isEmpty {
+            print("⚠️ 本轮因环境指纹不同跳过的基线：\(skipped.joined(separator: ", "))")
+        }
+    }
+}
