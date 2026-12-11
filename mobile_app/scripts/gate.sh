@@ -167,11 +167,48 @@ fi
 # 那种情况下界面显示 key 原文，而编译、测试、G-25 都可能通过 ——
 # 因为 G-25 读的就是那份没合并的 catalog。
 #
-# 所以这条检查两件事：
-#   ① 分片能无冲突合并
-#   ② 合并后的 catalog 已经重新生成过 .strings（--check 模式比对）
+# 这条检查三件事：
+#   ① 分片文件本身还在，且不少于下限（见下方「为什么必须数文件」）
+#   ② 分片能无冲突合并
+#   ③ 合并后的 catalog 已经重新生成过 .strings（--check 模式比对）
+#
+# ⚠ 为什么必须数文件（2026-12-12 补的，PR #66 真实事故）：
+#   本段原来的判断是 `[ -d localization/pieces ]`。目录一被删，整段**直接跳过**，
+#   而跳过在一屏日志里的样子与通过完全一样 —— 于是：
+#     分片全删 → 代码里的 key 仍在产物 catalog 里 → G-25 照样通过
+#              → merge 对空目录返回 2，但门禁根本没调它 → G-26 照样通过
+#              → 界面看起来完全正常
+#     直到下一个人按新结构往 pieces/orders.xcstrings 加 key 时，文件已不存在。
+#   破坏发生在静默中，代价由下一个执行者承担。PR #66 的某一版真把分片全删了，
+#   门禁全绿，唯一发现方式是 Lead 移动端开发去看 diff。
+#   （卡面此处写「8 个分片」，实测与 git 历史都是 7 个 —— 见下面下限的注释；
+#     数字以实际文件数为准，注释里不抄卡面。）
+#
+#   所以下限检查放在 `-d` 之外，且**无条件执行**：目录没了、空了、只剩一两个，
+#   都必须是红，而不是「跳过」。
+#
+# 为什么是 -ge 7 而不是 == 7：
+#   加分片是合法增长（拆得更细），不该报错；丢分片才是事故。下限拦的是后者。
+#   7 是当前分片数，逐个点名在下面注释里，改分片结构时一起改这个数。
 # ─────────────────────────────────────────────────────────
-if [ -d localization/pieces ] && [ -f scripts/merge-strings-pieces.py ]; then
+# 分片下限。当前 7 个：auth / carry / home / main / me / orders / send
+G26_MIN_PIECES=7
+G26_COUNT=$(ls localization/pieces/*.xcstrings 2>/dev/null | wc -l | tr -d ' ')
+
+if [ "$G26_COUNT" -lt "$G26_MIN_PIECES" ]; then
+  fail "文案分片只剩 ${G26_COUNT} 个 .xcstrings（下限 ${G26_MIN_PIECES}）" \
+       "分片是文案的唯一编辑源，产物 Localizable.xcstrings 是由它们合并出来的。分片被删后产物仍在，所以代码里的 key 照样能在 catalog 里找到、G-25 与编译测试全绿，界面看起来完全正常 —— 但那是一次静默的破坏：下一个人按新结构往 pieces/<feature>.xcstrings 加 key 时，文件已经不在了。PR #66 曾把分片全删而门禁全绿，唯一发现方式是人工看 diff" \
+       "恢复 localization/pieces/ 下被删的 .xcstrings（git checkout -- localization/pieces/）；若确实要调整分片结构（合并或拆分），同时改这里 G26_MIN_PIECES 的数字并在 PR 里说明为什么，不要靠删文件让它变绿"
+fi
+
+# 缺合并脚本同样是 fail-open：没有它，分片改了也合不进产物，而门禁什么都查不了。
+if [ ! -f scripts/merge-strings-pieces.py ]; then
+  fail "G-26 找不到合并脚本 scripts/merge-strings-pieces.py" \
+       "这条规则靠它把分片合成产物；脚本不在一行检查都不做，而「没检查」在日志里与「通过」长得一样" \
+       "恢复 scripts/merge-strings-pieces.py（git checkout -- scripts/merge-strings-pieces.py）；若确实换了合并工具，改本段的路径与调用，不要直接删掉这段"
+fi
+
+if [ "$G26_COUNT" -ge "$G26_MIN_PIECES" ] && [ -f scripts/merge-strings-pieces.py ]; then
   _merged="$(mktemp -d)"
   if ! cp localization/Localizable.xcstrings "$_merged/before.xcstrings" 2>/dev/null; then
     : # 首次没有 catalog，跳过比对
