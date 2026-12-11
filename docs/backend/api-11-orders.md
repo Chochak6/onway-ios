@@ -118,6 +118,20 @@ PRD 里同时出现过两个详情路径：
 | `deliveredAt` | ISO 8601 \| null | 否 | 送达时间 |
 | `counterpartyName` | String | 是 | 对方姓名 |
 | `counterpartyPhone` | String | 否 | **掩码形态** `011****5390` |
+| `requestId` | String | 是 | 寄件请求 ID。本期等于 `orderId`，语义上分开 |
+| `senderId` | String | 是 | 寄件方用户 ID |
+| `carrierId` | String \| null | 是 | 承运方用户 ID；未接单为 `null` |
+| `hasCandidates` | Bool | 是 | 是否已算出候选 |
+
+### ⚠️ 后四个字段不许省
+
+前端的 `OrderSummary` 类型有这四个字段，**缺了整条列表解不出来**。
+
+`senderId` / `carrierId` 尤其关键：前端靠它们判断「这单是不是我的」。
+省略或者返回空串，会让权限判断永远为假，表现是**用户点不进自己的订单**，
+而服务端日志一切正常 —— 这种 bug 极难查。
+
+如果后端暂时给不出，**返回 500 并说明**，不要静默省字段。
 
 ### ⚠️ `totalAmount` 不是收益
 
@@ -195,6 +209,11 @@ PRD 里同时出现过两个详情路径：
   "createdAt": "2026-12-12T10:30:00+08:00",
   "updatedAt": "2026-12-12T14:05:00+08:00",
   "deliveredAt": null,
+
+  "requestId": "MY-2026-1212-0001",
+  "senderId": "U-a1b2c3d4",
+  "carrierId": "U-e5f6g7h8",
+  "hasCandidates": true,
 
   "history": [
     {
