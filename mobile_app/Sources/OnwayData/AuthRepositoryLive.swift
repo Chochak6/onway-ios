@@ -239,19 +239,12 @@ public final class AuthRepositoryLive: AuthRepository, @unchecked Sendable {
 
         let mapped = HTTPErrorMapper.map(statusCode: statusCode, fieldErrors: fieldErrors)
 
-        // ── 400 但没有一条逐字段错误：屏幕上会一个字都没有 ──────────────
+        // 「400 但没有任何逐字段错误」那条守卫**故意不在这里写第二遍**。
         //
-        // `.validation([])` 在 UI 上是**不可见**的：逐字段错误走输入框行内，
-        // 而整页提示按设计对 `.validation` 返回 nil（见 AuthFailureCopy）。
-        // 于是「带空数组的 400」= 按钮转一圈、屏幕上什么都不变，用户会以为
-        // 点了没生效，然后反复点。实测这就是 P1 症状。
-        //
-        // 判据故意不写成「状态码是不是 400」：`HTTPErrorMapper` 是唯一允许
-        // 认识状态码的地方（门禁 G-05），这里只看**映射结果的形状**——
-        // 「validation 却没有任何字段错误」本身就自相矛盾，无论它由哪个码产生。
-        if case .validation(let errors) = mapped, errors.isEmpty {
-            return .unexpected
-        }
+        // 规则已经下沉到 `HTTPErrorMapper.map` 的 `case 400`：空字段错误时
+        // 返回 `.unexpected` 而不是 `.validation([])`。留在两处会漂移——
+        // 改了一处、另一处不报错，只在某个仓库实现上悄悄退化。
+        // 这里只做认证特有的那一层：409 要不要按信封 `code` 认成「邮箱已注册」。
 
         guard case .conflict = mapped else {
             return mapped
