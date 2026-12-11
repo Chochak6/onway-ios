@@ -73,7 +73,12 @@ final class PageSnapshotTests: XCTestCase {
     @MainActor
     func testRegisterContentDefault() throws {
         try SnapshotHarness.assert(
-            stage(RegisterContent(viewModel: makeViewModel())),
+            stage(
+                RegisterContent(
+                    viewModel: makeViewModel(),
+                    form: RegisterFormState()
+                )
+            ),
             name: "RegisterContent_default",
             size: CGSize(width: width, height: 510)
         )
@@ -82,7 +87,12 @@ final class PageSnapshotTests: XCTestCase {
     @MainActor
     func testRegisterContentDark() throws {
         try SnapshotHarness.assert(
-            stage(RegisterContent(viewModel: makeViewModel())),
+            stage(
+                RegisterContent(
+                    viewModel: makeViewModel(),
+                    form: RegisterFormState()
+                )
+            ),
             name: "RegisterContent_default_dark",
             size: CGSize(width: width, height: 510),
             scheme: .dark

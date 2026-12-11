@@ -106,6 +106,13 @@ public struct RegisterView: View {
     private let onAuthenticated: () -> Void
     private let onSignIn: () -> Void
 
+    /// 表单草稿与校验状态。
+    ///
+    /// 由**外壳**持有，因为底部主按钮也在这个文件里（footer 闭包）。
+    /// 内容层 `RegisterContent` 拿到同一个实例，两处看到的永远是同一份草稿 ——
+    /// 这也是主按钮能离开内容流（从而不随键盘漂移）的前提（T171）。
+    @State private var form = RegisterFormState()
+
     // MARK: 初始化
 
     /// - Parameters:
@@ -141,30 +148,91 @@ public struct RegisterView: View {
         // 自绘标题后，标题是内容流的一部分，键盘挤压时跟着一起被压缩/推移，
         // 不可能再与字段重叠。代价是失去导航栏大标题的滚动放大效果——
         // 但本页本来就不可滚动，那个效果原本也不存在。
-        AppScreen(title: RegisterCopy.title) {
-            VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                // 页内标题：字号与视觉沿用大标题档位（AppFont.titleLarge）。
-                Text(RegisterCopy.title)
-                    .font(AppFont.titleLarge)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
+        // content 与 footer 两个闭包都读同一个 `form`：
+        // 字段在内容层、主按钮在底栏，草稿只有一份。
+        AppScreen(
+            title: RegisterCopy.title,
+            content: {
+                VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                    // 页内标题：字号与视觉沿用大标题档位（AppFont.titleLarge）。
+                    Text(RegisterCopy.title)
+                        .font(AppFont.titleLarge)
+                        .foregroundStyle(AppColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
 
-                RegisterContent(viewModel: viewModel, onSignIn: onSignIn)
+                    RegisterContent(
+                        viewModel: viewModel,
+                        form: form,
+                        onSignIn: onSignIn
+                    )
+                }
+                // 内容超高时**优先从顶部裁**，而不是整体上移到状态栏下面。
+                // 没这行的话，键盘挤压会把标题推到 y=16，与状态栏时钟重叠
+                // （实测截图：Create account 压在 11:14 上）。
+                // `alignment: .top` 配合 `clipped()` 保证超出的部分在底部被裁，
+                // 顶部始终贴着安全区，不会越过状态栏。
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            },
+            footer: {
+                // ── 主按钮固定在底栏，不在内容流里（T171）──────────────────
+                //
+                // 这是「Create account 被键盘盖住 83pt」那个缺陷的修复点。
+                //
+                // 旧位置：按钮是内容层的一个 block。内容被键盘挤压时，
+                //   按钮相对屏幕的 y 坐标 = f(内容总高度)，内容越高它越靠上，
+                //   位置完全由布局推导出来 —— 实测 y=564..612，而键盘顶边 y=529。
+                //
+                // 新位置：`AppScreen` 把它放进 `safeAreaInset(edge: .bottom)`。
+                //   键盘弹出时系统把整个底栏顶到键盘上方，按钮相对键盘的距离恒定；
+                //   键盘收起时回到底部安全区。这是平台行为，不靠任何手算补偿量。
+                AppButton(
+                    RegisterCopy.submitTitle,
+                    isLoading: viewModel.phase.isSubmitting,
+                    isEnabled: !viewModel.phase.isSubmitting
+                ) {
+                    submit()
+                }
             }
-            // 内容超高时**优先从顶部裁**，而不是整体上移到状态栏下面。
-            // 没这行的话，键盘挤压会把标题推到 y=16，与状态栏时钟重叠
-            // （实测截图：Create account 压在 11:14 上）。
-            // `alignment: .top` 配合 `clipped()` 保证超出的部分在底部被裁，
-            // 顶部始终贴着安全区，不会越过状态栏。
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        }
+        )
         // 注册 + 自动登录成功 → 交给外壳跳页。
         // 页面自己不导航：导航归 App 外壳，页面只管「这一次提交成不成功」。
         .onChange(of: viewModel.phase) { _, newPhase in
             if newPhase == .succeeded {
                 onAuthenticated()
             }
+        }
+    }
+
+    // MARK: - 提交
+
+    /// 提交注册。
+    ///
+    /// 校验分两层，顺序不能反：
+    ///   1. 本地先过完整的注册规则（`form.isSubmittable`，内部调
+    ///      `AuthValidation.registerIssues`），省一次必然 400 的往返
+    ///      （AC-F01-1 / AC-F01-2）
+    ///   2. 通过后把**原始草稿**交给 ViewModel，由它做归一化与请求
+    ///
+    /// 为什么不在这里归一化：trim / NFC / POSIX 小写的唯一实现在
+    /// `AuthViewModel.normalizeEmail(_:)`。页面再归一化一次 = 两处规则，
+    /// 将来必然改漏一处。
+    ///
+    /// 重复提交：`AuthViewModel.register` 自己就有 `guard !phase.isSubmitting`
+    /// （快速连点第二次直接返回，不会发第二个请求），外层按钮也在提交中置灰。
+    /// 两层都留着不是冗余 —— 按钮置灰只管得住 UI，管不住已经排进队列的那一次。
+    private func submit() {
+        form.hasAttemptedSubmit = true
+
+        guard form.isSubmittable else { return }
+
+        Task {
+            await viewModel.register(
+                displayName: form.displayName,
+                email: form.email,
+                password: form.password,
+                confirmation: form.confirmation
+            )
         }
     }
 }
