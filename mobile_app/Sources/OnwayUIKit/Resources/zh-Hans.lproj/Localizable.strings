@@ -158,6 +158,54 @@
 	<string>本月</string>
 	<key>carry.home.willingToCarry</key>
 	<string>可承载</string>
+	<key>carry.progress.advance.delivered</key>
+	<string>我已送达</string>
+	<key>carry.progress.advance.onTheWay</key>
+	<string>我正在路上</string>
+	<key>carry.progress.advance.pickup</key>
+	<string>我已取到包裹</string>
+	<key>carry.progress.call</key>
+	<string>拨打</string>
+	<key>carry.progress.collectCash</key>
+	<string>收取现金</string>
+	<key>carry.progress.complete.message</key>
+	<string>向寄件方收取 %@ 现金。</string>
+	<key>carry.progress.complete.title</key>
+	<string>任务完成</string>
+	<key>carry.progress.dropoff</key>
+	<string>送达</string>
+	<key>carry.progress.forwardOnly</key>
+	<string>状态只能向前推进，不能撤销。</string>
+	<key>carry.progress.hint.arriving</key>
+	<string>今天 %@ 送达</string>
+	<key>carry.progress.hint.deliver</key>
+	<string>送往 %@</string>
+	<key>carry.progress.hint.delivered</key>
+	<string>已送达</string>
+	<key>carry.progress.hint.pickup</key>
+	<string>前往 %@ 取件</string>
+	<key>carry.progress.nextStep</key>
+	<string>下一步</string>
+	<key>carry.progress.parcel</key>
+	<string>包裹</string>
+	<key>carry.progress.pickup</key>
+	<string>取件</string>
+	<key>carry.progress.senderRole</key>
+	<string>寄件方</string>
+	<key>carry.progress.status.accepted</key>
+	<string>已接单</string>
+	<key>carry.progress.status.cancelled</key>
+	<string>已取消</string>
+	<key>carry.progress.status.delivered</key>
+	<string>已送达</string>
+	<key>carry.progress.status.inTransit</key>
+	<string>运送中</string>
+	<key>carry.progress.status.pending</key>
+	<string>等待承运方</string>
+	<key>carry.progress.status.pickedUp</key>
+	<string>已取件</string>
+	<key>carry.progress.title</key>
+	<string>进行中的任务</string>
 	<key>carry.restrictions.capacitySummary</key>
 	<string>可用容量</string>
 	<key>carry.restrictions.coldChain</key>
@@ -356,6 +404,42 @@
 	<string>订单</string>
 	<key>home.title.send</key>
 	<string>寄件</string>
+	<key>matches.action.request</key>
+	<string>请求</string>
+	<key>matches.action.requesting</key>
+	<string>请求中…</string>
+	<key>matches.action.retry</key>
+	<string>重试</string>
+	<key>matches.best</key>
+	<string>最佳匹配</string>
+	<key>matches.cheapest</key>
+	<string>最便宜</string>
+	<key>matches.count</key>
+	<string>%@ 个匹配</string>
+	<key>matches.disclaimer</key>
+	<string>发出请求不代表已完成接单。</string>
+	<key>matches.empty.message</key>
+	<string>发布请求后，有人匹配我们会通知你。</string>
+	<key>matches.empty.title</key>
+	<string>这条路线暂时没有承运方</string>
+	<key>matches.failed.message</key>
+	<string>检查网络后重试。</string>
+	<key>matches.failed.title</key>
+	<string>没能加载匹配结果</string>
+	<key>matches.fastest</key>
+	<string>最快</string>
+	<key>matches.label.away</key>
+	<string>%@ 分钟到达</string>
+	<key>matches.label.match</key>
+	<string>匹配度 %@%%</string>
+	<key>matches.loading</key>
+	<string>正在加载匹配</string>
+	<key>matches.retry</key>
+	<string>重试</string>
+	<key>matches.subtitle</key>
+	<string>这条路线上的承运方</string>
+	<key>matches.title</key>
+	<string>匹配结果</string>
 	<key>me.action.signOut</key>
 	<string>退出登录</string>
 	<key>me.note.cashOnly</key>

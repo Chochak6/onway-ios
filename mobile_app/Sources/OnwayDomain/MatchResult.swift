@@ -102,18 +102,62 @@ public struct MatchCandidate: Equatable, Sendable {
     /// 四项分项。详情页展开时用（AC-FR-06-6）。
     public let breakdown: MatchScoreBreakdown
 
+    // MARK: 展示字段（T210 补，取自 §7.6）
+    //
+    // ## 为什么这些字段必须在这里，而不是让页面去「join」
+    //
+    //  候选卡片要显示「姓名、车牌、18 min away、96% match、RM 189」
+    //  （产品 M-08-07），而接口清单里**没有** `GET /carriers/{id}` ——
+    //  客户端拿不到承运方资料，**无法自行 join**。
+    //
+    //  所以这些字段只能由候选接口一并返回，也只能挂在候选对象上。
+    //
+    // ## 为什么全部是可选
+    //
+    //  后端可能还没按新 §7.6 补齐字段。做成可选让客户端能解码旧响应、
+    //  在卡片上退化成「承运方 #3」这类兜底，而不是整条列表解不出来。
+    //  强行非可选会让「后端少给一个字段」变成「整页白屏」。
+
+    /// 承运方姓名。
+    public let displayName: String?
+    /// 车型，如 `Cold Van`。
+    public let vehicleModel: String?
+    /// 车牌，如 `WQK 8184`。线下交接认车牌，卡片必显示。
+    public let plateNumber: String?
+    /// 展示用百分比（0–100）。
+    ///
+    /// 与 `score`（0.0–1.0）并存，不由客户端换算：
+    /// 谁负责四舍五入会变成扯皮，而这个数字用户会盯着看。
+    public let matchPercent: Int?
+    /// 该候选的报价。
+    public let price: Money?
+    /// 到取件点的预计分钟数，卡片显示为 `18 min away`。
+    public let etaMinutes: Int?
+
     public init(
         requestId: String,
         carrierId: String,
         score: Score,
         detour: Distance,
-        breakdown: MatchScoreBreakdown
+        breakdown: MatchScoreBreakdown,
+        displayName: String? = nil,
+        vehicleModel: String? = nil,
+        plateNumber: String? = nil,
+        matchPercent: Int? = nil,
+        price: Money? = nil,
+        etaMinutes: Int? = nil
     ) {
         self.requestId = requestId
         self.carrierId = carrierId
         self.score = score
         self.detour = detour
         self.breakdown = breakdown
+        self.displayName = displayName
+        self.vehicleModel = vehicleModel
+        self.plateNumber = plateNumber
+        self.matchPercent = matchPercent
+        self.price = price
+        self.etaMinutes = etaMinutes
     }
 
     /// 时间兼容度的便捷读取。

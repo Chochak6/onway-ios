@@ -203,7 +203,7 @@ public enum SnapshotHarness {
         // 详见上面「环境指纹」的说明。这里跳过而**不是**失败，
         // 因为跨机器像素差异是可预期的噪声，不是产品缺陷。
         if !isUpdateMode, FileManager.default.fileExists(atPath: baselineURL.path) {
-            let recorded = loadEnvMap()[name]
+            let recorded = loadRecordedEnvironment(for: name)
             if let recorded, recorded != environmentFingerprint {
                 skippedCrossEnvironment.append(name)
                 return
@@ -290,25 +290,55 @@ public enum SnapshotHarness {
         return "macOS \(v.majorVersion).\(v.minorVersion).\(v.patchVersion) \(arch)"
     }
 
-    private static let envMapURL = baselineDirectory.appendingPathComponent("__environment.json")
+    /// 旧版共享环境文件。**只读，用于兼容，不再写入。**
+    ///
+    /// 详见下方 `recordEnvironment(for:)` 的说明。
+    private static let legacyEnvMapURL = baselineDirectory.appendingPathComponent("__environment.json")
 
-    private static func loadEnvMap() -> [String: String] {
-        guard let data = try? Data(contentsOf: envMapURL),
+    /// 每张基线自己的环境指纹文件：`<基线名>.env.json`。
+    ///
+    /// ## 为什么从「一个共享 JSON」改成「每张基线一个 sidecar」
+    ///
+    /// 旧做法把所有基线的环境指纹写进同一个 `__environment.json`。
+    /// 后果是**任何一张卡只要新增基线，就必须改这个文件** ——
+    /// 于是两张快照卡永远无法并行：
+    ///
+    ///   T210 占着 `__Snapshots__` → T212 拍完基线却 claim 不到、也无法 done
+    ///   （R-20261212-0354 报的就是这个）
+    ///
+    /// 这跟 L10n 三个 `.strings` 文件被所有 UI 卡争抢是同一类问题：
+    /// **共享的可写资源把并行工作串行化**。
+    ///
+    /// 改成每张基线一个 sidecar 后，两张卡改的物理文件不重叠 ——
+    /// 卡边界可以精确到「我这张图的 PNG + 它的 env 文件」。
+    private static func envSidecarURL(for name: String) -> URL {
+        baselineDirectory.appendingPathComponent("\(name).env.json")
+    }
+
+    private static func loadRecordedEnvironment(for name: String) -> String? {
+        // 先读新格式
+        if let data = try? Data(contentsOf: envSidecarURL(for: name)),
+           let map = try? JSONDecoder().decode([String: String].self, from: data),
+           let value = map[name] {
+            return value
+        }
+        // 回落到旧的共享文件。迁移期间两套并存：
+        // 130 条历史基线没有 sidecar，删掉那个文件会让它们的环境校验
+        // 静默失效 —— 那等于把「跨机器像素差异」当成真实回归。
+        guard let data = try? Data(contentsOf: legacyEnvMapURL),
               let map = try? JSONDecoder().decode([String: String].self, from: data)
-        else { return [:] }
-        return map
+        else { return nil }
+        return map[name]
     }
 
     private static func recordEnvironment(for name: String) {
-        var map = loadEnvMap()
-        map[name] = environmentFingerprint
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        if let data = try? encoder.encode(map) {
+        if let data = try? encoder.encode([name: environmentFingerprint]) {
             try? FileManager.default.createDirectory(
                 at: baselineDirectory, withIntermediateDirectories: true
             )
-            try? data.write(to: envMapURL)
+            try? data.write(to: envSidecarURL(for: name))
         }
     }
 

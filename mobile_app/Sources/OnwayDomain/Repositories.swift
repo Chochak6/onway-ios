@@ -554,16 +554,31 @@ public struct OrderDetail: Equatable, Sendable {
     /// 能否查看状态时间线。
     ///
     /// 已完结的订单**仍然可以看**（M-05-08：历史记录里要能回看），
-    /// 所以这条几乎恒真；留成属性是为了将来有时间线不可用的场景
-    /// 时只改这一处。
+    /// 所以恒真。它与「画不画里程碑进度条」是两件事 ——
+    /// 后者见 `showsMilestones`。
     public var canViewTimeline: Bool { true }
+
+    /// 是否显示四段里程碑进度条。
+    ///
+    /// ## 为什么单独一个属性（这是修一个骨架缺陷）
+    ///
+    /// 原设计只有 `canViewTimeline`（恒真）+ `milestoneIndex`，注释里写
+    /// 「取消时不画进度条，那条由 canViewTimeline + 状态判断共同决定」。
+    ///
+    /// 那是自相矛盾的：一边要求页面不许自己判状态，一边又要求页面判状态。
+    /// 页面作者只能二选一 —— 要么违反约定写 `if status != .cancelled`，
+    /// 要么在不该画的时候画了。
+    ///
+    /// 所以把「画不画」也收进领域层。**取消的订单不画进度条**：
+    /// 它没有「走到第几步」这回事，四段进度条会显示成「只发布了」，
+    /// 而实际上它永远不会被发布了。
+    public var showsMilestones: Bool { status != .cancelled }
 
     /// 时间线的四个里程碑当前走到第几个（0-based，已完成的最后一个）。
     ///
     /// Published → Accepted → Picked up → Delivered。
-    /// 取消的订单**不套这个进度条**（页面会用状态头替代），
-    /// 所以返回 0 让它看起来像「只发布了」—— 但页面不该在取消时画进度条，
-    /// 那条由 `canViewTimeline` + 状态判断共同决定。
+    ///
+    /// 取消时返回 0，但那个值永远不会被用到 —— `showsMilestones` 为 false。
     public var milestoneIndex: Int {
         switch status {
         case .pending:                    return 0
