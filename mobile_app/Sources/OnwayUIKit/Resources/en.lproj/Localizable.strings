@@ -26,6 +26,8 @@
 	<string>Close</string>
 	<key>a11y.list.loading</key>
 	<string>Loading list</string>
+	<key>a11y.task.accepting</key>
+	<string>Accepting, in progress</string>
 	<key>auth.login.backToEmail</key>
 	<string>Use a different email</string>
 	<key>auth.login.continueTitle</key>
@@ -288,6 +290,54 @@
 	<string>kg</string>
 	<key>carry.route.unit.litre</key>
 	<string>L</string>
+	<key>carry.task.accept</key>
+	<string>Accept this job</string>
+	<key>carry.task.accept.note</key>
+	<string>Accepting assigns this order to you. You cannot cancel after accepting.</string>
+	<key>carry.task.bid.none</key>
+	<string>Open bid</string>
+	<key>carry.task.cargoInfo</key>
+	<string>Cargo info</string>
+	<key>carry.task.deliver</key>
+	<string>Deliver</string>
+	<key>carry.task.detour</key>
+	<string>%1$@ · %2$@ off your route</string>
+	<key>carry.task.failed.message</key>
+	<string>Check your connection and try again.</string>
+	<key>carry.task.failed.retry</key>
+	<string>Retry</string>
+	<key>carry.task.failed.title</key>
+	<string>Couldn't accept this job</string>
+	<key>carry.task.fitsRoute</key>
+	<string>Fits your route</string>
+	<key>carry.task.fitsRoute.yes</key>
+	<string>Yes, %@</string>
+	<key>carry.task.gone.back</key>
+	<string>Back to available jobs</string>
+	<key>carry.task.gone.message</key>
+	<string>The sender may have cancelled it.</string>
+	<key>carry.task.gone.title</key>
+	<string>This job is no longer available</string>
+	<key>carry.task.noExtraFees</key>
+	<string>Commission from sender · no extra fees</string>
+	<key>carry.task.orderNote</key>
+	<string>Order note</string>
+	<key>carry.task.pickup</key>
+	<string>Pick up</string>
+	<key>carry.task.sender</key>
+	<string>Sender</string>
+	<key>carry.task.senderBid</key>
+	<string>Sender bid</string>
+	<key>carry.task.taken.back</key>
+	<string>Back to available jobs</string>
+	<key>carry.task.taken.footnote</key>
+	<string>Requests are first come, first served. New ones appear on your route all day.</string>
+	<key>carry.task.taken.message</key>
+	<string>Another carrier accepted this request. Nothing was charged.</string>
+	<key>carry.task.taken.title</key>
+	<string>Someone got there first</string>
+	<key>carry.task.window</key>
+	<string>Window</string>
 	<key>common.actionUnavailable</key>
 	<string>This action is currently unavailable.</string>
 	<key>common.loadFailed</key>
