@@ -421,3 +421,157 @@ public struct LoginResult: Equatable, Sendable {
         self.token = token
     }
 }
+
+// MARK: - 订单详情（M-05 / B9）
+//
+// ═══════════════════════════════════════════════════════════════════════════
+// 为什么不直接扩展 `OrderSummary`
+// ═══════════════════════════════════════════════════════════════════════════
+//
+//   `OrderSummary` 是**列表**用的：8 个字段，够渲染一张卡片。
+//   详情页要的多得多（路线、货物、承运人、金额、里程），
+//   塞进 Summary 会让列表接口不得不返回一堆用不上的东西。
+//
+//   两个类型，两种用途，各自只带自己需要的字段。
+
+/// 承运方摘要（详情页展示 + 联系入口）。
+public struct CarrierBrief: Equatable, Sendable {
+    public let userId: String
+    public let displayName: String
+    /// 车辆与评分，如 `Perodua Bezza · 4.9 ★`。
+    public let vehicleSummary: String?
+    /// 电话。**只在已接单后给**，未接单为 nil。
+    ///
+    /// 为什么不是「掩码字符串」：掩码是**传输层**的约定（`011****5390`），
+    /// 领域层该拿到干净的值或没有。展示时再决定怎么遮。
+    public let phone: String?
+
+    public init(
+        userId: String,
+        displayName: String,
+        vehicleSummary: String? = nil,
+        phone: String? = nil
+    ) {
+        self.userId = userId
+        self.displayName = displayName
+        self.vehicleSummary = vehicleSummary
+        self.phone = phone
+    }
+}
+
+/// 订单详情。
+///
+/// ## 一条刻意的设计：动作由这里判定，不由 UI 判
+///
+/// `canCancel` / `canViewTimeline` 是**计算出来的布尔**，不是让页面写
+/// `if status == .pending || status == .accepted`。
+///
+/// 理由：那个条件散落在详情页、列表页、通知入口三处时，
+/// 改状态机（比如「已取件也能取消」）必然会漏改一处，
+/// 而漏掉的那处不会报错 —— 用户点了一个本该消失的按钮。
+///
+/// 判定规则集中在这里，将来要改只改一处、只测一处。
+public struct OrderDetail: Equatable, Sendable {
+
+    // MARK: 基本
+
+    public let orderId: String
+    public let status: OrderStatus
+    /// 状态副文案，如 `Arriving today, 16:20`。服务端给，没有则 nil。
+    public let statusText: String?
+
+    // MARK: 路线
+
+    public let pickupLabel: String
+    public let dropoffLabel: String
+    /// 距离文案，如 `12.4 km`。算不出来为 nil —— 页面隐藏该行，不显示 0。
+    public let distanceText: String?
+    /// 时间窗文案，如 `Today 14:00–18:00`。
+    public let windowText: String?
+
+    // MARK: 货物
+
+    public let cargoName: String
+    public let serviceType: String
+    public let weightText: String
+    /// 物品备注（`Birthday gift` 这类），没有则不显示该行。
+    public let itemNote: String?
+
+    // MARK: 承运人
+
+    /// 未接单时为 nil —— 页面整块隐藏，不显示「待分配」占位。
+    public let carrier: CarrierBrief?
+
+    // MARK: 金额
+
+    /// 订单金额。未定价为 nil。
+    public let totalAmount: Money?
+
+    // MARK: 初始化
+
+    public init(
+        orderId: String,
+        status: OrderStatus,
+        statusText: String? = nil,
+        pickupLabel: String,
+        dropoffLabel: String,
+        distanceText: String? = nil,
+        windowText: String? = nil,
+        cargoName: String,
+        serviceType: String,
+        weightText: String,
+        itemNote: String? = nil,
+        carrier: CarrierBrief? = nil,
+        totalAmount: Money? = nil
+    ) {
+        self.orderId = orderId
+        self.status = status
+        self.statusText = statusText
+        self.pickupLabel = pickupLabel
+        self.dropoffLabel = dropoffLabel
+        self.distanceText = distanceText
+        self.windowText = windowText
+        self.cargoName = cargoName
+        self.serviceType = serviceType
+        self.weightText = weightText
+        self.itemNote = itemNote
+        self.carrier = carrier
+        self.totalAmount = totalAmount
+    }
+
+    // MARK: 动作判定（唯一真源）
+
+    /// 能否取消。
+    ///
+    /// 规则来自 M-05-05 与权威 §7.9：`PENDING` / `ACCEPTED` 可取消，
+    /// 取件之后不能（货已在承运方手上）。
+    ///
+    /// **已送达与已取消都返回 false** —— 前者结束了，后者本来就没在跑。
+    public var canCancel: Bool {
+        status == .pending || status == .accepted
+    }
+
+    /// 能否查看状态时间线。
+    ///
+    /// 已完结的订单**仍然可以看**（M-05-08：历史记录里要能回看），
+    /// 所以这条几乎恒真；留成属性是为了将来有时间线不可用的场景
+    /// 时只改这一处。
+    public var canViewTimeline: Bool { true }
+
+    /// 时间线的四个里程碑当前走到第几个（0-based，已完成的最后一个）。
+    ///
+    /// Published → Accepted → Picked up → Delivered。
+    /// 取消的订单**不套这个进度条**（页面会用状态头替代），
+    /// 所以返回 0 让它看起来像「只发布了」—— 但页面不该在取消时画进度条，
+    /// 那条由 `canViewTimeline` + 状态判断共同决定。
+    public var milestoneIndex: Int {
+        switch status {
+        case .pending:                    return 0
+        case .accepted:                   return 1
+        case .pickedUp:                   return 2
+        case .inTransit:                  return 2
+        case .delivered:                  return 3
+        case .cancelled:                  return 0
+        }
+    }
+}
