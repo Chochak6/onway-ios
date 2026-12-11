@@ -55,10 +55,20 @@ public struct OrderRepositoryLive: OrderRepository, Sendable {
         )
 
         let items = try response.items.map { try Self.summary(from: $0) }
-        // `Page` 的 `page` 回填**请求里的页码**：这个响应体是游标分页
-        // （`nextCursor` + `hasMore`），没有页码也没有总数（api-11 §分页）。
-        // 回填请求值是这个形状下唯一诚实的做法。
-        return Page(items: items, page: query.page, total: nil)
+
+        // 页码与总数都用**响应里的值**，不是请求里的值。
+        //
+        // 为什么不能回填请求值：服务端会把 `pageSize > 20` 截断到 20
+        // （BACKEND-SPEC §5.6 硬上限），所以请求 `pageSize=50` 时真实页大小是 20。
+        // 用请求值回填会让 `Page.pageSize` 与实际不符，翻页计算跟着错位。
+        //
+        // `page` 用 `PositiveInt`：`Page` 的类型要求正数，服务端保证 ≥ 1，
+        // 但解不出时退回请求页码（宁可差一页，也不让整条列表失败）。
+        return Page(
+            items: items,
+            page: PositiveInt(response.page) ?? query.page,
+            total: response.total
+        )
     }
 
     /// 把 `OrderQuery` 翻成 api-11 §查询参数。
@@ -76,31 +86,30 @@ public struct OrderRepositoryLive: OrderRepository, Sendable {
     /// 已上报给 Lead，需要「协议加 cursor」或「后端支持页码」其中之一才能真翻页。
     private static func queryParameters(for query: OrderQuery) -> [String: String] {
         var params: [String: String] = [
-            // api-11 §查询参数要求 `relationship` 必填。
-            // 协议的 `.all`（双方都是我的）在后端枚举里**不存在** ——
-            // 只能原样传 `all` 让服务端决定（要么支持，要么按 400 拒），
-            // 在客户端私自拆成两次请求会改变分页语义。
+            // `relationship` 必填。协议的 `.all`（双方都是我的）在后端枚举里
+            // 不存在 —— 原样传上去让服务端决定（支持或按 400 拒），
+            // 客户端私自拆成两次请求会改变分页语义。
             "relationship": query.relationship.rawValue,
 
             // `group` 在后端是大写枚举（PENDING / ACTIVE / COMPLETED），
-            // 协议的 rawValue 是小写，所以必须 uppercase 后传。
-            // 不 upper 的话服务端会按「未知枚举值」拒掉，而不是尽量理解。
+            // 协议 rawValue 是小写，必须 upper 后传。
             "group": query.group.rawValue.uppercased(),
 
-            "limit": String(query.pageSize.value),
+            // BACKEND-SPEC §5.6：页码分页，参数名就是 `page` / `pageSize`。
+            "page": String(query.page.value),
+            "pageSize": String(query.pageSize.value),
         ]
 
-        // `limit` 上限 50（api-11 §分页：「最大 50，不是 100」）。
-        // 夹到 50 而不是让服务端报 400：超限是调用方算错了页大小，
-        // 用户不该因此看不到列表。夹取在客户端做一次，服务端仍会校验。
-        if let size = Int(params["limit"] ?? ""), size > Self.maxLimit {
-            params["limit"] = String(Self.maxLimit)
+        // §5.6 硬上限：`pageSize > 20` 时服务端强制截断为 20，不报错。
+        // 这里也夹一次：避免请求一个明知会被截断的值，让日志与实际不一致。
+        if let size = Int(params["pageSize"] ?? ""), size > Self.maxPageSize {
+            params["pageSize"] = String(Self.maxPageSize)
         }
         return params
     }
 
-    /// api-11 §分页：`limit` 最大 50。
-    private static let maxLimit = 50
+    /// BACKEND-SPEC §5.6：`pageSize` 硬上限 20（不是 api-11 写的 50）。
+    private static let maxPageSize = 20
 
     // MARK: - GET /orders/{id}
 
@@ -207,144 +216,127 @@ public struct OrderRepositoryLive: OrderRepository, Sendable {
 
 // MARK: - DTO
 //
-// `HTTPClient` 的 decoder 已设 `convertFromSnakeCase`，所以这里的属性名
-// 直接写 camelCase，不要写 `order_id` 这种下划线形式（会解不出来）。
+// 字段结构以 `docs/api/BACKEND-SPEC.md` 为权威：
+//   · §5.6   分页信封 = `items` + `page` + `pageSize` + `total`（页码分页）
+//   · §5.6.1 `GET /orders/mine` 的列表项 = 订单摘要字段 + `request` 子对象
 //
-// 日期一律先解成 `String`：`HTTPClient` **没有**设置 `dateDecodingStrategy`
-// （它只有 key 策略），默认的 `.deferredToDate` 只认时间戳数字，
-// 而 api-11 给的是 ISO 8601 字符串。所以解码后再手工解析。
+// ⚠️ `docs/backend/api-11-orders.md` 里那套字段（`cargoModelName` /
+// `totalAmount` 字符串 / `counterpartyName` / `counterpartyPhone` / 游标分页）
+// 与权威文档**不一致**，以 BACKEND-SPEC 为准。Lead 2026-12-12 确认那份是错的。
+//
+// `HTTPClient` 的 decoder 已设 `convertFromSnakeCase`，所以属性名写 camelCase。
+// 日期先解成 `String`：decoder **没有**设 `dateDecodingStrategy`，
+// 默认只认时间戳数字，而 BACKEND-SPEC 给的是 ISO 8601 字符串。
 
-/// `GET /orders/mine` 的响应体。
+/// 分页信封（BACKEND-SPEC §5.6）。
 private struct OrdersPageDTO: Decodable {
     let items: [OrderListItemDTO]
-    /// 下一页游标。`nil` 表示没有更多。
-    let nextCursor: String?
-    let hasMore: Bool
+    let page: Int
+    let pageSize: Int
+    let total: Int
 }
 
-/// 列表项（api-11 §列表项字段）。
+/// 列表项（BACKEND-SPEC §5.6.1）。
 ///
-/// ⚠️ 生成 `Decodable` 不够用，所以手写 `init(from:)` —— 见文件末尾
-/// `RequiredOrderFields` 那段说明：`carrierId` 必须区分「字段缺失」与「显式 null」。
+/// 手写 `init(from:)` 的理由：`carrierId` 必须区分「字段缺失」与「显式 `null`」
+/// （PENDING 时无承运方，`null` 合法）。`decodeIfPresent` 对两者都返回 nil，
+/// 只有 `container.contains` 能分开。
 private struct OrderListItemDTO: Decodable {
     let orderId: String
-    let cargoModelName: String
-    let serviceType: String
-    let status: String
-    let statusText: String?
-    let dropoffAreaName: String
-    /// String(Decimal)，如 `"194.90"`。
-    let totalAmount: String
-    let createdAt: String
-    let deliveredAt: String?
-    let counterpartyName: String
-    let counterpartyPhone: String?
-
-    // ── 协议 `OrderSummary` 要、api-11 曾漏写的四个字段（Lead 2026-12-12 裁决：后端必须返回）
-    /// `nil` = 后端没返回这个字段 → 视为契约违约，抛错。
+    /// 协议 `OrderSummary` 要、而 api-11 曾漏写。缺失 → 违约，抛错。
     let requestId: String?
-    let senderId: String?
-    /// 双层可选：外层 `nil` = 字段缺失（违约）；`.some(nil)` = 显式 `null`（PENDING 尚无承运方，合法）。
-    let carrierId: String??
+    let status: String
     let hasCandidates: Bool?
+    /// 外层 nil = 字段缺失（违约）；`.some(nil)` = 显式 null（合法）。
+    let carrierId: String??
+    let senderId: String?
+    let createdAt: String
+    /// `{ cents, currencyCode }` 对象 —— `Money` 本身是 `Codable`，直接解。
+    let suggestedPrice: Money?
+    /// 请求实体。`OrderSummary` 用不到，但保留解码以便将来详情页取用。
+    let request: RequestSnapshotDTO?
 
     private enum CodingKeys: String, CodingKey {
-        case orderId, cargoModelName, serviceType, status, statusText
-        case dropoffAreaName, totalAmount, createdAt, deliveredAt
-        case counterpartyName, counterpartyPhone
-        case requestId, senderId, carrierId, hasCandidates
+        case orderId, requestId, status, hasCandidates, carrierId, senderId
+        case createdAt, suggestedPrice, request
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         orderId = try c.decode(String.self, forKey: .orderId)
-        cargoModelName = try c.decode(String.self, forKey: .cargoModelName)
-        serviceType = try c.decode(String.self, forKey: .serviceType)
-        status = try c.decode(String.self, forKey: .status)
-        statusText = try c.decodeIfPresent(String.self, forKey: .statusText)
-        dropoffAreaName = try c.decode(String.self, forKey: .dropoffAreaName)
-        totalAmount = try c.decode(String.self, forKey: .totalAmount)
-        createdAt = try c.decode(String.self, forKey: .createdAt)
-        deliveredAt = try c.decodeIfPresent(String.self, forKey: .deliveredAt)
-        counterpartyName = try c.decode(String.self, forKey: .counterpartyName)
-        counterpartyPhone = try c.decodeIfPresent(String.self, forKey: .counterpartyPhone)
-
         requestId = try c.decodeIfPresent(String.self, forKey: .requestId)
+        status = try c.decode(String.self, forKey: .status)
+        hasCandidates = try c.decodeIfPresent(Bool.self, forKey: .hasCandidates)
         senderId = try c.decodeIfPresent(String.self, forKey: .senderId)
-        // `decodeIfPresent` 把「字段缺失」和「显式 null」都返回 nil，区分不了。
-        // 所以先用 `contains` 判字段在不在：
-        //   不在  → 外层 nil（契约违约）
-        //   在且 null → .some(nil)（PENDING 尚无承运方，合法）
-        //   在有值 → .some(.some(id))
+        createdAt = try c.decode(String.self, forKey: .createdAt)
+        suggestedPrice = try c.decodeIfPresent(Money.self, forKey: .suggestedPrice)
+        request = try c.decodeIfPresent(RequestSnapshotDTO.self, forKey: .request)
+
         if c.contains(.carrierId) {
             carrierId = .some(try c.decodeIfPresent(String.self, forKey: .carrierId))
         } else {
             carrierId = nil
         }
-        hasCandidates = try c.decodeIfPresent(Bool.self, forKey: .hasCandidates)
     }
 }
 
-/// 详情（api-11 §详情字段）。`history` 可能缺席。
+/// `request` 子对象里本层用得到的部分。
+///
+/// 只解需要的字段（包裹名、重量、起终点、时间窗）：解多了等于把
+/// 详情页的契约搬进列表层，那边一改这里就跟着炸。
+private struct RequestSnapshotDTO: Decodable {
+    let requestId: String?
+    let parcelName: String?
+    let parcelType: String?
+    let weightKg: Int?
+    let pickup: PlaceDTO?
+    let destination: PlaceDTO?
+    let createdAt: String?
+}
+
+private struct PlaceDTO: Decodable {
+    let latitude: Double
+    let longitude: Double
+    let label: String?
+}
+
+/// 订单详情。BACKEND-SPEC 没有单列 `/orders/{id}` 的响应章节，
+/// 但 §5.6.1 的列表项结构是「摘要 + request」，详情按同一实体取更宽的形状。
+/// 这里只解 `OrderSummary` 与状态流转需要的字段。
 private struct OrderDetailDTO: Decodable {
     let orderId: String
+    let requestId: String?
     let status: String
-    let statusText: String?
-    let serviceType: String
-    let cargoModelName: String
-    let totalAmount: String
-
-    let pickupAddressLine: String?
-    let dropoffAddressLine: String?
-
-    let counterpartyName: String?
-    let counterpartyPhone: String?
-
+    let hasCandidates: Bool?
+    let carrierId: String??
+    let senderId: String?
     let createdAt: String
+    let suggestedPrice: Money?
     let updatedAt: String?
-    let deliveredAt: String?
-
     let history: [HistoryItemDTO]?
 
-    // ── 与列表项同一组必填字段（Lead 2026-12-12 裁决：后端必须返回）
-    let requestId: String?
-    let senderId: String?
-    let carrierId: String??
-    let hasCandidates: Bool?
-
     private enum CodingKeys: String, CodingKey {
-        case orderId, status, statusText, serviceType, cargoModelName, totalAmount
-        case pickupAddressLine, dropoffAddressLine
-        case counterpartyName, counterpartyPhone
-        case createdAt, updatedAt, deliveredAt, history
-        case requestId, senderId, carrierId, hasCandidates
+        case orderId, requestId, status, hasCandidates, carrierId, senderId
+        case createdAt, suggestedPrice, updatedAt, history
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         orderId = try c.decode(String.self, forKey: .orderId)
+        requestId = try c.decodeIfPresent(String.self, forKey: .requestId)
         status = try c.decode(String.self, forKey: .status)
-        statusText = try c.decodeIfPresent(String.self, forKey: .statusText)
-        serviceType = try c.decode(String.self, forKey: .serviceType)
-        cargoModelName = try c.decode(String.self, forKey: .cargoModelName)
-        totalAmount = try c.decode(String.self, forKey: .totalAmount)
-        pickupAddressLine = try c.decodeIfPresent(String.self, forKey: .pickupAddressLine)
-        dropoffAddressLine = try c.decodeIfPresent(String.self, forKey: .dropoffAddressLine)
-        counterpartyName = try c.decodeIfPresent(String.self, forKey: .counterpartyName)
-        counterpartyPhone = try c.decodeIfPresent(String.self, forKey: .counterpartyPhone)
+        hasCandidates = try c.decodeIfPresent(Bool.self, forKey: .hasCandidates)
+        senderId = try c.decodeIfPresent(String.self, forKey: .senderId)
         createdAt = try c.decode(String.self, forKey: .createdAt)
+        suggestedPrice = try c.decodeIfPresent(Money.self, forKey: .suggestedPrice)
         updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt)
-        deliveredAt = try c.decodeIfPresent(String.self, forKey: .deliveredAt)
         history = try c.decodeIfPresent([HistoryItemDTO].self, forKey: .history)
 
-        requestId = try c.decodeIfPresent(String.self, forKey: .requestId)
-        senderId = try c.decodeIfPresent(String.self, forKey: .senderId)
         if c.contains(.carrierId) {
             carrierId = .some(try c.decodeIfPresent(String.self, forKey: .carrierId))
         } else {
             carrierId = nil
         }
-        hasCandidates = try c.decodeIfPresent(Bool.self, forKey: .hasCandidates)
     }
 }
 
@@ -352,7 +344,7 @@ private struct HistoryItemDTO: Decodable {
     let fromStatus: String
     let toStatus: String
     let at: String
-    let actorName: String?
+    let actorId: String?
     let note: String?
 }
 
@@ -389,7 +381,7 @@ private extension OrderRepositoryLive {
             carrierId: required.carrierId,
             senderId: required.senderId,
             createdAt: date(fromISO8601: dto.createdAt) ?? Date(),
-            suggestedPrice: money(fromAmountString: dto.totalAmount)
+            suggestedPrice: dto.suggestedPrice
         )
     }
 
@@ -411,7 +403,7 @@ private extension OrderRepositoryLive {
             carrierId: required.carrierId,
             senderId: required.senderId,
             createdAt: date(fromISO8601: dto.createdAt) ?? Date(),
-            suggestedPrice: money(fromAmountString: dto.totalAmount)
+            suggestedPrice: dto.suggestedPrice
         )
     }
 
@@ -478,52 +470,17 @@ private extension OrderRepositoryLive {
         return status
     }
 
-    /// 金额字符串 → `Money`（整数分）。**全程字符串，不经过任何浮点。**
-    ///
-    /// 接受 `"194.90"` / `"194.9"` / `"194"`；拒绝负号、千分位逗号、货币符号、
-    /// 以及小数超过两位的输入（多出来的位是无中生有的精度，四舍五入会改变金额）。
-    static func money(fromAmountString raw: String) -> Money? {
-        guard let cents = cents(fromAmountString: raw) else { return nil }
-        return Money(cents: cents)
-    }
-
-    static func cents(fromAmountString raw: String) -> Int? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-
-        var whole = ""
-        var fraction = ""
-        var seenDot = false
-
-        for character in trimmed {
-            if character == "." {
-                // 第二个小数点 = 畸形输入
-                guard !seenDot else { return nil }
-                seenDot = true
-            } else if character.isASCII, character.isNumber {
-                if seenDot { fraction.append(character) } else { whole.append(character) }
-            } else {
-                // `-`、`,`、`RM`、`+` 一律拒绝：静默吞掉会把非法金额当成合法
-                return nil
-            }
-        }
-
-        guard !whole.isEmpty || !fraction.isEmpty else { return nil }
-        // 超过两位小数不接受：`"1.005"` 无法用「分」精确表示
-        guard fraction.count <= 2 else { return nil }
-
-        // 小数段补零到两位：`"194.9"` → `90` 分
-        let paddedFraction = fraction.padding(toLength: 2, withPad: "0", startingAt: 0)
-        guard let wholeValue = Int(whole.isEmpty ? "0" : whole),
-              let fractionValue = Int(paddedFraction) else { return nil }
-
-        // 溢出保护：`Int` 上限之上的金额不该被截断成负数
-        let (base, multiplyOverflowed) = wholeValue.multipliedReportingOverflow(by: 100)
-        guard !multiplyOverflowed else { return nil }
-        let (total, addOverflowed) = base.addingReportingOverflow(fractionValue)
-        guard !addOverflowed else { return nil }
-        return total
-    }
+    // 金额判定：**不使用字符串解析**。
+    //
+    // 卡面写的是「金额从 JSON 字符串 `"194.90"` 解成 Money 整数分」，
+    // 但那是基于 `docs/backend/api-11-orders.md`（Lead 2026-12-12 确认那份写错了）。
+    // 权威文档 `BACKEND-SPEC.md` §5.6 的列表项给的是
+    // `"suggestedPrice": { "cents": 1850, "currencyCode": "MYR" }` —— **对象**，
+    // 而且 `cents` 已经是整数分，不存在任何浮点中间态。
+    //
+    // 所以这里直接 `decodeIfPresent(Money.self, ...)`：`Money` 本身是 `Codable`，
+    // 解出来就是整数分。原先手写的「字符串切分 → 整数分」在这个形状下是死代码，
+    // 已删除 —— 留着会让下一个人以为某个接口还在返回字符串。
 
     /// ISO 8601 字符串 → `Date`。
     ///
