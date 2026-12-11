@@ -100,6 +100,36 @@ final class SnapshotCoverageTests: XCTestCase {
         )
     }
 
+    /// 无底红字样式（2026-12-11 新增，T181：Me 页 Sign out 用）。
+    ///
+    /// 为什么要单独一张、而不是并进 `testAppButtonDark` 那张「四态一起拍」：
+    /// 本档与 `.text` 的差别**只有文字颜色**（一个品牌青、一个危险红）。
+    /// 并进多态图里时，同一张图上五种颜色并存，人眼很难断言
+    /// 「这一行的红是不是故意的」，机器也只能整体比差异比例。
+    /// 单独一张单独一个词，红没红一眼就能判。
+    ///
+    /// 深浅两张都拍：`AppColor.danger` 是 dynamic token
+    /// （light #B91C1C / dark #F87171），深色下换的是另一支值 ——
+    /// 只拍浅色等于只验了一半。
+    @MainActor
+    func testAppButtonDestructive() throws {
+        try SnapshotHarness.assert(
+            stage(AppButton("Sign out", style: .destructive) {}),
+            name: "AppButton_destructive",
+            size: CGSize(width: width, height: 80)
+        )
+    }
+
+    @MainActor
+    func testAppButtonDestructiveDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppButton("Sign out", style: .destructive) {}),
+            name: "AppButton_destructive_dark",
+            size: CGSize(width: width, height: 80),
+            scheme: .dark
+        )
+    }
+
     @MainActor
     func testAppButtonDisabled() throws {
         // 禁用态必须与常态可区分（不只是降透明度，还要有非颜色提示）

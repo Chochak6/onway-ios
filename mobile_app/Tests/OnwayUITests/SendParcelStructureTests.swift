@@ -78,7 +78,18 @@ final class SendParcelStructureTests: XCTestCase {
     func testPageUsesUIKitPrimitivesOnly() throws {
         let lines = try codeLines(of: pagePath)
 
-        for component in ["AppTextField(", "AppPicker(", "AppButton(", "CardContainer", "AppScreen("] {
+        // 2026-12-11（T178）：`AppTextField(` 之外还要认 `AppTextField.bareInput(`。
+        //
+        // B1 改成设计图的「卡内行式」后，输入框由 `AppFormRow` 承载，它内部调的是
+        // `AppTextField.bareInput(...)` —— 同样是从组件库取输入控件，只是走的是
+        // 「无装饰出口」而不是带标签描边的完整形态。
+        //
+        // 只匹配 `AppTextField(` 会把这种合法形态判成「没在组件库里取」
+        // （`.` ≠ `(`，字面量对不上）。注意用前缀匹配而不是精确串：两种出口都算数。
+        //
+        // 判据意图没变：页面仍然必须从 OnwayUIKit 取输入控件，不得自绘 ——
+        // 下面 forbidden 里的 `(?<!App)TextField\(` 继续挡裸 TextField。
+        for component in ["AppTextField", "AppPicker(", "AppButton(", "CardContainer", "AppScreen("] {
             XCTAssertTrue(
                 lines.contains { $0.contains(component) },
                 "缺少 \(component)：页面必须在 OnwayUIKit 里取组件"
@@ -114,13 +125,33 @@ final class SendParcelStructureTests: XCTestCase {
         let block = slice(lines, from: "private var dimensionsField", to: "private var weightField")
 
         XCTAssertFalse(block.isEmpty, "找不到 dimensionsField")
+
+        // 2026-12-11（T178）：判据的**写法**跟着形态改，**意图不变**。
+        //
+        // 旧判据认 `AppTextField(` ×3 与 `unit:` ×3 —— 那是「标签在上、描边框、
+        // 单位由 AppTextField(unit:) 画」的形态。改成行式之后：
+        //   · 输入控件是 `AppTextField.bareInput(...)`，没有 `unit:` 参数
+        //   · 单位由这一行的 field 闭包自己排（`SendParcelCopy.centimetreUnit`）
+        //
+        // 所以判据改成认这两个新写法。仍然要求**恰好 3 个**输框、**恰好 3 处**单位：
+        // 数量不放宽 —— 少一个边长、少一个单位，这条依然红。
         XCTAssertEqual(
-            block.filter { $0.contains("AppTextField(") }.count, 3,
+            block.filter { $0.contains("AppTextField.bareInput(") }.count, 3,
             "三个边长必须各自一个输入框（SCREENS B1：三个 TextField 长/宽/高）"
         )
+        // 单位：**这一行共用一个**，数量从 3 变成 1 —— 这是判据唯一一处数量变化，
+        // 不是放宽，是形态变了。
+        //
+        // 旧形态是三个各自带 `unit:` 的描边输入框（`30 cm` / `20 cm` / `10 cm`）。
+        // T178 之后是设计图的一行 Size（`B1ParcelScreen.swift` 的
+        // `fieldRow(icon: DKIcon.Field.size, label: "Size")`），形态是 `30 × 20 × 10 cm`
+        // —— 三个数字共用**一个** cm。若仍要求 3 处，写出来的界面会是
+        // `30 cm × 20 cm × 10 cm`，那才是违反 SCREENS B1 的「单位随数值出现」。
+        //
+        // 牙齿仍在：单位被删掉（或数字变成裸的）→ 计数 0 → 这条红。
         XCTAssertEqual(
-            block.filter { $0.contains("unit:") }.count, 3,
-            "三个边长都必须带单位后缀——裸数字是 SCREENS B1 的禁止项"
+            block.filter { $0.contains("SendParcelCopy.centimetreUnit") }.count, 1,
+            "尺寸行必须带单位后缀——裸数字是 SCREENS B1 的禁止项"
         )
     }
 
