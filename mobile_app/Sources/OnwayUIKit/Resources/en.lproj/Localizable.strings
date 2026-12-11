@@ -386,6 +386,30 @@
 	<string>Me</string>
 	<key>me.version</key>
 	<string>Version 1.0 (preview)</string>
+	<key>order.cancel.confirm</key>
+	<string>Cancel order</string>
+	<key>order.cancel.keep</key>
+	<string>Keep order</string>
+	<key>order.cancel.note.accepted</key>
+	<string>The carrier is already on the way to pick up.</string>
+	<key>order.cancel.note.irreversible</key>
+	<string>This cannot be undone. You would need to publish a new request.</string>
+	<key>order.cancel.reason.label</key>
+	<string>Reason</string>
+	<key>order.cancel.reason.other</key>
+	<string>Other</string>
+	<key>order.cancel.reason.planChanged</key>
+	<string>Changed my mind</string>
+	<key>order.cancel.reason.waiting</key>
+	<string>Taking too long</string>
+	<key>order.cancel.reason.wrongDetails</key>
+	<string>Order details are wrong</string>
+	<key>order.cancel.summary</key>
+	<string>%1$@ · %2$@</string>
+	<key>order.cancel.title</key>
+	<string>Cancel this order?</string>
+	<key>order.cancel.warning</key>
+	<string>Repeated cancellations can affect your rating.</string>
 	<key>orders.count.one</key>
 	<string>1 order</string>
 	<key>orders.count.other</key>

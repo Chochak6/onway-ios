@@ -386,6 +386,30 @@
 	<string>我的</string>
 	<key>me.version</key>
 	<string>版本 1.0（预览）</string>
+	<key>order.cancel.confirm</key>
+	<string>取消订单</string>
+	<key>order.cancel.keep</key>
+	<string>保留订单</string>
+	<key>order.cancel.note.accepted</key>
+	<string>承运方已在前往取件的路上。</string>
+	<key>order.cancel.note.irreversible</key>
+	<string>此操作不可撤销，你需要重新发布一次寄件请求。</string>
+	<key>order.cancel.reason.label</key>
+	<string>原因</string>
+	<key>order.cancel.reason.other</key>
+	<string>其他</string>
+	<key>order.cancel.reason.planChanged</key>
+	<string>改变主意了</string>
+	<key>order.cancel.reason.waiting</key>
+	<string>等待太久</string>
+	<key>order.cancel.reason.wrongDetails</key>
+	<string>订单信息有误</string>
+	<key>order.cancel.summary</key>
+	<string>%1$@ · %2$@</string>
+	<key>order.cancel.title</key>
+	<string>取消这个订单？</string>
+	<key>order.cancel.warning</key>
+	<string>频繁取消会影响你的评分。</string>
 	<key>orders.count.one</key>
 	<string>1 个订单</string>
 	<key>orders.count.other</key>
