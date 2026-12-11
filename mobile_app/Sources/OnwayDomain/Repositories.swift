@@ -212,6 +212,67 @@ public protocol AuthRepository: Sendable {
     func login(email: String, password: String) async throws -> LoginResult
 }
 
+// MARK: - 承运侧仓储
+//
+// 为什么在这里（与上面 4 个并列）而不是在 `OnwayUI/Protocols/`：
+//
+//   `OnwayData` 只依赖 `OnwayDomain`（见 Package.swift 的第 39 行与第 54 行），
+//   **看不见 `OnwayUI`**。协议若声明在 UI 层，`OnwayData` 里的 Live / Mock
+//   实现根本 conform 不了 —— 编译期就会报 `cannot find type in scope`。
+//   那样「将来接后端只换实现、UI 一行不改」这条路会被直接堵死，
+//   只剩两种更糟的绕法：让 Data 反向依赖 UI（分层崩），或把网络实现写进 UI
+//   （违反 G-11）。
+//
+//   所以仓储协议一律属于 Domain，UI 只**依赖**协议，不定义协议。
+//   这条不是本文件新立的规矩，是既有 4 个协议的惯例，第 5、6 个照办。
+
+/// 承运侧仓储。**只放订单仓储表达不了的东西。**
+///
+/// 当前只有一项：按月收益汇总。
+///
+/// ⚠ 「进行中的承运任务」**不在这里** —— 它用
+/// `OrderRepository.fetchOrders(OrderQuery(relationship: .carried, group: .active, …))`
+/// 表达（`OrderGroup.active` 覆盖 ACCEPTED / PICKED_UP / IN_TRANSIT，
+/// 由 `Tests/OnwayDomainTests/ContractFenceTests.swift` 的
+/// `testOrderGroupMapping` 逐格钉住）。
+///
+/// 不再给一个 `activeJobs()`：那是**同一个查询的第二个入口**。
+/// 两处各自演进时没有任何机制保证一致，口径一调就会静默漏单或多数。
+///
+/// 继承 `Sendable`：与上面 4 个仓储协议同一口径，保证能跨 actor 传递
+/// （ViewModel 在 MainActor，实现在别处）。
+public protocol CarryRepository: Sendable {
+
+    /// 指定月份的承运收益合计。
+    ///
+    /// - Parameter month: 要统计的月份区间。**由调用方给**，不在这里推算。
+    ///
+    /// 为什么是 `DateInterval` 而不是 `Date` 或 `Int` 月份：
+    /// 「哪个月」这件事在不同日历/时区下答案不同（马来西亚没有夏令时，
+    /// 但用户换区、或将来支持跨区结算时就有）。把区间显式传进来，
+    /// 日历与时区的选择留在表现层一处，实现只管「这个区间内挣了多少」。
+    /// 传 `Date` 的话，实现必须自己挑日历，同一个调用在两个实现里
+    /// 可能归到不同月份——那是没法测的。
+    ///
+    /// 为什么返回 `Money` 而不是 `Int`/`Double`：金额一律走
+    /// `OnwayDomain.Money`（整数分存储，杜绝浮点误差）。这是全项目铁律，
+    /// 没有例外。
+    ///
+    /// TODO（收益明细）：现在只返回金额。承运首页「This month」卡片在设计图里
+    /// 是**两行**——「RM 486.00」+「from 23 deliveries, all collected in cash」
+    /// （`DesignPreview/.../CarryHomeScreen.swift:85-86`）。等第一张真正接
+    /// 这个接口的卡落地、需求清楚了，**此处应换成 `EarningsSummary`**
+    /// （金额 + 单数 + 结算口径），而不是让页面自己去 `OrderRepository`
+    /// 另算一遍单数——客户端算出来的单数与金额不是同一个口径，迟早出现
+    /// 「RM 486.00 from 21 deliveries」这种自相矛盾。
+    /// 本期刻意不定那个类型：没有 Live 实现时为想象的需求写代码，
+    /// 形状一定是错的。
+    ///
+    /// - Throws: `AppError`。与 `AuthRepository` 同一套错误口径
+    ///   （`OnwayDomain/AppError.swift`），不新造错误枚举。
+    func monthlyEarnings(in month: DateInterval) async throws -> Money
+}
+
 // MARK: - 草稿类型
 //
 // 关键：这些类型里**没有** userId 字段。
