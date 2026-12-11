@@ -612,8 +612,15 @@ fi
 #   写死名单就是橡皮图章 —— 新增 Tab 时没人会回来加名字，规则于是静默漏掉新页面，
 #   而新页面正是最该被看守的那一页。这里读 OnwayApp 的 TabView 块，挂了谁就查谁。
 #
-# 不设豁免清单：这条规则抓到的红都是真问题。用别人的历史欠账卡住 PR 是坏取舍，
-# 但把真问题藏进清单是更坏的取舍 —— 由 Orchestrator 决定先合哪个修复 PR。
+# 不设豁免清单：这条规则抓到的红都是真问题。
+# 本文件 G-21 那段有一份 LINT_FW_EXEMPT（为了不让历史欠账卡住别人的 PR），
+# 这里**刻意不用**同一个办法，理由：
+#   · 豁免清单会把「页面标题不渲染」这种用户看得见的缺陷藏进一个没人再看的列表；
+#   · 这条规则的判据很短、违规非常显眼，修复成本只有三行（见报错里的代码块）；
+#   · 红的影响面已经实测清楚：它只挡本地 pre-push，不挡 CI（ci.yml 不调用本脚本），
+#     所以「先合修复 PR、再合本规则」是可执行的顺序，不需要牺牲判据。
+# 若将来真的出现「卡不了也修不了」的既有违规，再按 G-21 的形态加清单，
+# 并在清单条目上写清跟踪卡 —— 但那是例外，不是默认。
 # ─────────────────────────────────────────────────────────
 echo ""
 echo "--- Tab 根页面 NavigationStack 检查 ---"
@@ -780,7 +787,15 @@ check_g23() {
     echo "${bad}"
     fail "G-23 页面外壳缺少 NavigationStack（body 内部，共 ${badcount} 处）" \
          "AppScreen 用 .navigationTitle + .toolbar 渲染大标题与右上按钮，两者都要求 NavigationStack 祖先。没有它，页面能显示但导航栏整块不渲染（T173 的订单页实测：元素树里没有 NavigationBar，副标题顶到状态栏下面）。474 个测试全绿也拦不住 —— 基线拍的是内容层（XxxContent），内容层本来就没有导航栏，而导航栏只活在运行态。注意：#Preview 里写 NavigationStack 不算 —— 那不是生产路径。CarryHomeView 就栽在这上面：文件里有（第 95 行），body 里没有" \
-         "在 body 最外层套 NavigationStack { AppScreen(...) }，参考 HomeView.swift:92-104（NavigationStack 在 body 里，AppScreen 在它包住的 homeScreen 里）。MainTabView 不提供外层栈（OnwayApp.swift:76-78），所以每个 Tab 根页面必须自己套一层"
+         "在 body 最外层套一层栈，把 AppScreen 包进去：
+            public var body: some View {
+                NavigationStack {
+                    AppScreen(title: ...) { XxxContent(...) }
+                }
+            }
+         参照 HomeView.swift:92-104（栈在 body 里，AppScreen 在它包住的 homeScreen 里）。
+         MainTabView 不提供外层栈（OnwayApp.swift:76-78），所以每个 Tab 根页面必须自己套一层；
+         被它 push 的子页面不需要自己套（父有栈即继承），多套一层会出现两个标题"
   fi
 }
 
