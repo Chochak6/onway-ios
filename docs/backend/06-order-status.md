@@ -60,7 +60,9 @@
 
 **承运方没有退出路径**（§6.4）：承运方接受任务后不能取消。唯一的取消入口只对 sender 开放。承运方想退出，走的是「**不接受**」而不是「接了再退」——本期支付是线下现金、无仲裁机制，接受后再退是纠纷源头。
 
-**状态历史只追加**（§6.5）：每次状态变更（含取消）必须在**同一事务内**向 `order_status_history` 追加一条 `history(actor_user_id, from_status, to_status, note, created_at)`；只 INSERT，永不 UPDATE / DELETE。数据库层面由 [`db-schema.sql`](db-schema.sql) 的 `forbid_history_mutation()` 配 `trg_history_no_update`、`trg_history_no_delete` 两条触发器强制，任何 `UPDATE` / `DELETE` 直接抛异常——订单历史是纠纷排查的唯一依据。
+**状态历史只追加**（§6.5）：每次状态变更（含取消）必须在**同一事务内**向 `order_status_history` 追加一条 `history(actor_user_id, from_status, to_status, note, created_at)`；只 INSERT，永不 UPDATE / DELETE。数据库层面由 `BEFORE UPDATE` / `BEFORE DELETE` 两条触发器强制，任何修改直接报错——订单历史是纠纷排查的唯一依据。
+
+⚠️ **触发器语法必须匹配权威 SPEC 的数据库方言（MySQL）**：用 `SIGNAL SQLSTATE '45000'`，**不是** PostgreSQL 的 `RAISE EXCEPTION`。权威建表语句见 `docs/api/BACKEND-SPEC.md` §3.1。
 
 ## PATCH /orders/{id}/status — 更新订单状态
 
@@ -227,7 +229,8 @@
 4. **参数校验**：`reason` 去空白后 > 200 字符 → `400 VALIDATION_FAILED`。
 5. **可用状态校验**（§7.9）：
    - `PENDING` / `ACCEPTED` → 允许取消；
-   - `PICKED_UP` / `IN_TRANSIT` / `DELIVERED` → `409 CANCELLATION_NOT_ALLOWED` + 真实 `currentState`（已取件，货在承运方手上，不能取消）；
+   - `PICKED_UP` / `IN_TRANSIT` → `409 CANCELLATION_NOT_ALLOWED` + 真实 `currentState`（已取件，货在承运方手上，不能取消）；
+   - `DELIVERED` / `CANCELLED` → `409 ILLEGAL_STATUS_TRANSITION`（**终态，任何流转都非法**，不是「不能取消」而是「已经结束了」）；
    - `CANCELLED` → `409 ILLEGAL_STATUS_TRANSITION`（同状态空操作，按 §6.3 归类；§7.9 的可用状态表只写「409（同状态空操作）」未指定码，见文末附）。
 6. **执行**：条件更新，语句**必须**是这一条（`carrier_user_id = NULL` 不是可选项）：
 
@@ -255,7 +258,8 @@
 | `UNAUTHENTICATED` | 无 token / token 无效 / 过期 | 清会话，回登录 |
 | `NOT_ORDER_SENDER` | 调用者不是该订单的 sender（含承运方试图取消） | 提示无权，不清会话；承运方没有退出路径，别给它造一个 |
 | `ORDER_NOT_FOUND` | 订单不存在 | 提示已不存在，回列表 |
-| `CANCELLATION_NOT_ALLOWED` | 已取件及之后（`PICKED_UP` / `IN_TRANSIT` / `DELIVERED`） | 用 `currentState` 刷新，提示「已取件，无法取消」 |
+| `CANCELLATION_NOT_ALLOWED` | 已取件未送达（`PICKED_UP` / `IN_TRANSIT`） | 用 `currentState` 刷新，提示「已取件，无法取消」 |
+| `ILLEGAL_STATUS_TRANSITION` | 终态（`DELIVERED` / `CANCELLED`）、跳步、回退、同状态空操作 | 用 `currentState` 刷新，提示「当前状态不支持该操作」 |
 | `ILLEGAL_STATUS_TRANSITION` | 已取消再取消（同状态空操作） | 刷新为最新状态；界面按钮应已不可点 |
 | `INTERNAL_ERROR` | 未预期异常（如漏置 `carrier_user_id = NULL` 触发约束违反） | 通用提示 + 重试；同时说明这是实现缺陷，必须修 |
 
@@ -263,7 +267,7 @@
 
 - `05-delivery-accept.md`：`PENDING → ACCEPTED` 由 accept 接口完成，本文件不实现该流转；accept 成功时写入 `carrier_user_id`，本文件的两个接口都依赖这个归属
 - `07-orders-mine.md`：取消后的订单必须仍能在「我的订单」中查到，`CANCELLED` 归入 `completed` 组
-- `db-schema.sql`：`orders.status` 的 `ENUM` 与 `ck_orders_carrier_state` 约束、`version` 乐观锁；`order_status_history` 与两条 append-only 触发器
+- 权威建表语句：`docs/api/BACKEND-SPEC.md` §3.1（`orders.status` 的 ENUM、`order_status_history`；触发器方言是 MySQL）
 - 上游约定：[后端总览](README.md)
 - 权威定义：`docs/api/BACKEND-SPEC.md` §6 / §7.8 / §7.9 / §8.2 / §8.3 / §8.4（冲突时以它为准）
 

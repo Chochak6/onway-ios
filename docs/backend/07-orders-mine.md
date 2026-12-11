@@ -152,7 +152,7 @@ Authorization: Bearer <access_token>
 
 - `06-order-status.md`：取消只改状态不删行，所以本接口仍能查到 `CANCELLED`；状态变更会改变 `group` 归属
 - `05-delivery-accept.md`：接单写入 `carrier_user_id` 后，该单才进入承运方的 `carried` 列表
-- `db-schema.sql`：`orders` 表；`(sender_user_id, created_at)`、`(carrier_user_id, created_at)`、`(created_at DESC, id DESC)` 索引；`matching_records` 用于派生 `hasCandidates`
+- 权威建表语句：`docs/api/BACKEND-SPEC.md` §3.1（`orders` 表与索引）
 - 上游约定：[后端总览](README.md)
 - 权威定义：`docs/api/BACKEND-SPEC.md` §5.6 / §7.10 / 附录 C（冲突时以它为准）
 
@@ -195,7 +195,7 @@ Authorization: Bearer <access_token>
 
 | 项 | 说明 |
 |---|---|
-| `counterpartyPhone`（对方电话） | **不在权威契约里**：§7.10 的 `items` 只有订单摘要 + `request`，没有任何姓名/电话字段；`db-schema.sql` 的 `contact_phone_encrypted` 注释写「API 返回时解密；日志与错误响应里绝不出现」，但没说在哪个接口返回。**本接口不得自行加字段**；若产品确需，先写进 `BACKEND-SPEC.md` §7.10 再实现，且只允许掩码形态 `011****5390`（保留前 3 位与后 4 位，中间 4 个 `*`），任何响应、日志、错误文案都不许出现完整号码 |
+| `counterpartyPhone`（对方电话） | **不在权威契约里**：§7.10 的 `items` 只有订单摘要 + `request`，没有任何姓名/电话字段；权威 SPEC §3.1 的 `contact_phone` 列注释写「API 返回时解密；日志与错误响应里绝不出现」，但没说在哪个接口返回。**本接口不得自行加字段**；若产品确需，先写进 `BACKEND-SPEC.md` §7.10 再实现，且只允许掩码形态 `011****5390`（保留前 3 位与后 4 位，中间 4 个 `*`），任何响应、日志、错误文案都不许出现完整号码 |
 | 非法枚举值（`relationship=foo`、`group=Foo`） | 权威文档的受控失败只有 401，未定义该情形。建议按 §5.9 返回 `400 VALIDATION_FAILED` 并指向具体参数，但需先补进 SPEC 再实现，否则就是自造契约 |
 | 关键字搜索 / 时间范围 / 状态精确筛选 | 当前契约只支持 `relationship` / `group` / 分页。`api-11-orders.md` 里的 `keyword` / `from` / `to` / `cursor` 是旧稿，**不在权威契约内**，不要照它实现 |
 | 订单详情 / 状态时间线 | 没有 `GET /orders/{id}`，也没有历史查询接口；列表只给当前状态 |
