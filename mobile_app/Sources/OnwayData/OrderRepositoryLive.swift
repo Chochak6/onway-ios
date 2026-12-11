@@ -223,6 +223,9 @@ private struct OrdersPageDTO: Decodable {
 }
 
 /// 列表项（api-11 §列表项字段）。
+///
+/// ⚠️ 生成 `Decodable` 不够用，所以手写 `init(from:)` —— 见文件末尾
+/// `RequiredOrderFields` 那段说明：`carrierId` 必须区分「字段缺失」与「显式 null」。
 private struct OrderListItemDTO: Decodable {
     let orderId: String
     let cargoModelName: String
@@ -236,6 +239,50 @@ private struct OrderListItemDTO: Decodable {
     let deliveredAt: String?
     let counterpartyName: String
     let counterpartyPhone: String?
+
+    // ── 协议 `OrderSummary` 要、api-11 曾漏写的四个字段（Lead 2026-12-12 裁决：后端必须返回）
+    /// `nil` = 后端没返回这个字段 → 视为契约违约，抛错。
+    let requestId: String?
+    let senderId: String?
+    /// 双层可选：外层 `nil` = 字段缺失（违约）；`.some(nil)` = 显式 `null`（PENDING 尚无承运方，合法）。
+    let carrierId: String??
+    let hasCandidates: Bool?
+
+    private enum CodingKeys: String, CodingKey {
+        case orderId, cargoModelName, serviceType, status, statusText
+        case dropoffAreaName, totalAmount, createdAt, deliveredAt
+        case counterpartyName, counterpartyPhone
+        case requestId, senderId, carrierId, hasCandidates
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        orderId = try c.decode(String.self, forKey: .orderId)
+        cargoModelName = try c.decode(String.self, forKey: .cargoModelName)
+        serviceType = try c.decode(String.self, forKey: .serviceType)
+        status = try c.decode(String.self, forKey: .status)
+        statusText = try c.decodeIfPresent(String.self, forKey: .statusText)
+        dropoffAreaName = try c.decode(String.self, forKey: .dropoffAreaName)
+        totalAmount = try c.decode(String.self, forKey: .totalAmount)
+        createdAt = try c.decode(String.self, forKey: .createdAt)
+        deliveredAt = try c.decodeIfPresent(String.self, forKey: .deliveredAt)
+        counterpartyName = try c.decode(String.self, forKey: .counterpartyName)
+        counterpartyPhone = try c.decodeIfPresent(String.self, forKey: .counterpartyPhone)
+
+        requestId = try c.decodeIfPresent(String.self, forKey: .requestId)
+        senderId = try c.decodeIfPresent(String.self, forKey: .senderId)
+        // `decodeIfPresent` 把「字段缺失」和「显式 null」都返回 nil，区分不了。
+        // 所以先用 `contains` 判字段在不在：
+        //   不在  → 外层 nil（契约违约）
+        //   在且 null → .some(nil)（PENDING 尚无承运方，合法）
+        //   在有值 → .some(.some(id))
+        if c.contains(.carrierId) {
+            carrierId = .some(try c.decodeIfPresent(String.self, forKey: .carrierId))
+        } else {
+            carrierId = nil
+        }
+        hasCandidates = try c.decodeIfPresent(Bool.self, forKey: .hasCandidates)
+    }
 }
 
 /// 详情（api-11 §详情字段）。`history` 可能缺席。
@@ -258,6 +305,47 @@ private struct OrderDetailDTO: Decodable {
     let deliveredAt: String?
 
     let history: [HistoryItemDTO]?
+
+    // ── 与列表项同一组必填字段（Lead 2026-12-12 裁决：后端必须返回）
+    let requestId: String?
+    let senderId: String?
+    let carrierId: String??
+    let hasCandidates: Bool?
+
+    private enum CodingKeys: String, CodingKey {
+        case orderId, status, statusText, serviceType, cargoModelName, totalAmount
+        case pickupAddressLine, dropoffAddressLine
+        case counterpartyName, counterpartyPhone
+        case createdAt, updatedAt, deliveredAt, history
+        case requestId, senderId, carrierId, hasCandidates
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        orderId = try c.decode(String.self, forKey: .orderId)
+        status = try c.decode(String.self, forKey: .status)
+        statusText = try c.decodeIfPresent(String.self, forKey: .statusText)
+        serviceType = try c.decode(String.self, forKey: .serviceType)
+        cargoModelName = try c.decode(String.self, forKey: .cargoModelName)
+        totalAmount = try c.decode(String.self, forKey: .totalAmount)
+        pickupAddressLine = try c.decodeIfPresent(String.self, forKey: .pickupAddressLine)
+        dropoffAddressLine = try c.decodeIfPresent(String.self, forKey: .dropoffAddressLine)
+        counterpartyName = try c.decodeIfPresent(String.self, forKey: .counterpartyName)
+        counterpartyPhone = try c.decodeIfPresent(String.self, forKey: .counterpartyPhone)
+        createdAt = try c.decode(String.self, forKey: .createdAt)
+        updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt)
+        deliveredAt = try c.decodeIfPresent(String.self, forKey: .deliveredAt)
+        history = try c.decodeIfPresent([HistoryItemDTO].self, forKey: .history)
+
+        requestId = try c.decodeIfPresent(String.self, forKey: .requestId)
+        senderId = try c.decodeIfPresent(String.self, forKey: .senderId)
+        if c.contains(.carrierId) {
+            carrierId = .some(try c.decodeIfPresent(String.self, forKey: .carrierId))
+        } else {
+            carrierId = nil
+        }
+        hasCandidates = try c.decodeIfPresent(Bool.self, forKey: .hasCandidates)
+    }
 }
 
 private struct HistoryItemDTO: Decodable {
@@ -285,23 +373,21 @@ private extension OrderRepositoryLive {
 
     /// 列表项 → `OrderSummary`。
     static func summary(from dto: OrderListItemDTO) throws -> OrderSummary {
-        OrderSummary(
+        let required = try RequiredOrderFields(
+            requestId: dto.requestId,
+            senderId: dto.senderId,
+            carrierId: dto.carrierId,
+            hasCandidates: dto.hasCandidates,
+            orderId: dto.orderId
+        )
+
+        return OrderSummary(
             orderId: dto.orderId,
-            // ⚠️ api-11 的列表项里**没有** `requestId` / `senderId` / `carrierId`
-            // / `hasCandidates` 这四个字段，而协议 `OrderSummary` 要求它们。
-            // 这不是遗漏，是协议与后端规格的形状分歧，已上报。
-            //
-            // 兜底口径：
-            //   · requestId 用 orderId —— 两个 ID 在本项目里一一对应（W3 核实），
-            //     填空串会让任何「拿 requestId 拼路径」的调用方拼出 `//`。
-            //   · senderId / carrierId 留空 —— 响应里没有，编不出来。
-            //     依赖它们做权限判断的调用方会在 Live 下失效，这是**已知缺口**。
-            //   · hasCandidates 为 false —— 响应里没有这个旁挂标记。
-            requestId: dto.orderId,
+            requestId: required.requestId,
             status: try status(from: dto.status),
-            hasCandidates: false,
-            carrierId: nil,
-            senderId: "",
+            hasCandidates: required.hasCandidates,
+            carrierId: required.carrierId,
+            senderId: required.senderId,
             createdAt: date(fromISO8601: dto.createdAt) ?? Date(),
             suggestedPrice: money(fromAmountString: dto.totalAmount)
         )
@@ -309,16 +395,75 @@ private extension OrderRepositoryLive {
 
     /// 详情 → `OrderSummary`。
     static func summary(from dto: OrderDetailDTO) throws -> OrderSummary {
-        OrderSummary(
+        let required = try RequiredOrderFields(
+            requestId: dto.requestId,
+            senderId: dto.senderId,
+            carrierId: dto.carrierId,
+            hasCandidates: dto.hasCandidates,
+            orderId: dto.orderId
+        )
+
+        return OrderSummary(
             orderId: dto.orderId,
-            requestId: dto.orderId,
+            requestId: required.requestId,
             status: try status(from: dto.status),
-            hasCandidates: false,
-            carrierId: nil,
-            senderId: "",
+            hasCandidates: required.hasCandidates,
+            carrierId: required.carrierId,
+            senderId: required.senderId,
             createdAt: date(fromISO8601: dto.createdAt) ?? Date(),
             suggestedPrice: money(fromAmountString: dto.totalAmount)
         )
+    }
+
+    /// 协议 `OrderSummary` 要、而 api-11 曾漏写的那四个字段的**存在性校验**。
+    ///
+    /// ─────────────────────────────────────────────────────────────────
+    /// 为什么缺失要抛错，而不是给一个"合理的默认值"
+    /// ─────────────────────────────────────────────────────────────────
+    /// 首版实现做过兜底（`requestId = orderId`、`senderId = ""`、`hasCandidates = false`），
+    /// 被 Lead 驳回，理由是对的：
+    ///
+    ///   `senderId` 填空串后，任何「这单是不是我的」判断**永远为假**。
+    ///   用户的表现是「我点不进自己的订单」—— 而那看起来像权限 bug，
+    ///   实际上是后端少返回了一个字段。这条链在联调期最难查：
+    ///   客户端一切正常、服务端日志一切正常，只是有个字段没人读。
+    ///
+    /// 所以改成：**字段缺失 → 抛 `.createdButUnreadable`**。
+    /// 语义上「服务端 2xx 但响应体不合约」正是这个 case 的本意，
+    /// 而且它不可重试 —— 重发只会拿到同样的残缺响应。
+    ///
+    /// `carrierId` 特殊：PENDING 订单还没有承运方，服务端返回 `null` 是**合法**的。
+    /// 只有「字段根本不在 JSON 里」才算违约。这个区分在 DTO 的自定义解码里做
+    /// （`String??` 的外层表示「字段存在与否」）。
+    struct RequiredOrderFields {
+        let requestId: String
+        let senderId: String
+        let carrierId: String?
+        let hasCandidates: Bool
+
+        init(
+            requestId: String?,
+            senderId: String?,
+            carrierId: String??,
+            hasCandidates: Bool?,
+            orderId: String
+        ) throws {
+            // requestId 缺失/空串都算违约：它不是可选字段，空串也没有意义
+            guard let requestId, !requestId.isEmpty,
+                  // senderId 同样：空串会让权限判断恒为假，比缺失更隐蔽
+                  let senderId, !senderId.isEmpty,
+                  // 外层 nil = 字段缺失；.some(nil) = 显式 null（合法，见上）
+                  let carrierId,
+                  let hasCandidates else {
+                throw AppError.createdButUnreadable
+            }
+
+            self.requestId = requestId
+            self.senderId = senderId
+            // 外层已确认存在，这里取内层：null → nil，有值 → 值
+            self.carrierId = carrierId
+            self.hasCandidates = hasCandidates
+        }
     }
 
     /// 状态字符串 → `OrderStatus`。
