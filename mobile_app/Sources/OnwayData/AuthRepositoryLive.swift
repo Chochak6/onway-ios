@@ -323,46 +323,9 @@ public final class AuthRepositoryLive: AuthRepository, @unchecked Sendable {
     /// 之所以不让上层直接用 message：那会把**英文原句**直接显示给中文用户，
     /// 并且把「文案由产品决定」这条规矩从本地化层偷走。
     static func fieldError(fromWire wire: WireFieldError) -> FieldError {
-        let (code, arguments) = inferFieldErrorCode(from: wire.message)
-        return FieldError(field: wire.field, code: code, arguments: arguments)
-    }
-
-    /// message → (code, 格式化参数)。
-    ///
-    /// 顺序有意义：`byte` 必须在 `at least` 之前判，否则
-    /// 「must be at most 72 bytes」会被当成 tooShort。
-    ///
-    /// ⚠️ **带 `%@` 的三个 code 只在真的抽到数字时才用**，见
-    /// `argumentBearing`。服务端说「Password is too short.」不带数字时，
-    /// 若仍返回 `.tooShort` + 空参数，`L10n.text(_:_:)` 会因为参数为空
-    /// 直接返回模板原文 —— 用户屏幕上就出现 `Must be at least %@ characters.`
-    /// 这种半截模板（P2 症状）。
-    static func inferFieldErrorCode(from message: String) -> (FieldErrorCode, [String]) {
-        let text = message.lowercased()
-
-        if text.contains("already") {
-            return (.alreadyRegistered, [])
-        }
-        if text.contains("byte") {
-            return argumentBearing(.tooLongBytes, in: text)
-        }
-        if text.contains("at least") || text.contains("too short") || text.contains("minimum") {
-            return argumentBearing(.tooShort, in: text)
-        }
-        if text.contains("at most") || text.contains("too long")
-            || text.contains("exceed") || text.contains("maximum") {
-            return argumentBearing(.tooLong, in: text)
-        }
-        if text.contains("do not match") || text.contains("does not match")
-            || text.contains("must match") {
-            return (.mismatch, [])
-        }
-        if text.contains("empty") || text.contains("required")
-            || text.contains("must not be blank") {
-            return (.required, [])
-        }
-        // 兜底：位置仍然落在正确的字段上，只是文案具体不到「哪里错」。
-        return (.invalidFormat, [])
+        // 反推逻辑已抽到 `WireErrorTranslator`，与 `HTTPClient` 共用一份。
+        // 两处各写一份时，「登录能认出 too long、下单认不出」这种漂移迟早发生。
+        WireErrorTranslator.fieldError(from: wire)
     }
 
     /// 带数字参数的错误 —— **抽不到数字就不许用**。
@@ -458,7 +421,7 @@ struct ErrorEnvelope: Decodable, Sendable {
 }
 
 /// 信封里的单条字段错误。契约里**没有** code，只有 field + message。
-struct WireFieldError: Decodable, Sendable {
-    let field: String
-    let message: String
-}
+// `WireFieldError` 已移到 `WireErrorTranslator.swift`。
+//
+// 移走的原因：`HTTPClient` 现在也需要解析 fieldErrors，
+// 两处各定义一份同名类型会 ambiguous，各写一份反推逻辑会漂移。

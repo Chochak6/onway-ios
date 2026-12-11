@@ -157,49 +157,25 @@ public struct HTTPClient: Sendable {
         return f
     }()
 
-    /// 从错误响应体里取 `fieldErrors`。取不到就返回空数组（不抛）。
+    /// 从错误响应体里取 `fieldErrors`。
+    ///
+    /// 契约的 `fieldErrors` 元素只有 `{field, message}`，**没有 code**
+    /// （`BACKEND-SPEC.md` §5.7）。反推逻辑在 `WireErrorTranslator`，
+    /// 与 `AuthRepositoryLive` 共用一份 —— 两处各写一份必然漂移。
     ///
     /// 这里**不校验整个错误体的形状** —— mapper 只关心状态码与字段错误。
-    /// 校验形状是 M-12 §6.4 的事，且畸形体已经被 mapper 按 500 兜住。
+    /// 校验形状是 §5.7 的事，且畸形体已被 mapper 按 500 兜住。
     private static func parseFieldErrors(from data: Data) -> [FieldError] {
         struct Envelope: Decodable {
-            struct Item: Decodable {
-                let field: String
-                /// 稳定错误码，如 `INVALID_FORMAT`。服务端**必须**返回它 ——
-                /// 只给 `message` 原始文案的话，客户端没法本地化，
-                /// 也没法在两种语言下复用同一套校验逻辑。
-                let code: String?
-            }
-            let fieldErrors: [Item]?
+            let fieldErrors: [WireFieldError]?
         }
         let decoder = JSONDecoder()
         // 同 init 里的理由：JSON 层是 camelCase，不做命名转换。
-        guard let envelope = try? decoder.decode(Envelope.self, from: data) else {
+        guard let envelope = try? decoder.decode(Envelope.self, from: data),
+              let wires = envelope.fieldErrors else {
             return []
         }
-        return (envelope.fieldErrors ?? []).compactMap { item in
-            // 认不出的 code 直接跳过：塞一个瞎猜的 code 会造成
-            // 「必填」变「格式错」这类误导，比不显示更糟。
-            guard let code = item.code.flatMap(Self.fieldCode(from:)) else { return nil }
-            return FieldError(field: item.field, code: code)
-        }
-    }
-
-    /// 服务端的错误码 → 客户端的本地化枚举。
-    ///
-    /// 两边的取值**必须一一对应**，由 `docs/backend/api-12-errors.md` 约定。
-    /// 服务端加新码时这里也要加，否则那条错误会被静默丢掉。
-    private static func fieldCode(from raw: String) -> FieldErrorCode? {
-        switch raw.uppercased() {
-        case "REQUIRED":           return .required
-        case "INVALID_FORMAT":     return .invalidFormat
-        case "TOO_SHORT":          return .tooShort
-        case "TOO_LONG":           return .tooLong
-        case "TOO_LONG_BYTES":     return .tooLongBytes
-        case "MISMATCH":           return .mismatch
-        case "ALREADY_REGISTERED": return .alreadyRegistered
-        default:                   return nil
-        }
+        return WireErrorTranslator.fieldErrors(from: wires)
     }
 
     private func send<Response: Decodable>(

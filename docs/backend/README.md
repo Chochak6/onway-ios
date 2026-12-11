@@ -67,13 +67,16 @@ Authorization: Bearer <access_token>    ← 除注册/登录外全部需要
 
 ### 金额
 
-**字符串，两位小数，单位 RM**：
+**整数分，对象形态**：
 
 ```json
-{ "amount": "18.00" }
+{ "amount": { "cents": 1800, "currencyCode": "MYR" } }
 ```
 
-**不用浮点数。** `0.1 + 0.2 = 0.30000000000000004`，钱不能这样算。
+`cents` 是整数分（18.00 RM = 1800 分），`currencyCode` 为 ISO 4217 三位码。
+
+**不用浮点数，也不用字符串。** 权威定义见 `BACKEND-SPEC.md` §5.4 与 §5.6.1。
+客户端 `Money` 类型就是 `{ cents, currencyCode }`，与这个形态一一对应。
 
 ### ID 格式
 
@@ -111,11 +114,19 @@ GET /orders/mine?page=1&pageSize=20
   "code": "VALIDATION_FAILED",
   "message": "Please check the highlighted fields.",
   "fieldErrors": [
-    { "field": "email", "code": "INVALID_FORMAT", "message": "Enter a valid email address." }
+    { "field": "email", "message": "Enter a valid email address." }
   ],
   "traceId": "req-8f3e9a2c"
 }
 ```
+
+**`fieldErrors` 元素只有 `field` 与 `message`，没有 `code`。**
+`field` 用点号路径指向具体字段（`pickup.latitude`、`expectedPickupWindow.start`），
+数组字段用方括号（`specialHandling[0]`）。只有一个错误时也返回数组，不退化成对象。
+
+客户端按 `message` 反推本地化的 `FieldErrorCode` —— 这条约定写在
+`AuthRepositoryLive.swift` 的注释里。**后端改文案会让反推落到兜底**，
+所以文案要稳定。
 
 完整错误码见 [09-errors.md](09-errors.md)。
 
