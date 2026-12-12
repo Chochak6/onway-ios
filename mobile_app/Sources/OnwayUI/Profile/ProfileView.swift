@@ -89,6 +89,14 @@ public enum MeCopy {
     public static var rowPrivacy: String { L10n.text("me.row.privacy") }
     public static var rowAbout: String { L10n.text("me.row.about") }
 
+    /// 设置项目前的「即将上线」标记。
+    ///
+    /// 为什么需要它：这 6 行的目标页本期不做，而箭头（视觉）和读屏
+    /// 都在承诺「点得进去」。只把读屏改掉，看得见的人仍然不知道点不动；
+    /// 只加文字不改读屏，读屏用户仍然会双击一个死按钮。
+    /// 两处一起改才关闭审查 H5。
+    public static var settingsComingSoon: String { L10n.text("me.settings.comingSoon") }
+
     // 操作与页脚
     public static var actionSignOut: String { L10n.text("me.action.signOut") }
     public static var noteCashOnly: String { L10n.text("me.note.cashOnly") }
@@ -105,6 +113,7 @@ public enum MeCopy {
         "me.row.orderHistory", "me.row.paymentMethod", "me.row.notifications",
         "me.section.support",
         "me.row.help", "me.row.privacy", "me.row.about",
+        "me.settings.comingSoon",
         "me.action.signOut",
         "me.note.cashOnly", "me.version",
     ]
@@ -331,13 +340,26 @@ public struct ProfileContent: View {
     /// 那比现在这样更糟。箭头保留是因为卡面要求「右侧箭头」，
     /// 等目标页的那几张卡落地后，在这里补 NavigationLink 即可。
     ///
+    /// **但「不可点」必须让人看得出来**（审查 H5 + 用户裁决「保持箭头 + 加即将上线」）：
+    ///   · 看得见的人：右侧 `即将上线` 标注，说明箭头指的不是现在
+    ///   · 读屏的人：`announcesAsButton: false`，不再念成按钮 ——
+    ///     念成按钮却双击无反应，会让读屏用户以为是 App 坏了
+    ///
+    /// 目标页落地时，删掉 `value` 与 `announcesAsButton` 两行、换成 NavigationLink 即可。
+    ///
     /// 内部用 `AppListRow` 而不是自己拼 HStack：图标底托、行高、箭头字号
     /// 全靠它统一（门禁 G-13 的立意，也是全站 25 个页面的共同约定）。
     private func settingsRow(symbol: String, title: String) -> some View {
         AppListRow(
             symbol: symbol,
             title: title,
-            showsChevron: true
+            value: MeCopy.settingsComingSoon,
+            showsChevron: true,
+            // **箭头保留、但读屏不再声明「这是按钮」**（审查 H5）。
+            // 箭头是设计稿要求（`23-profile.png` 画了），它表达「以后这里能进去」；
+            // 而现在点不动 —— 这两件事不矛盾，只要别让读屏也承诺可点。
+            // 传 `false` 而不是删掉 `showsChevron`：视觉不变，语义才变。
+            announcesAsButton: false
         )
         .padding(.vertical, AppSpacing.sm)
     }

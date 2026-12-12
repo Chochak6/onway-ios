@@ -564,6 +564,8 @@
 	<string>账户</string>
 	<key>me.section.support</key>
 	<string>支持</string>
+	<key>me.settings.comingSoon</key>
+	<string>即将上线</string>
 	<key>me.stat.completed</key>
 	<string>已完成</string>
 	<key>me.stat.rating</key>

@@ -564,6 +564,8 @@
 	<string>Account</string>
 	<key>me.section.support</key>
 	<string>Support</string>
+	<key>me.settings.comingSoon</key>
+	<string>Coming soon</string>
 	<key>me.stat.completed</key>
 	<string>Completed</string>
 	<key>me.stat.rating</key>

@@ -212,6 +212,59 @@ final class AppKitSnapshotTests: XCTestCase {
         )
     }
 
+    /// `.isButton` 的判定：**箭头 ≠ 可点**（审查 H5）。
+    ///
+    /// ## 这条守的是什么
+    ///
+    /// `AppListRow` 此前用 `showsChevron ? .isButton : []` —— 传了箭头就向读屏
+    /// 声明「这是按钮」。而「我的」页那 6 行设置项目标页还没落地、故意没有 action，
+    /// 于是读屏会念成按钮、双击却毫无反应。用户会以为是 App 坏了，
+    /// 而不是「这功能还没做」。
+    ///
+    /// ## 为什么四条都要有
+    ///
+    /// 真值表的四种有效组合各对应一个真实调用方，少测一条就有一方会静默回归：
+    ///
+    /// | 输入 | 对应调用方 |
+    /// |---|---|
+    /// | `(true, false)`  | **「我的」页 6 行**：有箭头、不可点 → 不声明按钮 |
+    /// | `(false, true)`  | 无箭头但有动作 → 仍要声明按钮 |
+    /// | `(true, nil)`    | `HomeContent` 两行：有箭头、**真带 onTapGesture** → 保持声明 |
+    /// | `(false, nil)`   | 纯展示行 → 不声明 |
+    ///
+    /// 第三、四条测的是「**没改坏旧的**」，不只是「新功能对」。
+    ///
+    /// ## 这条**不**证明什么
+    ///
+    /// 它证明的是判定函数本身。**不证明 VoiceOver 实际不念按钮** ——
+    /// 本仓库没有 UI host app（`OnwayApp` 不在 SPM 里，G-28 只做语法检查），
+    /// 拿不到 AX 树。同文件 `testListRowAccessibilityTextJoinsAllParts` 的注释
+    /// 已经承认过同一局限（`accessibilityLabel` 是 private，渲染不可断言）。
+    func testListRowButtonTraitFollowsExplicitFlag() {
+        // 有箭头、显式声明不是按钮 —— 「我的」页 6 行（审查 H5 的修法）
+        XCTAssertFalse(
+            AppListRow.addsButtonTrait(showsChevron: true, announcesAsButton: false),
+            "显式 false 必须压过箭头：箭头是「以后能进」，不是「现在可点」"
+        )
+
+        // 反向：没有箭头但有动作，也要声明按钮
+        XCTAssertTrue(
+            AppListRow.addsButtonTrait(showsChevron: false, announcesAsButton: true),
+            "显式 true 必须生效，不能让「没箭头」反过来否掉动作"
+        )
+
+        // nil = 沿用旧行为。`HomeContent` 那两行**真的带 onTapGesture**，
+        // 这条保证它们一个字没改也仍然被念成按钮。
+        XCTAssertTrue(
+            AppListRow.addsButtonTrait(showsChevron: true, announcesAsButton: nil),
+            "nil 必须回落到 showsChevron —— 否则会弄坏 HomeContent 两个真可点的行"
+        )
+        XCTAssertFalse(
+            AppListRow.addsButtonTrait(showsChevron: false, announcesAsButton: nil),
+            "没有箭头也没表态时，不应凭空声明按钮"
+        )
+    }
+
     func testListRowAccessibilityTextJoinsAllParts() {
         // 读屏要念全「标题，副标题，值」，不能只念标题
         let row = AppListRow(symbol: AppIcon.Field.weight, title: "Weight",
