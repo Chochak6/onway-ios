@@ -98,6 +98,23 @@ public enum ParcelKind: String, CaseIterable, Sendable {
 
     /// 选项文案的 L10n key。
     public var titleKey: String { "send.parcel.kind.\(rawValue)" }
+
+    /// 选项图标。
+    ///
+    /// 取 `AppIcon.Cargo` 而不是在这里裸写 SF Symbol 名：那个枚举的注释就写着
+    /// 「货物类型（B1 四格）」，本来就是为这四格准备的；而且裸字符串写错
+    /// 编译不报错、运行时渲染成空白（本项目为此踩过两次，见 `AppIcon.swift` 头注释）。
+    ///
+    /// `switch` 而不是字典：将来加类型时编译器会强制在这里补一行，
+    /// 字典会静默返回 nil、那一格的图标变成空白。
+    public var iconName: String {
+        switch self {
+        case .documents: return AppIcon.Cargo.documents
+        case .parcel:    return AppIcon.Cargo.parcel
+        case .box:       return AppIcon.Cargo.box
+        case .fragile:   return AppIcon.Cargo.fragile
+        }
+    }
 }
 
 // MARK: - 校验
@@ -280,6 +297,12 @@ public enum SendParcelCopy {
     /// 但读屏用户看不到那三根细条，所以标题下方必须有一句文字说明。
     public static var subtitle: String { L10n.text("send.parcel.subtitle") }
 
+    /// 「你要寄什么？」—— 设计稿 `What are you sending?`（问句，不是表单标签）。
+    ///
+    /// key 沿用 `send.parcel.kind.label`（T322 只改了它的译文，没有新增 key）：
+    /// 同一个 key 在改版前是 `Parcel type` / `包裹类型`，现在是问句。
+    /// 语义从「字段名」变成「一段的标题」，但指向的仍然是「货物的种类」这一件事，
+    /// 新建 key 会让旧 key 变成无用残留（G-27 只增不减，删不掉）。
     public static var kindLabel: String { L10n.text("send.parcel.kind.label") }
 
     public static var dimensionsLabel: String { L10n.text("send.parcel.dimensions.label") }
@@ -311,10 +334,12 @@ public struct SendParcelContent: View {
 
     /// 包裹类型。**非可选，默认 `.parcel`。**
     ///
-    /// 为什么不是 `ParcelKind?`：`AppPicker` 的 selection 是 `Value` 不是 `Value?`，
-    /// 表达不了「未选」。第一版为了保住「未选」语义，让 Picker 显示 `.parcel`
-    /// 而状态仍是 `nil` —— 结果界面上写着已选 Parcel、提示却说「请先选择包裹类型」，
-    /// 自相矛盾（快照比对时看出来的）。
+    /// 为什么不是 `ParcelKind?`：改版前 `AppPicker` 的 selection 是 `Value` 不是 `Value?`，
+    /// 表达不了「未选」；改版后 `AppChoiceGrid` 同样是单选、恒有一项选中。
+    ///
+    /// 第一版为了保住「未选」语义，让控件显示 `.parcel` 而状态仍是 `nil` ——
+    /// 结果界面上写着已选 Parcel、提示却说「请先选择包裹类型」，自相矛盾
+    /// （快照比对时看出来的）。这条约束在改成四格后依然成立。
     ///
     /// 表单本来就该有一个合理默认值：这页叫「包裹信息」、发的是寄件请求，
     /// 默认 `Parcel` 是安全的；用户要改就点一下。这也与 SCREENS B1 的
@@ -342,6 +367,18 @@ public struct SendParcelContent: View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             AppStepBar(current: 1, total: 4)
 
+            // 货物类型**独立成段**，在卡片之外（2026-12-13，T322）。
+            //
+            // 改之前它是卡片里的第一行（`AppPicker(.menu)` 下拉菜单）。
+            // 下拉菜单不像真实商用 App：不知道有什么、选一次两步、纯文字无图标，
+            // 而 4 个选项一行放得下。设计稿 `05-send-parcel.png` 也是独立一段：
+            // 「What are you sending?」+ 四格等宽图标卡。
+            //
+            // 为什么它不该待在卡片里：卡片里的是**表单字段**（尺寸、重量 ——
+            // 「填什么值」）；货物类型是**主分类选择**（「这是哪一类」），
+            // 层级本来就不同。T178 的「卡内行式」约束继续管尺寸/重量那几行。
+            kindSection
+
             // 卡内是**行式**（2026-12-11，T178）：每行 = 图标 + 标签 + 值，
             // 行间一条发丝线，行内不再套描边。
             //
@@ -351,8 +388,6 @@ public struct SendParcelContent: View {
             // `B1ParcelScreen.swift` 里 `fieldRow(icon:label:)` 的形状。
             CardContainer {
                 VStack(alignment: .leading, spacing: 0) {
-                    kindField
-                    AppFormDivider()
                     dimensionsField
                     AppFormDivider()
                     weightField
@@ -364,17 +399,31 @@ public struct SendParcelContent: View {
         }
     }
 
-    // MARK: - 包裹类型
+    // MARK: - 包裹类型（独立一段：标题 + 四格）
 
-    private var kindField: some View {
-        // 选项 4 个（≤5），所以用 .menu（SCREENS B1：>5 才用 .navigationLink）。
-        AppPicker(
-            label: SendParcelCopy.kindLabel,
-            selection: $kind,
-            options: ParcelKind.allCases.map {
-                AppPicker<ParcelKind>.Option($0, label: L10n.text($0.titleKey))
-            }
-        )
+    /// 「你要寄什么？」+ 四格等宽图标选择。
+    ///
+    /// 形态来自设计稿 `B1ParcelScreen.swift` 的「货物类型：4 格等宽图标选择」
+    /// 与 `05-send-parcel.png`；绘制细节（圆角、选中态、AX 换行）在
+    /// `AppChoiceGrid` 里 —— 页面层不画圆角，这是 G-13/G-14 的既定分工。
+    private var kindSection: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            // 问句，不是表单标签：设计稿原文是 `What are you sending?`，
+            // 语气是「问用户要寄什么」。用 `SectionHeader` 而不是裸 `Text`：
+            // 分组标题的行高与 AX 换行行为由组件统一，25 个页面才不会各写一套。
+            SectionHeader(SendParcelCopy.kindLabel)
+
+            AppChoiceGrid(
+                tiles: ParcelKind.allCases.map {
+                    AppChoiceTile(
+                        value: $0,
+                        symbol: $0.iconName,
+                        label: L10n.text($0.titleKey)
+                    )
+                },
+                selection: $kind
+            )
+        }
     }
 
     // MARK: - 尺寸（三个边长）

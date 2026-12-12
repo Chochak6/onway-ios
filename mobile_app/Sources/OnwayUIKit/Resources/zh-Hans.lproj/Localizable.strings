@@ -711,7 +711,7 @@
 	<key>send.parcel.kind.fragile</key>
 	<string>易碎品</string>
 	<key>send.parcel.kind.label</key>
-	<string>包裹类型</string>
+	<string>你要寄什么？</string>
 	<key>send.parcel.kind.parcel</key>
 	<string>包裹</string>
 	<key>send.parcel.next</key>

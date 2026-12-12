@@ -74,7 +74,22 @@ final class SendParcelStructureTests: XCTestCase {
         }
     }
 
-    /// 字段必须用 `AppTextField` 与 `AppPicker`，不得自绘（G-13 / G-14）。
+    /// 字段必须从 OnwayUIKit 取控件，不得自绘（G-13 / G-14）。
+    ///
+    /// ## 2026-12-13（T322）改了「允许的实现形态」，没有放宽约束
+    ///
+    /// 货物类型从 `AppPicker(.menu)` 下拉菜单改成四格图标选择器，控件由
+    /// `AppChoiceGrid` 承载。所以本方法的要求从「必须出现 `AppPicker(`」
+    /// 变成「必须出现 `AppChoiceGrid(`」。
+    ///
+    /// **变的只是「哪一类控件算数」**：页面仍然必须从 OnwayUIKit 取，
+    /// 仍然不许自绘。下面 `forbidden` 列表**一条都没删** ——
+    /// 裸 TextField / Button / Picker / `RoundedRectangle(` / `Color(` /
+    /// `Font.system(` 依旧全部禁止。
+    ///
+    /// 为什么四格的圆角要放进组件而不是页面：`RoundedRectangle(` 的禁令是
+    /// 全站通用约束（「容器用组件，不要各页手搓」），不该为某一页松开。
+    /// 绘制放进 `AppChoiceGrid` 正是这条约束的本意。
     func testPageUsesUIKitPrimitivesOnly() throws {
         let lines = try codeLines(of: pagePath)
 
@@ -89,7 +104,7 @@ final class SendParcelStructureTests: XCTestCase {
         //
         // 判据意图没变：页面仍然必须从 OnwayUIKit 取输入控件，不得自绘 ——
         // 下面 forbidden 里的 `(?<!App)TextField\(` 继续挡裸 TextField。
-        for component in ["AppTextField", "AppPicker(", "AppButton(", "CardContainer", "AppScreen("] {
+        for component in ["AppTextField", "AppChoiceGrid(", "AppButton(", "CardContainer", "AppScreen("] {
             XCTAssertTrue(
                 lines.contains { $0.contains(component) },
                 "缺少 \(component)：页面必须在 OnwayUIKit 里取组件"
