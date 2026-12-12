@@ -92,7 +92,13 @@ public struct AppButton: View {
     public var body: some View {
         content
             .frame(maxWidth: .infinity)
-            .frame(minHeight: AppTouchTarget.standard)
+            // v2.0 §4：按钮高 48 → 52，配圆角 14（比例 1:3.7，接近参考图）。
+            //
+            // 为什么不改 `AppTouchTarget.standard`（它正好是 48）：
+            // 那个 token 还被 CandidateCard / CandidateDetailView 共用，
+            // 一改会连带改动 4 处非按钮控件 —— 那是本卡边界外的东西。
+            // 按钮高度是**按钮的规格**，不是「触控目标」的规格，所以写在这里。
+            .frame(minHeight: 52)
             .background(backgroundShape)
             .overlay(overlayShape)
             .clipShape(RoundedRectangle(cornerRadius: AppRadius.button))

@@ -76,7 +76,9 @@ public struct AppFormRow<Field: View>: View {
                     // 不隐藏的话 VoiceOver 会多念一个符号名
                     .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 2) {
+                // 标签与内容 2pt → 4pt（v2.0 §3.1）：2pt 时两行字几乎粘在一起，
+                // 这是「间隔太小」最直接的来源。
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Text(label)
                         .font(AppFont.caption)
                         .foregroundStyle(AppColor.textSecondary)
@@ -88,7 +90,10 @@ public struct AppFormRow<Field: View>: View {
 
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, AppSpacing.xs)
+            // 行上下各 4pt → 10pt（v2.0 §3.1）：目标行高 ≥ 56pt。
+            // 10 不在 4pt 网格上，但它不是间距节奏而是「行内留白」——
+            // 与 AppRadius.md = 10 同源（44pt 触控目标的半圆角），规格 §2/§7 已说明。
+            .padding(.vertical, 10)
 
             if let errorMessage {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {

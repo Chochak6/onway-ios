@@ -30,12 +30,12 @@ public enum AppSpacing {
 }
 
 public enum AppRadius {
-    /// 6pt —— 小元素（标签、徽章）
-    public static let sm: CGFloat = 6
-    /// 8pt —— 输入框
-    public static let md: CGFloat = 8
-    /// 12pt —— 卡片、按钮
-    public static let lg: CGFloat = 12
+    /// 8pt —— 小元素（标签、徽章）
+    public static let sm: CGFloat = 8
+    /// 10pt —— 图标托等小位阶（44pt 触控目标的半圆角）
+    public static let md: CGFloat = 10
+    /// 14pt —— 中位阶（输入框、按钮、列表行）
+    public static let lg: CGFloat = 14
     /// 9999 —— 胶囊（全圆角）
     public static let capsule: CGFloat = 9999
 
@@ -48,12 +48,12 @@ public enum AppRadius {
     //
     // 统一 `.continuous` 曲率（DESIGN-SYSTEM §4.2：不用 `.circular`，那是 Android 观感）。
 
-    /// 输入框圆角 8pt（= md）
-    public static let input: CGFloat = 8
-    /// 按钮圆角 12pt（= lg）
-    public static let button: CGFloat = 12
-    /// 卡片圆角 12pt（= lg）
-    public static let card: CGFloat = 12
+    /// 输入框圆角 14pt（= lg）
+    public static let input: CGFloat = 14
+    /// 按钮圆角 14pt（= lg）
+    public static let button: CGFloat = 14
+    /// 卡片圆角 20pt（大位阶，圆角/高度比 ≥ 1/7）
+    public static let card: CGFloat = 20
 }
 
 /// 描边粗细。
