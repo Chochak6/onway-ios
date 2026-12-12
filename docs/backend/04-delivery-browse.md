@@ -43,10 +43,10 @@ Authorization: Bearer <access_token>
 | `items[].hasCandidates` | boolean | 派生标志：`matching_records` 是否存在对应行；不是状态，不参与流转判断 |
 | `items[].carrierId` | null | 本接口恒为 `null`（被接走的单不会出现在这里） |
 | `items[].senderId` | string | 寄件方 ID（别人的 ID） |
-| `items[].createdAt` | string | ISO 8601 |
+| `items[].createdAt` | string | ISO 8601 UTC（如 `2026-12-01T02:15:00Z`） |
 | `items[].suggestedPrice` | object \| null | `{cents, currencyCode}` 整数分；路线服务失败时为 `null` |
 | `items[].totalAmount` | object | **订单金额** `{cents, currencyCode}` 整数分，口径同 §5.4。与 `suggestedPrice` 不同：建议价可空、可被改，`totalAmount` 是订单的金额字段 |
-| `items[].deliveredAt` | string \| null | 送达时刻，ISO 8601；**字段必有，未送达时为 `null`**（不要省略这个键） |
+| `items[].deliveredAt` | string \| null | 送达时刻，ISO 8601 UTC；**字段必有，未送达时为 `null`**（不要省略这个键） |
 | `items[].request` | object | 请求实体，结构与 `02-delivery-create.md` 的 `request` 完全一致 |
 | `page` | integer | 当前页，回显请求值 |
 | `pageSize` | integer | 实际生效的页大小（被截断时回显 20） |
@@ -161,7 +161,7 @@ Authorization: Bearer <access_token>
 | `request` | object | 请求实体，结构与 `02-delivery-create.md` 的 `request` 完全一致 |
 | `order` | object | 订单摘要（含 `suggestedPrice`），8 个字段与创建响应一致 |
 | `matchResult.type` | string | `CANDIDATES` / `NO_ELIGIBLE_CANDIDATE` / `ROUTE_SERVICE_FAILED` |
-| `matchResult.evaluatedAt` | string | ISO 8601；形态一、二有 |
+| `matchResult.evaluatedAt` | string | ISO 8601 UTC（如 `2026-12-01T02:16:10Z`）；形态一、二有 |
 | `matchResult.candidates` | array | 仅形态一：候选列表 |
 | `matchResult.candidates[].requestId` | string | 被匹配的请求 |
 | `matchResult.candidates[].carrierId` | string | 候选承运方 ID |
@@ -179,7 +179,7 @@ Authorization: Bearer <access_token>
 | `matchResult.rejectedByHardFilter` | object | 仅形态二：淘汰原因 → 条数 |
 | `matchResult.reason` | string | 仅形态三：四个路线失败原因之一 |
 | `matchResult.retryable` | boolean | 仅形态三：`true` |
-| `matchResult.failedAt` | string | 仅形态三：ISO 8601 |
+| `matchResult.failedAt` | string | 仅形态三：ISO 8601 UTC（如 `2026-12-01T07:31:05Z`） |
 | `matchResult.attemptCount` | integer | 仅形态三：已重试次数 |
 | `routeStatus.result` | string | `OK` / `FAILED` |
 | `routeStatus.distance` | object | 仅 `OK`：`{meters}`，必须 > 0 |
