@@ -114,9 +114,12 @@ enum MainTab: Hashable, CaseIterable {
 
     /// 寄件（Send）—— 设计图 tab 1
     case home
-    /// 承运（Carry）—— 设计图 tab 2
-    case carry
     /// 订单（Orders）—— 设计图 tab 3
+    ///
+    /// 承运（Carry）不再是一个独立 Tab（T337，用户裁定「顺路带可以移除了，
+    /// 统一首页切换」）。承运入口在首页顶部的 Send / Carry 分段里，
+    /// 与寄件共用同一页、同一栈 —— 撤掉这一 Tab 就是为了消掉
+    /// 「同一个功能两个入口、路由状态还分开」的混乱。
     case orders
     /// 我的（Me）—— 设计图 tab 4
     case me
@@ -125,7 +128,6 @@ enum MainTab: Hashable, CaseIterable {
     var titleKey: String {
         switch self {
         case .home:   return "home.tab.home"
-        case .carry:  return "home.tab.carry"
         case .orders: return "home.tab.orders"
         case .me:     return "home.tab.me"
         }
@@ -144,7 +146,6 @@ enum MainTab: Hashable, CaseIterable {
             // paperplane 与 car 在 20pt 下都偏细长）。
             // 这条差异由卡面指定，不是笔误。
             return "shippingbox"
-        case .carry:  return "car"
         case .orders: return "list.bullet.rectangle"
         case .me:     return "person.crop.circle"
         }
@@ -165,17 +166,16 @@ struct MainTabView: View {
                 }
                 .tag(MainTab.home)
 
-            // 承运首页。本卡只给占位壳（CarryHomeView），
-            // 设计图里那张完整的承运首页是后续卡。
+            // 承运没有独立 Tab（T337 撤掉）。
             //
-            // 为什么现在就要有这一 Tab 而不是等页面做完再加：
-            // 四个 Tab 是**壳结构**，壳少一个，四个页面的导航前提就都不成立。
-            // 先占位、后填内容，比先做页面、后改壳便宜。
-            CarryHomeView()
-                .tabItem {
-                    Label(L10n.text(MainTab.carry.titleKey), systemImage: MainTab.carry.systemImage)
-                }
-                .tag(MainTab.carry)
+            // 原来这里是 `CarryHomeView()` 的第 2 个 Tab，而首页顶上还有
+            // 一个 Send / Carry 分段 —— 同一个功能两个入口，且**路由状态是分开的**：
+            // 从 Tab 进来返回时回承运首页，从分段进来返回时回首页，两条栈互不相干。
+            // 用户裁定「顺路带可以移除了，统一首页切换」，所以只留分段那一个入口。
+            //
+            // 承运段的内容与它下面的 C1→C2→C3 流程仍完整可用：
+            // 内容由 `HomeView` 注入 `CarryHomeContent`，路由走 `HomeView.HomeRoute`
+            // 的 `.carryRoute / .carryCapacity / .carryRestrictions` 三条。
 
             // 订单用**真实**的订单列表页（T173），不再是占位空态。
             OrdersListView()
