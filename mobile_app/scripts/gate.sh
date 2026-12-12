@@ -1166,6 +1166,84 @@ ${hits}" \
 
 check_no_offset_time_wording
 
+# ─────────────────────────────────────────────────────────
+# G-30 装机 App 的工程文件必须允许签名（挡 CODE_SIGNING_ALLOWED = NO 复活）
+#
+# 为什么需要它（2026-12-13，T339）：
+#   `CODE_SIGNING_ALLOWED = NO` 写进工程文件后，Xcode **完全跳过签名**，
+#   App 装不到真机（装的时候报 ApplicationVerificationFailed / No code signature found）。
+#   而它活了很久没被发现，因为**整条链没有一处会去装真机**：
+#     · CI 跑的是 `swift build` / `swift test` —— SwiftPM，根本不碰 Xcode target
+#     · 快照测试是离屏渲染 —— 不签名
+#     · gate.sh 以前只 grep 源码与文案 —— 不看签名
+#   最要命的是 `xcodebuild` 改前改后**都是 BUILD SUCCEEDED**：
+#   构建成功对这个缺陷零证明力。所以只能靠静态检查挡。
+#
+# 这条门禁替换的是什么：一次「没人会做的真机安装」。
+#   它不完美（不证明产物真被签），但能挡住「又把那几行加回来」这个最可能的复发路径。
+#
+# ⚠ 只查 OnwayApp/（真实 App 入口），不查 DesignPreview/：
+#   DesignPreview 是设计基准 App（`docs/design/UI-PREVIEW.md` 写着「画图用的」），
+#   不发布、不承担运行态正确性，且它没有 DEVELOPMENT_TEAM 是合理的
+#   （ci.yml 把它列为「独立 Xcode 预览工程」）。口径与本文件 G-23 一致。
+#   把它纳进来会让主干立刻假红 —— 一条一直红的门禁最后一定被关掉，那比没有更糟。
+#
+# ⚠ 只认工程文件里的 `= NO;`，不碰命令行形式：
+#   `xcodebuild ... CODE_SIGNING_ALLOWED=NO`（无空格无分号）是**合法用法**，
+#   CI 与无证书环境要靠它构建。误伤它会把人逼去删掉这条门禁。
+# ─────────────────────────────────────────────────────────
+check_signing_not_disabled() {
+  echo "--- 装机 App 签名设置检查（G-30）---"
+
+  # 先收集再判空：路径不存在或工程被挪走时，直接 grep 会让 glob 不展开、
+  # 报错被吞掉，输出与「扫过、都干净」逐字相同（G-29 吃过这个亏）。
+  # 收集成数组后，「扫到 0 个工程」是可判定的状态，能单独 fail。
+  local pbxprojs=() f
+  for f in OnwayApp/*.xcodeproj/project.pbxproj; do
+    [ -f "$f" ] && pbxprojs+=("$f")
+  done
+
+  if [ "${#pbxprojs[@]}" -eq 0 ]; then
+    fail "G-30 找不到装机 App 的工程文件（OnwayApp/*.xcodeproj/project.pbxproj）" \
+         "这条规则要读工程文件的签名设置。工程被改名或挪走后一个文件都不扫，而「没检查」在日志里与「通过」长得一样 —— 那会让 CODE_SIGNING_ALLOWED = NO 再次静默复活" \
+         "确认工程路径没变（期望 OnwayApp/OnwayApp.xcodeproj/project.pbxproj）；若确实改了结构，改本段的收集路径，不要直接删掉这段"
+  fi
+
+  # 1) 2) 禁止工程文件里出现这两个关签名的键。
+  #   模式里的 `= NO;`（带空格、带分号）是工程文件写法；
+  #   命令行形式是 `=NO`（无空格无分号），不会命中 —— 见段头说明。
+  local disabled
+  # 局部标记：只有在**什么都没报**的时候才打 ✓。
+  # 为什么不用 FAIL 判断：FAIL 是全局的，别的段也可能置 1，
+  # 那样这段会「明明自己没问题却静默」—— 人看不出它跑过还是被跳过。
+  local signing_bad=0
+  disabled="$(grep -nE '(CODE_SIGNING_ALLOWED|CODE_SIGNING_REQUIRED)[[:space:]]*=[[:space:]]*NO[[:space:]]*;' "${pbxprojs[@]}" 2>/dev/null || true)"
+  if [ -n "$disabled" ]; then
+    signing_bad=1
+    fail "G-30 pbxproj 里出现 CODE_SIGNING_ALLOWED = NO / CODE_SIGNING_REQUIRED = NO" \
+         "这会让 Xcode 完全跳过签名，App 装不到真机（报 ApplicationVerificationFailed / No code signature found）。而 xcodebuild 照样 BUILD SUCCEEDED —— 构建成功对这个缺陷零证明力：CI 的 swift build/swift test 走 SwiftPM 根本不碰这个 target，快照测试只离屏渲染也不签名，所以整条链没有一处会发现它。命中：
+${disabled}" \
+         "删掉那几行，换成 DEVELOPMENT_TEAM = <你的团队 ID>。如果是为了让某个无证书环境能构建，用命令行参数传（xcodebuild ... CODE_SIGNING_ALLOWED=NO），不要写进工程文件 —— 工程文件里的设置会跟着仓库走到每一台机器上。"
+  fi
+
+  # 3) 装机工程必须带 DEVELOPMENT_TEAM，否则同样签不出可装真机的包。
+  #   单独一条、单独报错：它和上面两条的修法不同（一个是删错的、一个是补缺的）。
+  for f in "${pbxprojs[@]}"; do
+    if ! grep -qE 'DEVELOPMENT_TEAM[[:space:]]*=[[:space:]]*[A-Za-z0-9]+' "$f"; then
+      signing_bad=1
+      fail "G-30 ${f} 里没有 DEVELOPMENT_TEAM" \
+           "没有团队 ID 就签不出可安装的包 —— 构建仍然 SUCCEEDED，但装真机时失败。这和 CODE_SIGNING_ALLOWED = NO 是同一个结果的两个入口：一个明着关签名，一个缺签名身份" \
+           "在工程文件的 build settings 里补 DEVELOPMENT_TEAM = <你的团队 ID>（本机可用 security find-identity -v -p codesigning 查）。本段只要求装机 App 带团队 ID；DesignPreview 是设计基准工程，不在范围内。"
+    fi
+  done
+
+  if [ "$signing_bad" -eq 0 ]; then
+    echo "  ✓ 已扫 ${#pbxprojs[@]} 个工程文件（关签名键 / DEVELOPMENT_TEAM）"
+  fi
+}
+
+check_signing_not_disabled
+
 echo ""
 if [ $FAIL -eq 0 ]; then
   echo "✓ 全部门禁通过"
