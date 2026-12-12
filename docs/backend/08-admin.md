@@ -13,6 +13,8 @@
 
 **只读铁律**：`/admin/**` 下**不得有任何写操作**。没有 `DELETE`、`PATCH`、`PUT`——管理员不能改订单状态、不能取消订单、不能封号。也没有「单个用户详情」「操作日志」。
 
+**时间格式**：本文所有时间一律 ISO 8601 **UTC，带 `Z`**（`BACKEND-SPEC.md` §5.3）。**禁止返回本地时区偏移**（如 `+08:00`）或 Unix 时间戳数字——偏移写法与 `Z` 都能被客户端解析成同一时刻，但语义只有一个是对的：出现偏移就分不清服务端存的是本地时间还是 UTC。
+
 ## GET /admin/users — 全站用户
 
 **鉴权**：必须登录**且** `users.is_admin = 1`。**成功**：`200`。
@@ -41,7 +43,7 @@ Authorization: Bearer <admin-token>
 | `items[].displayName` | string | 显示名，1–80 字符 |
 | `items[].email` | string | **归一化后的完整邮箱**，不是掩码 |
 | `items[].isAdmin` | boolean | 是否管理员 |
-| `items[].createdAt` | string | ISO 8601 **UTC，带 `Z`**（如 `2026-12-01T02:00:00Z`） |
+| `items[].createdAt` | string | ISO 8601 UTC（如 `2026-12-01T02:00:00Z`） |
 | `page` | integer | 当前页 |
 | `pageSize` | integer | 实际生效的页大小（被截断时回显 20） |
 | `total` | integer | 总条数 |
@@ -121,8 +123,8 @@ Authorization: Bearer <admin-token>
 | `items[].carrierId` | string \| null | 未接单为 `null` |
 | `items[].hasCandidates` | boolean | 派生标志，实时算 |
 | `items[].totalAmount` | object | **订单金额，整数分对象**：`{cents, currencyCode}`，口径同 §5.4。**不是字符串、不是浮点数** |
-| `items[].createdAt` | string | ISO 8601 **UTC，带 `Z`**（如 `2026-12-01T02:15:00Z`） |
-| `items[].deliveredAt` | string \| null | ISO 8601 **UTC，带 `Z`**（如 `2026-12-02T06:20:00Z`）；**字段必有**，未送达时为 `null`（不要省略这个键） |
+| `items[].createdAt` | string | ISO 8601 UTC（如 `2026-12-01T02:15:00Z`） |
+| `items[].deliveredAt` | string \| null | ISO 8601 UTC（如 `2026-12-02T06:20:00Z`）；**字段必有**，未送达时为 `null`（不要省略这个键） |
 | `page` | integer | 当前页 |
 | `pageSize` | integer | 实际生效的页大小 |
 | `total` | integer | 总条数 |
