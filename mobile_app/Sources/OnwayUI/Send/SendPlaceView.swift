@@ -54,7 +54,8 @@
 // ─────────────────────────────────────────────────────────────────
 //   1. 定义 `SendPlaceDraft`（两个地址，值语义）
 //   2. 校验函数 `validate()`（纯函数，可单测）
-//   3. 地址搜索（`AddressSearchModel` + `AddressSearchSheet`）
+//   3. 地址搜索（面板已抽到 `Map/AddressSearchPanel.swift`，与地图页共用，
+//      T338；本页只保留一层把文案喂进去、把结果转回 `SendPlaceSelection` 的适配）
 //   4. 渲染 `SendPlaceContent` + 外壳 `SendPlaceView`
 //
 // 视觉细节一律走 token；本文件不写裸数值与裸字符串。
@@ -351,17 +352,43 @@ public struct SendPlaceContent: View {
         // 搜索面板。用 `item:` 而不是 `isPresented:` ——
         // 面板的内容依赖「在为哪个位置搜索」，用 Bool 就需要再存一份字段值，
         // 两份状态可能不一致。item 把「开没开」和「为谁开」合成一个量。
+        //
+        // 面板本体已抽到 `AddressSearchPanel`（T338，与地图页共用）。
+        // 这里只是一层**薄适配**：把本页的文案与字段喂进去，把通用结果
+        // 转回本页的 `SendPlaceSelection`。行为与抽取前逐字一致。
         .sheet(item: $searchingField) { field in
-            AddressSearchSheet(
-                field: field,
+            AddressSearchPanel(
+                copy: searchPanelCopy(for: field),
                 initialQuery: text(for: field),
-                onPick: { selection in
-                    apply(selection, to: field)
+                onPick: { result in
+                    apply(
+                        SendPlaceSelection(name: result.name, detail: result.detail),
+                        to: field
+                    )
                     searchingField = nil
                 },
                 onCancel: { searchingField = nil }
             )
         }
+    }
+
+    /// 本页喂给通用搜索面板的文案。
+    ///
+    /// 面板不认识任何页面专属命名空间，所以文案在这里注入。
+    /// 每一项都仍指向本页原有的 `SendPlaceCopy` 属性（它们复用的是同一批
+    /// 通用 key），因此**抽取后用户看到的字一个都没变**。
+    private func searchPanelCopy(for field: SendPlaceField) -> AddressSearchPanelCopy {
+        AddressSearchPanelCopy(
+            title: SendPlaceCopy.label(for: field),
+            placeholder: SendPlaceCopy.searchPlaceholder(for: field),
+            hint: SendPlaceCopy.searchHint(for: field),
+            searching: SendPlaceCopy.searching,
+            noResult: SendPlaceCopy.noResult,
+            failed: SendPlaceCopy.searchFailed,
+            retry: SendPlaceCopy.retry,
+            useTypedPrefix: SendPlaceCopy.useTypedAddress,
+            close: SendPlaceCopy.closeSearch
+        )
     }
 
     // MARK: - 地址行
@@ -583,344 +610,6 @@ extension SendPlaceField: Identifiable {
     public var id: String { rawValue }
 }
 
-// MARK: - 地址搜索模型
-
-/// 地址搜索的视图模型：把 `MKLocalSearchCompleter` 包成一个可观察状态机。
-///
-/// ## 为什么不用 `@State var query` 直接喂 completer
-/// completer 是**有状态、异步回调**的对象：它会不断覆盖 `results`，
-/// 也会失败。把它和视图生命周期分开，才能表达「搜索中 / 有结果 / 无结果 / 失败」
-/// 这四种状态 —— 而这四种状态恰恰是「搜索框但没有建议」那种假搜索缺的东西。
-///
-/// ## 阶段是枚举而不是两个 Bool
-/// `isLoading` + `hasError` 会组合出「同时加载又出错」这种非法态。
-/// 枚举让非法态构造不出来。
-@MainActor
-final class AddressSearchModel: NSObject, ObservableObject {
-
-    /// 搜索阶段。
-    enum Phase: Equatable {
-        /// 还没输入（或输入已清空）。显示引导句，不显示空列表。
-        case idle
-        /// 正在等 completer 回调。
-        case searching
-        /// 有建议可点。
-        case results
-        /// 查完了，确实没有匹配。
-        case noResult
-        /// 服务失败（网络/地图服务不可用）。**这时才允许手打兜底。**
-        case failed
-    }
-
-    /// 当前建议。`MKLocalSearchCompletion` 由 MapKit 持有，这里只转发。
-    @Published private(set) var suggestions: [MKLocalSearchCompletion] = []
-
-    @Published private(set) var phase: Phase = .idle
-
-    private let completer = MKLocalSearchCompleter()
-
-    /// 用户输入的原文。用于「手打兜底」那一行显示。
-    @Published var query: String = "" {
-        didSet { scheduleUpdate() }
-    }
-
-    override init() {
-        super.init()
-        completer.delegate = self
-        // 地址与兴趣点都要：用户可能写「Mid Valley Megamall」（POI），
-        // 也可能写街道名（address）。只要一种会漏掉一半常见输入。
-        completer.resultTypes = [.address, .pointOfInterest]
-        // 把搜索**偏置到吉隆坡**（与 `MapPickerView` 的默认相机一致）。
-        // 不加的话搜 "Mid Valley" 会返回印度那个同名地点 —— 实测确实出现过，
-        // 排在马来西亚结果之后，但会挤占列表。
-        completer.region = MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: 3.1333, longitude: 101.6952),
-            latitudinalMeters: 40_000,
-            longitudinalMeters: 40_000
-        )
-    }
-
-    /// 输入变化 → 更新 completer 的片段。
-    ///
-    /// 不去自己做 debounce：`MKLocalSearchCompleter` 内部就会合并连续片段，
-    /// 再叠一层定时器只会让建议回来得更慢。
-    private func scheduleUpdate() {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else {
-            suggestions = []
-            phase = .idle
-            // 清空片段，避免下一次输入时先闪一下旧结果
-            completer.queryFragment = ""
-            return
-        }
-        phase = .searching
-        completer.queryFragment = text
-    }
-
-    /// 把一条建议解析成真实的坐标与规范地址。
-    ///
-    /// 为什么一定要这一步：`MKLocalSearchCompletion` 只是一段文本
-    /// （`title` + `subtitle`），**没有坐标**。不解析就等于让用户选了两个字，
-    /// 后续算路线时还得再猜一遍 —— 那正是手打地址的老毛病。
-    func resolve(
-        _ completion: MKLocalSearchCompletion,
-        completionHandler: @escaping (SendPlaceSelection) -> Void
-    ) {
-        let request = MKLocalSearch.Request(completion: completion)
-        MKLocalSearch(request: request).start { response, _ in
-            // 解析失败时退回建议本身的文本。
-            // 为什么可以退回：这一步失败意味着「查到了地名但拿不到坐标」，
-            // 而用户已经**明确选中了一条真实地名** —— 与我们反对的「手打未知地址」
-            // 不是一回事。地名可信，只是坐标缺了。
-            let item = response?.mapItems.first
-            let detail = item?.placemark.title ?? completion.subtitle
-            let name = item?.name ?? completion.title
-            let selection = SendPlaceSelection(
-                name: name,
-                detail: detail == name ? nil : detail
-            )
-            // 回调在任意线程，回主线程再交给视图。
-            DispatchQueue.main.async { completionHandler(selection) }
-        }
-    }
-}
-
-extension AddressSearchModel: MKLocalSearchCompleterDelegate {
-
-    nonisolated func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
-        let results = completer.results
-        Task { @MainActor in
-            self.suggestions = results
-            // 有结果 → results；没结果 → noResult。
-            // 这两者必须分开：`noResult` 要显示「查无此地」，
-            // 而 `results` 要显示列表。合起来会变成「查无此地」时列表区空白。
-            self.phase = results.isEmpty ? .noResult : .results
-        }
-    }
-
-    nonisolated func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: Error) {
-        Task { @MainActor in
-            self.suggestions = []
-            self.phase = .failed
-        }
-    }
-}
-
-// MARK: - 搜索面板
-
-/// 地址搜索面板：输入 → 真实建议 → 选一条 → 回填。
-///
-/// 这是一个**独立的一层**（全屏 sheet），不是行内下拉：
-/// 键盘一弹，行内下拉只剩半个屏幕，选择时手指要挤在一小块里；
-/// 商用 App 也都是整页搜索（Uber/Grab/Lalamove 一致）。
-struct AddressSearchSheet: View {
-
-    let field: SendPlaceField
-    let initialQuery: String
-    let onPick: (SendPlaceSelection) -> Void
-    let onCancel: () -> Void
-
-    @StateObject private var model = AddressSearchModel()
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            searchField
-            Divider().overlay(AppColor.border)
-            content
-            Spacer(minLength: 0)
-        }
-        .background(AppColor.background)
-        .onAppear {
-            // 带着旧值进来（用户点「去改」）时立刻给建议，
-            // 不用他先删一个字再打一个字。
-            if model.query.isEmpty, !initialQuery.isEmpty {
-                model.query = initialQuery
-            }
-        }
-    }
-
-    // MARK: 头部
-
-    private var header: some View {
-        HStack(spacing: AppSpacing.sm) {
-            Text(SendPlaceCopy.label(for: field))
-                .font(AppFont.headline)
-                .foregroundStyle(AppColor.textPrimary)
-
-            Spacer(minLength: AppSpacing.sm)
-
-            // 与 `swapRow` 同一写法：`Button { } label:` 而非 `Button(...)`。
-            // 门禁 G-14 的正则按「Button 紧跟左括号」判原生构造，
-            // 而这个闭包写法是同一个文件里已经在用的形态 —— 两个图标按钮不该有两种写法。
-            Button {
-                onCancel()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(SendPlaceCopy.closeSearch)
-        }
-        .padding(.horizontal, AppSpacing.pageHorizontal)
-        .padding(.top, AppSpacing.md)
-    }
-
-    // MARK: 搜索框
-
-    /// 用 `AppTextField.bareInput` 而不是自绘输入框：
-    /// 输入框的观感、焦点、键盘类型都由那个组件统一，本卡不改它（T320 在做）。
-    private var searchField: some View {
-        HStack(spacing: AppSpacing.sm) {
-            Image(systemName: "magnifyingglass")
-                .font(AppFont.subheadline)
-                .foregroundStyle(AppColor.textDisabled)
-                .accessibilityHidden(true)
-
-            AppTextField.bareInput(
-                kind: .plain,
-                text: $model.query,
-                placeholder: SendPlaceCopy.searchPlaceholder(for: field)
-            )
-            .accessibilityLabel(SendPlaceCopy.searchPlaceholder(for: field))
-        }
-        .padding(.horizontal, AppSpacing.pageHorizontal)
-        .padding(.vertical, AppSpacing.sm)
-    }
-
-    // MARK: 内容
-
-    @ViewBuilder
-    private var content: some View {
-        switch model.phase {
-        case .idle:
-            // 没输入时给引导，不留一片空白 —— 空白列表看起来像「搜索坏了」。
-            message(SendPlaceCopy.searchHint(for: field), tone: .secondary)
-
-        case .searching:
-            message(SendPlaceCopy.searching, tone: .secondary)
-
-        case .noResult:
-            // 查无此地。**不给「照你写的用」** —— 那会把「没有这个地方」
-            // 变成「你说啥都行」，正是本次要修的毛病。
-            message(SendPlaceCopy.noResult, tone: .secondary)
-
-        case .failed:
-            // 只有服务真的挂了才露出兜底：用户可以照自己写的提交。
-            // 这是 STATE-MATRIX B2「地图服务不可用 → 可手动输入地址」的落点。
-            failureBlock
-
-        case .results:
-            suggestionList
-        }
-    }
-
-    private func message(_ text: String, tone: Tone) -> some View {
-        Text(text)
-            .font(AppFont.caption)
-            .foregroundStyle(tone == .secondary ? AppColor.textSecondary : AppColor.danger)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, AppSpacing.pageHorizontal)
-            .padding(.top, AppSpacing.md)
-    }
-
-    private enum Tone { case secondary, danger }
-
-    /// 失败态：一句错误 + 重试 + 「照你写的用」。
-    private var failureBlock: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.md) {
-            message(SendPlaceCopy.searchFailed, tone: .danger)
-
-            AppButton(SendPlaceCopy.retry, style: .secondary) {
-                // 重新触发一次查询：先清空片段再写回，
-                // 否则 completer 认为「片段没变」不会重发请求。
-                let text = model.query
-                model.query = ""
-                model.query = text
-            }
-
-            // 手打兜底。仅在失败时出现（见文件头）。
-            // 用 `.secondary` 而不是 `.primary`：它不是推荐路径，
-            // 但必须够显眼 —— 这是用户此刻唯一的出路。
-            AppButton(
-                "\(SendPlaceCopy.useTypedAddress): \(typedText)",
-                style: .secondary
-            ) {
-                onPick(SendPlaceSelection(name: typedText, detail: nil))
-            }
-        }
-        .padding(.horizontal, AppSpacing.pageHorizontal)
-    }
-
-    private var typedText: String {
-        model.query.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    // MARK: 建议列表
-
-    private var suggestionList: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                ForEach(Array(model.suggestions.enumerated()), id: \.offset) { index, suggestion in
-                    Button {
-                        model.resolve(suggestion) { selection in
-                            onPick(selection)
-                        }
-                    } label: {
-                        suggestionRow(suggestion)
-                    }
-                    .buttonStyle(.plain)
-                    // 读屏要把地名与详细地址一起念，否则只听到「Mid Valley」，
-                    // 分不清是哪个 Mid Valley。
-                    .accessibilityLabel("\(suggestion.title), \(suggestion.subtitle)")
-
-                    if index < model.suggestions.count - 1 {
-                        Divider()
-                            .overlay(AppColor.border)
-                            .padding(.leading, AppSpacing.pageHorizontal)
-                    }
-                }
-            }
-        }
-        // 键盘弹起时拖动列表即收键盘：标准搜索页手势
-        .scrollDismissesKeyboard(.immediately)
-    }
-
-    /// 一条建议：地名（粗）+ 详细地址（灰）+ 右侧箭头。
-    private func suggestionRow(_ suggestion: MKLocalSearchCompletion) -> some View {
-        HStack(alignment: .center, spacing: AppSpacing.sm) {
-            VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                Text(suggestion.title)
-                    .font(AppFont.body)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if !suggestion.subtitle.isEmpty {
-                    Text(suggestion.subtitle)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-
-            Spacer(minLength: AppSpacing.sm)
-
-            Image(systemName: AppIcon.Nav.forward)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textDisabled)
-                .accessibilityHidden(true)
-        }
-        .padding(.horizontal, AppSpacing.pageHorizontal)
-        .padding(.vertical, AppSpacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-    }
-}
 
 // MARK: - 外壳
 
