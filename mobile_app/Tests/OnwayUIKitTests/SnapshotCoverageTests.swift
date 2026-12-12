@@ -942,27 +942,36 @@ final class SnapshotCoverageTests: XCTestCase {
     /// 与 placeholder 的 `textDisabled` 是两个值，互不掩盖。
     @MainActor
     func testLabeledFieldPlaceholderUsesDisabledToken() throws {
-        let scheme = ColorScheme.light
-        let placeholder = try XCTUnwrap(resolvedRGB(AppColor.textDisabled, scheme: scheme))
-        let label = try XCTUnwrap(resolvedRGB(AppColor.textSecondary, scheme: scheme))
+        // 两种配色都测：`AppColor` 全是 dynamic 的，浅色对不代表深色对
+        // （深色下这套 token 是另一组值，`NSColor` 也必须按对应 appearance 解析）。
+        for scheme in [ColorScheme.light, .dark] {
+            let placeholder = try XCTUnwrap(
+                resolvedRGB(AppColor.textDisabled, scheme: scheme),
+                "拿不到 textDisabled 的解析色（\(scheme)）"
+            )
+            let label = try XCTUnwrap(
+                resolvedRGB(AppColor.textSecondary, scheme: scheme),
+                "拿不到 textSecondary 的解析色（\(scheme)）"
+            )
 
-        let colors = try presentColors(
-            AppTextField(label: "Pick up from", text: .constant(""), placeholder: "Type the address")
-                .frame(width: 300)
-                .background(AppColor.surface),
-            size: fieldSize,
-            scheme: scheme
-        )
+            let colors = try presentColors(
+                AppTextField(label: "Pick up from", text: .constant(""), placeholder: "Type the address")
+                    .frame(width: 300)
+                    .background(AppColor.surface),
+                size: fieldSize,
+                scheme: scheme
+            )
 
-        XCTAssertTrue(
-            contains(placeholder, among: colors),
-            "带标签的 AppTextField 空字段，placeholder 应为 `AppColor.textDisabled` \(placeholder)，实际：\(colors.sorted { $0.count > $1.count }.prefix(5).map(\.rgb))"
-        )
-        // 同时确认 label 还在（否则上面那条可能因为「整块没渲染」而假绿）。
-        XCTAssertTrue(
-            contains(label, among: colors),
-            "label 应使用 `AppColor.textSecondary` \(label)，说明这一帧确实画了标签"
-        )
+            XCTAssertTrue(
+                contains(placeholder, among: colors),
+                "带标签的 AppTextField 空字段，placeholder 应为 `AppColor.textDisabled` \(placeholder)（\(scheme)），实际：\(colors.sorted { $0.count > $1.count }.prefix(5).map(\.rgb))"
+            )
+            // 同时确认 label 还在（否则上面那条可能因为「整块没渲染」而假绿）。
+            XCTAssertTrue(
+                contains(label, among: colors),
+                "label 应使用 `AppColor.textSecondary` \(label)，说明这一帧确实画了标签（\(scheme)）"
+            )
+        }
     }
 
     /// **带标签的 `AppTextField` 有内容时，正文必须用 `textPrimary`**。
