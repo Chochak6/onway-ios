@@ -626,13 +626,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parcel type"
+            "value": "What are you sending?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "包裹类型"
+            "value": "你要寄什么？"
           }
         }
       }

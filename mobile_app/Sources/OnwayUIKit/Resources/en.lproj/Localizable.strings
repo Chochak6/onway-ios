@@ -711,7 +711,7 @@
 	<key>send.parcel.kind.fragile</key>
 	<string>Fragile</string>
 	<key>send.parcel.kind.label</key>
-	<string>Parcel type</string>
+	<string>What are you sending?</string>
 	<key>send.parcel.kind.parcel</key>
 	<string>Parcel</string>
 	<key>send.parcel.next</key>
