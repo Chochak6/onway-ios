@@ -18,8 +18,8 @@
 | `destination` | object | 是 | 目的地 | 见「坐标对象」；经纬度不得与 `origin` 完全相同 |
 | `departureTime` | string | 是 | 出发时刻 | ISO 8601 **UTC，带 `Z`**（如 `2026-12-12T07:30:00Z`）；**不得早于当前时刻** |
 | `arrivalWindow` | object | 是 | 预计到达的时间窗 | 见下两行 |
-| `arrivalWindow.start` | string | 是 | 最早到达 | ISO 8601；`>= departureTime` |
-| `arrivalWindow.end` | string | 是 | 最晚到达 | ISO 8601；**严格大于** `arrivalWindow.start` |
+| `arrivalWindow.start` | string | 是 | 最早到达 | ISO 8601 **UTC，带 `Z`**；`>= departureTime` |
+| `arrivalWindow.end` | string | 是 | 最晚到达 | ISO 8601 **UTC，带 `Z`**；**严格大于** `arrivalWindow.start` |
 | `transportMode` | string | 是 | 运输方式 | 枚举 `car` / `motorcycle` / `van` / `bicycle` / `walking`；大小写敏感 |
 | `capacityLiters` | integer | 是 | 可用容积 | 单位**升**；1 ≤ x ≤ 5000 |
 | `restrictions` | string[] | 否 | 不接受的处理项 | 元素来自 §3.4 枚举；默认 `[]` 表示什么都接 |
@@ -41,7 +41,7 @@
 | `routeId` | string | 承运能力唯一标识，形如 `R-7f3e9a2c` |
 | `carrierUserId` | string | 承运方用户 ID，从 JWT 派生 |
 | `status` | string | 恒为 `ACTIVE` |
-| `createdAt` | string | 服务端时间，ISO 8601 |
+| `createdAt` | string | 服务端时间，ISO 8601 **UTC，带 `Z`**（如 `2026-12-12T02:30:00Z`） |
 
 ### 业务规则
 
