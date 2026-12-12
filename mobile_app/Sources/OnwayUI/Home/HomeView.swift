@@ -204,9 +204,14 @@ public struct HomeView: View {
                 },
                 // 承运段的内容由本文件组装 —— HomeContent 不认识 CarryHomeContent
                 // 这个类型（理由见 HomeContent 类型注释「承运内容怎么进来」）。
-                // 三个回调暂时都是空闭包：本页只切内容，承运页自己的导航仍归
-                // Carry Tab 那一栈。等承运首页的入口在这一页里真正落地时再接。
-                carryContent: { CarryHomeContent() },
+                //
+                // `onEditRoute` 必须接（T337）：撤掉 Carry Tab 之后，
+                // **这里是承运流程唯一的入口**。不接的话那个「Edit」按钮
+                // 拿到的是默认空闭包 —— 点了没反应，而用户从别处再也进不去 C1，
+                // 整条 C1 → C2 → C3「发布承运路线」就断了。
+                // 路由用本栈自己的 `.carryRoute`（`HomeRoute` 里已有），
+                // 所以返回时会回到首页，与分段的位置一致。
+                carryContent: { CarryHomeContent(onEditRoute: { path.append(.carryRoute) }) },
                 // 点「发布寄件请求」→ 压入 B1。
                 //
                 // 外部回调（onSendEntry）与内部导航**都执行**：
