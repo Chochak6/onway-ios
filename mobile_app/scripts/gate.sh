@@ -408,7 +408,16 @@ if [ -d Sources/OnwayUIKit ] || [ -d Sources/OnwayUI ]; then
   for v in $VIEWNAMES; do
     VIEWCOUNT=$((VIEWCOUNT + 1))
     case " $EXEMPT " in *" $v "*) continue;; esac
-    n=$(ls "$SNAPDIR" 2>/dev/null | grep -cE "^${v}[_\.]")
+    # 只数 .png。原来写的是 `grep -cE "^${v}[_\.]"`，那个字符类让 .env.json
+    # 侧车也被算成一张基线 —— 于是「1 张 png + 1 个 env.json」数到 2 就放行了，
+    # 而它实际只有 1 张基线（缺深色态）。同一个数字 2 对应两种完全不同的现实：
+    #   · 2 张 png + 0 侧车   → 真的有 2 张（该放行）
+    #   · 1 张 png + 1 侧车   → 只有 1 张（该报红，旧判据却放行）
+    # 判据分不出这两者，就是这条瑕疵的根（T253）。只数 .png 后两者不再混淆。
+    #
+    # 后缀锚定 `\.png$` 是安全的：实测 153 张 png 全部形如 `<View>_<state>.png`，
+    # 没有 `<View>.png` 这种无下划线形式，所以 `^${v}_.*\.png$` 不会漏。
+    n=$(ls "$SNAPDIR" 2>/dev/null | grep -cE "^${v}_.*\.png$")
     if [ "$n" -lt 2 ]; then
       if is_shell_view "$v"; then
         SHELLCOUNT=$((SHELLCOUNT + 1))
