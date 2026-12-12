@@ -39,6 +39,7 @@
 // Color(...) / Font.system(size:)、裸数值间距、sender / carrier 身份名词。
 
 import SwiftUI
+import OnwayDomain
 import OnwayUIKit
 
 // MARK: - 草稿
@@ -233,6 +234,9 @@ public enum CarryRouteValidation {
 public enum CarryRouteCopy {
 
     public static var title: String { L10n.text("carry.route.title") }
+
+    /// 「在地图上选路线」。M-03：地图是路线的另一种填法，与手工输入并存。
+    public static var pickOnMap: String { L10n.text("carry.route.pickOnMap") }
     /// 副标题里的「Step 1 of 3」。步数由 `AppStepBar` 视觉呈现，
     /// 但读屏用户看不到那几根细条，所以标题下方必须有一句文字说明。
     public static var subtitle: String { L10n.text("carry.route.subtitle") }
@@ -388,9 +392,15 @@ public struct CarryRouteContent: View {
     /// 点了按钮之后才展示行内错误。
     @State private var hasAttemptedNext = false
 
+    /// 地图选点面板是否展开。
+    @State private var isMapPresented = false
+
     // MARK: 依赖
 
     private let onNext: (CarryRouteDraft) -> Void
+
+    /// 定位能力（M-03-02：定位是地图选点的主功能）。
+    private let locationProvider: LocationProviding
 
     // MARK: 初始化
 
@@ -400,9 +410,11 @@ public struct CarryRouteContent: View {
     ///   - onNext: 点「下一步」→ C2。只有在 `isStepValid` 为真时才会被调用。
     public init(
         initialDraft: CarryRouteDraft = CarryRouteDraft(),
+        locationProvider: LocationProviding = PreviewLocationProvider(),
         onNext: @escaping (CarryRouteDraft) -> Void = { _ in }
     ) {
         self._draft = State(initialValue: initialDraft)
+        self.locationProvider = locationProvider
         self.onNext = onNext
     }
 
@@ -430,8 +442,22 @@ public struct CarryRouteContent: View {
                 }
             }
 
+            // C1 是「路线」，所以地图要回填起点**和**终点两行，
+            // 与 B2 的单点不同 —— 这里不能只填一个。
+            mapEntry
+
             nextButton
             blockerHint
+        }
+        .sheet(isPresented: $isMapPresented) {
+            MapPickerView(locationProvider: locationProvider) { originPoint, destinationPoint in
+                draft.origin = originPoint.displayText
+                draft.destination = destinationPoint.displayText
+                isMapPresented = false
+            } onBack: {
+                isMapPresented = false
+            }
+            .ignoresSafeArea(edges: .bottom)
         }
         .appSheet(
             isPresented: sheetBinding,
@@ -439,6 +465,18 @@ public struct CarryRouteContent: View {
             onClose: { editing = nil }
         ) {
             sheetContent
+        }
+    }
+
+    // MARK: - 地图选点（M-03）
+
+    /// 「在地图上选路线」。
+    ///
+    /// 与上面的地址行**并存**（M-03-12：地图不可用时手工输入兜底）。
+    /// 放在卡片下方而不是卡片内：卡片是「字段」，这是「另一种填法」。
+    private var mapEntry: some View {
+        AppButton(CarryRouteCopy.pickOnMap, style: .secondary) {
+            isMapPresented = true
         }
     }
 
@@ -840,9 +878,14 @@ public struct CarryRouteContent: View {
 /// 不是白占（与全屏模态的认证页不同）。
 public struct CarryRouteView: View {
 
+    private let locationProvider: LocationProviding
     private let onNext: (CarryRouteDraft) -> Void
 
-    public init(onNext: @escaping (CarryRouteDraft) -> Void = { _ in }) {
+    public init(
+        locationProvider: LocationProviding = PreviewLocationProvider(),
+        onNext: @escaping (CarryRouteDraft) -> Void = { _ in }
+    ) {
+        self.locationProvider = locationProvider
         self.onNext = onNext
     }
 
@@ -851,7 +894,7 @@ public struct CarryRouteView: View {
             title: CarryRouteCopy.title,
             subtitle: CarryRouteCopy.subtitle
         ) {
-            CarryRouteContent(onNext: onNext)
+            CarryRouteContent(locationProvider: locationProvider, onNext: onNext)
         }
     }
 }
