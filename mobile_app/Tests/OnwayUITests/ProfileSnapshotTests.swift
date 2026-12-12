@@ -106,7 +106,7 @@ final class ProfileSnapshotTests: XCTestCase {
         }
     }
 
-    /// 清单本身要覆盖 15 条 key，且不重复。
+    /// 清单本身要覆盖 16 条 key，且不重复。
     ///
     /// 这条防的是「加了 key 却没进 allKeys」：那种情况下
     /// `testMeCopyKeysResolveToTranslations` 会静默地少测一条，
@@ -119,11 +119,15 @@ final class ProfileSnapshotTests: XCTestCase {
             "me.row.orderHistory", "me.row.paymentMethod", "me.row.notifications",
             "me.section.support",
             "me.row.help", "me.row.privacy", "me.row.about",
+            // 设置项右侧的「即将上线」标记（审查 H5）。位置跟渲染顺序一致：
+            // 它出现在 6 行设置项上，而那些行在 Support 组之后、
+            // Sign out 之前 —— 所以插在这里而不是追加到末尾。
+            "me.settings.comingSoon",
             "me.action.signOut",
             "me.note.cashOnly", "me.version",
         ]
 
-        XCTAssertEqual(MeCopy.allKeys, expected, "MeCopy.allKeys 与工单登记的 15 条 key 不一致")
+        XCTAssertEqual(MeCopy.allKeys, expected, "MeCopy.allKeys 与工单登记的 16 条 key 不一致")
         XCTAssertEqual(
             Set(MeCopy.allKeys).count,
             MeCopy.allKeys.count,
