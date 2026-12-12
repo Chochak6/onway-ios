@@ -65,6 +65,8 @@ Authorization: Bearer <access_token>
       "senderId": "1",
       "createdAt": "2026-12-01T02:15:00Z",
       "suggestedPrice": { "cents": 1850, "currencyCode": "MYR" },
+      "totalAmount": null,
+      "deliveredAt": null,
       "request": {
         "requestId": "1",
         "parcelName": "Contract envelope",
@@ -104,7 +106,7 @@ Authorization: Bearer <access_token>
 | `items[].senderId` | string | 服务端派生，客户端不可提交 |
 | `items[].createdAt` | string | ISO 8601 UTC |
 | `items[].suggestedPrice` | object \| null | `{cents, currencyCode}` 整数分；路线服务失败或未定价时为 `null` |
-| `items[].totalAmount` | object | **订单金额** `{cents, currencyCode}`，口径同权威 §5.4。承运方侧同名，**字段名不得叫 `earnings`** |
+| `items[].totalAmount` | object \| null | **订单金额** `{cents, currencyCode}`，口径同权威 §5.4。**`PENDING` 时必为 `null`**；非空时等于 `suggestedPrice`。为 `null` 时**不得当 `0`**，也不得用 `suggestedPrice` 顶替。承运方侧同名，**字段名不得叫 `earnings`** |
 | `items[].deliveredAt` | string \| null | 送达时刻，ISO 8601 UTC；未送达为 `null`（字段必有，值可空） |
 | `items[].request` | object | 请求实体，字段见下表 |
 | `request.parcelName` | string | 包裹名称 |
