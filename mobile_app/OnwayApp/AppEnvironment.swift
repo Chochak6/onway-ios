@@ -59,12 +59,26 @@ enum AppEnvironment {
     ///
     /// 每一项为 `nil` 时回落到 `.mock` —— 过渡期不该因为漏配一个仓储
     /// 就让 App 崩掉，回落到 Mock 至少还能跑。
+    ///
+    /// ─────────────────────────────────────────────────────────────
+    /// 为什么 `location` 也是这一组里的一员（T245）
+    /// ─────────────────────────────────────────────────────────────
+    ///
+    /// `.mixed` 的用途是「后端没好的部分用 mock，好了的切 live」。
+    /// 而定位是**纯客户端能力**（CoreLocation），不依赖任何后端接口 ——
+    /// 它恰恰是最该在 `.mixed` 下单独切到 Live 的一项。
+    ///
+    /// 缺了它，调试真实定位（蓝点、权限弹框的实际表现）时只能整体切
+    /// `.live`，那会把还没接通的后端接口一起带上：于是为了点一个地图，
+    /// 得先让所有列表都能请求成功。
     struct Mixed {
         var auth: Route = .mock
         var orders: Route = .mock
         var requests: Route = .mock
         var routes: Route = .mock
         var carry: Route = .mock
+        /// 定位。详见本类型文档注释。
+        var location: Route = .mock
 
         enum Route {
             case mock

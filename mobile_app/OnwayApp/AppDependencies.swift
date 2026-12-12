@@ -46,11 +46,9 @@ final class AppDependencies {
     /// 单独一项而不是塞进某个仓储：它不是「业务数据读写」，
     /// 而是设备能力，页面直接消费（`MapPickerView(locationProvider:)`）。
     ///
-    /// ⚠️ `AppEnvironment.Mixed` 目前**没有** `location` 路由字段
-    /// （那个类型不在本卡边界内）。所以 `.mixed` 分支一律用 Mock 桩 ——
-    /// 否则要切换就只能改 AppEnvironment，那属于类型骨架。
-    /// 若将来需要 mixed 下单独切定位，请 Lead 在 `Mixed` 里加 `var location: Route = .mock`，
-    /// 然后把下面的 `makeLocationMock()` 换成 `makeLocation(mixed.location)`。
+    /// `.mixed` 下由 `Mixed.location` 单独控制（T245）：定位是纯客户端能力，
+    /// 不依赖后端，所以它可以在「后端还没接通」的过渡期里单独切到 Live ——
+    /// 调试真实定位时不必把整份环境改成 `.live`。
     let location: any LocationProviding
 
     // MARK: - 初始化
@@ -96,8 +94,7 @@ final class AppDependencies {
             self.requests = Self.makeRequests(mixed.requests)
             self.routes = Self.makeRoutes(mixed.routes)
             self.carry = Self.makeCarry(mixed.carry)
-            // Mixed 没有 location 路由字段（见属性注释），先用 Mock 桩。
-            self.location = Self.makeLocationMock()
+            self.location = Self.makeLocation(mixed.location)
         }
     }
 
@@ -198,6 +195,27 @@ final class AppDependencies {
     }
 
     // MARK: - 定位
+
+    /// 按路由分流定位实现（T245）。
+    ///
+    /// 与 `makeAuth` / `makeOrders` 同一形状：`.mock` 走内存桩，
+    /// `.live` 走真实实现。这样 `.mixed` 下就能**只把定位切到 Live**，
+    /// 而不必为了让蓝点出来就把整个环境改成 `.live`。
+    ///
+    /// 注意 `.live` 分支**不看** `BackendConfig`：定位是 CoreLocation
+    /// 的设备能力，没有 baseURL 也没有超时。这里保留 `Route` 这个载体只是
+    /// 为了让六个字段共用同一套结构（卡面要求「照现有结构加，不新造机制」），
+    /// 不是为了复用那个配置对象。
+    private static func makeLocation(
+        _ route: AppEnvironment.Mixed.Route
+    ) -> any LocationProviding {
+        switch route {
+        case .mock:
+            return makeLocationMock()
+        case .live:
+            return LocationServiceLive()
+        }
+    }
 
     /// Mock 定位：固定吉隆坡市中心，让 UI 在没有真定位时也能演示。
     ///
