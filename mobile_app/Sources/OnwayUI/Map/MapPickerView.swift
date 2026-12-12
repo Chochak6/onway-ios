@@ -725,12 +725,37 @@ public struct MapPickerView: View {
             }
         }
         .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))
-        // 长按落点（M-03-03）
-        .gesture(
+        // 点选（T319）：轻点地图任意位置即落点。
+        //
+        // 为什么必须加这一条 —— 实测（2026-12-13，iPhone 17 Pro Max / iOS 26）：
+        //   · 轻点地图 → **完全没反应**，图钉不动、地址不变；
+        //   · 长按 800ms → 能落点、能反查。
+        //
+        // 也就是说功能没坏，是**只有长按这一条路**。而「点哪里选哪里」是所有人
+        // 对地图选点的第一直觉 —— 用户点了没反应，得到的信息就是「选不了地点」。
+        // 空态提示写在底部小字里，第一眼看地图的人不会去读它。
+        //
+        // `SpatialTapGesture` 而非 `.onTapGesture {}`：要的是点击的**坐标**，
+        // 后者只给「被点了」这件事。iOS 17+ 可用（本包 platforms: .iOS(.v17)）。
+        .simultaneousGesture(
+            SpatialTapGesture(coordinateSpace: .local)
+                .onEnded { value in
+                    drop(at: value.location, proxy: proxy)
+                }
+        )
+        // 长按后拖动 = 微调（M-03-04）：实时显示将要落下的位置。
+        //
+        // ⚠️ 用 `simultaneousGesture` 而不是 `gesture`（T319 实测的第二个根因）：
+        // 原来是 `.gesture(LongPress.sequenced(before: Drag))`，它会**抢走**
+        // MapKit 自己的平移手势 —— 实测左右滑动 300pt 后，地图上所有地名标注的
+        // 屏幕坐标一个都没变，说明地图根本没动。
+        // 地图拖不动是比「点不了」更严重的问题：用户既选不了点，也挪不到想去的位置。
+        //
+        // `simultaneousGesture` 让两者共存：MapKit 正常平移缩放，长按拖动同时可用于微调。
+        .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.35)
                 .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
                 .onChanged { value in
-                    // 长按后拖动 = 微调（M-03-04）：实时显示将要落下的位置
                     if case .second(true, let drag?) = value {
                         draggingCoordinate = proxy.convert(drag.location, from: .local)
                             .flatMap { GeoPoint(latitude: $0.latitude, longitude: $0.longitude) }

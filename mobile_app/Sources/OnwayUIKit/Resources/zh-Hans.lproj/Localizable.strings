@@ -469,7 +469,7 @@
 	<key>map.picker.dropoff</key>
 	<string>送达点</string>
 	<key>map.picker.hint</key>
-	<string>长按地图落点</string>
+	<string>轻点地图落点</string>
 	<key>map.picker.locating</key>
 	<string>正在定位…</string>
 	<key>map.picker.locatingHint</key>

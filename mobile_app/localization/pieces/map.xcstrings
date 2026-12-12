@@ -75,13 +75,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Long press the map to drop a pin"
+            "value": "Tap the map to drop a pin"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "长按地图落点"
+            "value": "轻点地图落点"
           }
         }
       }
