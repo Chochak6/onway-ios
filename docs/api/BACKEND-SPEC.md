@@ -392,17 +392,30 @@ Claim 结构：
 2. 校验签名与算法。失败 → **401 `UNAUTHENTICATED`**
 3. 校验 `exp`。过期 → **401 `UNAUTHENTICATED`**
 4. 按 `sub` 查用户。用户不存在 → **401 `UNAUTHENTICATED`**
-5. 进入业务鉴权：判断「该用户与目标资源的关系」。不满足 → **403**（具体错误码见各接口）
+5. 进入业务鉴权：判断「该用户与目标资源的关系」。**查看类不满足 → 404**（`REQUEST_NOT_FOUND` / `ORDER_NOT_FOUND`，与「不存在」共用）；**写操作关系不对 → 403**（各接口具体码）。分界见 §4.3
 
-### 4.3 401 与 403 的分界（实现方最容易混淆）
+### 4.3 401 / 403 / 404 的分界（实现方最容易混淆）
 
 | 情况 | 状态码 | 错误码 | 客户端行为 |
 |---|---|---|---|
 | 没有 token / token 无效 / token 过期 | **401** | `UNAUTHENTICATED` | 清本地会话，回登录页 |
-| 有有效 token，但该用户与这条记录无关系 | **403** | 各接口具体码 | **留在原页**，提示无权，**不清会话** |
+| 有有效 token，但**查看**一条与己无关的记录 | **404** | `REQUEST_NOT_FOUND` / `ORDER_NOT_FOUND` | 显示「找不到」 |
+| 有有效 token，但**对这条记录做写操作而关系不对** | **403** | `CANNOT_ACCEPT_OWN_REQUEST` / `NOT_ASSIGNED_CARRIER` / `NOT_ORDER_SENDER` | **留在原页**，提示无权，**不清会话** |
 | 有有效 token，且是管理员接口但该用户非管理员 | **403** | `ADMIN_ONLY` | 提示无权 |
 
 > **403 绝不可返回成 401。** 401 会让客户端把用户踢下线，而 403 只是「你没这条订单的权限」，用户仍是正常登录状态。
+
+> **「查看」与「写操作」要分开定状态码，这不是笔误。**
+>
+> **查看**用 404：403 等于确认「这个记录存在，只是你不能看」，攻击者拿到 403 就知道
+> 猜中了一个真实 ID，可以继续枚举、统计、推断业务量。404 把「不存在」与「无权」压成
+> 同一个响应，拿不到额外信息。代价是排障分不清「ID 写错」和「没权限」—— 用服务端日志的
+> trace id 区分，不要把区别暴露在响应里。
+>
+> **写操作用 403**：这些码（`CANNOT_ACCEPT_OWN_REQUEST` / `NOT_ASSIGNED_CARRIER` /
+> `NOT_ORDER_SENDER`）描述的是「**你与这单的关系不对**」，不是「这条记录存不存在」。
+> 而且它们各自有独立的用户可理解语义（不能接自己的单 / 你不是被指派的承运方 / 你不是寄件方），
+> 压成 404 会让用户以为订单消失了。
 
 ### 4.4 绝不可信客户端的字段（安全底线）
 
@@ -539,6 +552,11 @@ Claim 结构：
 >
 > 这两个字段在库里都有（见 §3.1 的 `orders` 表），此前只是没在本接口暴露。
 
+> **与附录 C 的关系（别误读成矛盾）**：附录 C 的「订单摘要」= 上表**前 8 个字段**，
+> 那是被多处复用的子集，结构在哪里都一致。**列表项 = 订单摘要 + `request` + `totalAmount` + `deliveredAt`**，
+> 共 11 个键。`totalAmount` / `deliveredAt` 不属于「订单摘要」这个子集，所以附录 C 里没有它们是对的。
+> 判断列表项是否合规，只看本节这 11 个键，不要拿附录 C 的 8 个去比。
+
 | 字段 | 类型 | 约束 |
 |---|---|---|
 | `items` | array | 可为空数组。**空数组不是错误** |
@@ -587,8 +605,8 @@ Claim 结构：
 | **201** | 资源已创建 | 跳详情 |
 | **400** | 字段/格式非法 | 逐字段提示，**保留用户已填内容** |
 | **401** | 未认证 / token 无效或过期 | 清会话，回登录 |
-| **403** | 有身份但无权限 / 与本资源无关 | 提示无权，**不清会话** |
-| **404** | 资源不存在 | 提示已不存在，回列表 |
+| **403** | 有身份但**对这条记录做写操作而关系不对**（不能接自己的单 / 不是被指派承运方 / 不是寄件方） | 提示无权，**不清会话** |
+| **404** | 资源不存在，**或与己无关（无权查看）** —— 两种刻意不区分 | 提示已不存在，回列表 |
 | **409** | 状态冲突（被抢占、非法流转、终态回退） | **刷新为最新状态**，不重发原请求 |
 | **500** | 未预期异常 | 通用提示 + 重试。**不暴露内部细节** |
 | **503** | 外部依赖不可用（路线服务） | 可重试 |
@@ -707,7 +725,7 @@ history(actor_user_id, from_status, to_status, note, created_at)
 | 3 | `POST /delivery-requests` | 发布寄件请求 | 201 | 400, 401 |
 | 4 | `POST /routes` | 发布承运路线 | 201 | 400, 401 |
 | 5 | `GET /delivery-requests/available` | 浏览可接任务 | 200 | 401, 503 |
-| 6 | `GET /delivery-requests/{id}` | 请求详情 + 匹配结果 | 200 | 401, 403, 404 |
+| 6 | `GET /delivery-requests/{id}` | 请求详情 + 匹配结果 | 200 | 401, 404（越权也是 404，不区分） |
 | 7 | `POST /delivery-requests/{id}/accept` | 接受任务（抢占） | 200 | 401, 403, 404, 409 |
 | 8 | `PATCH /orders/{id}/status` | 更新订单状态 | 200 | 400, 401, 403, 404, 409 |
 | 9 | `POST /orders/{id}/cancel` | 取消订单 | 200 | 401, 403, 404, 409 |
@@ -1251,6 +1269,8 @@ history(actor_user_id, from_status, to_status, note, created_at)
 | `candidates[].matchPercent` | integer | 0–100，**展示用百分比**。`score` 是 0.0–1.0 的原始分，两者都要给 |
 | `candidates[].priceRM` | object | `{cents, currencyCode}`，该候选的报价 |
 | `candidates[].etaMinutes` | integer | 到取件点的预计分钟数 |
+| `candidates[].timeWindowFit` | number | 0.0–1.0 |
+| `candidateLimit` | integer | 候选集上限，默认 20 |
 
 > **为什么候选必须带上承运方的展示字段（T210 补）**
 >
@@ -1263,8 +1283,6 @@ history(actor_user_id, from_status, to_status, note, created_at)
 > `score`（0.0–1.0）与 `matchPercent`（0–100）两个都要：
 > 前者用于排序与阈值判定，后者直接上屏。让客户端乘 100 会引入
 > 「谁负责四舍五入」的歧义，而这个数字用户会盯着看。
-| `candidates[].timeWindowFit` | number | 0.0–1.0 |
-| `candidateLimit` | integer | 候选集上限，默认 20 |
 
 候选必须按 `score` **严格降序**；同分时按 `carrierId` 升序保证稳定次序。
 
@@ -1390,21 +1408,15 @@ history(actor_user_id, from_status, to_status, note, created_at)
 
 #### 失败响应
 
-`403 FORBIDDEN`（与该请求/订单无关）：
-
-```json
-{
-  "status": 403,
-  "code": "FORBIDDEN",
-  "message": "You do not have access to this delivery request."
-}
-```
-
-`404 REQUEST_NOT_FOUND`：
+`404 REQUEST_NOT_FOUND` —— **「请求不存在」与「无权查看」共用这一个响应，刻意不区分**：
 
 ```json
 { "status": 404, "code": "REQUEST_NOT_FOUND", "message": "This delivery request no longer exists." }
 ```
+
+> 与该请求无关的用户看到的也是这个 404，不是 403。理由见 §4.3：
+> 403 会确认「这个 ID 真实存在」，可被用来枚举。**`message` 也必须两件事共用同一句**，
+> 否则换个文案就把区别泄露回去了。
 
 ---
 
@@ -1767,6 +1779,8 @@ UPDATE orders
       "senderId": "1",
       "createdAt": "2026-12-01T02:15:00Z",
       "suggestedPrice": { "cents": 1850, "currencyCode": "MYR" },
+      "totalAmount": { "cents": 1850, "currencyCode": "MYR" },
+      "deliveredAt": null,
       "request": {
         "requestId": "1",
         "parcelName": "Contract envelope",
@@ -1792,6 +1806,8 @@ UPDATE orders
       "senderId": "1",
       "createdAt": "2026-12-01T03:40:00Z",
       "suggestedPrice": { "cents": 2400, "currencyCode": "MYR" },
+      "totalAmount": { "cents": 2400, "currencyCode": "MYR" },
+      "deliveredAt": null,
       "request": {
         "requestId": "2",
         "parcelName": "Laptop charger",
@@ -2170,7 +2186,7 @@ UPDATE orders
 | 403 | `CANNOT_ACCEPT_OWN_REQUEST` | 试图接受自己发布的请求 | `.../accept` |
 | 403 | `NOT_ASSIGNED_CARRIER` | 非该订单被指派的承运方 | `PATCH /orders/{id}/status` |
 | 403 | `NOT_ORDER_SENDER` | 非该订单的寄件方（含承运方试图取消） | `POST /orders/{id}/cancel` |
-| 403 | `FORBIDDEN` | 与该资源无关系 | `GET /delivery-requests/{id}` |
+| 403 | `FORBIDDEN` | 与该资源无关系（**本期无接口返回它**，见 §4.3） | — |
 | 403 | `ADMIN_ONLY` | 非管理员访问管理接口 | `/admin/**` |
 | 404 | `REQUEST_NOT_FOUND` | 请求不存在 | detail / accept |
 | 404 | `ORDER_NOT_FOUND` | 订单不存在 | status / cancel |
@@ -2205,7 +2221,11 @@ UPDATE orders
 
 ## 附录 C：字段速查（订单摘要）
 
-订单摘要在多处出现（创建响应、列表项、详情、状态更新），结构必须完全一致：
+订单摘要 = **8 个字段的复用子集**，在创建响应、列表项、详情、状态更新里出现时结构完全一致：
+
+> **注意 `totalAmount` / `deliveredAt` 不属于订单摘要。**
+> 它们是**列表项额外带的两个键**，定义见 §5.6.1。列表项 = 本节这 8 个 + `request` + `totalAmount` + `deliveredAt` = 11 个键。
+> 拿本附录的 8 个字段去校验列表项会得到「少两个」的错误结论 —— 那两个在 §5.6.1。
 
 | 字段 | 类型 | 可空 | 说明 |
 |---|---|---|---|
