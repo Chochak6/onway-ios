@@ -214,8 +214,20 @@ public struct A1WelcomeContent: View {
 /// 三处与本项目其它页面不同，都是本页的性质决定的：
 ///
 /// 1. **没有导航标题**。A1 是全 App 第一屏，设计图里没有任何标题区 ——
-///    品牌字本身就是标题。所以 `title` 传空串。空串在 iOS 上仍会让
-///    大标题区占一段高度，真机上品牌区会比设计图略低（已列入汇报的未对上项）。
+///    品牌字本身就是标题。所以 `title` 传空串，并在 body 上
+///    `.toolbar(.hidden, for: .navigationBar)` 把整条栏隐掉（理由见 body 里那段）。
+///
+///    ⚠️ 这条注释原来写的是「空串在 iOS 上仍会让大标题区占一段高度，
+///    真机上品牌区会比设计图略低」。**2026-12-12 实测推翻了它**：
+///    真实 App 里本页**没有** `NavigationStack` 祖先（`OnwayApp` 的认证流程是
+///    `switch step` 三态切换，不是导航栈），`navigationTitle("")` 与
+///    `.toolbar(...)` 在这种位置**都不产生任何布局**。同一台模拟器上改前/改后
+///    逐像素比对：唯一差异是状态栏时钟（21:42 → 21:43），内容区 0 像素变化。
+///
+///    所以：真机上**没有**那个空标题区，UI 审查报告 H6 的这一条不成立。
+///    `.toolbar(...)` 保留是因为它修的是**另一个真实场景** ——
+///    本文件的 `#Preview` 套了 `NavigationStack`，且将来补「从登录页返回欢迎页」
+///    时（`OnwayApp` 里已登记为已知缺口）也必然要套导航栈，那时这一行才起作用。
 ///
 /// 2. **没有底栏**（不传 `footer` 闭包）。两个按钮在设计图里是**页面内容**的一部分
 ///    （跟着品牌区一起居中），不是固定在键盘上方的操作条。本页也没有输入框，
@@ -254,6 +266,28 @@ public struct A1WelcomeView: View {
             )
             .containerRelativeFrame(.vertical)
         }
+        // 整条导航栏隐藏。
+        //
+        // 为什么不是「传个空标题就完了」：`title: ""` 在 iOS 上**仍然占大标题区的高度** ——
+        // 空串不是「没有标题」，是「标题是空的那几个字」。设计稿 `01-welcome.png`
+        // 顶部没有任何标题区，所以那一段高度必须真的消失。
+        //
+        // 为什么不改成「不套 AppScreen」：`AppScreen` 不只提供导航栏，它还提供
+        //   · `AppBackdrop()` —— 玻璃材质的采样底，少了它整页的 Liquid Glass 退化成白卡
+        //   · 统一页边距与底部留白
+        //   · `ScrollView` + `.scrollDismissesKeyboard`
+        // 欢迎页没有输入框，但前两条是必须的。为了去掉一段导航栏高度而把这三样
+        // 在页面层重新写一遍，等于复制 `AppScreen` 的实现 —— 那正是门禁 G-13
+        // 要挡的「每页自己组一套 UI」，而且 `AppScreen` 一改这里就会悄悄漂。
+        //
+        // `.toolbar(.hidden, for:)` 是平台提供的「整条栏隐藏」语义，不是把标题变空，
+        // 所以那一段高度真的归零。iOS 16+ 的 API，本机目标版本满足。
+        // `#if os(iOS)`：`ToolbarPlacement.navigationBar` 在 macOS 上**不存在**，
+        // 不加条件编译整个 OnwayUI 在快照宿主（macOS）上编不过 ——
+        // 与 `AppScreen` 里 `navigationBarTitleDisplayMode` / `.toolbar` 的处理同一取舍。
+        #if os(iOS)
+        .toolbar(.hidden, for: .navigationBar)
+        #endif
     }
 }
 
