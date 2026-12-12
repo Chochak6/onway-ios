@@ -311,6 +311,42 @@ LoadingIndicator     0        ← 缺口
 
 > 按守则阶段 7：同一类问题出现第二次，就转成机器检查。G-22 + 矩阵就是这条的落地。
 
+### 4.6 快照豁免登记（G-16 的 `EXEMPT` 为什么有这些名字）
+
+G-16 要求每个 View 至少 2 张基线，但有一部分 View **在机制上就拍不出可看守的内容**。
+它们由 `scripts/gate.sh` 的 `EXEMPT` 清单豁免。**清单里每一个名字都必须在这里有对应的登记**，
+否则「为什么它不用基线」就只剩代码里一个没人解释的字符串。
+
+| View | 豁免的机制原因 | 它的视觉由谁看守 |
+|---|---|---|
+| `AppList` | 建在 `List`（`NSTableView`）之上，`ImageRenderer` 渲染直接 SIGSEGV —— 不是断言失败，是整个 target 崩掉 | 行内容由 `AppListRow` 的基线看守 |
+| `AppScreen` | body 是 `ScrollView`，而 `ImageRenderer` 不布局 scroll content，渲染出来只剩 `AppBackdrop` | 内容层（`XxxContent`）的基线 + 真机截图 |
+| `AppFormDivider` | 0.5pt 发丝线，以 scale=1 渲染落在亚像素上；实测两张基线各 142 字节纯背景，「线在不在」看不出来 | `Tests/OnwayUITests/AppFormRowStructureTests.swift` 数值断言（高度 / 颜色 / 缩进） |
+| **`MapPickerView`** | **见下** | 内容层 `MapPickerContent` 的 4 张基线 + 真机截图 |
+
+#### `MapPickerView`（2026-12-12 登记，T250）
+
+**结论：不补基线，登记豁免。**
+
+- **形态**：`body` 是 `MapReader { ZStack { Map(position:) + overlay } }`，**全屏 MapKit 页**，不含 `AppScreen`。所以 G-16 的 shell 结构判定（`is_shell_view` 查 body 里有没有 `AppScreen`）抓不到它 —— 必须在 `EXEMPT` 里显式登记。
+- **为什么不能补基线**：`ImageRenderer` 渲染 MapKit 得到的**不是空白，而是 MapKit 自己的失败占位图**。实测 `MapPickerView(358×500)` 出图 **1110 种颜色 / 716KB**，打开是「黄底 + 一条红色圆弧」。
+- **补基线等于造假网**：那 1110 种颜色是 Apple 的占位图，不是我们的界面。给它录基线，守的是占位图的像素 —— 界面改坏了它也不会红。这正是本仓明令禁止的「画假地图让基线好看」，只不过这次的假图由框架画。
+- **内容层没有免检**：`MapPickerContent` 有 4 张基线，守的是真实排版：
+
+  | 基线 | 守的是 |
+  |---|---|
+  | `MapPickerContent_empty` | 未选点空态 |
+  | `MapPickerContent_located` | 已选点（距离胶囊 + 确认卡） |
+  | `MapPickerContent_located_dark` | 深色态 |
+  | `MapPickerContent_denied` | 定位被拒（提示条） |
+
+  已实测：把 `MapPickerContent` 的基线全部挪走后，G-16 **仍然报 `MapPickerContent(0张)`** —— 豁免只作用于 `MapPickerView` 这一个 View，不是整个 Map 模块免检。
+- **地图部分靠什么验**：真机/模拟器截图（瓦片加载、蓝点、拖动行为），**不靠离屏快照**。这类行为 `ImageRenderer` 原理上就验不了，和 §4.5 的键盘盲区同一性质。
+- **什么时候该删掉这条豁免**：若将来 MapKit 换成可离屏渲染的方案（或改用自绘地图），必须删掉 `EXEMPT` 里的这个名字并补基线。
+
+> ⚠ 口径：`EXEMPT` 是「这个 View 拍不出可看守的内容」，**不是「这个模块免检」**。
+> 加名字时必须同时在本表登记机制原因，否则下一个人会以为「拍不出来 = 可以硬补两张糊过去」。
+
 ---
 
 ## 5. 形式测试审查（逐条给文件:行号）

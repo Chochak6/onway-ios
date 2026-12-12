@@ -284,7 +284,7 @@ if [ -d Sources/OnwayUIKit ] || [ -d Sources/OnwayUI ]; then
   #    曾经 RegisterView / LoginView 被手工加在这里，那是错的：
   #    每拆一个页面就要人来登记一次，漏登记就假红，登错就假绿。
   #    T44 已移除，改由结构判定接管（实测两者仍被正确豁免）。
-  EXEMPT="AppList AppScreen AppFormDivider"
+  EXEMPT="AppList AppScreen AppFormDivider MapPickerView"
   # AppList          建在 List（NSTableView）之上，ImageRenderer 渲染直接 SIGSEGV，
   #                  不是断言失败而是整个 target 崩掉。
   # AppScreen        body 是 ScrollView，渲染出来只剩 AppBackdrop，内容全丢。
@@ -298,6 +298,22 @@ if [ -d Sources/OnwayUIKit ] || [ -d Sources/OnwayUI ]; then
   #                  它真正要守的三个 token（高度 0.5 / 颜色 AppColor.border /
   #                  左缩进 20 + AppSpacing.sm）改由
   #                  Tests/OnwayUITests/AppFormRowStructureTests.swift 数值断言看守。
+  #
+  # MapPickerView    ⚠ 它和上面几条**不是同一种豁免**，原因单独写清（2026-12-12，T250）：
+  #                  body 是 `MapReader { ZStack { Map(position:) + overlay } }`，是**全屏 MapKit 页**，
+  #                  不含 AppScreen，所以 is_shell_view() 的结构判定抓不到它 —— 必须在这里登记。
+  #                  ImageRenderer 渲染 MapKit 得到的**不是空白，而是 MapKit 自己的失败占位图**：
+  #                  实测 MapPickerView(358×500) 出图 1110 种颜色 / 716KB，打开是「黄底 + 一条红色圆弧」。
+  #                  所以给它录基线，守的是 Apple 占位图的像素 —— 我们的界面改坏了它也不会红。
+  #                  这正是本仓禁止的「画假地图让基线好看」，只不过这次的假图由框架画。
+  #                  硬补两张基线不会红也不会拦，等于主动造一张假网。
+  #
+  #                  ⚠ 这条豁免只覆盖 MapPickerView 本身，**不是整个 Map 模块免检**：
+  #                  内容层 MapPickerContent 有 4 张基线（_empty / _located / _located_dark / _denied），
+  #                  守的是真实排版（距离胶囊 / 确认卡 / 定位提示条），它仍归 G-16 正常检查。
+  #                  地图瓦片与蓝点的行为靠真机/模拟器截图验证，不靠离屏快照。
+  #                  可审计登记见 docs/AUTOMATION-COVERAGE.md §4.6。
+  #                  ⚠ 若将来 MapKit 换成可离屏渲染的方案，必须删掉这条并补基线。
 
   # ─────────────────────────────────────────────────────────
   # 外壳 View 的免检判定（结构性，非白名单）
