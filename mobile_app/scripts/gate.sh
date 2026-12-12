@@ -327,8 +327,29 @@ fi
 # ⚠ 更新基线**必须是显式动作**，不能自动写：
 #   若检查失败时自动重写基线，删 key 会把基线一起缩小 —— 闸门自我失效，看起来永远绿。
 #   只有人显式跑 --write / --accept-removal 才改文件，而那两个动作会出现在 diff 里。
+#
+# ⚠⚠ 为什么脚本缺失时必须**失败**而不是跳过（本段第一版就是这么漏的）：
+#   第一版写的是 `if [ -f scripts/l10n-baseline.sh ]; then …`，脚本一不在整段跳过、
+#   门禁全绿 —— 而「跳过」与「通过」在日志里长得一模一样。
+#   这正是这条规则自己要防的形态（G-26 的 `[ -d pieces ]`、验收命令的 `|| echo pass`
+#   都是同一个病），写门禁的人会本能地想「让它在异常情况下也别崩」，
+#   但**门禁的正确行为恰恰是「异常就崩」**：普通代码里 `if 文件存在 then 做 else 跳过`
+#   叫稳健，门禁里同样的写法叫漏洞。两个语境下「稳健」的定义是相反的。
+#
+# ⚠ 验证这条规则时**必须改分片（localization/pieces/*.xcstrings），不能改产物**：
+#   本门禁读的是合并产物 localization/Localizable.xcstrings，而产物是 G-26 从分片
+#   merge 出来的生成物。直接改产物有两个后果：
+#     · 手改的内容会被下一次 merge 覆盖回去（G-26 会跑 merge），改了等于没改
+#     · 反过来，如果只改分片而没跑 merge，本段读到的还是旧产物 → 看到绿灯
+#   所以「改产物 → 看到绿 → 以为门禁没修好」是一个**必然误判**，不是实现错。
+#   正确验法：改分片 → 跑完整 ./scripts/gate.sh（G-26 会先把分片 merge 成产物，
+#   G-27 再比对）→ 才会红。
 # ─────────────────────────────────────────────────────────
-if [ -f scripts/l10n-baseline.sh ]; then
+if [ ! -f scripts/l10n-baseline.sh ]; then
+  fail "G-27 找不到基线检查脚本 scripts/l10n-baseline.sh" \
+       "这条规则整个建立在那个脚本上：没有它，key 与译文是否被删完全没人查。而脚本缺失时若整段跳过，日志里看到的是「门禁通过」—— 与真的检查过一模一样。本段第一版就是 \`if [ -f … ]\` 的写法，评审当场打回：fail-open 正是这条规则自己要防的东西（G-26 的 \`[ -d pieces ]\`、验收命令的 \`|| echo pass\` 都是同一个病）" \
+       "恢复 scripts/l10n-baseline.sh（git checkout -- scripts/l10n-baseline.sh）；若确实要换检查方式，改本段的调用，不要删掉这段或把它改成「文件不存在就跳过」"
+else
   L10N_BASELINE_OUT="$(./scripts/l10n-baseline.sh 2>&1)"
   L10N_BASELINE_RC=$?
   if [ "$L10N_BASELINE_RC" -eq 2 ]; then
