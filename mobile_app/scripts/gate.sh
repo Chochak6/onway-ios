@@ -167,11 +167,56 @@ fi
 # 那种情况下界面显示 key 原文，而编译、测试、G-25 都可能通过 ——
 # 因为 G-25 读的就是那份没合并的 catalog。
 #
-# 所以这条检查两件事：
-#   ① 分片能无冲突合并
-#   ② 合并后的 catalog 已经重新生成过 .strings（--check 模式比对）
+# 这条检查三件事：
+#   ① 每个分片文件**按名字**都还在（见下方「为什么逐个点名，不数个数」）
+#   ② 分片能无冲突合并
+#   ③ 合并后的 catalog 已经重新生成过 .strings（--check 模式比对）
+#
+# ⚠ 为什么逐个点名，不数个数（2026-12-12，T241；T225 的第一版就是数个数，被评审打回）：
+#   T225 先写成 `COUNT >= 7` 的数量下限。评审用实测打了回来 ——
+#   主干当时已有 8 个分片（e873c0f 加了 map.xcstrings），于是：
+#     · 删掉 map.xcstrings（8 → 7）→ 7 >= 7 → **仍然绿**，手滑删一个照样漏
+#     · 删真实分片 + 建空壳 stub.xcstrings 凑够 8 个 → **仍然绿**，凑数也能过
+#   数量下限永远比主干慢一拍：每次加新分片，门禁就松一格；
+#   而"只数个数、不认身份"意味着凑数本身就是通行证。
+#   这和"验收命令恒零"是同一类问题：判据能通过，但通过不说明任何事。
+#
+#   改成按名字点名后，两种情况天然都堵住：
+#     · 删任何一个名单里的 → 红（不再有"删 1 个仍够数"的空子）
+#     · 空壳凑数 → 红（stub.xcstrings 不在名单里，被删的那个仍然缺席）
+#   加新分片时**不需要改这段** —— 名单的语义是"这 8 个必须存在"，
+#   不是"只能有 8 个"；新增分片不在名单里也不报错，只是暂时不受"必须存在"保护。
+#   真要让新分片也受保护，往 G26_REQUIRED_PIECES 里加一个名字即可。
 # ─────────────────────────────────────────────────────────
-if [ -d localization/pieces ] && [ -f scripts/merge-strings-pieces.py ]; then
+# 必须存在的分片名单。当前 8 个，逐个点名（2026-12-12 实测 ls 确认）：
+#   auth / carry / home / main / map / me / orders / send
+# map 是 e873c0f 加的（MapPicker 相关文案），不在 T225 当年的 7 个里。
+G26_REQUIRED_PIECES="auth carry home main map me orders send"
+G26_MISSING_PIECES=""
+G26_MISSING_COUNT=0
+for _p in $G26_REQUIRED_PIECES; do
+  if [ ! -f "localization/pieces/${_p}.xcstrings" ]; then
+    G26_MISSING_PIECES="${G26_MISSING_PIECES}
+    - localization/pieces/${_p}.xcstrings"
+    G26_MISSING_COUNT=$((G26_MISSING_COUNT + 1))
+  fi
+done
+
+if [ "$G26_MISSING_COUNT" -gt 0 ]; then
+  echo "$G26_MISSING_PIECES"
+  fail "文案分片缺少 ${G26_MISSING_COUNT} 个（见上，共应存在 8 个）" \
+       "分片是文案的唯一编辑源，产物 Localizable.xcstrings 是由它们合并出来的。分片被删后产物仍在，所以代码里的 key 照样能在 catalog 里找到、G-25 与编译测试全绿，界面看起来完全正常 —— 但那是一次静默的破坏：下一个人按新结构往 pieces/<feature>.xcstrings 加 key 时，文件已经不在了，而删它的 PR 当初是绿的。PR #66 曾把分片全删而门禁全绿，唯一发现方式是人工看 diff" \
+       "恢复被删的分片（git checkout -- localization/pieces/）；若是改分片结构（合并或拆分），同步改本段的 G26_REQUIRED_PIECES 名单并在 PR 里说明为什么，不要靠删文件让它变绿。注意本检查按名字点名、不数个数，所以"删一个再建个空壳凑数"也会被这里拦住"
+fi
+
+# 缺合并脚本同样是 fail-open：没有它，分片改了也合不进产物，而门禁什么都查不了。
+if [ ! -f scripts/merge-strings-pieces.py ]; then
+  fail "G-26 找不到合并脚本 scripts/merge-strings-pieces.py" \
+       "这条规则靠它把分片合成产物；脚本不在一行检查都不做，而"没检查"在日志里与"通过"长得一样" \
+       "恢复 scripts/merge-strings-pieces.py（git checkout -- scripts/merge-strings-pieces.py）；若确实换了合并工具，改本段的路径与调用，不要直接删掉这段"
+fi
+
+if [ "$G26_MISSING_COUNT" -eq 0 ] && [ -f scripts/merge-strings-pieces.py ]; then
   _merged="$(mktemp -d)"
   if ! cp localization/Localizable.xcstrings "$_merged/before.xcstrings" 2>/dev/null; then
     : # 首次没有 catalog，跳过比对
