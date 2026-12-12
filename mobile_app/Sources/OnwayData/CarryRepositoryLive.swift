@@ -122,6 +122,18 @@ public final class CarryRepositoryLive: CarryRepository {
         // 客户端只能按 orderId 去重兜住「多算」。**少算**兜不住（取消会把行
         // 从前面的位置抽走），这是偏移分页的固有限制，已在报告里写明。
         var seenOrderIds = Set<String>()
+
+        /// 本月有多少单是「已送达但未定价」（路线服务失败）。
+        ///
+        /// 为什么要计数而不是直接丢：这些单**不进收益**（没有金额可加），
+        /// 但如果连数都不记，用户会以为订单消失了。
+        ///
+        /// ⚠️ 目前这个数**只在本函数内累加、未对外暴露** ——
+        /// `monthlyEarnings` 的协议签名返回 `Money`，没有位置放它。
+        /// 要显示「N 单金额待定」需要改 `CarryRepository` 协议签名，
+        /// 那属于类型骨架（Lead 移动端的边界），不在本卡授权内。
+        /// 详见 PR 说明。
+        var unpricedOrderCount = 0
         var expectedTotal: Int?
 
         while true {
@@ -155,8 +167,41 @@ public final class CarryRepositoryLive: CarryRepository {
                     }
                     guard month.contains(deliveredAt) else { continue }
                     guard let amount = item.totalAmount else {
-                        // §5.6.1：totalAmount 是必填。缺失时不能当 0 ——
-                        // 「这单不值钱」和「这单的钱读不到」是两件事。
+                        // totalAmount 为 null 有**两种**含义，不能一起当违约（T307）。
+                        //
+                        // 旧注释写的是「§5.6.1：totalAmount 是必填」。那句话在旧口径下
+                        // 成立，但 T302 之后口径变了，`totalAmount` 是可空的派生值：
+                        //
+                        //   totalAmount 非空 ⟺ carrier_user_id IS NOT NULL
+                        //                     且 suggested_price_cents IS NOT NULL
+                        //
+                        // 依据（都在 BACKEND-SPEC §3.1 的 orders 表里）：
+                        //   · `suggested_price_cents INT UNSIGNED NULL  -- 路线失败时为 NULL`
+                        //   · `carrier_user_id` 在 DELIVERED 时必非 NULL
+                        //   · 表里**没有** total_amount 列 —— 它是派生的，不是存储的
+                        //
+                        // 所以 `DELIVERED` + `suggested_price_cents IS NULL` 时，
+                        // totalAmount 合法地为 null。把它当违约，会把**合法数据判成服务端错误**，
+                        // 整月收益直接抛错、一单都看不到。
+                        //
+                        // 区分两种 null 的唯一可用信号是 `suggestedPrice`
+                        // （已确认 SPEC 里没有 pricingStatus 之类的显式字段）：
+                        //
+                        //   suggestedPrice == nil  → 路线服务失败，这单**确实没定价**
+                        //                            → 合法，跳过（不能当 0 算进收益）
+                        //   suggestedPrice != nil  → 该定价却没定价
+                        //                            → 真异常，抛错
+                        //
+                        // ⚠️ 这是**推断**，不是接口显式告诉我们的：
+                        // 浏览/我的订单接口都没有 routeStatus 字段
+                        //（routeStatus.result = "FAILED" 只出现在创建订单的响应里）。
+                        // 若将来列表接口补了显式的定价状态，应改为读那个字段，
+                        // 而不是继续从 suggestedPrice 反推。
+                        if item.suggestedPrice == nil {
+                            // 合法未定价：不算收益，也不静默当成 0。
+                            unpricedOrderCount += 1
+                            continue
+                        }
                         throw AppError.createdButUnreadable
                     }
                     // 币种必须全程一致。
@@ -258,9 +303,17 @@ private struct OrderPageDTO: Decodable {
 private struct OrderItemDTO: Decodable {
     let orderId: String
     let status: OrderStatus
-    /// 订单金额 `{cents, currencyCode}`。§5.6.1 列为必填，
-    /// 但仍按可选解码，好让「缺失」落到本层一条明确的错误上。
+    /// 订单金额 `{cents, currencyCode}`。
+    ///
+    /// 按可选解码：T302 之后它是**派生值**，合法地为 null
+    /// （路线服务失败 → `suggested_price_cents IS NULL` → totalAmount 为 null）。
+    /// 上面那段 `guard` 负责区分「合法未定价」与「真异常」。
     let totalAmount: Money?
+    /// 建议价 `{cents, currencyCode}`，路线服务失败时为 `null`（§5.6.1 列为 `object | null`）。
+    ///
+    /// 本层用它区分两种 `totalAmount == nil`：
+    /// `suggestedPrice == nil` 说明「这单本来就没定价」，属于合法数据。
+    let suggestedPrice: Money?
     /// 送达时刻。**ISO 8601 解成 `Date`** —— `HTTPClient` 设了
     /// `dateDecodingStrategy`（同时接受带毫秒与不带毫秒），本层不用手工解析。
     let deliveredAt: Date?

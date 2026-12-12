@@ -42,6 +42,8 @@
 	<string>you@example.com</string>
 	<key>auth.login.passwordLabel</key>
 	<string>Password</string>
+	<key>auth.login.passwordPlaceholder</key>
+	<string>Your password</string>
 	<key>auth.login.passwordStepSubtitle</key>
 	<string>Enter your password to continue.</string>
 	<key>auth.login.submitTitle</key>
@@ -72,6 +74,8 @@
 	<string>Remember this email — it cannot be changed, and there is no password recovery.</string>
 	<key>auth.register.passwordLabel</key>
 	<string>Password</string>
+	<key>auth.register.passwordPlaceholder</key>
+	<string>Create a password</string>
 	<key>auth.register.signInAction</key>
 	<string>Sign in</string>
 	<key>auth.register.signInPrompt</key>
@@ -564,6 +568,8 @@
 	<string>Account</string>
 	<key>me.section.support</key>
 	<string>Support</string>
+	<key>me.settings.comingSoon</key>
+	<string>Coming soon</string>
 	<key>me.stat.completed</key>
 	<string>Completed</string>
 	<key>me.stat.rating</key>
@@ -581,7 +587,7 @@
 	<key>order.cancel.note.accepted</key>
 	<string>The carrier is already on the way to pick up.</string>
 	<key>order.cancel.note.irreversible</key>
-	<string>This cannot be undone.</string>
+	<string>This cannot be undone. You would need to publish a new request.</string>
 	<key>order.cancel.reason.label</key>
 	<string>Reason</string>
 	<key>order.cancel.reason.other</key>

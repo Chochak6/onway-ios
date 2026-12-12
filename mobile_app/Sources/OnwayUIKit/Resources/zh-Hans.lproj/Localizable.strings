@@ -42,6 +42,8 @@
 	<string>you@example.com</string>
 	<key>auth.login.passwordLabel</key>
 	<string>密码</string>
+	<key>auth.login.passwordPlaceholder</key>
+	<string>你的密码</string>
 	<key>auth.login.passwordStepSubtitle</key>
 	<string>输入密码以继续。</string>
 	<key>auth.login.submitTitle</key>
@@ -72,6 +74,8 @@
 	<string>请记住这个邮箱——它不可更改，且没有找回密码功能。</string>
 	<key>auth.register.passwordLabel</key>
 	<string>密码</string>
+	<key>auth.register.passwordPlaceholder</key>
+	<string>创建密码</string>
 	<key>auth.register.signInAction</key>
 	<string>登录</string>
 	<key>auth.register.signInPrompt</key>
@@ -564,6 +568,8 @@
 	<string>账户</string>
 	<key>me.section.support</key>
 	<string>支持</string>
+	<key>me.settings.comingSoon</key>
+	<string>即将上线</string>
 	<key>me.stat.completed</key>
 	<string>已完成</string>
 	<key>me.stat.rating</key>
@@ -581,7 +587,7 @@
 	<key>order.cancel.note.accepted</key>
 	<string>承运方已经在前往取件的路上了。</string>
 	<key>order.cancel.note.irreversible</key>
-	<string>此操作不可撤销。</string>
+	<string>此操作不可撤销，你需要重新发布一次寄件请求。</string>
 	<key>order.cancel.reason.label</key>
 	<string>原因</string>
 	<key>order.cancel.reason.other</key>

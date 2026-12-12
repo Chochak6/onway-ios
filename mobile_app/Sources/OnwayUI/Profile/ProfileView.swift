@@ -89,6 +89,14 @@ public enum MeCopy {
     public static var rowPrivacy: String { L10n.text("me.row.privacy") }
     public static var rowAbout: String { L10n.text("me.row.about") }
 
+    /// 设置项目前的「即将上线」标记。
+    ///
+    /// 为什么需要它：这 6 行的目标页本期不做，而箭头（视觉）和读屏
+    /// 都在承诺「点得进去」。只把读屏改掉，看得见的人仍然不知道点不动；
+    /// 只加文字不改读屏，读屏用户仍然会双击一个死按钮。
+    /// 两处一起改才关闭审查 H5。
+    public static var settingsComingSoon: String { L10n.text("me.settings.comingSoon") }
+
     // 操作与页脚
     public static var actionSignOut: String { L10n.text("me.action.signOut") }
     public static var noteCashOnly: String { L10n.text("me.note.cashOnly") }
@@ -105,6 +113,7 @@ public enum MeCopy {
         "me.row.orderHistory", "me.row.paymentMethod", "me.row.notifications",
         "me.section.support",
         "me.row.help", "me.row.privacy", "me.row.about",
+        "me.settings.comingSoon",
         "me.action.signOut",
         "me.note.cashOnly", "me.version",
     ]
@@ -331,13 +340,26 @@ public struct ProfileContent: View {
     /// 那比现在这样更糟。箭头保留是因为卡面要求「右侧箭头」，
     /// 等目标页的那几张卡落地后，在这里补 NavigationLink 即可。
     ///
+    /// **但「不可点」必须让人看得出来**（审查 H5 + 用户裁决「保持箭头 + 加即将上线」）：
+    ///   · 看得见的人：右侧 `即将上线` 标注，说明箭头指的不是现在
+    ///   · 读屏的人：`announcesAsButton: false`，不再念成按钮 ——
+    ///     念成按钮却双击无反应，会让读屏用户以为是 App 坏了
+    ///
+    /// 目标页落地时，删掉 `value` 与 `announcesAsButton` 两行、换成 NavigationLink 即可。
+    ///
     /// 内部用 `AppListRow` 而不是自己拼 HStack：图标底托、行高、箭头字号
     /// 全靠它统一（门禁 G-13 的立意，也是全站 25 个页面的共同约定）。
     private func settingsRow(symbol: String, title: String) -> some View {
         AppListRow(
             symbol: symbol,
             title: title,
-            showsChevron: true
+            value: MeCopy.settingsComingSoon,
+            showsChevron: true,
+            // **箭头保留、但读屏不再声明「这是按钮」**（审查 H5）。
+            // 箭头是设计稿要求（`23-profile.png` 画了），它表达「以后这里能进去」；
+            // 而现在点不动 —— 这两件事不矛盾，只要别让读屏也承诺可点。
+            // 传 `false` 而不是删掉 `showsChevron`：视觉不变，语义才变。
+            announcesAsButton: false
         )
         .padding(.vertical, AppSpacing.sm)
     }
@@ -346,18 +368,34 @@ public struct ProfileContent: View {
 
     /// 退出登录。
     ///
-    /// 样式 `AppButton.Style.destructive`：无底色、文字用 `AppColor.danger`，
-    /// 与设计图 `DKPrimaryButton(style: .plain)` + danger 色的形态一致。
+    /// 样式 `AppButton.Style.secondary`：**发丝描边 + 品牌青字**。
     ///
-    /// 为什么是 `.destructive` 而不是另外两档（T181 补档后本条已落地）：
-    ///   · `.text`   —— 形态对（无底）但字是品牌青，与设计图的红不符
-    ///   · `.danger` —— 颜色对（红）但是实心红块，对一个可逆动作太重
-    ///   · `.destructive`（采用）—— 无底 + 红字，两者都对
+    /// ── 2026-12-12 更正（UI 审查 M7）────────────────────────────────
+    /// 上一版用的是 `.destructive`（无底 + 红字），注释还写着
+    /// 「与设计图 `DKPrimaryButton(style: .plain)` + danger 色的形态一致」——
+    /// **那句话是错的，设计源里根本没有 danger 色**：
     ///
-    /// 「可逆」是这里判定的依据：退出登录之后重新登录就回来了，
-    /// 而 `.danger` 预留给取消订单那类点下去就没了的主操作。
+    ///   `DesignPreview/DesignKit/DKChrome.swift:283-284`
+    ///   `.plain` 档 = `Capsule().strokeBorder(DK.Color2.hairline)`；
+    ///   `:276` 非 filled 一律用 `DK.Color2.accent`（主题青）。
+    ///   设计稿 `23-profile.png` 里 "Sign out" 也是青字描边胶囊，没有红。
+    ///
+    /// 四种档位对照，`.secondary` 是唯一两项都对上的：
+    ///   · `.text`        —— 无底、无框、青字：设计稿有明确描边框，形态不对
+    ///   · `.destructive` —— 无底、无框、红字：框与色都不对（上一版）
+    ///   · `.danger`      —— 红字**实心红块**：对一个可逆动作太重
+    ///   · `.secondary`（采用）—— 描边 `AppColor.primary` + 字 `AppColor.primary`，
+    ///     与设计源 `.plain` 的「hairline 描边 + accent 字」同构
+    ///
+    /// 已知残余差异：圆角。设计稿是 `Capsule`（全圆），`AppButton` 统一
+    /// `AppRadius.button`（12pt）。圆角由组件内部的 `clipShape` 定死，
+    /// 页面层改不动 —— 要改成胶囊得给 `AppButton` 加档，那是组件库的边界，
+    /// 不在本卡 allowed_files 内。已提 req 记录。
+    ///
+    /// 「可逆」这条判断不变：退出登录之后重新登录就回来了，
+    /// 所以不该用 `.danger` 那种「点下去就没了」的重量。
     private var signOutButton: some View {
-        AppButton(MeCopy.actionSignOut, style: .destructive) {
+        AppButton(MeCopy.actionSignOut, style: .secondary) {
             onSignOut()
         }
         .padding(.top, AppSpacing.xs)

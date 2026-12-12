@@ -31,8 +31,8 @@
 | `pickup` | object | 是 | 取件地坐标 | 见「坐标对象」 |
 | `destination` | object | 是 | 送达地坐标 | 见「坐标对象」 |
 | `expectedPickupWindow` | object | 是 | 期望取件时间窗 | 见下两行 |
-| `expectedPickupWindow.start` | string | 是 | 最早取件 | ISO 8601；**必须晚于当前时间** |
-| `expectedPickupWindow.end` | string | 是 | 最晚取件 | ISO 8601；**必须晚于 `start`**（相等也拒） |
+| `expectedPickupWindow.start` | string | 是 | 最早取件 | ISO 8601 UTC；**必须晚于当前时间** |
+| `expectedPickupWindow.end` | string | 是 | 最晚取件 | ISO 8601 UTC；**必须晚于 `start`**（相等也拒） |
 | `userOfferedPrice` | object | 否 | 寄件人自报价 | `{cents, currencyCode}`，`cents ≥ 0` 整数；**只落库记录，不参与建议价计算** |
 
 **坐标对象**（`pickup` / `destination` 共用）：
@@ -85,7 +85,7 @@
 | `request.specialHandling` | string[] | 无则 `[]`，**不返回 `null`** |
 | `request.pickup` / `request.destination` | object | 同请求的坐标结构 |
 | `request.expectedPickupWindow` | object | `{start, end}` |
-| `request.createdAt` | string | ISO 8601 |
+| `request.createdAt` | string | ISO 8601 UTC（如 `2026-12-01T02:15:00Z`） |
 | `order.orderId` | string | 订单 ID，服务端生成 |
 | `order.requestId` | string | 与 `request.requestId` 相同 |
 | `order.status` | string | 恒为 `PENDING` |
@@ -176,7 +176,7 @@
 }
 ```
 
-**时间格式**：本文所有时间一律 ISO 8601 **UTC，带 `Z`**（`BACKEND-SPEC.md` §5.3）。原先这里是本地时区偏移写法，属于违反 §5.3，已统一改正。
+**时间格式**：本文所有时间一律 ISO 8601 **UTC，带 `Z`**（`BACKEND-SPEC.md` §5.3）。**禁止返回本地时区偏移**（如 `+08:00`）或 Unix 时间戳数字。原先这里是本地时区偏移写法，属于违反 §5.3，已统一改正。
 
 > **一处例外：`expectedPickupWindow` 的示例值不是偏移换算的结果。**
 > 本文示例的 `2026-12-02T08:00:00Z` / `2026-12-02T12:00:00Z` 与 `2026-12-03T09:00:00Z` / `2026-12-03T13:00:00Z`，与 `BACKEND-SPEC.md` §7.3 两个同场景示例（同名包裹、同一组坐标）**逐字相同**。

@@ -69,6 +69,16 @@ struct RootView: View {
 
     @State private var isAuthenticated = false
 
+    /// 全 App 的依赖，在根视图里构造一次。
+    ///
+    /// 为什么放在这里而不是 `OnwayApp`：`AppDependencies` 标了 `@MainActor`，
+    /// 由视图持有最省事；`@State` 保证只构造一次，不会因为重绘反复 new。
+    ///
+    /// ⚠️ T279 之前 `AppDependencies` **根本不在 Xcode 工程里**（pbxproj 零引用），
+    /// 所以这一行从来没被执行过 —— `AppEnvironment.mode` 不管写什么，
+    /// 对运行中的 App 都没有影响。文件已加进工程，现在它真的生效了。
+    @State private var dependencies = AppDependencies()
+
     var body: some View {
         if isAuthenticated {
             // 已认证：四 Tab 壳。
@@ -76,6 +86,8 @@ struct RootView: View {
             // 外面不再套 NavigationStack——每个 Tab 自己的页面（HomeView 等）
             // 内部已经有 AppScreen 提供的导航骨架；再套一层会让标题出现两次。
             MainTabView()
+                // 定位从根注入，Tab 根页面保持零参构造（G-23 依赖这个形状）。
+                .environment(\.locationProvider, dependencies.location)
         } else {
             // 未认证：认证流程。
             //

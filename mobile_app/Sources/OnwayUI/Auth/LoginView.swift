@@ -36,6 +36,12 @@ public enum LoginCopy {
     public static var emailLabel: String { L10n.text("auth.login.emailLabel") }
     public static var emailPlaceholder: String { L10n.text("auth.login.emailPlaceholder") }
     public static var passwordLabel: String { L10n.text("auth.login.passwordLabel") }
+    /// 密码行的占位提示。
+    ///
+    /// 与邮箱行对称 —— 没有它，密码行就是一条空白，两行并排看像「没加载出来」。
+    /// 措辞是「输入你已有的密码」，与注册页的 `passwordPlaceholder`
+    /// （「创建密码」）刻意区分：注册是新建，登录是输入已有的。
+    public static var passwordPlaceholder: String { L10n.text("auth.login.passwordPlaceholder") }
     public static var submitTitle: String { L10n.text("auth.login.submitTitle") }
 
     public static var createAccountPrompt: String { L10n.text("auth.login.createAccountPrompt") }
@@ -46,7 +52,7 @@ public enum LoginCopy {
         [
             title, subtitle,
             emailLabel, emailPlaceholder,
-            passwordLabel,
+            passwordLabel, passwordPlaceholder,
             submitTitle,
             createAccountPrompt, createAccountAction,
         ]
