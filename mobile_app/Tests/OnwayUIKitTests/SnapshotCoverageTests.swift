@@ -1,5 +1,6 @@
 import XCTest
 import SwiftUI
+import AppKit
 @testable import OnwayUIKit
 import OnwaySnapshotSupport
 
@@ -742,4 +743,309 @@ final class SnapshotCoverageTests: XCTestCase {
     //
     // 第 3 条尤其重要：缩进若与 AppFormRow 分叉，线会从图标底下穿过去，
     // 而那种偏差在 0.5pt 的像素图里根本看不出来 —— 只能靠数值断言。
+
+    // MARK: - T270：输入框的 token 色（placeholder / 输入文字 / 禁用态）
+    //
+    // ═══════════════════════════════════════════════════════════════════════
+    // 先把实测摆清楚，因为它在两个 base 上给出过不同答案
+    // ═══════════════════════════════════════════════════════════════════════
+    //
+    // 实验方式：把 `AppTextField.swift` 里的 `placeholderColor` 注入成 `.red`，
+    // 跑全部快照，看谁红。
+    //
+    // **在旧 base（`5bdc6cd`）上：47 张全绿，0 红。**
+    //   · 本文件三条 `AppTextField` 基线（`_default` / `_default_dark` / `_error`）
+    //     全部传了非空 text（`"Arif Rahman"` / `"012"`）；
+    //   · B2 `SendPlaceContent_*` 传的是 `pickup: "Subang Jaya"`；
+    //   · C1 `CarryRouteContent_*` 也是填充值；
+    //   · 而 placeholder 只在 `text.isEmpty` 时才画（`ObservableField.displayText`）。
+    //   → 当时确实没有任何一条基线画空字段。
+    //
+    // **在 rebase 到 `04a07b3` 之后：5 张红。**
+    //   （`0986cc0 chore(T280): 重录 18 张因 AppTextField 渲染修复失效的基线` 把
+    //    那些页面的基线换成了 #88 之后的真实渲染，其中包含空字段）
+    //
+    //     LoginStepContent_email
+    //     RegisterContent_default / _default_dark
+    //     SendParcelContent_default / _default_dark
+    //
+    //   所以现在的真实情况是「**部分覆盖**」，不是「完全没覆盖」——这条必须写清楚，
+    //   否则本文件会变成又一处「看起来在看守、其实结论过期」的地方。
+    //
+    // ═══════════════════════════════════════════════════════════════════════
+    // 那为什么还要这组断言
+    // ═══════════════════════════════════════════════════════════════════════
+    //
+    // 三个理由，都基于上面这个「部分覆盖」：
+    //
+    //   1. **B2 / C1 仍然没有空字段基线。** 这两页正是地图选点接入的两页，
+    //      它们的基线传的是填充值，placeholder 不在画面里。而它们用的是
+    //      `AppTextField.bareInput`（全仓 14 处），是独立于 `inputRow` 的另一份颜色字面量。
+    //   2. **组件自身的三条基线仍然画不到 placeholder**（都传了非空 text），
+    //      所以「组件改坏了」这件事，靠页面基线去发现，会把定位成本推给下游。
+    //   3. **页面基线只能表达「和上一张图不一样」**，不能表达「必须用哪个 token」。
+    //      把 `textDisabled` 换成另一个同样显眼但语义不对的灰，像素基线会红一次、
+    //      人看一眼觉得「也就这样」就重录了；而下面断言的是 token 身份，不是「变没变」。
+    //
+    // 这组断言**能抓「改淡」**，这是卡面硬要求，也是 `source.contains(...)` 做不到的：
+    // 把 token 换成更浅的颜色后，源码文本里照样有 `AppColor.`，grep 依旧通过；
+    // 而这里比的是渲染出来的真实 RGB，颜色一变就不再命中。
+    //
+    // ⚠️ 一个曾经写错、值得记下的坑：第一版我把 `ObservableField` 直接拿来当探针，
+    //    并且在探针里自己硬写了 `placeholderColor: AppColor.textDisabled`。
+    //    那测的是「我自己写的那行字面量」，**不是 `AppTextField` 的接线** ——
+    //    往 `AppTextField.swift` 注入 `.red` 它照样绿。所以下面一律用**真实组件**。
+
+    /// 把 token 解析成具体 RGB（按给定配色）。
+    ///
+    /// 为什么要 `NSAppearance`：`AppColor` 全是 `dynamic(light:dark:)`，
+    /// 同一个 `Color` 在两种配色下是两个值，不指定外观只能拿到当前进程的默认值。
+    private func resolvedRGB(
+        _ color: Color,
+        scheme: ColorScheme
+    ) -> (r: Int, g: Int, b: Int)? {
+        let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+        var resolved: (r: Int, g: Int, b: Int)?
+        let convert = {
+            guard let srgb = NSColor(color).usingColorSpace(.sRGB) else { return }
+            resolved = (
+                r: Int((srgb.redComponent * 255).rounded()),
+                g: Int((srgb.greenComponent * 255).rounded()),
+                b: Int((srgb.blueComponent * 255).rounded())
+            )
+        }
+        if let appearance {
+            appearance.performAsCurrentDrawingAppearance(convert)
+        } else {
+            convert()
+        }
+        return resolved
+    }
+
+    /// 渲染一帧，统计其中出现过的「实心颜色」（出现次数 ≥ 6 的才算，滤掉抗锯齿噪点）。
+    ///
+    /// 采样而不是定位：带标签的 `AppTextField` 里 label 与 placeholder 是两种颜色，
+    /// 按坐标裁区域会和布局耦合（换个字号就错位），而「图里有没有出现这个颜色」
+    /// 与布局无关，正是要表达的语义。
+    @MainActor
+    private func presentColors<V: View>(
+        _ view: V,
+        size: CGSize,
+        scheme: ColorScheme = .light
+    ) throws -> [(rgb: (r: Int, g: Int, b: Int), count: Int)] {
+        let image = try XCTUnwrap(SnapshotHarness.render(view, size: size, scheme: scheme))
+        let (bytes, rowBytes, bpp) = SnapshotHarness.pixels(image)
+        XCTAssertGreaterThan(bpp, 2, "像素格式异常，取不到 RGB")
+
+        var histogram: [String: (rgb: (r: Int, g: Int, b: Int), count: Int)] = [:]
+        for y in 0..<image.height {
+            for x in 0..<image.width {
+                let i = y * rowBytes + x * bpp
+                let rgb = (r: Int(bytes[i]), g: Int(bytes[i + 1]), b: Int(bytes[i + 2]))
+                let key = "\(rgb.r),\(rgb.g),\(rgb.b)"
+                if var existing = histogram[key] {
+                    existing.count += 1
+                    histogram[key] = existing
+                } else {
+                    histogram[key] = (rgb: rgb, count: 1)
+                }
+            }
+        }
+        return histogram.values
+            .filter { $0.count >= 6 }
+            .map { (rgb: $0.rgb, count: $0.count) }
+    }
+
+    private func rgbDistance(
+        _ a: (r: Int, g: Int, b: Int),
+        _ b: (r: Int, g: Int, b: Int)
+    ) -> Double {
+        sqrt(
+            pow(Double(a.r - b.r), 2) + pow(Double(a.g - b.g), 2) + pow(Double(a.b - b.b), 2)
+        )
+    }
+
+    /// 图里是否出现过这个颜色（容差为抗锯齿留 6/255 的余量）。
+    private func contains(
+        _ expected: (r: Int, g: Int, b: Int),
+        among colors: [(rgb: (r: Int, g: Int, b: Int), count: Int)],
+        tolerance: Double = 6
+    ) -> Bool {
+        colors.contains { rgbDistance($0.rgb, expected) <= tolerance }
+    }
+
+    private let fieldSize = CGSize(width: 320, height: 120)
+
+    /// **`bareInput` 空字段的 placeholder 必须用 `textDisabled`**（浅色 + 深色）。
+    ///
+    /// `bareInput` 是 B2 / C1 两个页面实际使用的入口（`SendPlaceView` / `CarryRouteView`
+    /// 都走它），所以这条盯的是**真实接线的那个分支**。
+    ///
+    /// 能抓住：把 `bareInput` 里的 `placeholderColor` 改成任何别的颜色（含改淡）。
+    @MainActor
+    func testBareInputPlaceholderUsesDisabledToken() throws {
+        for scheme in [ColorScheme.light, .dark] {
+            let expected = try XCTUnwrap(
+                resolvedRGB(AppColor.textDisabled, scheme: scheme),
+                "拿不到 textDisabled 的解析色（\(scheme)）"
+            )
+            let colors = try presentColors(
+                AppTextField.bareInput(
+                    kind: .plain,
+                    text: .constant(""),
+                    placeholder: "Pick up from"
+                )
+                .frame(width: 300, height: 44)
+                .background(AppColor.surface),
+                size: CGSize(width: 300, height: 44),
+                scheme: scheme
+            )
+            XCTAssertTrue(
+                contains(expected, among: colors),
+                """
+                `bareInput` 的 placeholder 没有用 `AppColor.textDisabled`（\(scheme)）。
+                期望出现 \(expected)，实际出现的前几种颜色：
+                \(colors.sorted { $0.count > $1.count }.prefix(4).map(\.rgb))
+                """
+            )
+        }
+    }
+
+    /// **`bareInput` 有内容时必须用 `textPrimary`** —— 确认取色分支没接反。
+    @MainActor
+    func testBareInputTextUsesPrimaryToken() throws {
+        let scheme = ColorScheme.light
+        let expected = try XCTUnwrap(resolvedRGB(AppColor.textPrimary, scheme: scheme))
+        let colors = try presentColors(
+            AppTextField.bareInput(
+                kind: .plain,
+                text: .constant("Subang Jaya"),
+                placeholder: "Pick up from"
+            )
+            .frame(width: 300, height: 44)
+            .background(AppColor.surface),
+            size: CGSize(width: 300, height: 44),
+            scheme: scheme
+        )
+        XCTAssertTrue(
+            contains(expected, among: colors),
+            "有内容时应出现 `AppColor.textPrimary` \(expected)，实际：\(colors.map(\.rgb))"
+        )
+    }
+
+    /// **带标签的 `AppTextField` 空字段，placeholder 也必须用 `textDisabled`**。
+    ///
+    /// 这条盯的是另一个分支（`inputRow`），它与 `bareInput` 各写了一份颜色 ——
+    /// 只改其中一处时，上一条抓不到，这条能抓到。
+    ///
+    /// 采样法在这里成立的前提：label 在启用态用的是 `textSecondary`，
+    /// 与 placeholder 的 `textDisabled` 是两个值，互不掩盖。
+    @MainActor
+    func testLabeledFieldPlaceholderUsesDisabledToken() throws {
+        // 两种配色都测：`AppColor` 全是 dynamic 的，浅色对不代表深色对
+        // （深色下这套 token 是另一组值，`NSColor` 也必须按对应 appearance 解析）。
+        for scheme in [ColorScheme.light, .dark] {
+            let placeholder = try XCTUnwrap(
+                resolvedRGB(AppColor.textDisabled, scheme: scheme),
+                "拿不到 textDisabled 的解析色（\(scheme)）"
+            )
+            let label = try XCTUnwrap(
+                resolvedRGB(AppColor.textSecondary, scheme: scheme),
+                "拿不到 textSecondary 的解析色（\(scheme)）"
+            )
+
+            let colors = try presentColors(
+                AppTextField(label: "Pick up from", text: .constant(""), placeholder: "Type the address")
+                    .frame(width: 300)
+                    .background(AppColor.surface),
+                size: fieldSize,
+                scheme: scheme
+            )
+
+            XCTAssertTrue(
+                contains(placeholder, among: colors),
+                "带标签的 AppTextField 空字段，placeholder 应为 `AppColor.textDisabled` \(placeholder)（\(scheme)），实际：\(colors.sorted { $0.count > $1.count }.prefix(5).map(\.rgb))"
+            )
+            // 同时确认 label 还在（否则上面那条可能因为「整块没渲染」而假绿）。
+            XCTAssertTrue(
+                contains(label, among: colors),
+                "label 应使用 `AppColor.textSecondary` \(label)，说明这一帧确实画了标签（\(scheme)）"
+            )
+        }
+    }
+
+    /// **带标签的 `AppTextField` 有内容时，正文必须用 `textPrimary`**。
+    ///
+    /// 这条是补上来的：做变异验证时发现「把 `inputRow` 的 `textColor` 改成 `.red`」
+    /// 四条断言全绿 —— 因为 `bareInput` 的 `textColor` 是**另一处硬编码**，
+    /// 上一条只盯了 `bareInput`，而带标签分支的正文色无人看守。
+    ///
+    /// 缺口就是这么暴露的：不是靠读代码想出来的，是靠「改一处、看谁红」试出来的。
+    @MainActor
+    func testLabeledFieldTextUsesPrimaryToken() throws {
+        let scheme = ColorScheme.light
+        let primary = try XCTUnwrap(resolvedRGB(AppColor.textPrimary, scheme: scheme))
+        let label = try XCTUnwrap(resolvedRGB(AppColor.textSecondary, scheme: scheme))
+
+        let colors = try presentColors(
+            AppTextField(label: "Pick up from", text: .constant("Subang Jaya"))
+                .frame(width: 300)
+                .background(AppColor.surface),
+            size: fieldSize,
+            scheme: scheme
+        )
+
+        XCTAssertTrue(
+            contains(primary, among: colors),
+            "带标签的 AppTextField 有内容时，正文应为 `AppColor.textPrimary` \(primary)，实际：\(colors.sorted { $0.count > $1.count }.prefix(5).map(\.rgb))"
+        )
+        XCTAssertTrue(
+            contains(label, among: colors),
+            "label 应使用 `AppColor.textSecondary` \(label)，说明这一帧确实画了标签"
+        )
+    }
+
+    /// **禁用态不许再出现 `textPrimary`** —— 禁用就是要把正文压暗。
+    ///
+    /// 说明清楚这条守的是什么、守不住什么：
+    ///   · 守得住：`textColor` 在禁用时若仍用 `textPrimary`（忘了做禁用降级），这条会红。
+    ///   · 守不住：禁用态的 placeholder 若被换成别的颜色 —— 那时 label 本身也是
+    ///     `textDisabled`，`textDisabled` 依然出现，判据区分不开。
+    ///     placeholder 的取色由上面两条覆盖（它们盯的是启用态的两个分支）。
+    @MainActor
+    func testDisabledFieldDoesNotUsePrimaryText() throws {
+        // 两种配色都测：深色下 `textPrimary` 是近白、`textDisabled` 是深灰，
+        // 与浅色完全不同的亮度关系 —— 只测浅色会漏掉「深色忘了降级」这一类。
+        for scheme in [ColorScheme.light, .dark] {
+            let primary = try XCTUnwrap(
+                resolvedRGB(AppColor.textPrimary, scheme: scheme),
+                "拿不到 textPrimary 的解析色（\(scheme)）"
+            )
+            let disabled = try XCTUnwrap(
+                resolvedRGB(AppColor.textDisabled, scheme: scheme),
+                "拿不到 textDisabled 的解析色（\(scheme)）"
+            )
+
+            let colors = try presentColors(
+                AppTextField(
+                    label: "Pick up from",
+                    text: .constant("Subang Jaya"),
+                    isEnabled: false
+                )
+                .frame(width: 300)
+                .background(AppColor.surface),
+                size: fieldSize,
+                scheme: scheme
+            )
+
+            XCTAssertFalse(
+                contains(primary, among: colors),
+                "禁用态不应出现 `AppColor.textPrimary` \(primary)（\(scheme)）—— 正文没有降级，用户会以为它可编辑"
+            )
+            XCTAssertTrue(
+                contains(disabled, among: colors),
+                "禁用态的文字应为 `AppColor.textDisabled` \(disabled)（\(scheme)）"
+            )
+        }
+    }
 }
