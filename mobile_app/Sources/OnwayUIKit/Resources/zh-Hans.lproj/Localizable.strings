@@ -282,6 +282,8 @@
 	<string>起点</string>
 	<key>carry.route.origin.placeholder</key>
 	<string>输入起点地址</string>
+	<key>carry.route.pickOnMap</key>
+	<string>在地图上选路线</string>
 	<key>carry.route.subtitle</key>
 	<string>第 1 步，共 3 步</string>
 	<key>carry.route.title</key>
@@ -730,6 +732,8 @@
 	<string>取件地与送达地都要填</string>
 	<key>send.place.next</key>
 	<string>继续</string>
+	<key>send.place.pickOnMap</key>
+	<string>在地图上选点</string>
 	<key>send.place.pickup.edit</key>
 	<string>点击修改取件地</string>
 	<key>send.place.pickup.hint</key>
