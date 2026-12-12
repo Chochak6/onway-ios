@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		0A1B2C3D4E5F000000000001 /* OnwayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1B2C3D4E5F00000000000B /* OnwayApp.swift */; };
+		0A1B2C3D4E5F000000000004 /* AppDependencies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1B2C3D4E5F000000000010 /* AppDependencies.swift */; };
+		0A1B2C3D4E5F000000000005 /* AppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1B2C3D4E5F000000000011 /* AppEnvironment.swift */; };
 		0A1B2C3D4E5F000000000002 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0A1B2C3D4E5F00000000000C /* Assets.xcassets */; };
 		0A1B2C3D4E5F000000000003 /* OnwayUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0A1B2C3D4E5F00000000001F /* OnwayUI */; };
 /* End PBXBuildFile section */
@@ -15,6 +17,8 @@
 /* Begin PBXFileReference section */
 		0A1B2C3D4E5F00000000000A /* OnwayApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OnwayApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A1B2C3D4E5F00000000000B /* OnwayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnwayApp.swift; sourceTree = "<group>"; };
+		0A1B2C3D4E5F000000000010 /* AppDependencies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDependencies.swift; sourceTree = "<group>"; };
+		0A1B2C3D4E5F000000000011 /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
 		0A1B2C3D4E5F00000000000C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0A1B2C3D4E5F00000000000D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -43,6 +47,8 @@
 			isa = PBXGroup;
 			children = (
 				0A1B2C3D4E5F00000000000B /* OnwayApp.swift */,
+				0A1B2C3D4E5F000000000010 /* AppDependencies.swift */,
+				0A1B2C3D4E5F000000000011 /* AppEnvironment.swift */,
 				0A1B2C3D4E5F00000000000C /* Assets.xcassets */,
 				0A1B2C3D4E5F00000000000D /* Info.plist */,
 			);
@@ -132,6 +138,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				0A1B2C3D4E5F000000000001 /* OnwayApp.swift in Sources */,
+				0A1B2C3D4E5F000000000004 /* AppDependencies.swift in Sources */,
+				0A1B2C3D4E5F000000000005 /* AppEnvironment.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

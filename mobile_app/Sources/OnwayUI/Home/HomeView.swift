@@ -41,6 +41,7 @@
 // 视觉细节一律在 HomeContent.swift；本文件不写任何卡片布局与字号。
 
 import SwiftUI
+import OnwayDomain
 import OnwayUIKit
 
 // MARK: - 首页外壳
@@ -51,11 +52,36 @@ import OnwayUIKit
 ///   区分很重要：前者暗示「你以寄件人身份登录」，后者只是「你在这里发起寄件」。
 ///   同一个 User 账号同时拥有本页与 `CarryHomeView`，不存在身份切换
 ///   （IA-FLOW §3.1）。所以本页没有「当前模式」指示器，也没有切换确认。
+// MARK: - 定位注入
+
+/// 把 `LocationProviding` 沿视图树传下去。
+///
+/// 为什么用 Environment 而不是 init 参数：Tab 根页面必须是**零参构造**
+/// （`HomeView()`），G-23 靠「独占一行的零参构造」识别 Tab 上挂了谁。
+/// 改成 `HomeView(locationProvider:)` 会让那条门禁认不出任何 Tab 内容 —— 实测踩到过。
+///
+/// 默认值是 `PreviewLocationProvider`，所以 `#Preview` 与既有测试不用改。
+private struct LocationProviderKey: EnvironmentKey {
+    static let defaultValue: LocationProviding = PreviewLocationProvider()
+}
+
+public extension EnvironmentValues {
+    var locationProvider: LocationProviding {
+        get { self[LocationProviderKey.self] }
+        set { self[LocationProviderKey.self] = newValue }
+    }
+}
+
 public struct HomeView: View {
 
     // MARK: 依赖
 
     private let onSendEntry: () -> Void
+
+    /// 定位能力，从 Environment 取（由 `RootView` 用 `AppDependencies.location` 注入）。
+    ///
+    /// 为什么不是 init 参数：Tab 根页面必须零参构造，见 `LocationProviderKey` 的注释。
+    @Environment(\.locationProvider) private var locationProvider
 
     /// 本 Tab 内的导航路径。
     ///
@@ -232,7 +258,7 @@ public struct HomeView: View {
         case .sendParcel:
             SendParcelView(onNext: { path.append(.sendPlace) })
         case .sendPlace:
-            SendPlaceView(initial: sendPlace) { draft in
+            SendPlaceView(initial: sendPlace, locationProvider: locationProvider) { draft in
                 sendPlace = draft
                 path.append(.sendTime)
             }
@@ -253,7 +279,7 @@ public struct HomeView: View {
 
         // ── 承运流程 C1 → C2 → C3 ──
         case .carryRoute:
-            CarryRouteView(onNext: { _ in path.append(.carryCapacity) })
+            CarryRouteView(locationProvider: locationProvider, onNext: { _ in path.append(.carryCapacity) })
         case .carryCapacity:
             CarryCapacityView(initial: carryCapacity) { draft in
                 carryCapacity = draft
