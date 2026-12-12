@@ -192,7 +192,7 @@ GET /orders/mine?page=1&pageSize=20
 - [ ] 查别人的订单 → 404，不是 403
 - [ ] 分页：`page=2` 返回的确实是第二页
 - [ ] 空列表 → `200 + items: []`，不是 404
-- [ ] 金额是字符串 `"18.00"`
+- [ ] 金额是 `{cents, currencyCode}` 整数分对象（如 `{"cents": 1800, "currencyCode": "MYR"}`），不是字符串、不是浮点
 - [ ] 时间是 ISO 8601 UTC 带 `Z`（如 `2026-12-01T02:15:00Z`），不是东八区偏移写法
 - [ ] 500 响应里没有堆栈
-- [ ] `fieldErrors[].code` 来自 `09-errors.md`，没有自造值
+- [ ] `fieldErrors` 元素只有 `field` 与 `message`，**没有 `code`**（与上面「错误响应」一致，权威定义见 §5.7）
