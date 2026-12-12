@@ -42,6 +42,8 @@
 	<string>you@example.com</string>
 	<key>auth.login.passwordLabel</key>
 	<string>Password</string>
+	<key>auth.login.passwordPlaceholder</key>
+	<string>Your password</string>
 	<key>auth.login.passwordStepSubtitle</key>
 	<string>Enter your password to continue.</string>
 	<key>auth.login.submitTitle</key>
@@ -72,6 +74,8 @@
 	<string>Remember this email — it cannot be changed, and there is no password recovery.</string>
 	<key>auth.register.passwordLabel</key>
 	<string>Password</string>
+	<key>auth.register.passwordPlaceholder</key>
+	<string>Create a password</string>
 	<key>auth.register.signInAction</key>
 	<string>Sign in</string>
 	<key>auth.register.signInPrompt</key>
