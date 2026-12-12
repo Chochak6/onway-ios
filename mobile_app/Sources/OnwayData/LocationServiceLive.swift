@@ -180,14 +180,48 @@ public final class LocationServiceLive: NSObject, LocationProviding, @unchecked 
 
                 // 只有在已授权时才真正开始收更新。未决定 / 已拒绝时不启动 ——
                 // 启动也不会来数据，反而让「页面在定位」和「其实没权限」混淆。
+                //
+                // ⚠️ 这里「不启动」之后必须有人补上：授权变化时会走
+                // `locationManagerDidChangeAuthorization` 的 `.authorized` 分支重新启动
+                // （T326 修的正是那条）。两处缺一不可。
                 if Self.authorization(from: manager.authorizationStatus) == .authorized {
                     manager.startUpdatingLocation()
                 }
             }
 
+            // ── 流式路径的超时（T326）────────────────────────────────
+            //
+            // 改前这条路径**完全没有超时**（`waitForOneShot` 有，这里没有）。
+            // 后果：只要位置一直不来，页面就永远转圈 —— 用户看到的是
+            // 「正在定位…」无限等待，既没有位置也没有错误，不知道该怎么办。
+            //
+            // 超时后给 `.failed(.timedOut)`，页面就能切到「无法获取位置」
+            // 这类可行动的提示，而不是一个永远不结束的 loading。
+            //
+            // 只报一次：`hasReportedTimeout` 防止后续每次检查都重复 yield。
+            // 若位置真的在超时之后到达，`didUpdateLocations` 仍会 broadcast
+            // 正常状态把它覆盖掉 —— 超时是「暂时拿不到」，不是「以后都没有」。
+            let timeout = Task { [weak self] in
+                guard let self else { return }
+                do {
+                    try await Task.sleep(
+                        nanoseconds: UInt64(self.timeoutSeconds * 1_000_000_000)
+                    )
+                } catch {
+                    return   // 被取消：说明已经有结果了，不是超时
+                }
+                let stillWaiting: Bool = self.lock.withLock {
+                    guard self.updateContinuations[id] != nil else { return false }
+                    return true
+                }
+                guard stillWaiting else { return }
+                continuation.yield(.failed(.timedOut))
+            }
+
             // ⚠️ 这一行是第 ④ 点的全部：没有它，页面销毁后仍然挂着接收端，
             // manager 会继续为它送定位更新。
             continuation.onTermination = { [weak self] _ in
+                timeout.cancel()
                 self?.removeUpdateContinuation(id: id)
             }
         }
@@ -455,10 +489,24 @@ extension LocationServiceLive: CLLocationManagerDelegate {
 
         switch authorization {
         case .authorized:
-            // 刚被授权：如果有人在等一次定位，现在可以开始了。
-            let hasWaiters = lock.withLock { !oneShotWaiters.isEmpty }
+            // 刚被授权：两条路径都要重新评估（T326）。
+            //
+            // 改前这里只处理 `oneShotWaiters`，**完全没管 `updateContinuations`**。
+            // 而 `locationUpdates()` 是否 `startUpdatingLocation()` 是在**订阅那一刻**
+            // 判断的：页面 `onAppear` 时还是 `.notDetermined`，于是不启动；
+            // 用户随后点「允许」，这里又不帮它启动 —— 两条路都没启动，页面
+            // 永久停在「正在定位」。
+            //
+            // 而「第一次进页面恰好就是首次授权」是最常见的用户路径，
+            // 所以这不是边角情况，是主路径。
+            let (hasWaiters, hasStreamingSubscribers) = lock.withLock {
+                (!oneShotWaiters.isEmpty, !updateContinuations.isEmpty)
+            }
             if hasWaiters {
                 manager.requestLocation()
+            }
+            if hasStreamingSubscribers {
+                manager.startUpdatingLocation()
             }
             broadcast(.locating)
 

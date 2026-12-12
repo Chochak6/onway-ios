@@ -213,6 +213,63 @@ final class LocationServiceLiveTests: XCTestCase {
         XCTAssertLessThan(elapsed, 10.0)
     }
 
+    /// 流式路径也必须有超时（T326）。
+    ///
+    /// ─────────────────────────────────────────────────────────────────────
+    /// 为什么这条测试必须存在
+    /// ─────────────────────────────────────────────────────────────────────
+    ///
+    /// T326 之前，`locationUpdates()` **完全没有超时** —— `waitForOneShot` 有，
+    /// 流式那条没有。后果是：只要位置一直不来，页面就永久停在「正在定位…」，
+    /// 既没有位置也没有错误，用户不知道该怎么办（是慢？是坏了？要不要重进？）。
+    ///
+    /// 而「位置一直不来」在实际里很常见：室内、飞行模式、刚拒绝过权限。
+    ///
+    /// 这条测试**不需要模拟器、不需要 TCC 状态**，它直接验证流式路径会在
+    /// 超时后吐出 `.failed(.timedOut)`，让页面能切到可行动的提示。
+    func testLocationUpdatesProducesTimedOutWhenNoFixArrives() async throws {
+        let service = LocationServiceLive(timeoutSeconds: 1)
+
+        // 不调用任何东西去产生位置：模拟「系统一次回调都没有」。
+        var observed: [LocationState] = []
+        let started = Date()
+
+        // ⚠️ 兜底必须是**外部取消**，不能写成循环内的 `if elapsed > N { break }`。
+        //
+        // 那种写法只在「收到一个值」时才被执行；而这条测试的前提正是
+        // 「一个值都不来」，于是检查永远不会跑 —— 循环挂死，`swift test` 不返回。
+        // 我第一版就是这么写的，跑变异时实测挂住了两分钟。
+        //
+        // 这里改成：订阅包在一个 child task 里，外面用时钟任务做超时，
+        // 谁先完成用谁。超时后 cancel child，`for await` 会被取消、循环退出。
+        let consumer = Task {
+            for await state in service.locationUpdates() {
+                observed.append(state)
+                if case .failed = state { break }
+            }
+        }
+
+        // 给足余量：被测超时是 1s，这里 6s 只是防挂死，不参与断言。
+        try? await Task.sleep(nanoseconds: 6_000_000_000)
+        consumer.cancel()
+        _ = await consumer.value
+
+        let elapsed = Date().timeIntervalSince(started)
+
+        XCTAssertTrue(
+            observed.contains(.failed(.timedOut)),
+            """
+            流式路径必须在超时后产出 .failed(.timedOut)，否则页面永久转圈。
+            实测观察到的状态序列：\(observed)
+            """
+        )
+        XCTAssertGreaterThanOrEqual(elapsed, 1.0)
+        XCTAssertLessThan(elapsed, 10.0)
+
+        // 顺带钉住：超时是可重试的（页面该给重试按钮，而不是死胡同）。
+        XCTAssertTrue(LocationState.failed(.timedOut).canRetry)
+    }
+
     /// 等待者被正常满足时，超时必须被取消 —— 否则 12 秒后会有一个
     /// 迟到的 `.failed(.timedOut)` 落到已经返回的调用上（在真实场景里
     /// 会表现为「定位成功了，页面却闪一下错误」）。
