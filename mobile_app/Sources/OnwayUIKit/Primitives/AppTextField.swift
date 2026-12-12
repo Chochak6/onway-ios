@@ -156,11 +156,36 @@ public struct AppTextField: View {
         text: Binding<String>,
         placeholder: String = ""
     ) -> some View {
+        BareInputField(kind: kind, text: text, placeholder: placeholder)
+    }
+}
+
+/// 无装饰输入的宿主：**自己持有焦点状态**。
+///
+/// ## 为什么必须有这一层（T285 的根因）
+///
+/// 之前 `bareInput` 直接调 `ObservableField(..., isFocused: nil, ...)`。
+/// 而 `ObservableField.hideNative` 在 `isFocused == nil` 时**恒返回 true** ——
+/// 于是原生控件永远 `opacity(0)`，**结构上不可能拿到焦点**。
+///
+/// 后果不是「提示没显示」，是**用户打不了字**：登录、寄件、承运三组页面
+/// 共 14 处输入框全部失效。这比离屏快照的黄条严重得多。
+///
+/// `static func` 里放不下 `@FocusState`，所以单独抽一个 View 出来持有它。
+struct BareInputField: View {
+
+    let kind: AppTextField.Kind
+    @Binding var text: String
+    let placeholder: String
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
         ObservableField(
             kind: kind,
-            text: text,
+            text: $text,
             placeholder: placeholder,
-            isFocused: nil,
+            isFocused: $isFocused,
             isEnabled: true,
             font: AppFont.body,
             textColor: AppColor.textPrimary,
@@ -223,10 +248,31 @@ struct ObservableField: View {
             // 可见层：纯 SwiftUI 绘制，离屏也能渲染
             visibleText
 
-            // 交互层：原生控件，透明但完全可用
+            // 交互层：原生控件
             nativeField
                 .opacity(hideNative ? 0 : 1)
         }
+        // ── 让「未聚焦时不可见」与「未聚焦时能被点」同时成立 ──────────────
+        //
+        // T285：只靠 opacity(0) 是不够的 —— **SwiftUI 里 opacity 为 0 的视图
+        // 不参与命中测试**，所以点它没有反应、拿不到焦点、键盘不弹。
+        // 这不是配置问题，是 opacity 的语义。
+        //
+        // 所以命中区交给外层：`contentShape` 把整个矩形标成可点，
+        // `onTapGesture` 主动把焦点设进原生控件。点完之后
+        // `hideNative` 变 false、原生层不透明，真实光标与选区就出来了。
+        //
+        // 这样两个约束各自独立成立：
+        //   · 未聚焦 → 原生层 opacity 0 → 离屏渲染不露黄条（#88 的价值保住）
+        //   · 点击   → 走外层手势，不依赖那层看不见的控件 → 能聚焦（本卡的价值）
+        //
+        // 快照测试不会误触发：`ImageRenderer` 不产生点击事件。
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard isEnabled, let isFocused else { return }
+            isFocused.wrappedValue = true
+        }
+        .allowsHitTesting(isEnabled)
     }
 
     /// 聚焦时让原生控件显示（保留真实光标与选区）。
