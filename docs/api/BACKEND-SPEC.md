@@ -538,7 +538,7 @@ Claim 结构：
 | `createdAt` | string | ISO 8601 UTC |
 | `suggestedPrice` | object \| null | `{cents, currencyCode}` |
 | `request` | object | 请求实体，结构见 §7.3 的 `request` |
-| `totalAmount` | object | **订单金额** `{cents, currencyCode}`，口径同 §5.4。产品 §6.2 明确要求；承运方侧同名，**不得叫 `earnings`** |
+| `totalAmount` | object \| null | **订单金额** `{cents, currencyCode}`，口径同 §5.4。产品 §6.2 明确要求；承运方侧同名，**不得叫 `earnings`**。**`PENDING` 时必为 `null`**，逐状态取值见下方「`totalAmount` 的取值口径」 |
 | `deliveredAt` | string \| null | 送达时刻，ISO 8601。未送达为 `null`（字段必有，值可空） |
 
 > **`totalAmount` 与 `deliveredAt` 为什么必须有（T198 补）**
@@ -556,6 +556,66 @@ Claim 结构：
 > 那是被多处复用的子集，结构在哪里都一致。**列表项 = 订单摘要 + `request` + `totalAmount` + `deliveredAt`**，
 > 共 11 个键。`totalAmount` / `deliveredAt` 不属于「订单摘要」这个子集，所以附录 C 里没有它们是对的。
 > 判断列表项是否合规，只看本节这 11 个键，不要拿附录 C 的 8 个去比。
+>
+> **`totalAmount` 的取值口径（T302 定）**
+>
+> `totalAmount` 表示**这笔订单已经确定的金额**，不是估价。取值规则：
+>
+> 1. `totalAmount` **非空** ⟺ 订单已有承运方归属（`carrier_user_id IS NOT NULL`）**且**该订单已定价（`suggested_price_cents IS NOT NULL`）
+> 2. 非空时，取值恒等于 `suggested_price_cents`
+>
+> | `status` | `totalAmount` | 为什么 |
+> |---|---|---|
+> | `PENDING` | **`null`** | 尚无承运方，金额还没和任何人确定；此时 `suggestedPrice` 只是系统的建议 |
+> | `ACCEPTED` | 等于 `suggestedPrice` | 承运方接受即视为接受该报价，金额自此确定 |
+> | `PICKED_UP` | 等于 `suggestedPrice` | 同上 |
+> | `IN_TRANSIT` | 等于 `suggestedPrice` | 同上 |
+> | `DELIVERED` | 等于 `suggestedPrice` | 同上 |
+> | `CANCELLED` | **`null`** | 订单终止、`carrier_user_id` 已按 §8.3 置空，没有成交金额；原报价仍可从 `suggestedPrice` 读到 |
+>
+> **为什么 `PENDING` 不用 `suggestedPrice` 顶替**：那会把「系统估的价」变成「双方已定的价」。§5.5 已经立过同一条规矩（禁止用 `0` 表示失败），这里是同一个错误在金额上的版本 —— 承运方月收益若拿它加总，就会把还没定的价算成收入。
+>
+> **为什么用「字段必有、值可空」而不是「键缺省」**：与 `deliveredAt` 保持一致；更重要的是「键缺失」和「值为 `null`」对客户端是两件事 —— 前者是服务端没实现这个字段，后者是这一单确实还没有金额。混用会让客户端无法区分「契约没兑现」与「业务上暂无值」。
+>
+> **与 `suggestedPrice` 的关系**：本期两者同源（都取 `orders.suggested_price_cents`），因为契约里没有议价环节，承运方接受的就是建议价。区别在语义与可空性：`suggestedPrice` 是「系统估的」，任何时候都可能存在；`totalAmount` 是「这单已定的金额」，只在有承运方且已定价时才有。将来若引入议价或实收金额，`totalAmount` 独立取值，`suggestedPrice` 语义不变。
+>
+> **边界情形**：若创建时路线服务失败导致 `suggested_price_cents` 为 `NULL`（见 §7.3），该单即使进入 `ACCEPTED` / `DELIVERED`，`totalAmount` 仍为 `null`。客户端**不得把它当 `0`**，也不得用 `suggestedPrice` 顶替 —— 应显式提示该单金额未知。
+
+`PENDING` 态示例（`GET /orders/mine` 的一条 item，省略 `request` 子对象）：
+
+```json
+{
+  "orderId": "1",
+  "requestId": "1",
+  "status": "PENDING",
+  "hasCandidates": true,
+  "carrierId": null,
+  "senderId": "1",
+  "createdAt": "2026-12-01T02:15:00Z",
+  "suggestedPrice": { "cents": 1850, "currencyCode": "MYR" },
+  "totalAmount": null,
+  "deliveredAt": null
+}
+```
+
+`ACCEPTED` 态示例：
+
+```json
+{
+  "orderId": "2",
+  "requestId": "2",
+  "status": "ACCEPTED",
+  "hasCandidates": true,
+  "carrierId": "2",
+  "senderId": "1",
+  "createdAt": "2026-12-01T03:40:00Z",
+  "suggestedPrice": { "cents": 2400, "currencyCode": "MYR" },
+  "totalAmount": { "cents": 2400, "currencyCode": "MYR" },
+  "deliveredAt": null
+}
+```
+
+> 两个示例的时间与金额都取自 §7.3 / §7.10 的既有样例，没有新造时间值或金额。
 
 | 字段 | 类型 | 约束 |
 |---|---|---|
@@ -1131,6 +1191,8 @@ history(actor_user_id, from_status, to_status, note, created_at)
       "senderId": "2",
       "createdAt": "2026-12-01T02:15:00Z",
       "suggestedPrice": { "cents": 1850, "currencyCode": "MYR" },
+      "totalAmount": null,
+      "deliveredAt": null,
       "request": {
         "requestId": "1",
         "parcelName": "Contract envelope",
@@ -1779,7 +1841,7 @@ UPDATE orders
       "senderId": "1",
       "createdAt": "2026-12-01T02:15:00Z",
       "suggestedPrice": { "cents": 1850, "currencyCode": "MYR" },
-      "totalAmount": { "cents": 1850, "currencyCode": "MYR" },
+      "totalAmount": null,
       "deliveredAt": null,
       "request": {
         "requestId": "1",
