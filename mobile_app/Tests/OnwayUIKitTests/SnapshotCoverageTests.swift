@@ -146,15 +146,26 @@ final class SnapshotCoverageTests: XCTestCase {
 
     // MARK: - AppTextField
     //
-    // ⚠️ 覆盖范围的准确边界（别把这三张当成「输入框全测了」）：
+    // ✅ 输入框现在**真渲染**了（PR #88）。
     //
-    // 外层 `AppTextField` 是纯 SwiftUI 的（label / 圆角 / 描边 / 错误行），全部真渲染。
-    // 但里面那颗系统 `TextField` 在无 GUI 会话下 `ImageRenderer` 画不出来，
-    // 会渲染成一块黄红占位符。
+    // 此前 `AppTextField` 内部直接用系统 `TextField`，在无 GUI 会话下 `ImageRenderer`
+    // 把它画成一块亮黄条 + 红色禁止符，导致 placeholder / 输入文字 / 光标 / 错误态 /
+    // 禁用态**全部不参与像素比对** —— 含它的基线恒绿，改坏任何可见行为都不会变红。
     //
-    // 所以这三张基线钉住的是：label 排版、默认/错误描边切换、错误文案、禁用与深色 token。
-    // **钉不住的**是：输入框里真实文字的字形与光标。
-    // 这一点无法在现有宿主上补，除非换 `NSHostingView` + 真实窗口或跑 iOS 模拟器。
+    // 当时的注释写着「这一点无法在现有宿主上补」，那句是错的。实测：
+    //
+    //   | 写法                              | 黄色像素 |
+    //   |-----------------------------------|---------|
+    //   | TextField（各种配置）              | 7022    |
+    //   | NSViewRepresentable 嵌 NSTextField | 7022    |  ← 换包装也没用
+    //   | ZStack + Text + 自绘               | 0       |  ← 只有纯 SwiftUI 能过
+    //
+    // 退化的是**整个 AppKit 文本控件层**，所以修法是可见层改纯 SwiftUI 绘制、
+    // 原生控件只留作透明交互层（`ObservableField`）。
+    //
+    // 所以现在这几张基线钉住的是：label 排版、默认/错误/禁用描边与底色切换、
+    // 错误文案、深色 token，**以及输入框里的文字本身**。
+    // **仍钉不住**的是真实光标与选区（那由系统在聚焦时绘制）。
 
     @MainActor
     func testAppTextFieldDefault() throws {
@@ -184,6 +195,38 @@ final class SnapshotCoverageTests: XCTestCase {
         try SnapshotHarness.assert(
             stage(AppTextField(label: "Receiver name", text: .constant("Arif Rahman"))),
             name: "AppTextField_default_dark",
+            size: CGSize(width: width, height: 120),
+            scheme: .dark
+        )
+    }
+
+    /// 禁用态：三处 `isEnabled` 三元（label 色 / 输入文字色 / 底色）此前一次都没被拍过。
+    ///
+    /// 卡面原话：注释声称「禁用与深色 token」被钉住，但当时三个场景全用默认
+    /// `isEnabled: true`，整个 disabled 分支是**零覆盖**。
+    /// 过头的注释比门禁漏洞更隐蔽 —— 门禁漏洞至少会红。
+    @MainActor
+    func testAppTextFieldDisabled() throws {
+        try SnapshotHarness.assert(
+            stage(AppTextField(
+                label: "Receiver name",
+                text: .constant("Arif Rahman"),
+                isEnabled: false
+            )),
+            name: "AppTextField_disabled",
+            size: CGSize(width: width, height: 120)
+        )
+    }
+
+    @MainActor
+    func testAppTextFieldDisabledDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppTextField(
+                label: "Receiver name",
+                text: .constant("Arif Rahman"),
+                isEnabled: false
+            )),
+            name: "AppTextField_disabled_dark",
             size: CGSize(width: width, height: 120),
             scheme: .dark
         )
