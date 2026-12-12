@@ -21,7 +21,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>用于在地图上显示你的当前位置，方便你直接把当前位置设为取件点。定位只在选点时使用。</string>
+	<string>Used to show your current position on the map, so you can set your current location as the pickup point. Location is only used while picking a point.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
