@@ -45,7 +45,7 @@ Authorization: Bearer <access_token>
 | `items[].senderId` | string | 寄件方 ID（别人的 ID） |
 | `items[].createdAt` | string | ISO 8601 UTC（如 `2026-12-01T02:15:00Z`） |
 | `items[].suggestedPrice` | object \| null | `{cents, currencyCode}` 整数分；路线服务失败时为 `null` |
-| `items[].totalAmount` | object | **订单金额** `{cents, currencyCode}` 整数分，口径同 §5.4。与 `suggestedPrice` 不同：建议价可空、可被改，`totalAmount` 是订单的金额字段 |
+| `items[].totalAmount` | object \| null | **订单金额** `{cents, currencyCode}` 整数分，口径同 §5.4。**`PENDING` 时必为 `null`**（尚未与承运方确定金额）；非空时等于 `suggestedPrice`。与 `suggestedPrice` 的区别在语义而非可空性：后者是系统估的价，前者是这单已定的金额 |
 | `items[].deliveredAt` | string \| null | 送达时刻，ISO 8601 UTC；**字段必有，未送达时为 `null`**（不要省略这个键） |
 | `items[].request` | object | 请求实体，结构与 `02-delivery-create.md` 的 `request` 完全一致 |
 | `page` | integer | 当前页，回显请求值 |
@@ -53,7 +53,7 @@ Authorization: Bearer <access_token>
 | `total` | integer | **过滤后**的总条数，不是全表条数 |
 
 `items` 元素 = 订单摘要字段 + `request` 子对象，字段集由 **§5.6.1** 统一规定（`available` 与 `GET /orders/mine` 共用同一套），本接口不另立形状。
-`totalAmount` / `deliveredAt` 是 §5.6.1 要求的**必备**字段：前者是卡片金额，后者是「Delivered on …」副文案的数据源。**不要用 `suggestedPrice` 顶替 `totalAmount`** —— 建议价可空，拿它加总会把「还没定的价」算成收入。
+`totalAmount` / `deliveredAt` 是 §5.6.1 要求的**必备**字段：前者是卡片金额，后者是「Delivered on …」副文案的数据源。**不要用 `suggestedPrice` 顶替 `totalAmount`** —— 建议价可空，拿它加总会把「还没定的价」算成收入。`totalAmount` 为 `null` 时（`PENDING`、`CANCELLED`、或该单未定价）客户端**不得当 `0`**，应显示「金额待定」。
 
 有数据时：
 
@@ -69,7 +69,7 @@ Authorization: Bearer <access_token>
       "senderId": "U-a1b2c3d4",
       "createdAt": "2026-12-01T02:15:00Z",
       "suggestedPrice": { "cents": 1850, "currencyCode": "MYR" },
-      "totalAmount": { "cents": 1850, "currencyCode": "MYR" },
+      "totalAmount": null,
       "deliveredAt": null,
       "request": {
         "requestId": "REQ-20261202-0001",

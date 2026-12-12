@@ -122,7 +122,7 @@ Authorization: Bearer <admin-token>
 | `items[].senderId` | string | 寄件方 ID |
 | `items[].carrierId` | string \| null | 未接单为 `null` |
 | `items[].hasCandidates` | boolean | 派生标志，实时算 |
-| `items[].totalAmount` | object | **订单金额，整数分对象**：`{cents, currencyCode}`，口径同 §5.4。**不是字符串、不是浮点数** |
+| `items[].totalAmount` | object \| null | **订单金额，整数分对象**：`{cents, currencyCode}`，口径同 §5.4。**不是字符串、不是浮点数**。**`PENDING` / `CANCELLED` 时为 `null`**（无成交金额）；非空时等于 `suggestedPrice` |
 | `items[].createdAt` | string | ISO 8601 UTC（如 `2026-12-01T02:15:00Z`） |
 | `items[].deliveredAt` | string \| null | ISO 8601 UTC（如 `2026-12-02T06:20:00Z`）；**字段必有**，未送达时为 `null`（不要省略这个键） |
 | `page` | integer | 当前页 |
@@ -159,7 +159,7 @@ Authorization: Bearer <admin-token>
 3. **参数校验**：同 `/admin/users`（`page < 1` / `pageSize < 1` / 小数 → `400`；`pageSize > 20` 截断）。
 4. **排序（必须稳定）**：`ORDER BY created_at DESC, order_id DESC`。
 5. **计数**：`total` 与 `items` 同 `WHERE`、同快照。
-6. **`totalAmount` 必须是 `{cents, currencyCode}` 对象**：金额用整数分，杜绝浮点误差；`"18.50"` 这种字符串或 `18.5` 这种浮点都算契约违约。
+6. **`totalAmount` 非 `null` 时必须是 `{cents, currencyCode}` 对象**：金额用整数分，杜绝浮点误差；`"18.50"` 这种字符串或 `18.5` 这种浮点都算契约违约。`PENDING` / `CANCELLED` 时为 `null`，客户端**不得当 `0`**，也不得用 `suggestedPrice` 顶替。
 7. **`deliveredAt` 必有键**：未送达时为 `null`。省略键会让客户端区分不出「没送达」和「字段没实现」。
 8. **`hasCandidates` 实时算**：不读冗余列，避免与 `matching_records` 漂移。
 9. **本接口明确不做**（已知限制，不要自行扩展）：按状态 / 日期筛选、订单详情、历史时间线都没有对应接口。
