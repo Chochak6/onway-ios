@@ -469,7 +469,7 @@
 	<key>map.picker.dropoff</key>
 	<string>Deliver to</string>
 	<key>map.picker.hint</key>
-	<string>Long press the map to drop a pin</string>
+	<string>Tap the map to drop a pin</string>
 	<key>map.picker.locating</key>
 	<string>Locating you…</string>
 	<key>map.picker.locatingHint</key>
