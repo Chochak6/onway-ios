@@ -70,7 +70,7 @@ Authorization: Bearer <access_token>    ← 除注册/登录外全部需要
 **整数分，对象形态**：
 
 ```json
-{ "amount": { "cents": 1800, "currencyCode": "MYR" } }
+{ "cents": 1800, "currencyCode": "MYR" }
 ```
 
 `cents` 是整数分（18.00 RM = 1800 分），`currencyCode` 为 ISO 4217 三位码。
