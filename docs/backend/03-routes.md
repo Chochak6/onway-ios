@@ -16,7 +16,7 @@
 |---|---|---|---|---|
 | `origin` | object | 是 | 出发地 | 见「坐标对象」 |
 | `destination` | object | 是 | 目的地 | 见「坐标对象」；经纬度不得与 `origin` 完全相同 |
-| `departureTime` | string | 是 | 出发时刻 | ISO 8601 带时区偏移；**不得早于当前时刻** |
+| `departureTime` | string | 是 | 出发时刻 | ISO 8601 **UTC，带 `Z`**（如 `2026-12-12T07:30:00Z`）；**不得早于当前时刻** |
 | `arrivalWindow` | object | 是 | 预计到达的时间窗 | 见下两行 |
 | `arrivalWindow.start` | string | 是 | 最早到达 | ISO 8601；`>= departureTime` |
 | `arrivalWindow.end` | string | 是 | 最晚到达 | ISO 8601；**严格大于** `arrivalWindow.start` |

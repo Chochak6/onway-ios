@@ -41,7 +41,7 @@ Authorization: Bearer <admin-token>
 | `items[].displayName` | string | 显示名，1–80 字符 |
 | `items[].email` | string | **归一化后的完整邮箱**，不是掩码 |
 | `items[].isAdmin` | boolean | 是否管理员 |
-| `items[].createdAt` | string | ISO 8601 |
+| `items[].createdAt` | string | ISO 8601 **UTC，带 `Z`**（如 `2026-12-01T02:00:00Z`） |
 | `page` | integer | 当前页 |
 | `pageSize` | integer | 实际生效的页大小（被截断时回显 20） |
 | `total` | integer | 总条数 |
@@ -121,8 +121,8 @@ Authorization: Bearer <admin-token>
 | `items[].carrierId` | string \| null | 未接单为 `null` |
 | `items[].hasCandidates` | boolean | 派生标志，实时算 |
 | `items[].totalAmount` | object | **订单金额，整数分对象**：`{cents, currencyCode}`，口径同 §5.4。**不是字符串、不是浮点数** |
-| `items[].createdAt` | string | ISO 8601 |
-| `items[].deliveredAt` | string \| null | **字段必有**，未送达时为 `null`（不要省略这个键） |
+| `items[].createdAt` | string | ISO 8601 **UTC，带 `Z`**（如 `2026-12-01T02:15:00Z`） |
+| `items[].deliveredAt` | string \| null | ISO 8601 **UTC，带 `Z`**（如 `2026-12-02T06:20:00Z`）；**字段必有**，未送达时为 `null`（不要省略这个键） |
 | `page` | integer | 当前页 |
 | `pageSize` | integer | 实际生效的页大小 |
 | `total` | integer | 总条数 |
