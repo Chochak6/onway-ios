@@ -541,6 +541,18 @@ public struct CarryHomeContent: View {
 /// 顺路任务列表页 / 送达确认页做出来之后，各自往这里加一个 case。
 public struct CarryHomeView: View {
 
+    /// 定位能力，从 Environment 取（由 `RootView` 用 `AppDependencies.location` 注入）。
+    ///
+    /// 为什么不是 init 参数：Tab 根页面必须零参构造 —— G-23 靠「独占一行的零参构造」
+    /// 识别 Tab 上挂了谁，改成 `CarryHomeView(locationProvider:)` 会让门禁认不出
+    /// 这个 Tab（`HomeView:61` 的注释记着同一条实测）。
+    ///
+    /// 为什么必须有它（T324）：`CarryRouteView` 的 init 默认值是
+    /// `PreviewLocationProvider`，那是给 `#Preview` 用的**固定坐标**
+    /// `(3.1390, 101.6869)`。生产路径不显式传，蓝点就永远停在那一点 ——
+    /// 而这一点与真实位置的差别，用户一眼就能看出来。
+    @Environment(\.locationProvider) private var locationProvider
+
     /// 本 Tab 的路由。`Hashable` 是 `navigationDestination(for:)` 的要求。
     ///
     /// 刻意做成 `public`：将来从别处（深链、通知）push 进 C1 时需要它。
@@ -590,7 +602,7 @@ public struct CarryHomeView: View {
     private func destination(for route: Route) -> some View {
         switch route {
         case .carryRoute:
-            CarryRouteView(onNext: { _ in path.append(.carryCapacity) })
+            CarryRouteView(locationProvider: locationProvider, onNext: { _ in path.append(.carryCapacity) })
         case .carryCapacity:
             CarryCapacityView(initial: capacity) { draft in
                 capacity = draft
