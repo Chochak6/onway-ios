@@ -47,6 +47,27 @@ import SwiftUI
 // 改动面仍只有 `Self.milestones` 一处常量。状态的**显示名**还是走
 // `DKStatus.label`（大字标题用），两套词各管各的，不互相冒充。
 //
+// ── `PICKED_UP` 那句标题：取件口径，不是「装货完毕」─────────────────────
+//
+// 里程碑第 2 格是 `Pickup`，`PICKED_UP` 让光标停在第 2 格。所以这一格的标题
+// 必须说**取件**的口径，否则同一张卡会出现两个互相矛盾的进度断言：
+//
+//     标题 `Goods loaded`（说装货完了）
+//     光标 `Pickup`、`Loaded` 还空心（说装货没开始）
+//
+// 现在标题是 `Parcel collected`。依据：
+//   · `DESIGN-BRIEF.md` 状态表：`PICKED_UP` = 已取件
+//   · `SCREENS.md:526`：`PICKED_UP → Mark as in transit`，
+//     即此刻货已到手、还没上路 —— 正是「已取件、待出发」
+// 反过来说，`Goods loaded` 是 `SCREENS.md §4.15(f)` 点名要收敛掉的
+// **旧五步词**（Accepted / Arrived at pickup / **Goods loaded** / Departed /
+// Delivered），不能在四格模型里复活。
+//
+// 另一条路（把 `PICKED_UP` 的 index 改成 2，让光标落在 `Loaded`）已经否决：
+// 那样 `pickedUp` 与 `inTransit` 两状态进度条**完全相同**，用户看不出推进；
+// 且寄件方 `In transit` 会在「车还停在取件点」时提前点亮。
+// 一句话：标题迁就光标，不是光标迁就标题。
+//
 // 顺带纠正上一版文件头里的错误依据：**C8 履约页没有里程碑条**（那里只有
 // 状态大字 + 单个「下一步」按钮），所以「与 C8 的 4 个里程碑对齐」这个
 // 说法本身不成立。B9 订单详情那 4 个点是 `Published / Accepted / Picked up /
@@ -359,6 +380,10 @@ struct D2TrackOrderScreen: View {
     }
 
     /// 已走到第几格。穷举 switch（无 default）：新增状态必须在这里表态。
+    ///
+    /// `pickedUp = 1`（光标落在 `Pickup`）是刻意的：此刻货刚到手、还没上路，
+    /// 所以标题写 `Parcel collected` 而不是装货口径。改这个数字就必须同步改标题，
+    /// 否则同一张卡会出现「标题说装货完了、光标说装货没开始」。
     private var currentIndex: Int {
         switch status {
         case .accepted:  0
@@ -408,7 +433,7 @@ struct D2TrackOrderScreen: View {
                      primaryAction: "Open in Maps",
                      footer: "Your maps app handles the route.")
         case (.carrier, .pickedUp):
-            PageCopy(headline: "Goods loaded",
+            PageCopy(headline: "Parcel collected",
                      detail: "Photos checked. Depart to the drop-off point when ready.",
                      mapLeg: .dropOff,
                      primaryAction: "Open in Maps",
