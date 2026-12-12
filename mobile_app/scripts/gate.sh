@@ -302,6 +302,52 @@ $(printf '%s\n' "$app_out" | grep 'error:' | head -3 | sed 's/^/        /')"
 fi
 
 # ─────────────────────────────────────────────────────────
+# G-27 L10n key 与译文「只增不减」（基线锁定）
+#
+# 同一失效模式已经出现三次（2026-12-12 T243 立项）：
+#   1. T176 / T191 各带各的 key，等 13 个 key 进主干
+#   2. PR #66 的某一版把分片全删了，门禁全绿 —— 唯一发现方式是人工看 diff
+#   3. 合并时删掉主干已有的 key，界面显示 key 原文，而编译/测试/门禁全过
+#
+# 为什么 G-25 与 G-26 都罩不住「本来存在、后来被删」：
+#   · G-25 查「代码引用的 key 在 catalog 里存不存在」——删掉没人引用的 key 它不报
+#   · G-26 查「分片能合并 + 分片文件按名存在」——分片在、但 key 少了，它不报
+#
+# 所以这条要记下「曾经有过什么」，然后只增不减。基线在：
+#   localization/keys-baseline.txt（入库，不是 gitignore）
+#
+# ⚠ 为什么基线不止记 key 名，还记「译文是否非空」（这个洞比删 key 更隐蔽）：
+#     把 map.picker.back 的 localizations 清成 {}、key 名保留
+#       → G-25 通过（名字还在）、G-26 通过、只比 key 名的基线也通过
+#       → 而界面显示 key 原文
+#   实测确认（T243 立项时）：这种改动在修好主干红之后是**完全静默**通过的。
+#   名字还在，review 看 key 数量没变就放过 —— 所以基线每行记三列：
+#   <key> <en 有非空译文 1/0> <zh-Hans 有非空译文 1/0>。
+#
+# ⚠ 更新基线**必须是显式动作**，不能自动写：
+#   若检查失败时自动重写基线，删 key 会把基线一起缩小 —— 闸门自我失效，看起来永远绿。
+#   只有人显式跑 --write / --accept-removal 才改文件，而那两个动作会出现在 diff 里。
+# ─────────────────────────────────────────────────────────
+if [ -f scripts/l10n-baseline.sh ]; then
+  L10N_BASELINE_OUT="$(./scripts/l10n-baseline.sh 2>&1)"
+  L10N_BASELINE_RC=$?
+  if [ "$L10N_BASELINE_RC" -eq 2 ]; then
+    fail "G-27 无法执行 L10n 基线检查（环境或用法错误）" \
+         "这条规则靠 scripts/l10n-baseline.sh 比对基线；跑不起来时它会 exit 2，而「没检查」在日志里与「通过」长得一样（G-26 踩过同一个坑）" \
+         "在 mobile_app/ 目录下确认 localization/Localizable.xcstrings 与 localization/keys-baseline.txt 都存在；首版基线用 ./scripts/l10n-baseline.sh --write 生成"
+  elif [ "$L10N_BASELINE_RC" -ne 0 ]; then
+    printf '%s\n' "$L10N_BASELINE_OUT" | sed 's/^/  /'
+    fail "G-27 主干的 L10n key 或译文被删了（本门禁只增不减）" \
+         "删 key 或清空译文都不会让编译失败、也不会让测试失败 —— 它只是让界面显示 key 原文（如 map.picker.back）。历史上这类破坏出现过三次：13 个 key 等不进主干、PR #66 删光分片、合并时删掉主干已有的 key。而 G-25（查引用是否存在）与 G-26（查分片能否合并）都罩不住「本来存在、后来被删」" \
+         "把被删的 key / 译文补回去；若确实是废弃功能要删，用显式动作批准并留痕：./scripts/l10n-baseline.sh --accept-removal <key>（会在基线里追加一行「# removed 日期 key」，review 时可见）"
+  else
+    # 成功也要把完整输出打出来：里面有「新 key 尚未进基线」这类**不失败但要知道**的提示。
+    # 第一版只 echo 最后一行，把那条提示吞掉了 —— 那等于「检查了但结论没告诉人」。
+    printf '%s\n' "$L10N_BASELINE_OUT" | sed 's/^/  /'
+  fi
+fi
+
+# ─────────────────────────────────────────────────────────
 # G-25 代码引用的 L10n key 必须在 catalog 里存在
 #
 # 和上面 G-13 前置**完全同类**的失效：
