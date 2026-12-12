@@ -195,6 +195,68 @@ if [ -d localization/pieces ] && [ -f scripts/merge-strings-pieces.py ]; then
 fi
 
 # ─────────────────────────────────────────────────────────
+# G-28 OnwayApp/ 的语法必须过（它不在 SPM 里，任何流水线都不编译它）
+#
+# 为什么需要这条（2026-12-12 T257，拿 PR #80 的真实漏网换来的）：
+#   mobile_app/OnwayApp/ 有 3 个 swift 文件，而 Package.swift **没有这个 target**：
+#       grep -c '"OnwayApp"' Package.swift → 0
+#   于是 CI 只跑 swift build / swift test，本脚本也只扫 Sources/ ——
+#   这个 target 从不被编译。
+#
+#   实测后果：AppDependencies.swift 第 214 行多了一个 `}`，
+#   而整条流水线全绿（swift build ✓ / swift test 各套件 0 failures ✓ / gate.sh ✓）。
+#   App 编译不过，只有人打开 Xcode 编 App 时才炸 —— 而那时炸的是整个 target。
+#
+#   这和「界面显示 key 原文但测试全绿」是同一类：**检查覆盖不到的地方，错误会长在那里。**
+#
+# 为什么用 `swiftc -frontend -parse` 而不是 swift build：
+#   swift build 构建的是 SPM 包，OnwayApp 不在里面，它根本不看这些文件。
+#   必须用 swiftc 显式点名。
+#
+# ⚠ 这条**只做语法，不做类型检查**（刻意的取舍，别误解成「App 能编过」）：
+#   完整类型检查需要整个 App target 的编译环境（Xcode 的 module map、SDK 搜索路径、
+#   对 OnwayUI/OnwayUIKit 的 import 解析），在这里做会引入一堆环境依赖，而且慢。
+#   只查语法已经能抓住「多余的括号」「漏分号」这一类 —— 而那正是 PR #80 漏掉的那一类。
+#   所以：**本条通过 ≠ App 能编译**，只等于「语法层面没有阻断性错误」。
+#   真正编译 App 仍必须走 Xcode / xcodebuild。
+# ─────────────────────────────────────────────────────────
+echo ""
+echo "--- OnwayApp 语法检查（不在 SPM 里，流水线不编译它）---"
+if [ -d OnwayApp ] && ls OnwayApp/*.swift >/dev/null 2>&1; then
+  # swiftc 缺失时 fail-closed：不能因为环境没装就静默跳过（「没检查」与「通过」长得一样）
+  if ! command -v swiftc >/dev/null 2>&1; then
+    fail "G-28 找不到 swiftc，无法检查 OnwayApp/ 的语法" \
+         "这条规则靠 swiftc -frontend -parse 做语法检查；工具不在时若静默跳过，结果是「没检查」却显示通过 —— 这个 target 本来就因为不在 SPM 里而没人编译，再省掉这一道就等于完全无人看守" \
+         "确认 Xcode Command Line Tools 已安装（xcode-select -p 应指向一个有效路径；必要时 xcode-select --install）"
+  else
+    APP_SYNTAX_BAD=""
+    APP_SYNTAX_COUNT=0
+    for app_f in OnwayApp/*.swift; do
+      [ -f "$app_f" ] || continue
+      # 用退出码判，而不是只 grep 'error:'：`-frontend -parse` 有语法错时 exit=1（实测）。
+      # 退出码是编译器自己的结论，比在输出里找关键字更可靠。
+      app_out=$(swiftc -frontend -parse "$app_f" 2>&1)
+      app_rc=$?
+      if [ "$app_rc" -ne 0 ]; then
+        APP_SYNTAX_BAD="${APP_SYNTAX_BAD}
+    - ${app_f}
+$(printf '%s\n' "$app_out" | grep 'error:' | head -3 | sed 's/^/        /')"
+        APP_SYNTAX_COUNT=$((APP_SYNTAX_COUNT + 1))
+      fi
+    done
+
+    if [ "$APP_SYNTAX_COUNT" -gt 0 ]; then
+      echo "$APP_SYNTAX_BAD"
+      fail "G-28 OnwayApp/ 有 ${APP_SYNTAX_COUNT} 个文件语法错（App 编译不过）" \
+           "OnwayApp/ 不在 Package.swift 里，swift build 与 swift test 都不碰它，所以这类错误不会让任何流水线变红 —— PR #80 第 214 行一个多余的 } 就这样混过了全绿的流水线，只有人打开 Xcode 编 App 时才炸，而那时炸的是整个 target。注意本条只查语法、不查类型，通过它不等于 App 能编译" \
+           "按上面报出的文件与行号修语法；改完在 mobile_app/ 下单独验证：for f in OnwayApp/*.swift; do swiftc -frontend -parse \"\$f\"; done。真正的 App 编译仍须走 Xcode / xcodebuild"
+    else
+      echo "  ✓ OnwayApp/ 下 $(ls -1 OnwayApp/*.swift | wc -l | tr -d ' ') 个文件语法通过（仅语法，不含类型检查）"
+    fi
+  fi
+fi
+
+# ─────────────────────────────────────────────────────────
 # G-25 代码引用的 L10n key 必须在 catalog 里存在
 #
 # 和上面 G-13 前置**完全同类**的失效：
