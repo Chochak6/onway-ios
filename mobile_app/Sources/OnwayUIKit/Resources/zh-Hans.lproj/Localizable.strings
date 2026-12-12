@@ -581,7 +581,7 @@
 	<key>order.cancel.note.accepted</key>
 	<string>承运方已经在前往取件的路上了。</string>
 	<key>order.cancel.note.irreversible</key>
-	<string>此操作不可撤销。</string>
+	<string>此操作不可撤销，你需要重新发布一次寄件请求。</string>
 	<key>order.cancel.reason.label</key>
 	<string>原因</string>
 	<key>order.cancel.reason.other</key>

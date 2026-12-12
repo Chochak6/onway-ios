@@ -581,7 +581,7 @@
 	<key>order.cancel.note.accepted</key>
 	<string>The carrier is already on the way to pick up.</string>
 	<key>order.cancel.note.irreversible</key>
-	<string>This cannot be undone.</string>
+	<string>This cannot be undone. You would need to publish a new request.</string>
 	<key>order.cancel.reason.label</key>
 	<string>Reason</string>
 	<key>order.cancel.reason.other</key>

@@ -58,13 +58,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This cannot be undone."
+            "value": "This cannot be undone. You would need to publish a new request."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此操作不可撤销。"
+            "value": "此操作不可撤销，你需要重新发布一次寄件请求。"
           }
         }
       }
