@@ -51,6 +51,15 @@ public enum RegisterCopy {
     public static var emailImmutableNote: String { L10n.text("auth.register.emailImmutableNote") }
 
     public static var passwordLabel: String { L10n.text("auth.register.passwordLabel") }
+    /// 密码框的占位提示。
+    ///
+    /// H4（UI-AUDIT-20261212）：这里原本没传，于是 Email / Confirm / Display name
+    /// 三个框都有占位提示，**只有 Password 是纯白框** —— 四个框里唯一的空白。
+    ///
+    /// 措辞是「创建密码」而不是复用登录页的「你的密码」：
+    /// 注册是**新建**一个密码，登录是**输入已有的**，两句话的语境不同，
+    /// 复用会让用户在注册页读到「输入你的密码」而困惑「我哪来的密码」。
+    public static var passwordPlaceholder: String { L10n.text("auth.register.passwordPlaceholder") }
     // 密码规则不再有常驻 hint（Owner 2026-12-09 修订）。
     // 规则文案在 tooShort / tooLong / tooLongBytes 三个错误态里，违规时才出现。
     // 对应的 catalog key `auth.register.passwordHint` 已随本次修订删除。
@@ -77,7 +86,7 @@ public enum RegisterCopy {
         [
             title,
             emailLabel, emailPlaceholder, emailImmutableNote,
-            passwordLabel,
+            passwordLabel, passwordPlaceholder,
             confirmPasswordLabel, confirmPasswordPlaceholder,
             displayNameLabel, displayNamePlaceholder,
             submitTitle,
@@ -148,10 +157,26 @@ public struct RegisterView: View {
         // 自绘标题后，标题是内容流的一部分，键盘挤压时跟着一起被压缩/推移，
         // 不可能再与字段重叠。代价是失去导航栏大标题的滚动放大效果——
         // 但本页本来就不可滚动，那个效果原本也不存在。
+        //
+        // ⚠️ 2026-12-12（UI-AUDIT-20261212 H1）：上面这段注释写的是「导航栏不写
+        // 标题」，但代码一度仍传着 `title: RegisterCopy.title` —— 于是导航栏渲染
+        // 一个大标题、页内又画一遍，**同屏两个 "Create account" 上下叠着**。
+        // 实现与它自己的注释矛盾，是回归。现在 `title` 传空串，与注释一致：
+        // 标题只有页内那一份。
+        //
+        // 为什么是空串而不是别的：`AppScreen` 的 `navigationTitle` 不接受 nil，
+        // 而这里不能跳过 `AppScreen`（导航骨架、返回键、底栏都在它身上）。
+        // 空串在 iOS 上不渲染标题文字，只剩导航栏条本身。
+        //
+        // ⚠️ 这条缺陷**任何快照基线都抓不到**：`RegisterView` 的 body 是
+        // `AppScreen` → `ScrollView`，`ImageRenderer` 不布局 scroll content，
+        // 所以外壳一拍就只剩背景。只能真机/模拟器截图验证。
+        // `#Preview` 已套上 `NavigationStack`（见文件末尾），否则画布上也看不到导航栏。
+        //
         // content 与 footer 两个闭包都读同一个 `form`：
         // 字段在内容层、主按钮在底栏，草稿只有一份。
         AppScreen(
-            title: RegisterCopy.title,
+            title: "",
             content: {
                 VStack(alignment: .leading, spacing: AppSpacing.lg) {
                     // 页内标题：字号与视觉沿用大标题档位（AppFont.titleLarge）。
@@ -239,12 +264,22 @@ public struct RegisterView: View {
 
 // MARK: - Previews
 
+// ⚠️ 两个 Preview 都套了 `NavigationStack`。
+//
+// `AppScreen` 的 `.navigationTitle` / `.toolbar` 需要栈祖先，没有它画布上
+// 不会渲染导航栏 —— 于是在 Xcode 预览里根本看不到 H1 那种「导航栏 + 页内
+// 两个标题」的缺陷，改了也不知道对不对。真机与 App 运行时本来就有栈
+// （`OnwayApp.swift` 的 `RootView` 提供），Preview 补上才和运行态一致。
 #Preview("Register") {
-    RegisterView(viewModel: RegisterPreviewFactory.make())
+    NavigationStack {
+        RegisterView(viewModel: RegisterPreviewFactory.make())
+    }
 }
 
 #Preview("Register · 已建账号但自动登录失败") {
-    RegisterView(viewModel: RegisterPreviewFactory.make(failingLogin: true))
+    NavigationStack {
+        RegisterView(viewModel: RegisterPreviewFactory.make(failingLogin: true))
+    }
 }
 
 /// Preview 用的 ViewModel 工厂。

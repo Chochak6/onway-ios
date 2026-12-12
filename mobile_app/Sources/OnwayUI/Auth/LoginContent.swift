@@ -109,7 +109,13 @@ public struct LoginContent: View {
                         text: Binding(
                             get: { form.password },
                             set: { form.password = $0; form.clearAttemptFlag() }
-                        )
+                        ),
+                        // H3（UI-AUDIT-20261212）：这里原本没传 placeholder，
+                        // 于是密码行是个**纯空白行** —— 而上面邮箱行有
+                        // `you@example.com` 示例值，两行并排看，密码那行像
+                        // 「没加载出来」。占位提示不是装饰：它告诉用户
+                        // 「这一行是等你要填的」。
+                        placeholder: LoginCopy.passwordPlaceholder
                     )
                 }
             }

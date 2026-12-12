@@ -81,26 +81,39 @@ public struct RegisterContent: View {
     // MARK: - 表单
 
     private var formCard: some View {
+        // H2（UI-AUDIT-20261212）：这里原先直接堆 4 个 `AppTextField`，
+        // 而 `AppTextField` 自带 1pt 描边白框 —— 于是卡片里又套了四个白框，
+        // 是**两层容器**。设计稿 `glass-shots-v2/02-register.png` 里卡片内是
+        // 「图标 + 标签 + 值」无边框；`AppFormRow.swift:34-38` 的视觉契约也明写
+        // 同一句话：「**无描边**。卡片本身就是容器，行不套第二个框」。
+        //
+        // 现在改成与登录页同一套：`AppFormRow` 提供图标/标签/错误位，
+        // 输入本身用 `AppTextField.bareInput`（无框、无描边），行间用
+        // `AppFormDivider` 分隔。两页形态一致，也不会再各长各的。
+        //
+        // 顺序（Owner 2026-12-09 修订）：Email → Password → Confirm → Display name。
+        // 「先输入账号，才输入密码」符合用户对表单的心理模型；
+        // Display name 是资料项而不是凭据，放最后。
+        //
+        // 刻意**全部内联**在这个 VStack 里，不抽成 emailSection 之类的子属性：
+        // 抽出去之后，源码里 emailLabel 会跑到 passwordLabel 后面（属性定义在下面），
+        // 读源码的人看到的是「密码在邮箱之前」，与实际渲染顺序相反。
+        // 验收也按行号比较（e < p < n），抽出去会直接判失败。
+        //
+        // 这个顺序同时决定 VoiceOver 的朗读顺序。
         CardContainer {
-            VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                // 顺序（Owner 2026-12-09 修订）：Email → Password → Confirm → Display name。
-                // 「先输入账号，才输入密码」符合用户对表单的心理模型；
-                // Display name 是资料项而不是凭据，放最后。
-                //
-                // 刻意**全部内联**在这个 VStack 里，不抽成 emailSection 之类的子属性：
-                // 抽出去之后，源码里 emailLabel 会跑到 passwordLabel 后面（属性定义在下面），
-                // 读源码的人看到的是「密码在邮箱之前」，与实际渲染顺序相反。
-                // 验收也按行号比较（e < p < n），抽出去会直接判失败。
-                //
-                // 这个顺序同时决定 VoiceOver 的朗读顺序。
-                VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                    AppTextField(
-                        label: RegisterCopy.emailLabel,
+            VStack(spacing: 0) {
+                AppFormRow(
+                    icon: AppIcon.Field.email,
+                    label: RegisterCopy.emailLabel,
+                    errorMessage: inlineError(
+                        field: AuthValidation.Field.email,
+                        local: form.emailError
+                    )
+                ) {
+                    AppTextField.bareInput(
+                        kind: .plain,
                         text: text(for: \.email),
-                        errorMessage: inlineError(
-                            field: AuthValidation.Field.email,
-                            local: form.emailError
-                        ),
                         placeholder: RegisterCopy.emailPlaceholder
                     )
                     // 「不可更改」提示**按需显示**（Owner 2026-12-09 修订）：
@@ -110,39 +123,62 @@ public struct RegisterContent: View {
                     }
                 }
 
-                AppTextField(
+                AppFormDivider()
+
+                AppFormRow(
+                    icon: AppIcon.Field.password,
                     label: RegisterCopy.passwordLabel,
-                    text: text(for: \.password),
-                    kind: .secure,
                     errorMessage: inlineError(
                         field: AuthValidation.Field.password,
                         local: form.passwordError
                     )
-                )
+                ) {
+                    // H4（UI-AUDIT-20261212）：这里原先没传 placeholder，
+                    // 于是四个框里只有 Password 是纯空白 —— 用户会以为
+                    // 这栏「没加载出来」。补上与另外三栏同规格的占位提示。
+                    AppTextField.bareInput(
+                        kind: .secure,
+                        text: text(for: \.password),
+                        placeholder: RegisterCopy.passwordPlaceholder
+                    )
+                }
                 // 密码规则**不再常驻**（Owner 2026-12-09 修订）。
                 // 规则已在 tooShort / tooLong / tooLongBytes 三个错误态里，
                 // 违规时才会出现——常驻只是把同一句话提前复述一遍，白占首屏。
 
-                AppTextField(
+                AppFormDivider()
+
+                AppFormRow(
+                    icon: AppIcon.Field.checkmarkCircle,
                     label: RegisterCopy.confirmPasswordLabel,
-                    text: text(for: \.confirmation),
-                    kind: .secure,
                     errorMessage: inlineError(
                         field: AuthValidation.Field.confirmation,
                         local: form.confirmationError
-                    ),
-                    placeholder: RegisterCopy.confirmPasswordPlaceholder
-                )
+                    )
+                ) {
+                    AppTextField.bareInput(
+                        kind: .secure,
+                        text: text(for: \.confirmation),
+                        placeholder: RegisterCopy.confirmPasswordPlaceholder
+                    )
+                }
 
-                AppTextField(
+                AppFormDivider()
+
+                AppFormRow(
+                    icon: AppIcon.Field.displayName,
                     label: RegisterCopy.displayNameLabel,
-                    text: text(for: \.displayName),
                     errorMessage: inlineError(
                         field: AuthValidation.Field.displayName,
                         local: form.displayNameError
-                    ),
-                    placeholder: RegisterCopy.displayNamePlaceholder
-                )
+                    )
+                ) {
+                    AppTextField.bareInput(
+                        kind: .plain,
+                        text: text(for: \.displayName),
+                        placeholder: RegisterCopy.displayNamePlaceholder
+                    )
+                }
             }
         }
     }
