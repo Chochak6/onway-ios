@@ -10,6 +10,8 @@
 
 **相关但不在本文件**：`PATCH /orders/{id}/status`、`POST /orders/{id}/cancel` 见 `06-order-status.md`。本接口只读，不写任何表。
 
+**时间格式**：本文所有时间一律 ISO 8601 **UTC，带 `Z`**（`BACKEND-SPEC.md` §5.3）。**禁止返回本地时区偏移**（如 `+08:00`）或 Unix 时间戳数字——偏移写法与 `Z` 都能被客户端解析成同一时刻，但语义只有一个是对的：出现偏移就分不清服务端存的是本地时间还是 UTC。
+
 ## GET /orders/mine — 我的订单
 
 ### 请求

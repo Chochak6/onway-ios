@@ -64,6 +64,8 @@
 
 ⚠️ **触发器语法必须匹配权威 SPEC 的数据库方言（MySQL）**：用 `SIGNAL SQLSTATE '45000'`，**不是** PostgreSQL 的 `RAISE EXCEPTION`。权威建表语句见 `docs/api/BACKEND-SPEC.md` §3.1。
 
+**时间格式**：本文所有时间一律 ISO 8601 **UTC，带 `Z`**（`BACKEND-SPEC.md` §5.3）。**禁止返回本地时区偏移**（如 `+08:00`）或 Unix 时间戳数字——偏移写法与 `Z` 都能被客户端解析成同一时刻，但语义只有一个是对的：出现偏移就分不清服务端存的是本地时间还是 UTC。
+
 ## PATCH /orders/{id}/status — 更新订单状态
 
 ### 请求
