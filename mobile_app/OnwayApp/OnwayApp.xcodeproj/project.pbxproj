@@ -10,6 +10,7 @@
 		0A1B2C3D4E5F000000000001 /* OnwayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1B2C3D4E5F00000000000B /* OnwayApp.swift */; };
 		0A1B2C3D4E5F000000000002 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0A1B2C3D4E5F00000000000C /* Assets.xcassets */; };
 		0A1B2C3D4E5F000000000003 /* OnwayUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0A1B2C3D4E5F00000000001F /* OnwayUI */; };
+		0A1B2C3D4E5F00000000005A /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 0A1B2C3D4E5F00000000005C /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -17,6 +18,8 @@
 		0A1B2C3D4E5F00000000000B /* OnwayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnwayApp.swift; sourceTree = "<group>"; };
 		0A1B2C3D4E5F00000000000C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0A1B2C3D4E5F00000000000D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		0A1B2C3D4E5F00000000005B /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		0A1B2C3D4E5F00000000005D /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -45,6 +48,7 @@
 				0A1B2C3D4E5F00000000000B /* OnwayApp.swift */,
 				0A1B2C3D4E5F00000000000C /* Assets.xcassets */,
 				0A1B2C3D4E5F00000000000D /* Info.plist */,
+				0A1B2C3D4E5F00000000005C /* InfoPlist.strings */,
 			);
 			sourceTree = "<group>";
 		};
@@ -57,6 +61,18 @@
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
+
+/* Begin PBXVariantGroup section */
+		0A1B2C3D4E5F00000000005C /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				0A1B2C3D4E5F00000000005B /* en */,
+				0A1B2C3D4E5F00000000005D /* zh-Hans */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin PBXNativeTarget section */
 		0A1B2C3D4E5F000000000032 /* OnwayApp */ = {
@@ -100,6 +116,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				"zh-Hans",
 				Base,
 			);
 			mainGroup = 0A1B2C3D4E5F000000000028;
@@ -121,6 +138,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0A1B2C3D4E5F000000000002 /* Assets.xcassets in Resources */,
+				0A1B2C3D4E5F00000000005A /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
