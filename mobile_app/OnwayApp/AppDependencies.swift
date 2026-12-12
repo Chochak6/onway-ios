@@ -27,6 +27,7 @@
 import Foundation
 import OnwayData
 import OnwayDomain
+import OnwayUI
 
 /// 全 App 的依赖集合。**在 App 启动时构造一次，之后只读。**
 @MainActor
@@ -211,4 +212,3 @@ final class AppDependencies {
     }
 }
 
-}
