@@ -346,18 +346,34 @@ public struct ProfileContent: View {
 
     /// 退出登录。
     ///
-    /// 样式 `AppButton.Style.destructive`：无底色、文字用 `AppColor.danger`，
-    /// 与设计图 `DKPrimaryButton(style: .plain)` + danger 色的形态一致。
+    /// 样式 `AppButton.Style.secondary`：**发丝描边 + 品牌青字**。
     ///
-    /// 为什么是 `.destructive` 而不是另外两档（T181 补档后本条已落地）：
-    ///   · `.text`   —— 形态对（无底）但字是品牌青，与设计图的红不符
-    ///   · `.danger` —— 颜色对（红）但是实心红块，对一个可逆动作太重
-    ///   · `.destructive`（采用）—— 无底 + 红字，两者都对
+    /// ── 2026-12-12 更正（UI 审查 M7）────────────────────────────────
+    /// 上一版用的是 `.destructive`（无底 + 红字），注释还写着
+    /// 「与设计图 `DKPrimaryButton(style: .plain)` + danger 色的形态一致」——
+    /// **那句话是错的，设计源里根本没有 danger 色**：
     ///
-    /// 「可逆」是这里判定的依据：退出登录之后重新登录就回来了，
-    /// 而 `.danger` 预留给取消订单那类点下去就没了的主操作。
+    ///   `DesignPreview/DesignKit/DKChrome.swift:283-284`
+    ///   `.plain` 档 = `Capsule().strokeBorder(DK.Color2.hairline)`；
+    ///   `:276` 非 filled 一律用 `DK.Color2.accent`（主题青）。
+    ///   设计稿 `23-profile.png` 里 "Sign out" 也是青字描边胶囊，没有红。
+    ///
+    /// 四种档位对照，`.secondary` 是唯一两项都对上的：
+    ///   · `.text`        —— 无底、无框、青字：设计稿有明确描边框，形态不对
+    ///   · `.destructive` —— 无底、无框、红字：框与色都不对（上一版）
+    ///   · `.danger`      —— 红字**实心红块**：对一个可逆动作太重
+    ///   · `.secondary`（采用）—— 描边 `AppColor.primary` + 字 `AppColor.primary`，
+    ///     与设计源 `.plain` 的「hairline 描边 + accent 字」同构
+    ///
+    /// 已知残余差异：圆角。设计稿是 `Capsule`（全圆），`AppButton` 统一
+    /// `AppRadius.button`（12pt）。圆角由组件内部的 `clipShape` 定死，
+    /// 页面层改不动 —— 要改成胶囊得给 `AppButton` 加档，那是组件库的边界，
+    /// 不在本卡 allowed_files 内。已提 req 记录。
+    ///
+    /// 「可逆」这条判断不变：退出登录之后重新登录就回来了，
+    /// 所以不该用 `.danger` 那种「点下去就没了」的重量。
     private var signOutButton: some View {
-        AppButton(MeCopy.actionSignOut, style: .destructive) {
+        AppButton(MeCopy.actionSignOut, style: .secondary) {
             onSignOut()
         }
         .padding(.top, AppSpacing.xs)
