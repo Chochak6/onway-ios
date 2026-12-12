@@ -67,7 +67,7 @@ Authorization: Bearer <access_token>
       "hasCandidates": true,
       "carrierId": null,
       "senderId": "U-a1b2c3d4",
-      "createdAt": "2026-12-01T10:15:00+08:00",
+      "createdAt": "2026-12-01T02:15:00Z",
       "suggestedPrice": { "cents": 1850, "currencyCode": "MYR" },
       "totalAmount": { "cents": 1850, "currencyCode": "MYR" },
       "deliveredAt": null,
@@ -81,10 +81,10 @@ Authorization: Bearer <access_token>
         "pickup":      { "latitude": 3.139,  "longitude": 101.6869, "label": "KL Sentral" },
         "destination": { "latitude": 3.1073, "longitude": 101.6649, "label": "Bangsar South" },
         "expectedPickupWindow": {
-          "start": "2026-12-02T08:00:00+08:00",
-          "end":   "2026-12-02T12:00:00+08:00"
+          "start": "2026-12-02T08:00:00Z",
+          "end":   "2026-12-02T12:00:00Z"
         },
-        "createdAt": "2026-12-01T10:15:00+08:00"
+        "createdAt": "2026-12-01T02:15:00Z"
       }
     }
   ],
@@ -204,10 +204,10 @@ Authorization: Bearer <access_token>
     "pickup":      { "latitude": 3.139,  "longitude": 101.6869, "label": "KL Sentral" },
     "destination": { "latitude": 3.1073, "longitude": 101.6649, "label": "Bangsar South" },
     "expectedPickupWindow": {
-      "start": "2026-12-02T08:00:00+08:00",
-      "end":   "2026-12-02T12:00:00+08:00"
+      "start": "2026-12-02T08:00:00Z",
+      "end":   "2026-12-02T12:00:00Z"
     },
-    "createdAt": "2026-12-01T10:15:00+08:00"
+    "createdAt": "2026-12-01T02:15:00Z"
   },
   "order": {
     "orderId": "MY-2026-1201-0001",
@@ -216,12 +216,12 @@ Authorization: Bearer <access_token>
     "hasCandidates": true,
     "carrierId": null,
     "senderId": "U-a1b2c3d4",
-    "createdAt": "2026-12-01T10:15:00+08:00",
+    "createdAt": "2026-12-01T02:15:00Z",
     "suggestedPrice": { "cents": 1850, "currencyCode": "MYR" }
   },
   "matchResult": {
     "type": "CANDIDATES",
-    "evaluatedAt": "2026-12-01T10:16:10+08:00",
+    "evaluatedAt": "2026-12-01T02:16:10Z",
     "candidates": [
       {
         "requestId": "REQ-20261202-0001",
@@ -253,7 +253,7 @@ Authorization: Bearer <access_token>
 {
   "matchResult": {
     "type": "NO_ELIGIBLE_CANDIDATE",
-    "evaluatedAt": "2026-12-01T15:31:05+08:00",
+    "evaluatedAt": "2026-12-01T07:31:05Z",
     "evaluatedCandidateCount": 6,
     "rejectedByHardFilter": {
       "INSUFFICIENT_CAPACITY": 4,
@@ -280,7 +280,7 @@ Authorization: Bearer <access_token>
     "type": "ROUTE_SERVICE_FAILED",
     "reason": "TIMEOUT",
     "retryable": true,
-    "failedAt": "2026-12-01T15:31:05+08:00",
+    "failedAt": "2026-12-01T07:31:05Z",
     "attemptCount": 2
   },
   "routeStatus": {
@@ -302,6 +302,10 @@ Authorization: Bearer <access_token>
 | `retryable` | 不出现 | **不出现** | `true` |
 | 有无 `distance` | 有 | 有 | **无** |
 | 客户端主操作 | 查看候选 | 放宽条件 | 重试 |
+
+**时间格式**：两个接口的所有时间一律 ISO 8601 **UTC，带 `Z`**（`BACKEND-SPEC.md` §5.3）；原先的本地时区偏移写法已统一改正。
+
+> 本文件示例里的 `expectedPickupWindow`（`2026-12-02T08:00:00Z` / `2026-12-02T12:00:00Z`）与 `02-delivery-create.md`、`BACKEND-SPEC.md` §7.3 的同场景示例逐字一致——那是按权威文档**订正**的值，不是偏移换算的结果；理由见 `02-delivery-create.md` 的「时间格式」一节。其余时间字段都是正常的偏移换算。
 
 ### 业务规则
 
