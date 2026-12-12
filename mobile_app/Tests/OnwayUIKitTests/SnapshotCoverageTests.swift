@@ -1014,29 +1014,38 @@ final class SnapshotCoverageTests: XCTestCase {
     ///     placeholder 的取色由上面两条覆盖（它们盯的是启用态的两个分支）。
     @MainActor
     func testDisabledFieldDoesNotUsePrimaryText() throws {
-        let scheme = ColorScheme.light
-        let primary = try XCTUnwrap(resolvedRGB(AppColor.textPrimary, scheme: scheme))
-        let disabled = try XCTUnwrap(resolvedRGB(AppColor.textDisabled, scheme: scheme))
-
-        let colors = try presentColors(
-            AppTextField(
-                label: "Pick up from",
-                text: .constant("Subang Jaya"),
-                isEnabled: false
+        // 两种配色都测：深色下 `textPrimary` 是近白、`textDisabled` 是深灰，
+        // 与浅色完全不同的亮度关系 —— 只测浅色会漏掉「深色忘了降级」这一类。
+        for scheme in [ColorScheme.light, .dark] {
+            let primary = try XCTUnwrap(
+                resolvedRGB(AppColor.textPrimary, scheme: scheme),
+                "拿不到 textPrimary 的解析色（\(scheme)）"
             )
-            .frame(width: 300)
-            .background(AppColor.surface),
-            size: fieldSize,
-            scheme: scheme
-        )
+            let disabled = try XCTUnwrap(
+                resolvedRGB(AppColor.textDisabled, scheme: scheme),
+                "拿不到 textDisabled 的解析色（\(scheme)）"
+            )
 
-        XCTAssertFalse(
-            contains(primary, among: colors),
-            "禁用态不应出现 `AppColor.textPrimary` \(primary) —— 正文没有降级，用户会以为它可编辑"
-        )
-        XCTAssertTrue(
-            contains(disabled, among: colors),
-            "禁用态的文字应为 `AppColor.textDisabled` \(disabled)"
-        )
+            let colors = try presentColors(
+                AppTextField(
+                    label: "Pick up from",
+                    text: .constant("Subang Jaya"),
+                    isEnabled: false
+                )
+                .frame(width: 300)
+                .background(AppColor.surface),
+                size: fieldSize,
+                scheme: scheme
+            )
+
+            XCTAssertFalse(
+                contains(primary, among: colors),
+                "禁用态不应出现 `AppColor.textPrimary` \(primary)（\(scheme)）—— 正文没有降级，用户会以为它可编辑"
+            )
+            XCTAssertTrue(
+                contains(disabled, among: colors),
+                "禁用态的文字应为 `AppColor.textDisabled` \(disabled)（\(scheme)）"
+            )
+        }
     }
 }
