@@ -35,6 +35,16 @@ public struct AppTextField: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    /// 是否正在编辑。
+    ///
+    /// 为什么需要它：`ImageRenderer` 离屏渲染时 `TextField` 会退化成系统占位图
+    /// （亮黄条 + 红色禁止符），文字/光标/placeholder 全部不参与像素比对。
+    /// 所以可见外观改由 SwiftUI 自绘承担（`SelfDrawnField`）。
+    ///
+    /// 但自绘层画不出真实的**光标与选区**，所以聚焦时切回原生绘制：
+    /// 那一刻用户正在打字，光标必须是真的；而那一刻也不会有人在截图。
+    @FocusState private var isFocused: Bool
+
     public init(
         label: String,
         text: Binding<String>,
@@ -99,10 +109,17 @@ public struct AppTextField: View {
 
     private var inputRow: some View {
         HStack(spacing: AppSpacing.sm) {
-            field
-                .font(AppFont.body)
-                .foregroundStyle(isEnabled ? AppColor.textPrimary : AppColor.textDisabled)
-                .disabled(!isEnabled)
+            ObservableField(
+                kind: kind,
+                text: $text,
+                placeholder: placeholder,
+                isFocused: $isFocused,
+                isEnabled: isEnabled,
+                font: AppFont.body,
+                textColor: isEnabled ? AppColor.textPrimary : AppColor.textDisabled,
+                placeholderColor: AppColor.textDisabled
+            )
+            .disabled(!isEnabled)
 
             if let unit, !isAccessibilitySize {
                 Text(unit)
@@ -139,46 +156,144 @@ public struct AppTextField: View {
         text: Binding<String>,
         placeholder: String = ""
     ) -> some View {
+        ObservableField(
+            kind: kind,
+            text: text,
+            placeholder: placeholder,
+            isFocused: nil,
+            isEnabled: true,
+            font: AppFont.body,
+            textColor: AppColor.textPrimary,
+            placeholderColor: AppColor.textDisabled
+        )
+    }
+}
+
+// MARK: - 可离屏渲染的输入层
+
+/// 输入控件的统一实现：**自绘可见层 + 原生交互层**。
+///
+/// ═══════════════════════════════════════════════════════════════════════════
+/// 为什么必须这样拆（实测根因，不是猜的）
+/// ═══════════════════════════════════════════════════════════════════════════
+/// `ImageRenderer` 离屏渲染时，SwiftUI `TextField` 退化成系统占位图：
+/// **亮黄条 `#FFCC00` + 红色禁止符 `#FF383C`**。
+///
+/// 实测数据（302×40 画布，统计黄色像素）：
+///
+/// | 写法 | 黄色像素 |
+/// |---|---|
+/// | `TextField("ph", text:)` | 7022 |
+/// | 同上 + `.textFieldStyle(.plain)` | 4734 |
+/// | 空 placeholder / 有文字 / 禁用 / labelsHidden | 均 7022 |
+/// | `NSViewRepresentable` 包 `NSTextField` | **7022** |
+/// | `ZStack` + `Text` + `RoundedRectangle` 自绘 | **0** |
+///
+/// 两个结论：
+/// 1. **与配置无关** —— 有没有 placeholder、有没有文字、禁用与否，全是一样的黄条。
+/// 2. **不是 SwiftUI 包装的问题** —— 换成 `NSViewRepresentable` 直接嵌 `NSTextField`
+///    同样是 7022。退化的是**整个 AppKit 文本控件层**，只有纯 SwiftUI 绘制能过。
+///    （所以「换一种 TextField 写法」这条路走不通，必须有自绘层。）
+///
+/// 后果不只是图难看：placeholder / 输入文字 / 光标 / 错误态 / 禁用态
+/// **全部不参与像素比对**，含输入框的 20 张基线恒绿 —— 改坏任何可见行为都不会变红。
+///
+/// ═══════════════════════════════════════════════════════════════════════════
+/// 交互怎么保证不退化
+/// ═══════════════════════════════════════════════════════════════════════════
+/// 原生控件仍在，只是 `opacity(0)` 承担点击、输入、键盘、无障碍；
+/// 可见外观由同尺寸的 `Text` 自绘（文字取绑定值，所以输入内容真的参与渲染）。
+///
+/// **聚焦时切回原生绘制**：自绘画不出真实的光标与选区，而那一刻用户正在打字，
+/// 光标必须是真的；那一刻也不会有人在跑快照。
+struct ObservableField: View {
+
+    let kind: AppTextField.Kind
+    @Binding var text: String
+    let placeholder: String
+    /// `nil` 表示不管理焦点（`bareInput` 由容器决定）。
+    var isFocused: FocusState<Bool>.Binding?
+    let isEnabled: Bool
+    let font: Font
+    let textColor: Color
+    let placeholderColor: Color
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            // 可见层：纯 SwiftUI 绘制，离屏也能渲染
+            visibleText
+
+            // 交互层：原生控件，透明但完全可用
+            nativeField
+                .opacity(hideNative ? 0 : 1)
+        }
+    }
+
+    /// 聚焦时让原生控件显示（保留真实光标与选区）。
+    private var hideNative: Bool {
+        // 自绘文字永远在，但原生控件非聚焦时不可见 —— 未聚焦就没有光标要画。
+        // 若这里返回 false（总是显示原生层），离屏渲染又会露出黄条。
+        guard let isFocused else { return true }
+        return !isFocused.wrappedValue
+    }
+
+    private var visibleText: some View {
+        Text(displayText)
+            .font(font)
+            .foregroundStyle(displayColor)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .allowsHitTesting(false)
+    }
+
+    /// 有内容显示内容，否则显示 placeholder。
+    ///
+    /// `secure` 用圆点遮蔽 —— 与 `SecureField` 的可见表现一致，
+    /// 不能在自绘层把密码明文画出来。
+    private var displayText: String {
+        if text.isEmpty { return placeholder }
+        if kind == .secure { return String(repeating: "\u{2022}", count: text.count) }
+        return text
+    }
+
+    private var displayColor: Color {
+        text.isEmpty ? placeholderColor : textColor
+    }
+
+    @ViewBuilder
+    private var nativeField: some View {
         switch kind {
         case .secure:
             #if os(iOS)
-            SecureField(placeholder, text: text).textContentType(.password)
+            focused(SecureField("", text: $text).textContentType(.password))
             #else
-            SecureField(placeholder, text: text)
+            focused(SecureField("", text: $text))
             #endif
         case .decimal:
             #if os(iOS)
-            TextField(placeholder, text: text).keyboardType(.decimalPad)
+            focused(TextField("", text: $text).keyboardType(.decimalPad))
             #else
-            TextField(placeholder, text: text)
+            focused(TextField("", text: $text))
             #endif
         case .plain:
             #if os(iOS)
-            TextField(placeholder, text: text)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
+            focused(
+                TextField("", text: $text)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            )
             #else
-            TextField(placeholder, text: text)
+            focused(TextField("", text: $text))
             #endif
         }
     }
 
     @ViewBuilder
-    private var field: some View {
-        switch kind {
-        case .secure:
-            SecureField(placeholder, text: $text)
-        case .decimal:
-            // keyboardType 是 UIKit/iOS 专有；macOS 宿主（快照测试跑在这上面）没有，
-            // 必须条件编译，否则整个组件库在测试宿主上编译不过。
-            #if os(iOS)
-            TextField(placeholder, text: $text)
-                .keyboardType(.decimalPad)
-            #else
-            TextField(placeholder, text: $text)
-            #endif
-        case .plain:
-            TextField(placeholder, text: $text)
+    private func focused<V: View>(_ view: V) -> some View {
+        if let isFocused {
+            view.focused(isFocused)
+        } else {
+            view
         }
     }
 }
