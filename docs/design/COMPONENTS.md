@@ -959,6 +959,7 @@ CardContainer(.standard) {
 | ETA | `.caption` + `textSecondary` |
 | 匹配度 | `.caption.weight(.semibold)` + `textSecondary`（纯文字，无胶囊） |
 | 点击热区 | 整卡 `.contentShape(Rectangle())` → `onRequest`（进只读详情） |
+| 详情头部同口径（V10b） | 头像 `tileFill/textPrimary`；`match%` 纯文字 `caption semibold` 无底；ETA 纯文字 `caption` 无底（与 §3.2 属性标签无底色、列表 ETA 口径一致） |
 | 内部间距 | `Spacing.sm`（块间）/ `Spacing.xs`（行内）/ `Spacing.md`（头像与文字） |
 
 **6. 深色处理**
