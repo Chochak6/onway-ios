@@ -638,6 +638,8 @@
 	<string>Version 1.0 (preview)</string>
 	<key>order.cancel.confirm</key>
 	<string>Cancel order</string>
+	<key>order.cancel.failed</key>
+	<string>Couldn't cancel this order. Please try again.</string>
 	<key>order.cancel.keep</key>
 	<string>Keep order</string>
 	<key>order.cancel.note.accepted</key>
@@ -662,6 +664,8 @@
 	<string>Repeated cancellations can affect your rating.</string>
 	<key>order.detail.action.cancel</key>
 	<string>Cancel order</string>
+	<key>order.detail.action.edit</key>
+	<string>Edit</string>
 	<key>order.detail.action.matches</key>
 	<string>View matches</string>
 	<key>order.detail.action.timeline</key>
@@ -840,6 +844,8 @@
 	<string>Suggested price</string>
 	<key>send.review.priceNote</key>
 	<string>Paid in cash on delivery</string>
+	<key>send.review.saveChanges</key>
+	<string>Save changes</string>
 	<key>send.review.sectionCargo</key>
 	<string>Cargo</string>
 	<key>send.review.sectionRoute</key>

@@ -612,6 +612,22 @@ public struct OrderDetail: Equatable, Sendable {
         status == .pending
     }
 
+    /// 能否编辑（T425）。
+    ///
+    /// 只有 `PENDING` —— 还在找承运方，改了地址/时间还有意义。
+    ///
+    /// - `ACCEPTED` 起：入口直接不渲染（元素不存在，非置灰）：单子已在
+    ///   承运方手上，改单等于让对方白跑一趟，产品口径是「入口消失」。
+    /// - 终态（`DELIVERED` / `CANCELLED`）：单已完结，无可改。
+    ///
+    /// 与 `canCancel` / `canViewMatches` 分开写：三者的状态集合
+    /// （编辑 = 仅 PENDING、取消 = PENDING+ACCEPTED、看匹配 = 仅 PENDING）
+    /// 现在恰好编辑与看匹配同集，但语义不同 —— 合并成一个谓词迟早会
+    /// 有人为了「已接单也能看匹配」改一处连带放开编辑。
+    public var canEdit: Bool {
+        status == .pending
+    }
+
     /// 是否显示四段里程碑进度条。
     ///
     /// ## 为什么单独一个属性（这是修一个骨架缺陷）

@@ -31,6 +31,7 @@
 //   · `totalAmount == nil` → 显示 `--`（与订单列表同一口径，绝不显示 `RM 0.00`）
 
 import SwiftUI
+import OnwayData
 import OnwayDomain
 import OnwayUIKit
 
@@ -70,6 +71,10 @@ public enum OrderDetailCopy {
     /// 「查看匹配」主按钮（T424 订单链）。值 "View matches"（en）/「查看匹配」（zh）。
     public static var actionMatches: String { L10n.text("order.detail.action.matches") }
 
+    /// 「编辑」按钮（T425）。值 "Edit"（en）/「编辑」（zh）。仅 `canEdit`
+    /// （PENDING）时渲染，ACCEPTED 后元素不存在（非置灰）。
+    public static var actionEdit: String { L10n.text("order.detail.action.edit") }
+
     /// 金额缺失时的占位。与 `OrdersListOrder.missingValue` 同一口径。
     public static let missingAmount = "--"
 
@@ -104,7 +109,7 @@ public enum OrderDetailCopy {
             cargoWeight, cargoItem,
             carrierCall,
             priceCash, priceNote,
-            actionTimeline, actionCancel, actionMatches,
+            actionTimeline, actionCancel, actionMatches, actionEdit,
         ] + milestones + OrderStatus.allCases.map(statusTitle)
     }
 }
@@ -120,6 +125,7 @@ public struct OrderDetailContent: View {
     private let onCancel: () -> Void
     private let onCallCarrier: (String) -> Void
     private let onViewMatches: () -> Void
+    private let onEdit: () -> Void
 
     /// - Parameters:
     ///   - detail: 已经算好动作判定的订单详情
@@ -129,18 +135,22 @@ public struct OrderDetailContent: View {
     ///   - onCallCarrier: 「致电承运方」，参数是电话号
     ///   - onViewMatches: 「查看匹配」。是否显示由 `detail.canViewMatches`
     ///     决定（仅 PENDING），本层不另判
+    ///   - onEdit: 「编辑」（T425）。是否显示由 `detail.canEdit` 决定
+    ///     （仅 PENDING），本层不另判
     public init(
         detail: OrderDetail,
         onViewTimeline: @escaping () -> Void = {},
         onCancel: @escaping () -> Void = {},
         onCallCarrier: @escaping (String) -> Void = { _ in },
-        onViewMatches: @escaping () -> Void = {}
+        onViewMatches: @escaping () -> Void = {},
+        onEdit: @escaping () -> Void = {}
     ) {
         self.detail = detail
         self.onViewTimeline = onViewTimeline
         self.onCancel = onCancel
         self.onCallCarrier = onCallCarrier
         self.onViewMatches = onViewMatches
+        self.onEdit = onEdit
     }
 
     public var body: some View {
@@ -451,6 +461,14 @@ public struct OrderDetailContent: View {
                 }
             }
 
+            if detail.canEdit {
+                AppButton(OrderDetailCopy.actionEdit, style: .secondary) {
+                    onEdit()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: true, vertical: false)
+            }
+
             if detail.canViewTimeline {
                 AppButton(OrderDetailCopy.actionTimeline, style: .secondary) {
                     onViewTimeline()
@@ -480,19 +498,22 @@ public struct OrderDetailView: View {
     private let onCancel: () -> Void
     private let onCallCarrier: (String) -> Void
     private let onViewMatches: () -> Void
+    private let onEdit: () -> Void
 
     public init(
         detail: OrderDetail,
         onViewTimeline: @escaping () -> Void = {},
         onCancel: @escaping () -> Void = {},
         onCallCarrier: @escaping (String) -> Void = { _ in },
-        onViewMatches: @escaping () -> Void = {}
+        onViewMatches: @escaping () -> Void = {},
+        onEdit: @escaping () -> Void = {}
     ) {
         self.detail = detail
         self.onViewTimeline = onViewTimeline
         self.onCancel = onCancel
         self.onCallCarrier = onCallCarrier
         self.onViewMatches = onViewMatches
+        self.onEdit = onEdit
     }
 
     public var body: some View {
@@ -519,7 +540,8 @@ public struct OrderDetailView: View {
                 onViewTimeline: onViewTimeline,
                 onCancel: onCancel,
                 onCallCarrier: onCallCarrier,
-                onViewMatches: onViewMatches
+                onViewMatches: onViewMatches,
+                onEdit: onEdit
             )
         }
     }
@@ -644,6 +666,62 @@ public enum OrderDetailSampleData {
     private static func serviceTypeText(_ type: ServiceType) -> String {
         _ = type
         return ""
+    }
+
+    /// 详情的取消态覆写（T425）。仓储取消成功后把详情状态改成 `CANCELLED`：
+    /// 其余字段原样保留，`statusText` 置 `nil`（旧副文案如「2 matches found」
+    /// 在已取消态下是假话）。`canEdit` / `canCancel` / `canViewMatches`
+    /// 都随状态变为 false，按钮自然消失——不另写一份「已取消」分支。
+    public static func cancelled(_ detail: OrderDetail) -> OrderDetail {
+        OrderDetail(
+            orderId: detail.orderId,
+            status: .cancelled,
+            statusText: nil,
+            pickupLabel: detail.pickupLabel,
+            dropoffLabel: detail.dropoffLabel,
+            distanceText: detail.distanceText,
+            windowText: detail.windowText,
+            cargoName: detail.cargoName,
+            serviceType: detail.serviceType,
+            weightText: detail.weightText,
+            itemNote: detail.itemNote,
+            carrier: detail.carrier,
+            totalAmount: detail.totalAmount
+        )
+    }
+
+    /// 与样例单号对齐的仓储种子（T425）。
+    ///
+    /// 详情数据源是 `OrdersListSampleData`（GP-2603 等），而
+    /// `AppDependencies.orders` 的 Mock 种子是 GP-SEED-1..6，单号对不上、
+    /// 直接调会 `notFound`。本卡又不能改 `OnwayApp.swift` /
+    /// `AppDependencies.swift`（不在 allowed），所以两栈的 `orders` 默认值
+    /// 用这份按 `allOrders` 映射 `OrderSummary` 建的 Mock：
+    ///   · `senderId` 全填 Mock 默认 `currentUserId`（`U-a1b2c3d4`），
+    ///     保证 GP-2603（pending）/ GP-2609（accepted）可取消；
+    ///   · GP-2614（inTransit）等非 pending/accepted 状态进仓储后
+    ///     由 Mock 的状态守卫抛 `.conflict`，失败留抽屉显错——这正是
+    ///     Lead 定的「失败显错可重试」路径，不是本地假成功。
+    ///
+    /// 局限（如实记录）：这是页面自带的默认仓储，不是 `AppDependencies`
+    /// 的全局唯一入口；后端接上后应改为从根注入全局 `orders`，
+    /// 两栈删掉各自的种子实例。`createdAt` 这里取当前时间——只有状态
+    /// 与归属参与取消判定，时间不影响行为。
+    public static var seededRepository: any OrderRepository {
+        OrderRepositoryMock(
+            orders: OrdersListSampleData.allOrders.map { order in
+                OrderSummary(
+                    orderId: order.id,
+                    requestId: order.id,
+                    status: order.status,
+                    hasCandidates: order.hasCandidates,
+                    carrierId: nil,
+                    senderId: "U-a1b2c3d4",
+                    createdAt: Date(),
+                    suggestedPrice: order.amount
+                )
+            }
+        )
     }
 }
 
