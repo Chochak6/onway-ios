@@ -141,6 +141,17 @@ public enum HomeCopy {
 
     // MARK: 加载态
 
+    // MARK: 进行中小卡（T424）
+
+    /// 进行中小卡右半文案。左半复用 `inProgressTitle`（"In progress"）。
+    ///
+    /// 这条是**卡面定稿文案**，catalog 里原无此 key，T424 新增
+    /// `home.active.searching`（en/zh 同步）。文案本身不含身份名词，
+    /// 与 `HomeCopy` 的既有纪律一致。
+    public static var activeSearching: String { L10n.text("home.active.searching") }
+
+    // MARK: 加载态
+
     /// 加载态的无障碍朗读文案（页面上**不显示**任何字，见文件头「加载态」一节）。
     ///
     /// 视觉上只有骨架块，但读屏用户必须知道「正在加载」而不是「页面是空的」，
@@ -163,6 +174,7 @@ public enum HomeCopy {
             paymentNote,
             emptyTitle, emptyMessage,
             errorTitle, errorMessage, errorRetry,
+            activeSearching,
         ]
     }
 

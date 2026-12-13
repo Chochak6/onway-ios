@@ -3638,6 +3638,22 @@
         }
       }
     },
+    "home.active.searching": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Searching for someone to take it…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在找人接单…"
+          }
+        }
+      }
+    },
     "home.carry.entry.action": {
       "localizations": {
         "en": {
@@ -5424,6 +5440,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消订单"
+          }
+        }
+      }
+    },
+    "order.detail.action.matches": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View matches"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看匹配"
           }
         }
       }

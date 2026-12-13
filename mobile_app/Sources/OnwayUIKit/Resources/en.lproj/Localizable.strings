@@ -446,6 +446,8 @@
 	<string>Email</string>
 	<key>field.password</key>
 	<string>Password</string>
+	<key>home.active.searching</key>
+	<string>Searching for someone to take it…</string>
 	<key>home.carry.entry.action</key>
 	<string>Publish a carry route</string>
 	<key>home.carry.entry.body</key>
@@ -660,6 +662,8 @@
 	<string>Repeated cancellations can affect your rating.</string>
 	<key>order.detail.action.cancel</key>
 	<string>Cancel order</string>
+	<key>order.detail.action.matches</key>
+	<string>View matches</string>
 	<key>order.detail.action.timeline</key>
 	<string>View timeline</string>
 	<key>order.detail.cargo.item</key>

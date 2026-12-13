@@ -871,6 +871,22 @@
           }
         }
       }
+    },
+    "order.detail.action.matches": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View matches"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看匹配"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

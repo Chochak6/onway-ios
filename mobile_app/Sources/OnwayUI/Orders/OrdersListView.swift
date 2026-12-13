@@ -587,6 +587,12 @@ public struct OrdersListView: View {
         case orderDetail(String)
         /// `/orders/<单号>/timeline` —— B11 状态时间线
         case orderTimeline(String)
+        /// `/orders/<单号>/matches` —— 从订单详情进的匹配列表（T424 订单链）
+        case orderMatches(String)
+        /// `/orders/<单号>/matches/<carrierId>` —— 候选只读详情（T424）。
+        /// 带 `orderId`：详情页上下文（取件地）要按单取，路由只带 carrierId
+        /// 只能回查候选，取不到「这单从哪出发」。
+        case candidateDetail(orderId: String, carrierId: String)
     }
 
     @State private var path: [OrdersListRoute] = []
@@ -600,8 +606,36 @@ public struct OrdersListView: View {
             OrderDetailView(
                 detail: OrderDetailSampleData.detail(for: id),
                 onViewTimeline: { path.append(.orderTimeline(id)) },
-                onCancel: { cancellingOrderId = CancelTarget(orderId: id) }
+                onCancel: { cancellingOrderId = CancelTarget(orderId: id) },
+                // 查看匹配（T424 订单链）：按钮只在 PENDING 时渲染
+                // （`canViewMatches`），这里不用再判状态。
+                onViewMatches: { path.append(.orderMatches(id)) }
             )
+        case .orderMatches(let orderId):
+            // 订单链匹配页：摘要行取该单起终点，不取寄件草稿口径。
+            let detail = OrderDetailSampleData.detail(for: orderId)
+            MatchesView(
+                result: MatchesSample.filled,
+                pickupName: detail.pickupLabel.isEmpty ? nil : detail.pickupLabel,
+                dropoffName: detail.dropoffLabel.isEmpty ? nil : detail.dropoffLabel,
+                onRequest: { carrierId in
+                    path.append(.candidateDetail(orderId: orderId, carrierId: carrierId))
+                },
+                onRetry: {}
+            )
+        case .candidateDetail(let orderId, let carrierId):
+            if let candidate = MatchesSample.candidates.first(where: { $0.carrierId == carrierId }) {
+                let detail = OrderDetailSampleData.detail(for: orderId)
+                CandidateDetailView(
+                    candidate: candidate,
+                    context: CandidateDetailContext(
+                        pickupName: detail.pickupLabel.isEmpty ? nil : detail.pickupLabel
+                    ),
+                    showsRequestButton: false
+                )
+            } else {
+                EmptyView()
+            }
         case .orderTimeline(let id):
             // 样例订单没有状态历史 → 空数组走 `TimelineContent` 自己的空态。
             TimelineView(orderId: id, events: [])

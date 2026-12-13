@@ -132,6 +132,14 @@ public struct HomeView: View {
     /// 取消原因（抽屉里的 4 选 1）。选中态归栈宿主持有，与抽屉的 `Binding` 对齐。
     @State private var cancelReason: CancelOrderReason = .planChanged
 
+    /// 本次会话刚提交的寄件单号（T424）。`nil` = 还没发过单，小卡不渲染。
+    ///
+    /// 为什么是会话内状态而不是落库：建单的真实落库在 T425（取消/编辑同一单）。
+    /// 本卡只做「提交回主页见小卡 → 点卡进匹配」，小卡只读不操作，
+    /// 所以这里只留一个单号做信号，不伪造订单对象、不触碰仓储。
+    /// 重启后小卡消失——后端接上后由服务端状态驱动（见 T424 卡面边界）。
+    @State private var submittedOrderId: String?
+
     public init(onSendEntry: @escaping () -> Void = {}) {
         self.onSendEntry = onSendEntry
     }
@@ -168,6 +176,14 @@ public struct HomeView: View {
                 // 布尔开关表达不了「哪一单」。
                 .sheet(item: $cancellingOrderId) { target in
                     cancelSheet(for: target.orderId)
+                }
+                // 提交后退回主页（T424）：根视图监听 `submittedOrderId`，
+                // 从 nil 变有值时清栈。destination 闭包里 `path.removeAll()`
+                // 实测只退一级，栈宿主改 path 才是可靠路径。
+                .onChange(of: submittedOrderId) { _, newValue in
+                    if newValue != nil {
+                        path.removeAll()
+                    }
                 }
         }
     }
@@ -292,7 +308,64 @@ public struct HomeView: View {
                     path.append(.allOrders)
                 }
             )
+        } footer: {
+            // 进行中小卡（T424）：刚提交完一单时贴在 TabBar 上方浮一层。
+            //
+            // 形态按用户最新定稿：**透明原生底栏上的浮层**，不加灰底横条——
+            // 底栏本身的透明化由 T427 恢复系统半透明材质，本卡不碰。
+            // 小卡只做轻浮层：半透明材质底 + 一行文案 + chevron，高度 ≤44。
+            // `AppScreen` 的 footer 走 `safeAreaInset(.bottom)`，内容自动避让、
+            // 键盘弹起时一起上顶，不需要手算避让高度。
+            //
+            // 没有在途单（`submittedOrderId == nil`）时整条不渲染：
+            // 小卡是「我刚发了单」的信号，不是常驻入口。
+            if submittedOrderId != nil {
+                inProgressCard
+            }
         }
+    }
+
+    /// 进行中小卡：一行「In progress · Searching for a carrier…」+ chevron。
+    ///
+    /// 点卡 → 匹配列表（`.matches`）。本卡只读：不放取消/编辑按钮——
+    /// 那是 T425（取消落库点）+ T417b（编辑 mode）的事，小卡上放操作按钮
+    /// 定稿已否决（防误触，且取消要二次确认）。
+    private var inProgressCard: some View {
+        Button {
+            path.append(.matches)
+        } label: {
+            HStack(spacing: AppSpacing.sm) {
+                Circle()
+                    .fill(AppColor.primary)
+                    .frame(width: AppSpacing.sm, height: AppSpacing.sm)
+                    .accessibilityHidden(true)
+
+                Text("\(HomeCopy.inProgressTitle) · \(HomeCopy.activeSearching)")
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .lineLimit(1)
+
+                Spacer(minLength: AppSpacing.sm)
+
+                Image(systemName: AppIcon.Nav.forward)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textDisabled)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: AppTouchTarget.minimum)
+            .padding(.horizontal, AppSpacing.md)
+            .background(AppColor.surface.opacity(0.85))
+            .clipShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous)
+                    .stroke(AppColor.border, lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, AppSpacing.pageHorizontal)
+        .padding(.bottom, AppSpacing.sm)
+        .accessibilityLabel("\(HomeCopy.inProgressTitle) · \(HomeCopy.activeSearching)")
+        .accessibilityAddTraits(.isButton)
     }
 
     // 路由表 `HomeRoute` 在同目录 `HomeRoute.swift`（T355 抽出）：
@@ -323,14 +396,18 @@ public struct HomeView: View {
                 draft: reviewDraft(),
                 suggestedPrice: suggestedPrice
             ) {
-                // 提交后进匹配列表（T346）。**原来是 `path.removeAll()` 直接回首页** ——
-                // 那样用户走完四步、按下提交，看到的是「回到首页，什么也没发生」，
-                // 而「谁愿意接这一单」这个寄件流程真正的结果，一个字都没露出来。
+                // 提交后回主页（T424）。T346 时这里是 `path.append(.matches)` 直达
+                // 匹配列表；用户定稿推翻了它：**发单即回主页，无下一页落点**，
+                // 匹配只能从主页底部小卡下钻（见 `homeScreen` 的 footer）。
                 //
                 // 真正的建单仍要等后端接上（PRODUCT.md 的 M-04：提交后订单进 PENDING）。
-                // 这里只把「提交 → 看候选 → 挑一个」这条路走通，数据用的是样例，
-                // 见下方 `matchResult` 的说明。
-                path.append(.matches)
+                // 这里只记一个单号让小卡出现，不发请求、不伪造订单状态。
+                //
+                // **不在这里 `path.removeAll()`**：在 `navigationDestination`
+                // 闭包里改 `path` 只退一级（实测 2026-12-14，
+                // SwiftUI 已知行为）。退栈交给根视图的
+                // `.onChange(of: submittedOrderId)`——栈宿主改 path 才可靠。
+                submittedOrderId = "GP-\(Int.random(in: 1000...9999))"
             }
 
         // ── 承运流程 C1 → C2 → C3 ──
@@ -377,7 +454,10 @@ public struct HomeView: View {
             OrderDetailView(
                 detail: OrderDetailSampleData.detail(for: id),
                 onViewTimeline: { path.append(.orderTimeline(id)) },
-                onCancel: { cancellingOrderId = CancelTarget(orderId: id) }
+                onCancel: { cancellingOrderId = CancelTarget(orderId: id) },
+                // 查看匹配（T424 订单链）：进同一栈的订单匹配页。
+                // 按钮只在 PENDING 时渲染（`canViewMatches`），这里不用再判状态。
+                onViewMatches: { path.append(.orderMatches(orderId: id)) }
             )
         case .orderTimeline(let id):
             TimelineView(
@@ -406,6 +486,20 @@ public struct HomeView: View {
                     // 那一态不出重试按钮。留空实现比留一个假装在查的转圈更诚实。
                 }
             )
+        case .orderMatches(let orderId):
+            // 订单链匹配页（T424）：摘要行取**该单**的起终点，不复用刚发单的
+            // `sendPlace` 草稿口径——那是另一单的值，串单会让用户对着错单挑人。
+            let detail = OrderDetailSampleData.detail(for: orderId)
+            MatchesView(
+                result: matchResult,
+                pickupName: nonEmpty(detail.pickupLabel),
+                dropoffName: nonEmpty(detail.dropoffLabel),
+                onRequest: { carrierId in
+                    path.append(.candidateDetail(carrierId: carrierId))
+                },
+                onRetry: {}
+            )
+
         case .candidateDetail(let carrierId):
             // 按 id 从当前结果里查回候选。查不到就不渲染详情页 ——
             // 路由理论上可被构造成任意 id，渲染一个空详情比停在列表更糟。
@@ -418,7 +512,10 @@ public struct HomeView: View {
                         // （与 `.sendReview` 的建单同理）。这里回到列表，
                         // 让用户能继续挑其他人，而不是停在一个死按钮上。
                         path.removeAll()
-                    }
+                    },
+                    // 只读详情（T424）：本期 Request 不实现（M-08），
+                    // 不给一个点了回首页的假按钮。
+                    showsRequestButton: false
                 )
             } else {
                 EmptyView()
@@ -494,7 +591,11 @@ public struct HomeView: View {
     /// 把 `.noEligibleCandidate` 换成 `MatchRepository` 的结果即可，
     /// 下游两个页面（`MatchesView` / `CandidateDetailView`）不用动。
     private var matchResult: MatchResult {
-        .noEligibleCandidate
+        // 样例数据源，不是终态（T424，Lead 对齐口径）：本卡只做「有候选时
+        // 列表非空且最高在前」；真后端（MatchRepository）另卡。
+        // 空态只在真无候选时出现，不得再写死无条件空态——写死会让
+        // 「点卡进匹配」永远看到空态，小卡链是死的。
+        MatchesSample.filled
     }
 
     /// 按 `carrierId` 从当前结果里查回候选。

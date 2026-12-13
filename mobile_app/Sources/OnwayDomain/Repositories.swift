@@ -598,6 +598,20 @@ public struct OrderDetail: Equatable, Sendable {
     /// 后者见 `showsMilestones`。
     public var canViewTimeline: Bool { true }
 
+    /// 能否查看匹配候选（T424 订单链）。
+    ///
+    /// 只有 `PENDING` —— 还在找承运方，候选列表才有意义。
+    ///
+    /// - `ACCEPTED` 起：已经有承运方在跑，主动作走时间线跟踪，不再看匹配。
+    /// - 终态（`DELIVERED` / `CANCELLED`）：单已完结，匹配无对象。
+    ///
+    /// 与 `canCancel` 分开写而不是复用：`canCancel` 含 `ACCEPTED`
+    /// （已接单也能取消），而看匹配到 `ACCEPTED` 就该停。
+    /// 两个集合不同，合并成一个谓词迟早会有人改一处忘另一处。
+    public var canViewMatches: Bool {
+        status == .pending
+    }
+
     /// 是否显示四段里程碑进度条。
     ///
     /// ## 为什么单独一个属性（这是修一个骨架缺陷）
