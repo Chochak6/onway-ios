@@ -221,7 +221,12 @@ public struct HomeView: View {
                         // 传首页正在显示的那一单，保证「点进去的」和「卡上写的」一致。
                         onDeliver: {
                             path.append(.carryOrderProgress(CarryHomeSampleData.activeJob.orderNumber))
-                        }
+                        },
+                        // 顶端「发布路线」→ C1（空草稿，T365）。与 `Edit` 同一条路由：
+                        // `CarryRouteView` 的 `initialDraft` 默认就是全空草稿，
+                        // 所以「空态进入」不需要额外参数，也不该为它另开一条路由
+                        // —— 两条路由指向同一个页面，只会让「返回后回哪」变难解释。
+                        onPublishRoute: { path.append(.carryRoute) }
                     )
                 },
                 // 点「发布寄件请求」→ 压入 B1。

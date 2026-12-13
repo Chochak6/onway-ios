@@ -156,6 +156,10 @@
 	<string>Edit</string>
 	<key>carry.home.jobsAlongRoute</key>
 	<string>%d jobs along your route</string>
+	<key>carry.home.publishRouteBody</key>
+	<string>Tell us where you are driving and what you can carry. People along your route can send parcels with you.</string>
+	<key>carry.home.publishRouteTitle</key>
+	<string>Publish a route</string>
 	<key>carry.home.shortestDetour</key>
 	<string>Shortest detour +%@ km</string>
 	<key>carry.home.subtitle</key>
@@ -484,10 +488,18 @@
 	<string>Location is restricted on this device. Pick a point on the map instead.</string>
 	<key>map.picker.location.retry</key>
 	<string>Retry</string>
+	<key>map.picker.location.servicesDisabled</key>
+	<string>Location services are off on this device. Pick a point on the map instead.</string>
+	<key>map.picker.location.unavailable</key>
+	<string>Can't get your location right now. Pick a point on the map, or try again.</string>
 	<key>map.picker.pickup</key>
 	<string>Pick up</string>
 	<key>map.picker.resolving</key>
 	<string>Not set</string>
+	<key>map.picker.search.hint</key>
+	<string>Type a place name to find it on the map.</string>
+	<key>map.picker.search.placeholder</key>
+	<string>Search for a place</string>
 	<key>map.picker.swap</key>
 	<string>Swap pickup and drop-off</string>
 	<key>map.picker.useCurrentLocation</key>

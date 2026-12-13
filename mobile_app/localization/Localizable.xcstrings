@@ -1245,6 +1245,40 @@
         }
       }
     },
+    "carry.home.publishRouteBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tell us where you are driving and what you can carry. People along your route can send parcels with you."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "告诉我们你的行程与可载空间，顺路的人就能把包裹托给你。"
+          }
+        }
+      }
+    },
+    "carry.home.publishRouteTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish a route"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布路线"
+          }
+        }
+      }
+    },
     "carry.home.shortestDetour": {
       "localizations": {
         "en": {
@@ -3936,6 +3970,38 @@
         }
       }
     },
+    "map.picker.location.servicesDisabled": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location services are off on this device. Pick a point on the map instead."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机的定位服务已关闭。请在地图上选点。"
+          }
+        }
+      }
+    },
+    "map.picker.location.unavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't get your location right now. Pick a point on the map, or try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时拿不到你的位置。可以在地图上选点，或重试。"
+          }
+        }
+      }
+    },
     "map.picker.pickup": {
       "extractionState": "manual",
       "localizations": {
@@ -3966,6 +4032,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "未设置"
+          }
+        }
+      }
+    },
+    "map.picker.search.hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type a place name to find it on the map."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入地点名，在地图上找到它。"
+          }
+        }
+      }
+    },
+    "map.picker.search.placeholder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search for a place"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索地点"
           }
         }
       }

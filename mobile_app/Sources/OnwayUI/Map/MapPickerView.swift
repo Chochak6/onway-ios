@@ -163,8 +163,36 @@ public enum MapPickerCopy {
     public static var enableLocation: String { L10n.text("map.picker.location.enable") }
     public static var deniedMessage: String { L10n.text("map.picker.location.denied") }
     public static var restrictedMessage: String { L10n.text("map.picker.location.restricted") }
+    /// 超时 / 暂时拿不到 —— **可重试**，且不是「本机受限」。
+    ///
+    /// 与 `restrictedMessage` 必须分开：那句话会让用户去翻系统定位设置，
+    /// 而超时的时候设置里一切正常。用户翻完发现没问题，只会更困惑。
+    public static var unavailableMessage: String { L10n.text("map.picker.location.unavailable") }
+    /// 整机定位服务被关掉。去设置能改，但「受限」是另一回事（受限改不了）。
+    public static var servicesDisabledMessage: String {
+        L10n.text("map.picker.location.servicesDisabled")
+    }
     public static var imprecise: String { L10n.text("map.picker.location.imprecise") }
     public static var retryLocation: String { L10n.text("map.picker.location.retry") }
+
+    // MARK: 搜索（T338）
+
+    /// 顶部搜索入口的占位。也是面板标题。
+    public static var searchPlaceholder: String { L10n.text("map.picker.search.placeholder") }
+    /// 还没输入时的引导。
+    public static var searchHint: String { L10n.text("map.picker.search.hint") }
+    /// 搜索中。借通用 `common.loading`（与地址页同一个词）。
+    public static var searching: String { L10n.text("common.loading") }
+    /// 查无此地。借通用 `common.noOptions`。
+    public static var searchNoResult: String { L10n.text("common.noOptions") }
+    /// 搜索服务失败。借通用 `common.loadFailed`。
+    public static var searchFailed: String { L10n.text("common.loadFailed") }
+    /// 重试。借通用 `common.retry`。
+    public static var searchRetry: String { L10n.text("common.retry") }
+    /// 「照你写的这个用」的前半句。借 `carry.route.confirm`，与地址页一致。
+    public static var searchUseTyped: String { L10n.text("carry.route.confirm") }
+    /// 关闭按钮的无障碍标签。借 `a11y.close`。
+    public static var searchClose: String { L10n.text("a11y.close") }
 
     /// 全部文案，供测试断言「无身份名词」「全部已解析」。
     public static var allStrings: [String] {
@@ -172,7 +200,10 @@ public enum MapPickerCopy {
             distance("12.4 km", "18 min"),
             pickup, dropoff, hint, swap, confirm, back, resolving,
             useCurrentLocation, locating, locatingHint, enableLocation,
-            deniedMessage, restrictedMessage, imprecise, retryLocation,
+            deniedMessage, restrictedMessage, unavailableMessage,
+            servicesDisabledMessage, imprecise, retryLocation,
+            searchPlaceholder, searchHint, searching, searchNoResult,
+            searchFailed, searchRetry, searchUseTyped, searchClose,
         ]
     }
 }
@@ -305,24 +336,57 @@ struct LocationBanner: View {
             )
 
         case .failed(let failure):
-            // `servicesDisabled`（整机开关被关）重试一百次也没用，只说明不给重试；
-            // `temporarilyUnavailable` / `timedOut` 才值得重试。
+            // ⚠️ 2026-12-13（T338）修一个**误报**，改之前这里对三种失败共用
+            // `restrictedMessage`（「本机定位受限，请在地图上选点」）。
             //
-            // 两种失败共用 `restrictedMessage`（「本机定位受限，请在地图上选点」）：
-            // 它们对用户的可操作结论是同一句 —— 定位这条路暂时不通，改用地图选点。
-            // 不为此再要一条 key：文案差异只在技术原因，而技术原因对用户没有用。
+            // 当时的理由是「文案差异只在技术原因，而技术原因对用户没有用」——
+            // **这句话是错的**。「本机定位受限」不是技术原因，是一个**具体的因果判断**：
+            // 它会让用户去系统设置里翻定位权限，然后发现一切正常，于是更困惑。
+            // 而超时是暂时的，等一下就好的事被说成「受限」，会让人以为功能坏了。
+            //
+            // 更糟的是这个误报是**超时机制接进来之后才出现的**：T326 之前
+            // `.failed(.timedOut)` 根本不会走到这里（永远转圈），加了超时之后
+            // 每一次正常的慢定位都被报成「受限」。
+            //
+            // 所以现在按 failure 分三档，各有各的可操作结论：
+            //   · .timedOut / .temporarilyUnavailable → 暂时拿不到，**可重试**
+            //   · .servicesDisabled                 → 整机开关关了，去设置能改
+            //   · .other                            → 兜底，同上（可重试那句）
+            // 真·受限（`.restricted`）走上面的分支，仍然报「本机定位受限」——那条是对的，
+            // 因为受限在系统设置里确实改不了，告诉用户去翻设置才是骗他。
+            //
+            // 谁要把这三档合并回一句，先看这段和 `map.picker.location.*` 的三条 key：
+            // 合并的代价是「暂时不通」被说成「永久受限」。
+            //
+            // 分档**只用一次 switch 决定文案**，可重试与否仍旧交给 `failure.isRetryable`
+            // —— 那个判断在 Domain 里，页面不重写（`LocationFailure` 新增 case 时
+            // 只改一处）。`MapPickerSnapshotTests.testUsesProvidedStateHelpers` 守这条。
+            let message: String
+            switch failure {
+            case .servicesDisabled:
+                // 开关在用户手里，但重试一百次也不会打开它 —— 只说明不给重试。
+                message = MapPickerCopy.servicesDisabledMessage
+            case .timedOut, .temporarilyUnavailable:
+                message = MapPickerCopy.unavailableMessage
+            case .other:
+                // 不认识的失败不假装「受限」——那是确定的错误结论；也不假装能好。
+                message = MapPickerCopy.unavailableMessage
+            }
+
+            // 可重试 → 给「重试」；不可重试 → 不给按钮（给错按钮比不给更糟：
+            // 用户点三次重试都失败，会以为 App 坏了）。
             if failure.isRetryable {
                 return Content(
                     symbol: AppIcon.Field.warning,
                     tint: AppColor.danger,
-                    message: MapPickerCopy.restrictedMessage,
+                    message: message,
                     action: Action(title: MapPickerCopy.retryLocation) { onRetry() }
                 )
             }
             return Content(
                 symbol: AppIcon.Field.info,
                 tint: AppColor.textSecondary,
-                message: MapPickerCopy.restrictedMessage,
+                message: message,
                 action: nil
             )
         }
@@ -597,6 +661,9 @@ public struct MapPickerView: View {
     /// 拖动中的临时坐标（M-03-04 拖动微调）。
     @State private var draggingCoordinate: GeoPoint?
 
+    /// 搜索面板是否打开（T338）。
+    @State private var isSearching = false
+
     // MARK: 依赖
 
     private let locationProvider: LocationProviding
@@ -625,13 +692,138 @@ public struct MapPickerView: View {
 
     public var body: some View {
         MapReader { proxy in
-            ZStack {
+            ZStack(alignment: .top) {
                 map(proxy: proxy)
                 overlayContent
+                // 搜索入口压在**地图顶部**（T338）。
+                //
+                // 为什么是顶部常驻搜索框，而不是一个「搜索」按钮再开二级页：
+                // 用户想选「Mid Valley」时，本能是先把名字打出来，不是先用眼睛
+                // 在地图上找，更不是先点一个按钮。搜索框直接可见 = 少两次操作，
+                // 而且和 Uber / Grab 选目的地的形态一致。
+                //
+                // 放在 `ZStack(alignment: .top)` 而不是塞进底部面板：
+                // 底部面板是「已选了什么」的汇总区，搜索是「还没选」时的入口，
+                // 两者不该争同一块位置（键盘一弹，底部那块会被压掉）。
+                searchEntry
+                    .padding(.horizontal, AppSpacing.pageHorizontal)
+                    .padding(.top, AppSpacing.sm)
             }
         }
         .task { await startLocation() }
         .onDisappear { geocodeTask?.cancel() }
+        // 搜索面板。选中一条就落到当前角色上，与点地图落点走同一条路径
+        // （`applySearchResult` → 同一套 marker + 反查），所以两种方式的结果一致。
+        .sheet(isPresented: $isSearching) {
+            AddressSearchPanel(
+                copy: searchPanelCopy,
+                initialQuery: "",
+                onPick: { result in
+                    isSearching = false
+                    applySearchResult(result)
+                },
+                onCancel: { isSearching = false }
+            )
+        }
+    }
+
+    // MARK: - 搜索（T338）
+
+    /// 顶部的搜索入口。长得像个输入框，但它是**按钮** ——
+    /// 点了打开真正的搜索面板，而不是就地出键盘。
+    ///
+    /// 为什么不就地输入：地图只剩一半高度，建议列表会盖住地图，
+    /// 用户看不出「我选的这条在哪个位置」。整页面板里地图不可见，
+    /// 但选中后立刻回到地图并落到那一点，反而更清楚。
+    private var searchEntry: some View {
+        Button {
+            isSearching = true
+        } label: {
+            HStack(spacing: AppSpacing.sm) {
+                Image(systemName: AppIcon.Nav.search)
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .accessibilityHidden(true)
+
+                Text(MapPickerCopy.searchPlaceholder)
+                    .font(AppFont.body)
+                    .foregroundStyle(AppColor.textDisabled)
+
+                Spacer(minLength: AppSpacing.xs)
+            }
+            .padding(.horizontal, AppSpacing.md)
+            .padding(.vertical, AppSpacing.sm)
+            .background {
+                RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous)
+                    .fill(AppColor.background)
+                    .shadow(color: AppColor.border, radius: AppSpacing.xs, y: 1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(MapPickerCopy.searchPlaceholder)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    /// 喂给通用搜索面板的文案。
+    private var searchPanelCopy: AddressSearchPanelCopy {
+        AddressSearchPanelCopy(
+            title: MapPickerCopy.searchPlaceholder,
+            placeholder: MapPickerCopy.searchPlaceholder,
+            hint: MapPickerCopy.searchHint,
+            searching: MapPickerCopy.searching,
+            noResult: MapPickerCopy.searchNoResult,
+            failed: MapPickerCopy.searchFailed,
+            retry: MapPickerCopy.searchRetry,
+            // 地图页**不提供**「手打兜底」（T356 打回修的一处）。
+            //
+            // 为什么地址页有、这里没有：地址页的手打结果只要一个名字就能用
+            // （`SendPlaceSelection` 收 `name` + `detail`），而地图页要的是**坐标**。
+            // 手打的文字没有坐标，`applySearchResult` 的 `guard let coordinate`
+            // 只能返回 —— 用户会看到「点『确认：xxx』→ 面板关掉 → 地图上什么都没有
+            // → 没有任何提示」，正是被打回的那条。
+            //
+            // 地图页的兜底本来就该是「点地图选点」：用户已经在这个页面上，
+            // 没有什么比直接点一下更快。所以这里传 `nil`，按钮不渲染。
+            useTypedPrefix: nil,
+            close: MapPickerCopy.searchClose
+        )
+    }
+
+    /// 搜索选中一条 → 落到当前角色上。
+    ///
+    /// **拿不到坐标就不落点**：地图页的价值是「这一点在地图上」，没有坐标
+    /// 就没有点可落。这与地址页不同（地址页只要有文字就能用），所以在函数
+    /// 开头就挡掉，而不是让 marker 画在 (0,0)。
+    private func applySearchResult(_ result: AddressSearchResult) {
+        guard let coordinate = result.coordinate,
+              let point = GeoPoint(
+                  latitude: coordinate.latitude,
+                  longitude: coordinate.longitude
+              )
+        else { return }
+
+        let target = role
+        // 地名已经有了，不必再反查一次 —— 反查只会拿回同一个名字，
+        // 却要多等一次网络。直接带上搜索结果里的名字构造落点。
+        let picked = MapPickerPoint(coordinate: point, address: result.name)
+
+        switch target {
+        case .pickup:
+            pickup = picked
+            // 与点地图落点一致：取件点定好后自动切到卸货点。
+            role = .dropoff
+        case .dropoff:
+            dropoff = picked
+        }
+
+        // 地图要跟着动过去，否则用户看不到刚选的那个点在哪。
+        camera = .region(
+            MKCoordinateRegion(
+                center: coordinate,
+                span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
+            )
+        )
     }
 
     // MARK: - 定位（卡面五件事 ①②③④）

@@ -588,6 +588,40 @@
         }
       }
     },
+    "carry.home.publishRouteBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tell us where you are driving and what you can carry. People along your route can send parcels with you."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "告诉我们你的行程与可载空间，顺路的人就能把包裹托给你。"
+          }
+        }
+      }
+    },
+    "carry.home.publishRouteTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish a route"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布路线"
+          }
+        }
+      }
+    },
     "carry.home.shortestDetour": {
       "localizations": {
         "en": {
