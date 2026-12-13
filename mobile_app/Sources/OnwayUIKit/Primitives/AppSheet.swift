@@ -87,18 +87,19 @@ public struct AppSheetModifier<SheetContent: View>: ViewModifier {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
             header
 
-            switch phase {
-            case .idle:
-                content()
-            case .loading(let message):
-                LoadingIndicator(style: .centered, label: message)
-                    .frame(maxHeight: .infinity)
-            case .error(let message, let retryTitle):
-                errorBody(message: message, retryTitle: retryTitle)
-                    .frame(maxHeight: .infinity)
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppSpacing.md) {
+                    switch phase {
+                    case .idle:
+                        content()
+                    case .loading(let message):
+                        LoadingIndicator(style: .centered, label: message)
+                    case .error(let message, let retryTitle):
+                        errorBody(message: message, retryTitle: retryTitle)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-
-            Spacer(minLength: 0)
         }
         .padding(AppSpacing.pageHorizontal)
         .padding(.top, AppSpacing.lg)
@@ -227,6 +228,10 @@ public struct AppSheetBody<Content: View>: View {
         self.content = content
     }
 
+    // 注意：本结构体仅供 Preview / 快照。内容用裸 VStack 是刻意的——
+    // ImageRenderer 不布局 ScrollView 内容（仓内已实测，见 gate.sh EXEMPT 说明），
+    // 若在此包 ScrollView，快照只剩标题、正文整块消失，基线变假测试。
+    // 真实运行时的 sheet 走 AppSheetModifier.sheetBody，那里有 ScrollView。
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
             header
