@@ -399,14 +399,25 @@ public struct MatchesView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            AppScreen(
-                title: MatchesCopy.title,
-                subtitle: subtitle,
-                showsBack: true
-            ) {
-                content
-            }
+        // ⚠️ **本页不自带 `NavigationStack`**（T346 改）。
+        //
+        // 它现在要被 `HomeView` 的栈 push，而 `HomeView` 自己就是那个栈的根
+        // （`HomeView.swift` 里 `path` 配 `.navigationDestination`）。
+        // 再套一层 `NavigationStack` 会得到**两个返回键、两层标题**。
+        //
+        // 对照同仓另外三种写法：
+        //   · 被 push 的 `SendParcelView` —— 直接 `AppScreen(`，不自带栈
+        //   · `CandidateDetailView` —— 注释明写「本页不自带 `NavigationStack`，
+        //     它是 B5 候选列表 push 出来的子页」
+        //   · Tab 根的 `HomeView` —— 栈在它身上，因为它是根
+        //
+        // 本页原来带栈，是因为它一度被当成独立根页；现在它只作为 push 目标存在。
+        AppScreen(
+            title: MatchesCopy.title,
+            subtitle: subtitle,
+            showsBack: true
+        ) {
+            content
         }
     }
 

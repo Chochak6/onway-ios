@@ -312,6 +312,21 @@ public struct HomeView: View {
         case orderDetail(String)
         /// `/orders/<单号>/timeline` —— B11 状态时间线（T345）
         case orderTimeline(String)
+
+        // ── 匹配与候选（T346）──
+        /// `/send/matches` —— B5 匹配候选列表（M-08-07/08）
+        case matches
+        /// `/send/matches/<carrierId>` —— B6 候选人详情（M-08 的展开视图）
+        ///
+        /// **带 `carrierId` 而不是 `MatchCandidate` 本身**：
+        /// `path` 是 `[HomeRoute]`，元素必须 `Hashable`，而 `MatchCandidate`
+        /// 只声明了 `Equatable, Sendable`（`MatchResult.swift:95`）。
+        /// 给它补 `Hashable` 要动 `OnwayDomain` 的共享类型 —— 不在本卡边界，
+        /// 而路由只需要一个能定位候选的键，`carrierId` 就够。
+        ///
+        /// 与 T345 的 `orderDetail(String)` / `orderTimeline(String)` 同一做法：
+        /// 路由带 id，页面按 id 取数据。
+        case candidateDetail(carrierId: String)
     }
 
     @ViewBuilder
@@ -335,9 +350,14 @@ public struct HomeView: View {
                 draft: reviewDraft(),
                 suggestedPrice: suggestedPrice
             ) {
-                // 提交后回到首页。真正的建单要等后端接上（见 PRODUCT.md
-                // 的 M-04：提交后订单进 PENDING），本期只把流程走通。
-                path.removeAll()
+                // 提交后进匹配列表（T346）。**原来是 `path.removeAll()` 直接回首页** ——
+                // 那样用户走完四步、按下提交，看到的是「回到首页，什么也没发生」，
+                // 而「谁愿意接这一单」这个寄件流程真正的结果，一个字都没露出来。
+                //
+                // 真正的建单仍要等后端接上（PRODUCT.md 的 M-04：提交后订单进 PENDING）。
+                // 这里只把「提交 → 看候选 → 挑一个」这条路走通，数据用的是样例，
+                // 见下方 `matchResult` 的说明。
+                path.append(.matches)
             }
 
         // ── 承运流程 C1 → C2 → C3 ──
@@ -363,6 +383,43 @@ public struct HomeView: View {
                 events: []
             )
 
+        // ── 匹配与候选 B5 / B6（T346）──
+        case .matches:
+            MatchesView(
+                result: matchResult,
+                // 这两个是 `String` 不是对象（`SendPlaceDraft.pickup/dropoff: String`），
+                // 空串要传 nil —— `MatchesContent` 的约定是「任一为空就不渲染那一行」，
+                // 传 "" 会渲染出一行空白，比不显示更难看。
+                pickupName: nonEmpty(sendPlace.pickup),
+                dropoffName: nonEmpty(sendPlace.dropoff),
+                onRequest: { carrierId in
+                    path.append(.candidateDetail(carrierId: carrierId))
+                },
+                onRetry: {
+                    // 本轮没有真实匹配数据源可重查（见 `matchResult` 的说明），
+                    // 所以重试按钮点了不会变出新结果 —— 但它只出现在
+                    // `.routeServiceFailed` 那一态，而本卡给的是 `.noEligibleCandidate`，
+                    // 那一态不出重试按钮。留空实现比留一个假装在查的转圈更诚实。
+                }
+            )
+        case .candidateDetail(let carrierId):
+            // 按 id 从当前结果里查回候选。查不到就不渲染详情页 ——
+            // 路由理论上可被构造成任意 id，渲染一个空详情比停在列表更糟。
+            if let candidate = candidate(withCarrierId: carrierId) {
+                CandidateDetailView(
+                    candidate: candidate,
+                    context: candidateContext(),
+                    onRequest: {
+                        // 本轮不发真实请求：向承运方发请求要后端接口
+                        // （与 `.sendReview` 的建单同理）。这里回到列表，
+                        // 让用户能继续挑其他人，而不是停在一个死按钮上。
+                        path.removeAll()
+                    }
+                )
+            } else {
+                EmptyView()
+            }
+
         case .carryRestrictions:
             CarryRestrictionsView(
                 initial: CarryRestrictionsDraft(
@@ -376,8 +433,68 @@ public struct HomeView: View {
         }
     }
 
-    // MARK: - 复核页数据
+    // MARK: - 匹配数据（T346）
 
+    /// 当前这一单的匹配结果。
+    ///
+    /// ## ⚠️ 这是样例数据，不是真实匹配
+    ///
+    /// 仓库里**目前没有任何地方构造 `MatchResult` 的真实数据**：
+    /// `RouteRepositoryLive` 只有一行注释提到它，没有实现。
+    /// 所以这里用 `.noEligibleCandidate` 起步 —— 它代表「算过了，目前没人接单」，
+    /// 是这类产品的**常态**而不是错误（`MatchResult.swift:23` 的原话：
+    /// 「硬过滤后一个都没有。这是**正常业务结果**，不是错误，不可重试」）。
+    ///
+    /// ## 为什么不用 `MatchesSample.candidates` 凑一个有内容的列表
+    ///
+    /// 那会让「匹配功能已接好」变成一句谎话：用户看到 3 个司机、有名字有车牌有报价，
+    /// 会以为真的有人在等他，实际后端一个都没有。**宁可显示空态。**
+    /// 这与 T345 在 `TimelineView` 里传 `events: []` 是同一个判断 ——
+    /// 那里的注释写的是「编几条假事件会让用户以为这单真的经过了这些节点」。
+    ///
+    /// ## 接上真实数据时改这里
+    ///
+    /// 把 `.noEligibleCandidate` 换成 `MatchRepository` 的结果即可，
+    /// 下游两个页面（`MatchesView` / `CandidateDetailView`）不用动。
+    private var matchResult: MatchResult {
+        .noEligibleCandidate
+    }
+
+    /// 按 `carrierId` 从当前结果里查回候选。
+    ///
+    /// 查不到返回 `nil` —— 路由理论上可被构造成任意 id（比如深链接），
+    /// 那时应该停在列表而不是渲染一个空详情页。
+    private func candidate(withCarrierId id: String) -> MatchCandidate? {
+        guard case .candidates(let pool) = matchResult else { return nil }
+        return pool.first { $0.carrierId == id }
+    }
+
+    /// 详情页要展示、但候选对象自身没有的信息。
+    ///
+    /// 只填**这单确实有的**：取件地来自 `SendPlaceDraft`。
+    /// 其余三项本卡拿不到可信的值，传 `nil` 让对应行不渲染 ——
+    /// 宁可不显示，也不显示 `--` 或编一个数字。
+    /// （`CandidateDetailContent` 的约定就是「有内容才渲染那一行」。）
+    private func candidateContext() -> CandidateDetailContext {
+        CandidateDetailContext(
+            pickupName: nonEmpty(sendPlace.pickup),
+            tripDistance: nil,
+            yourWindow: nil,
+            carrierRun: nil
+        )
+    }
+
+    /// 空串（或全空白）归一为 `nil`。
+    ///
+    /// 两个下游约定都要求这样：`MatchesContent` 的「任一为空就不渲染那一行」、
+    /// `CandidateDetailContext` 的「有内容才渲染那一行」。
+    /// 传 `""` 会让它们渲染出一行空白 —— 看起来像界面少了一块。
+    private func nonEmpty(_ text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    // MARK: - 复核页数据
     /// 把前三步的草稿拼成 B4 要的汇总行。
     ///
     /// 文案用本地化 key 对应的值：复核页展示的是「用户刚才填了什么」，
