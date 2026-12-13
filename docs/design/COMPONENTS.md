@@ -128,7 +128,7 @@ W16 §5.1 列了 **10 个基础原语**，其中 `AppAlert / AppSheet` 合并在
 
 **1. 用途与出现场景**
 
-全 App 唯一的按钮实现。四种 style 覆盖：主操作、次操作、文字操作、破坏性操作。
+全 App 唯一的按钮实现。六种 style 覆盖：主操作、次操作、文字操作、淡底强调、实心破坏、文字破坏。
 
 出现页面：A2 `Create account`、A3 `Sign in`、B4 `Submit`、B5 `Back`/`Confirm carrier`、B10 `Confirm`/`Keep it`、C5 `Accept`、C8 状态推进、O1 列表项 `Cancel`、D1 `Log out`。
 
@@ -137,7 +137,7 @@ W16 §5.1 列了 **10 个基础原语**，其中 `AppAlert / AppSheet` 合并在
 | 参数 | 类型 | 说明 |
 |---|---|---|
 | `title` | `String` | 按钮文案 |
-| `style` | `AppButtonStyle` | `.primary` / `.secondary` / `.text` / `.danger` |
+| `style` | `AppButton.Style` | `.primary` / `.secondary` / `.text` / `.tinted` / `.danger` / `.destructive` |
 | `state` | `AppButtonState` | `.default` / `.loading` / `.disabled` |
 | `icon` | `String?` | SF Symbol 名，可选前置图标 |
 | `action` | `() -> Void` | 点击回调 |
@@ -168,10 +168,12 @@ HStack(spacing: Spacing.sm)
 
 | 元素 | token |
 |---|---|
-| primary 底 / 前景 | `primary` / `onPrimary` |
-| secondary 描边 / 前景 | `outline` / `primary` |
+| primary 底 / 前景 | `primaryActionFill` / `primaryActionLabel` |
+| secondary 描边 / 前景 | `primary` / `primary` |
 | text 前景 | `primary` |
+| tinted 底 / 前景 | `primaryContainer` / `primary` |
 | danger 底 / 前景 | `danger` / `onPrimary` |
+| destructive 前景 | `danger`（无底红字） |
 | 禁用前景 | `textDisabled` |
 | 字号 | `.headline` |
 | 图标间距 | `Spacing.sm` |
@@ -198,6 +200,8 @@ primary 深色下底 `primary`(深色值) + 字 `onPrimary`(深色值，即深�
 | `AppButton_primary_disabled` | 浅色 |
 | `AppButton_secondary_default` | 浅色 |
 | `AppButton_danger_default` | 浅色 |
+| `AppButton_destructive_default` | 浅色（无底红字） |
+| `AppButton_tinted_default` | 浅色（淡青底） |
 | `AppButton_primary_default_dark` | 深色 |
 | `AppButton_primary_default_ax3` | 浅色 + AX3 |
 
@@ -874,23 +878,23 @@ p122/p133 里 `Small Cargo · Express` 是「货物类型 · 服务类型」连�
 
 **1. 用途与出现场景**
 
-承运方候选（含头像、姓名、车型车牌、匹配度、价格、请求按钮）。
+承运方候选（含头像、姓名、车型车牌、匹配度、价格）。整卡可点进只读详情（T422 V10，用户裁决覆盖旧 Request 按钮规范）。
 
 出现页面：B5 候选列表（p119）。**这是全 App 复用最频繁的业务组件之一。**
 
 依据截图 p119 实拍结构（右图为完整 UI）：
-- 左侧圆形头像（首字母缩写 `AR` / `DL` / `MT`，蓝/绿/橙底色）
+- 左侧圆形头像：中性 `tileFill` 底 + `textPrimary` 字（去薄荷底，用户裁决）
 - 中间：姓名（`.headline`）+ `Cold Van · WQK 8184`（`.caption1` 次色）
-- 右上：`RM 189`（大号）+ `18 min away`（`.caption1` 次色）
-- 底部左：`96% match` 胶囊（蓝字蓝底浅色）
-- 底部右：`Request` 按钮
+- 右上：`RM 189`（`.headline` 单调数字）+ `18 min away`（`.caption` 次色）
+- 底部左：`96% match` 纯文字（caption semibold / textSecondary，无胶囊底）
+- 整卡点击热区 → 只读详情（`onRequest` 回调保留，`MatchesView` 接线到 candidateDetail）
 
 **2. API 输入**
 
 | 参数 | 类型 | 说明 |
 |---|---|---|
 | `candidate` | `CandidateSummary` | Domain 类型，见下 |
-| `onRequest` | `() -> Void` | 点 Request |
+| `onRequest` | `() -> Void` | 点整卡进只读详情（回调名单义不变，语义为“打开详情”） |
 
 ```swift
 struct CandidateSummary {
@@ -926,9 +930,8 @@ CardContainer(.standard) {
       }
     }
     HStack(spacing: Spacing.sm) {
-      MatchBadge(matchPercent)                  ← 胶囊 .caption1 / info
+      MatchText(matchPercent)                   ← 纯文字 .caption semibold / textSecondary
       Spacer()
-      AppButton("Request", .secondary, .compact)
     }
   }
 }
@@ -938,10 +941,10 @@ CardContainer(.standard) {
 
 | 态 | 行为 |
 |---|---|
-| `default` | 完整展示，`Request` 可点 |
-| `loading` | `AppButton` 进入 loading（`isRequesting == true`），**按钮 disabled，卡片其余仍可读** |
-| `disabled` | 该候选不可选时整卡降饱和 + `Request` 禁用；必须附文字理由（如「时间窗不符」） |
-| `error` | 请求失败：卡片下方行内错误 + `Retry`；**卡片数据保留** |
+| `default` | 完整展示，整卡可点进详情 |
+| `loading` | `isRequesting == true` 时整卡点击锁定，**卡片其余仍可读** |
+| `disabled` | 不可选时整卡降饱和且不可点；必须附文字理由（如「时间窗不符」） |
+| `error` | 请求失败：卡片下方行内错误 + `Retry`；**卡片数据保留**，整卡点击锁定 |
 | `empty` | **N/A**。空列表由 `EmptyStateView` 承担，单卡不空 |
 
 **5. Token 引用**
@@ -949,25 +952,26 @@ CardContainer(.standard) {
 | 元素 | token |
 |---|---|
 | 卡片壳 | `CardContainer` / `surface` / `Radius.card` |
-| 头像底 | 取 `primaryContainer` 系（脚下三个色相变体由视觉定，见 §3.3.1） |
+| 头像底 / 字 | `tileFill` / `textPrimary`（中性，用户裁决去薄荷底） |
 | 姓名 | `.headline` + `textPrimary` |
-| 车型车牌 | `.caption1` + `textSecondary` |
-| 价格 | `.title3` + `textPrimary` + `monospacedDigit()` |
-| ETA | `.caption1` + `textSecondary` |
-| 匹配度胶囊 | `.caption1` + `info` |
-| Request | `AppButton(.secondary)` |
+| 车型车牌 | `.caption` + `textSecondary` |
+| 价格 | `.headline` + `textPrimary` + `monospacedDigit()` |
+| ETA | `.caption` + `textSecondary` |
+| 匹配度 | `.caption.weight(.semibold)` + `textSecondary`（纯文字，无胶囊） |
+| 点击热区 | 整卡 `.contentShape(Rectangle())` → `onRequest`（进只读详情） |
+| 详情头部同口径（V10b） | 头像 `tileFill/textPrimary`；`match%` 纯文字 `caption semibold` 无底；ETA 纯文字 `caption` 无底（与 §3.2 属性标签无底色、列表 ETA 口径一致） |
 | 内部间距 | `Spacing.sm`（块间）/ `Spacing.xs`（行内）/ `Spacing.md`（头像与文字） |
 
 **6. 深色处理**
 
-卡片 `surface`(深)；头像底用 `primaryContainer`(深)；文字 `textPrimary`(深)/`textSecondary`(深)；匹配度胶囊 `info`(深)。**深色下不加阴影。**
+卡片 `surface`(深)；头像底用 `tileFill`(深)；文字 `textPrimary`(深)/`textSecondary`(深)。**深色下不加阴影。**
 
 **7. AX3 大字号行为**
 
 这是最容易破的组件，明确三条：
 
 1. **右上价格块下移**——`dynamicTypeSize >= .accessibility1` 时，`HStack` 的右侧价格列改为在姓名下方独立一行左对齐。
-2. **底部按钮区改为纵向**——`96% match` 与 `Request` 从左并排改为上下两行，`Request` 撑满宽度。
+2. **底部只余匹配文字一行**——无按钮区可纵向堆叠；价格块下移规则（第 1 条）不变。
 3. **头像保持 48pt 基础值但用 `@ScaledMetric` 放大**，避免与大字号文字比例失调。
 
 **8. Snapshot 基线清单**
@@ -976,7 +980,7 @@ CardContainer(.standard) {
 |---|---|
 | `CandidateCard_default` | 浅色，96% |
 | `CandidateCard_lowMatch` | 浅色，78% |
-| `CandidateCard_loading` | 浅色，Request loading |
+| `CandidateCard_loading` | 浅色，整卡点击锁定（内容仍可读） |
 | `CandidateCard_disabled` | 浅色，含理由文案 |
 | `CandidateCard_error` | 浅色，含行内错误 |
 | `CandidateCard_default_dark` | 深色 |

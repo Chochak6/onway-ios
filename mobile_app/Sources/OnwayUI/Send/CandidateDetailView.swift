@@ -244,10 +244,9 @@ public struct CandidateDetailContent: View {
 
     /// 承运人卡：头像 + 姓名 + `96% match` + `18 min away`。
     ///
-    /// 为什么不整张复用 `CandidateCard`：那个组件自带价格与 Request 按钮
-    /// （B5 列表的形态）。放进本页会出现**两个** Request 按钮，
-    /// 而且本页的分配语义不是「直接接单」，价格也不在这里成交。
-    /// 所以只借它的视觉口径（单色相头像 + 胶囊徽章），不借整卡。
+    /// 与列表卡同源（T422 V10b，用户裁决）：头像中性 tileFill、两徽章同去胶囊底
+    /// 改纯文字。不整张复用 CandidateCard（它带价格列与整卡点击语义），但视觉口径
+    /// 与之逐项一致，不再“只借”旧薄荷头像/蓝胶囊。
     private var headerCard: some View {
         CardContainer {
             HStack(alignment: .top, spacing: AppSpacing.md) {
@@ -259,18 +258,18 @@ public struct CandidateDetailContent: View {
                         .foregroundStyle(AppColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
 
+                    // 两徽章同去胶囊（V10b 收紧）：match 纯文字 semibold，
+                    // ETA 纯文字 caption，均无底色；不得一蓝一灰或 ETA 留胶囊。
                     HStack(spacing: AppSpacing.xs) {
                         if let percent = candidate.matchPercent {
-                            badge(
-                                CandidateDetailCopy.matchBadge(percent: percent),
-                                tint: AppColor.info
-                            )
+                            Text(CandidateDetailCopy.matchBadge(percent: percent))
+                                .font(AppFont.caption.weight(.semibold))
+                                .foregroundStyle(AppColor.textSecondary)
                         }
                         if let minutes = candidate.etaMinutes {
-                            badge(
-                                CandidateDetailCopy.awayBadge(minutes: minutes),
-                                tint: AppColor.textSecondary
-                            )
+                            Text(CandidateDetailCopy.awayBadge(minutes: minutes))
+                                .font(AppFont.caption)
+                                .foregroundStyle(AppColor.textSecondary)
                         }
                     }
                 }
@@ -288,16 +287,16 @@ public struct CandidateDetailContent: View {
         candidate.displayName ?? candidate.vehicleModel ?? ""
     }
 
-    /// 圆形头像：单色相（primaryContainer 底 + primary 字），不引入语义外色。
+    /// 圆形头像：中性 tileFill 底 + textPrimary 字，与列表卡同源（V10b）。
     private var avatar: some View {
         Text(initials)
             .font(AppFont.headline)
-            .foregroundStyle(AppColor.primary)
+            .foregroundStyle(AppColor.textPrimary)
             .frame(
                 width: AppTouchTarget.standard,
                 height: AppTouchTarget.standard
             )
-            .background(AppColor.primaryContainer)
+            .background(AppColor.tileFill)
             .clipShape(Circle())
             .accessibilityHidden(true)
     }
@@ -306,16 +305,6 @@ public struct CandidateDetailContent: View {
     private var initials: String {
         guard let name = candidate.displayName, let first = name.first else { return "" }
         return String(first).uppercased()
-    }
-
-    /// 小胶囊徽章。单色，不新增色相。
-    private func badge(_ text: String, tint: Color) -> some View {
-        Text(text)
-            .font(AppFont.caption)
-            .foregroundStyle(tint)
-            .padding(.horizontal, AppSpacing.sm)
-            .padding(.vertical, AppSpacing.xs)
-            .background(Capsule(style: .continuous).fill(AppColor.tileFill))
     }
 
     // MARK: - 明细卡

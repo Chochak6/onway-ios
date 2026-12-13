@@ -149,7 +149,7 @@ public struct CandidateCard: View {
 
     /// - Parameters:
     ///   - candidate: 候选数据
-    ///   - onRequest: 点 Request
+    ///   - onRequest: 点整卡进只读详情（MatchesView 接线到 candidateDetail）
     ///   - onRetry: error 态点 Retry。默认什么都不做（调用方不需要重试时可省略）。
     public init(
         candidate: CandidateSummary,
@@ -174,6 +174,20 @@ public struct CandidateCard: View {
                     bottomRow
                 }
             }
+            // V10（T422）：整卡可点进只读详情——热区即 onRequest 回调（MatchesView
+            // 已把该回调接线到 candidateDetail），删每卡 Request 按钮不删回调。
+            // loading/disabled/error 时不当作可进详情：loading 锁整卡点击，
+            // disabled 不响应，error 由 Retry 行单独处理。
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard !candidate.isRequesting, !candidate.isDisabled,
+                      candidate.requestErrorMessage == nil else { return }
+                onRequest()
+            }
+            .accessibilityAddTraits(
+                (!candidate.isRequesting && !candidate.isDisabled && candidate.requestErrorMessage == nil)
+                    ? .isButton : []
+            )
             // 禁用态：降饱和。不降透明度——降透明度会连带把文字对比度拉到 AA 以下。
             .saturation(candidate.isDisabled ? Self.disabledSaturation : 1)
 
@@ -218,13 +232,14 @@ public struct CandidateCard: View {
         }
     }
 
-    /// 圆形头像。单色相（primaryContainer 底 + primary 字），不引入 3 个语义外色（A-17）。
+    /// 头像（T422 V10）：中性 tileFill 底 + textPrimary 字，去薄荷底。
+    /// 仍用圆形（规格 A-17 单色相收敛不变），只换既有中性 token，不新增色值。
     private var avatar: some View {
         Text(candidate.avatarText)
             .font(AppFont.callout)
-            .foregroundStyle(AppColor.primary)
+            .foregroundStyle(AppColor.textPrimary)
             .frame(width: avatarSize, height: avatarSize)
-            .background(AppColor.primaryContainer)
+            .background(AppColor.tileFill)
             .clipShape(Circle())
             .accessibilityHidden(true)
     }
@@ -248,8 +263,9 @@ public struct CandidateCard: View {
 
     private func priceBlock(alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: AppSpacing.xs) {
+            // V10：价格层级收敛（title → headline），ETA 保持 caption。
             Text(candidate.priceText)
-                .font(AppFont.title.monospacedDigit())
+                .font(AppFont.headline.monospacedDigit())
                 .foregroundStyle(AppColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -262,63 +278,28 @@ public struct CandidateCard: View {
         .accessibilityLabel(L10n.text("a11y.candidate.priceEta", [candidate.priceText, candidate.etaText]))
     }
 
-    // MARK: 底部（match% + Request）
+    // MARK: 底部（match% 纯文字；Request 按钮已删，整卡点击接线见 body）
 
     @ViewBuilder
     private var bottomRow: some View {
         if isAccessibilitySize {
-            // AX3：match 与按钮改上下两行，Request 撑满宽度（§3.3.7 第 2 条）
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                matchBadge
-                requestButton(fillWidth: true)
+                matchText
             }
         } else {
             HStack(spacing: AppSpacing.sm) {
-                matchBadge
+                matchText
                 Spacer(minLength: AppSpacing.sm)
-                requestButton(fillWidth: false)
             }
         }
     }
 
-    /// `96% match` 胶囊。单色相（info），不靠颜色单独表意——文字自带百分比。
-    private var matchBadge: some View {
+    /// `96% match` 纯文字（T422 V10）：去胶囊底色，只留百分比字重区分层级。
+    /// 颜色不表意——百分比本身就是信息，VoiceOver 经整卡朗读带出。
+    private var matchText: some View {
         Text(candidate.matchText)
-            .font(AppFont.caption)
-            .foregroundStyle(AppColor.info)
-            .padding(.vertical, AppSpacing.xs)
-            .padding(.horizontal, AppSpacing.sm)
-            .background(AppColor.info.opacity(Self.matchBadgeFillOpacity))
-            .clipShape(Capsule())
-    }
-
-    // MARK: 按钮（唯一的 loading / disabled 作用点）
-
-    @ViewBuilder
-    private func requestButton(fillWidth: Bool) -> some View {
-        let button = AppButton(
-            "Request",
-            style: .secondary,
-            isLoading: candidate.isRequesting,
-            isEnabled: !candidate.isDisabled && candidate.requestErrorMessage == nil,
-            action: onRequest
-        )
-        .accessibilityLabel(accessibilityRequestLabel)
-
-        if fillWidth {
-            button
-        } else {
-            // AppButton 内部是 maxWidth: .infinity；横排时用 fixedSize 收回理想宽度，
-            // 否则会把 match 胶囊一路挤到左边、按钮占满整行（p119 上是固定宽按钮）。
-            button.fixedSize(horizontal: true, vertical: false)
-        }
-    }
-
-    /// 禁用与失败必须能被 VoiceOver 听出来，且不依赖颜色（§1.6）。
-    private var accessibilityRequestLabel: String {
-        if candidate.isRequesting { return L10n.text("a11y.candidate.requesting") }
-        if let reason = candidate.disabledReason { return L10n.text("a11y.candidate.unavailable", [reason]) }
-        return "Request"
+            .font(AppFont.caption.weight(.semibold))
+            .foregroundStyle(AppColor.textSecondary)
     }
 
     // MARK: 行内错误
@@ -350,9 +331,6 @@ public struct CandidateCard: View {
     /// 取 0.45 与 VehicleSpecCard 一致——两张卡都在同一列表里出现，禁用观感要统一。
     /// 不用 0.4 的原因见 VehicleSpecCard：会撞门禁 G-04 的权重检测。
     private static let disabledSaturation: Double = 0.45
-    /// match 胶囊底的 info 淡填充。DESIGN-SYSTEM 没有 infoContainer token，
-    /// 只能用已有 token 加固定不透明度，避免引入第 14 个色。
-    private static let matchBadgeFillOpacity: Double = 0.12
 }
 
 // MARK: - Previews（规格 §3.3.8 基线清单，每态一个）
