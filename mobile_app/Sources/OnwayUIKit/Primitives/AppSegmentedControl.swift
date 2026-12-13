@@ -145,7 +145,16 @@ public struct AppSegmentedControl<ID: Hashable & Sendable>: View {
                     // 给 tileFill（与容器同色）而不是 transparent：
                     // 视觉上完全一样（未选中段与凹槽融为一体），但它是实色，
                     // 没有透明度参与合成，渲染结果确定，快照才守得住回归。
-                    RoundedRectangle(cornerRadius: AppRadius.input - 2, style: .continuous)
+                    // 内块圆角固定取 `AppRadius.md - 2`（= 8），**不跟 `input` 走**。
+                    //
+                    // 原来写的是 `AppRadius.input - 2`：token 从 8 提到 14 时，
+                    // 内块圆角会跟着从 6 漂到 12 —— 圆角翻倍让抗锯齿边缘像素大增，
+                    // 而这个组件的测试容差只有 0.02（`:55` 注明「略高于实测 1.0% 的浅色偏差」），
+                    // 偏差被推到 2.22%，pre-push 直接拦下。
+                    //
+                    // **一个组件的圆角不该依赖另一个组件的 token。** 视觉上与旧值一致（8），
+                    // 但不再随 `input` 漂移。
+                    RoundedRectangle(cornerRadius: AppRadius.md - 2, style: .continuous)
                         .fill(isSelected ? AppColor.surface : Color.clear)
                 )
                 .contentShape(Rectangle())
