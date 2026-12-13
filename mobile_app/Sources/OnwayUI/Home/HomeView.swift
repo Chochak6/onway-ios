@@ -119,6 +119,15 @@ public struct HomeView: View {
 
     /// - Parameter onSendEntry: 点「发布寄件请求」时的外部回调（深链 / 埋点用）。
     ///   内部 push 仍会执行，所以传空闭包时按钮照样能跳。
+    /// 正在取消哪一单（`nil` = 抽屉没开）。
+    ///
+    /// 放在栈宿主里而不是详情页里：抽屉盖住的是整页，且详情页的 `onCancel`
+    /// 本来就是回调形态（内容层不持有抽屉状态）。两个入口各自持有一份，
+    /// 表现完全一致。
+    @State private var cancellingOrderId: CancelTarget?
+    /// 取消原因（抽屉里的 4 选 1）。选中态归栈宿主持有，与抽屉的 `Binding` 对齐。
+    @State private var cancelReason: CancelOrderReason = .planChanged
+
     public init(onSendEntry: @escaping () -> Void = {}) {
         self.onSendEntry = onSendEntry
     }
@@ -148,7 +157,32 @@ public struct HomeView: View {
                 .navigationDestination(for: HomeRoute.self) { route in
                     destination(for: route)
                 }
+                // 取消抽屉挂在栈根上：`detail.onCancel` 只负责把单号放进
+                // `cancellingOrderId`，抽屉本身由这一层弹。
+                //
+                // `item:` 而不是 `isPresented:` —— 抽屉需要单号来渲染摘要行，
+                // 布尔开关表达不了「哪一单」。
+                .sheet(item: $cancellingOrderId) { target in
+                    cancelSheet(for: target.orderId)
+                }
         }
+    }
+
+    /// 取消抽屉。两个入口（列表 / 首页）用的是同一份实现。
+    ///
+    /// ⚠️ 「Cancel order」现在**只关抽屉**：`OrderRepository.cancelOrder` 在
+    /// UI 层仍是 `fatalError`，没有任何东西可调。这里的空实现是有意的 ——
+    /// 不假装成功、不伪造一条「已取消」的本地状态。
+    private func cancelSheet(for orderId: String) -> some View {
+        let detail = OrderDetailSampleData.detail(for: orderId)
+        return CancelOrderContent(
+            orderId: orderId,
+            cargoName: detail.cargoName,
+            status: detail.status,
+            reason: $cancelReason,
+            onConfirm: { cancellingOrderId = nil },
+            onKeep: { cancellingOrderId = nil }
+        )
     }
 
     /// 首页那一屏本身（不含导航栈）。
@@ -230,6 +264,14 @@ public struct HomeView: View {
                 onSendEntry: {
                     onSendEntry()
                     path.append(.sendParcel)
+                },
+                // 点订单卡 → B9 详情（T345）。
+                //
+                // 改之前这里没传，`HomeContent` 用的是默认空闭包 —— 卡片上有
+                // 手型反馈、点下去什么都不发生。`OrdersListView:507` 同样的
+                // `.onTapGesture { onSelectOrder(order.id) }` 也是死的。
+                onSelectOrder: { id in
+                    path.append(.orderDetail(id))
                 }
             )
         }
@@ -263,6 +305,13 @@ public struct HomeView: View {
         case carryCapacity
         /// `/carry/route/restrictions` —— C3 货物限制与发布
         case carryRestrictions
+        /// `/orders/<单号>` —— B9 订单详情（T345）
+        ///
+        /// 带单号而不是空 case：详情页要按单号取数据，
+        /// 不带参数就只能渲染一份「某一单」的内容，点哪一行都一样。
+        case orderDetail(String)
+        /// `/orders/<单号>/timeline` —— B11 状态时间线（T345）
+        case orderTimeline(String)
     }
 
     @ViewBuilder
@@ -299,6 +348,21 @@ public struct HomeView: View {
                 carryCapacity = draft
                 path.append(.carryRestrictions)
             }
+        // ── 订单详情 B9 / 时间线 B11（T345）──
+        case .orderDetail(let id):
+            OrderDetailView(
+                detail: OrderDetailSampleData.detail(for: id),
+                onViewTimeline: { path.append(.orderTimeline(id)) },
+                onCancel: { cancellingOrderId = CancelTarget(orderId: id) }
+            )
+        case .orderTimeline(let id):
+            TimelineView(
+                orderId: id,
+                // 样例订单没有状态历史，传空数组 → `TimelineContent` 走它自己的
+                // 空态。编几条假事件会让用户以为「这单真的经过了这些节点」。
+                events: []
+            )
+
         case .carryRestrictions:
             CarryRestrictionsView(
                 initial: CarryRestrictionsDraft(
