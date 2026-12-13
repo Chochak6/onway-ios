@@ -1244,7 +1244,19 @@ ${disabled}" \
 
 check_signing_not_disabled
 
-echo ""
+# 卡面分支前缀校验（T394）：acceptance 里写死的 origin/<prefix>/ 或 --type <prefix>
+# 必须落在 .wf/wf.config.json 的 types 白名单内。卡面写错前缀会让 check 恒红、
+# 或 grep -c 输出 0 被误读成「内容全没了」——派卡/合并前就拦住。
+if [ -f "$ROOT/../scripts/lint-task-branches.sh" ]; then
+  if bash "$ROOT/../scripts/lint-task-branches.sh"; then
+    echo "  ✓ 卡面分支前缀校验通过"
+  else
+    echo "  ✗ 卡面分支前缀校验失败（见上）"
+    FAIL=1
+  fi
+fi
+
+echo 
 if [ $FAIL -eq 0 ]; then
   echo "✓ 全部门禁通过"
   exit 0
