@@ -559,6 +559,75 @@ final class SnapshotCoverageTests: XCTestCase {
         )
     }
 
+    // MARK: - AppSearchField
+
+    /// 搜索条默认态：空输入，只剩占位与放大镜。
+    @MainActor
+    func testAppSearchFieldDefault() throws {
+        @State var query = ""
+        try SnapshotHarness.assert(
+            stage(AppSearchField(
+                text: $query,
+                copy: Self.searchFieldCopyFixture
+            )),
+            name: "AppSearchField_default",
+            size: CGSize(width: width, height: 64)
+        )
+    }
+
+    /// 搜索条深色态。同一构造换 `scheme: .dark`，与文件里其余 `_dark` 用例一致。
+    @MainActor
+    func testAppSearchFieldDefaultDark() throws {
+        @State var query = ""
+        try SnapshotHarness.assert(
+            stage(AppSearchField(
+                text: $query,
+                copy: Self.searchFieldCopyFixture
+            )),
+            name: "AppSearchField_default_dark",
+            size: CGSize(width: width, height: 64),
+            scheme: .dark
+        )
+    }
+
+    /// 建议展开态：输入非空且有结果，列表向下浮在内容上（真机上覆盖地图）。
+    ///
+    /// 用字符串常量、不接 MapKit：本组件的输入是 `[String]` 与下标回调，
+    /// 坐标解析在调用方，不在本组件职责内。文案取真机实测的 Mid Valley 结果。
+    @MainActor
+    func testAppSearchFieldSuggestions() throws {
+        @State var query = "Mid Valley"
+        try SnapshotHarness.assert(
+            stage(AppSearchField(
+                text: $query,
+                results: ["Mid Valley Megamall", "Mid Valley Station", "Cititel Mid Valley"],
+                details: [
+                    "Lingkaran Syed Putra, 59200 Kuala Lumpur, KL, Malaysia",
+                    "Kuala Lumpur, Malaysia",
+                    "Lingkaran Syed Putra, Mid Valley City, 59200 Kuala Lumpur, KL, Malaysia",
+                ],
+                status: .results,
+                copy: Self.searchFieldCopyFixture
+            )),
+            name: "AppSearchField_suggestions",
+            size: CGSize(width: width, height: 260)
+        )
+    }
+
+    /// 测试夹具文案。取自 `MapPickerCopy` 的真实值，但**不直接依赖**它：
+    /// 本文件只测 `OnwayUIKit` 组件，依赖 `OnwayUI` 文案会让快照在
+    /// 文案变更时无谓地红。改这里的文字不会影响产品文案。
+    private static var searchFieldCopyFixture: AppSearchFieldCopy {
+        AppSearchFieldCopy(
+            placeholder: "Search for a place",
+            searching: "Loading…",
+            noResult: "No options available",
+            failed: "Couldn't load",
+            retry: "Retry",
+            clear: "Clear search"
+        )
+    }
+
     @MainActor
     func testAddressInputRowPickupFilledWithAccessory() throws {
         try SnapshotHarness.assert(
