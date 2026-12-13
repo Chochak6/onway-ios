@@ -113,7 +113,7 @@ public struct AppSearchField: View {
     private let onRetry: () -> Void
     /// 外部焦点绑定（T410）。默认 nil = `BareInputField` 内部焦点，既有行为与
     /// 基线不变；非 nil 时宿主在选中建议/确认后置 false 收键盘。
-    private let isFocused: FocusState<Bool>.Binding?
+    private let isFocused: Binding<Bool>?
 
     public init(
         text: Binding<String>,
@@ -124,7 +124,7 @@ public struct AppSearchField: View {
         onSelect: @escaping (Int) -> Void = { _ in },
         onClear: @escaping () -> Void = {},
         onRetry: @escaping () -> Void = {},
-        isFocused: FocusState<Bool>.Binding? = nil
+        isFocused: Binding<Bool>? = nil
     ) {
         self.isFocused = isFocused
         self._text = text

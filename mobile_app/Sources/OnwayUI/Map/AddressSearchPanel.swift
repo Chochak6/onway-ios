@@ -229,6 +229,9 @@ struct AddressSearchPanel: View {
 
     @StateObject private var model = AddressSearchModel()
 
+    /// 搜索框焦点（T416）：选中建议 / 手打兜底后置 false 收键盘，已输内容不丢。
+    @FocusState private var isSearchFocused: Bool
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
@@ -290,7 +293,8 @@ struct AddressSearchPanel: View {
             AppTextField.bareInput(
                 kind: .plain,
                 text: $model.query,
-                placeholder: copy.placeholder
+                placeholder: copy.placeholder,
+                isFocused: Binding(get: { isSearchFocused }, set: { isSearchFocused = $0 })
             )
             .accessibilityLabel(copy.placeholder)
         }
@@ -367,6 +371,7 @@ struct AddressSearchPanel: View {
                     // 注意这条回调交出的 `coordinate` 恒为 `nil`：手打的文字没有坐标。
                     // 需要坐标的调用方（地图页）应该传 `useTypedPrefix: nil` 把整个
                     // 按钮关掉，而不是收到一个没有坐标的结果再去猜。
+                    isSearchFocused = false
                     onPick(AddressSearchResult(name: typedText, detail: nil, coordinate: nil))
                 }
             }
@@ -386,6 +391,7 @@ struct AddressSearchPanel: View {
                 ForEach(Array(model.suggestions.enumerated()), id: \.offset) { index, suggestion in
                     Button {
                         model.resolve(suggestion) { result in
+                            isSearchFocused = false
                             onPick(result)
                         }
                     } label: {

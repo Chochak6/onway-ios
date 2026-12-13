@@ -43,7 +43,15 @@ public struct AppTextField: View {
     ///
     /// 但自绘层画不出真实的**光标与选区**，所以聚焦时切回原生绘制：
     /// 那一刻用户正在打字，光标必须是真的；而那一刻也不会有人在截图。
+    ///
+    /// 外部绑定（T416）：非 nil 时焦点读写转发到它（宿主在确认/点空白时置
+    /// false 收键盘）；nil 时走原内部路径，既有行为与基线零变化。
     @FocusState private var isFocused: Bool
+    private let externalFocus: Binding<Bool>?
+
+    private var effectiveFocused: Bool {
+        externalFocus?.wrappedValue ?? isFocused
+    }
 
     public init(
         label: String,
@@ -52,7 +60,8 @@ public struct AppTextField: View {
         unit: String? = nil,
         errorMessage: String? = nil,
         isEnabled: Bool = true,
-        placeholder: String = ""
+        placeholder: String = "",
+        isFocused: Binding<Bool>? = nil
     ) {
         self.label = label
         self._text = text
@@ -61,6 +70,7 @@ public struct AppTextField: View {
         self.errorMessage = errorMessage
         self.isEnabled = isEnabled
         self.placeholder = placeholder
+        self.externalFocus = isFocused
     }
 
     private var hasError: Bool { errorMessage != nil }
@@ -74,7 +84,7 @@ public struct AppTextField: View {
     /// 这也是 iOS 原生控件的做法：错误态的视觉权重高于聚焦态。
     private var strokeColor: Color {
         if hasError { return AppColor.danger }
-        if isFocused { return AppColor.primary }
+        if effectiveFocused { return AppColor.primary }
         return AppColor.outline
     }
 
@@ -88,7 +98,7 @@ public struct AppTextField: View {
         // 加粗会让 `AppTextField_error` 基线变红，而基线不在本卡边界内。
         // 只让聚焦态加粗 —— 那是本卡新增的反馈，没有既有基线约束。
         if hasError { return 1 }
-        if isFocused { return 1.5 }
+        if effectiveFocused { return 1.5 }
         return 1
     }
 
@@ -181,7 +191,7 @@ public struct AppTextField: View {
         kind: Kind,
         text: Binding<String>,
         placeholder: String = "",
-        isFocused: FocusState<Bool>.Binding? = nil
+        isFocused: Binding<Bool>? = nil
     ) -> some View {
         BareInputField(kind: kind, text: text, placeholder: placeholder, externalFocus: isFocused)
     }
@@ -207,12 +217,14 @@ struct BareInputField: View {
     /// 外部焦点绑定（T410）。非 nil 时焦点读写转发到它，宿主在选中建议/确认时
     /// 置 false 收键盘；nil 时完全走下面的内部 `@FocusState`，既有调用方与
     /// 基线零变化。不要在页面层另叠 `.focused`——那会与这里的绑定冲突。
-    var externalFocus: FocusState<Bool>.Binding? = nil
+    var externalFocus: Binding<Bool>? = nil
 
     @FocusState private var isFocused: Bool
 
-    private var focusBinding: FocusState<Bool>.Binding? {
-        externalFocus ?? $isFocused
+    // 内部 @FocusState 永远绑 ObservableField；外部 Binding<Bool> 只作命令通道，
+    // onChange 同步进内部。nil 时 onChange 不触发，零行为变化。
+    private var focusBinding: FocusState<Bool>.Binding {
+        $isFocused
     }
 
     var body: some View {
@@ -245,11 +257,22 @@ struct BareInputField: View {
             // 用 `.padding` 改布局会把 12 张含输入框的基线整体推移 6pt，
             // 而基线不在本卡边界内。负 padding 只在绘制层外扩，布局零变化。
             RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
-                .fill(AppColor.primary.opacity(focusBinding?.wrappedValue ?? false ? 0.14 : 0))
+                .fill(AppColor.primary.opacity(isFocused ? 0.14 : 0))
                 .padding(.vertical, -5)
                 .padding(.horizontal, -8)
         }
-        .animation(.easeOut(duration: 0.15), value: focusBinding?.wrappedValue ?? false)
+        .animation(.easeOut(duration: 0.15), value: isFocused)
+        .onChange(of: externalFocus?.wrappedValue) { _, newValue in
+            // 外部 → 内部：宿主置 false 收键盘时同步进来（值相等不写，避免回环）。
+            if let newValue, newValue != isFocused { isFocused = newValue }
+        }
+        .onChange(of: isFocused) { _, newValue in
+            // 内部 → 外部：用户点入字段时内部先变，外必须跟上，
+            // 否则宿主随后置 nil 无变化、onChange 不触发、键盘收不掉（T416 实测根因）。
+            if let externalFocus, externalFocus.wrappedValue != newValue {
+                externalFocus.wrappedValue = newValue
+            }
+        }
     }
 }
 
