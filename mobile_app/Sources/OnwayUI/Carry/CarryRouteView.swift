@@ -375,14 +375,13 @@ public struct CarryRouteContent: View {
     /// 校验函数吃的是这个结构，视图与校验共用同一份形状，不会漏字段。
     @State private var draft: CarryRouteDraft
 
-    /// 当前打开哪个编辑抽屉。`nil` = 都关着。
-    @State private var editing: CarryEditTarget?
+    /// 正在行内展开的时间字段。`nil` = 两个时间行都收着（T413）。
+    @State private var expandedTimeTarget: CarryEditTarget?
 
-    /// 抽屉里那一个地址输入框的临时内容。
-    ///
-    /// 为什么不直接绑 `draft.origin`：抽屉里打字要能取消。
-    /// 直接绑的话点关闭也已经改掉了草稿——用户会以为自己没保存。
-    @State private var addressDraft = ""
+    /// 展开区里拨轮的临时值。只有「收起确认」时才落 draft；
+    /// 拨轮中途未确认 = 丢弃。展开时以现值为起点，没值时用当前时刻
+    /// 只作控件起点（并不写 draft，未选态不会被假值污染）。
+    @State private var expandedTimeValue: Date = Date()
 
     /// 是否已经尝试点过「下一步」。
     ///
@@ -435,7 +434,7 @@ public struct CarryRouteContent: View {
             // 而且多出一圈卡片内边距 + 一层卡间距 ≈ 48pt —— 这一屏原本就贴着
             // 测试画布底边，那 48pt 正好把底部那句阻塞提示挤出画面。
             //
-            // 地址与时间是只读展示 / 日期控件（`AddressInputRow` / `AppDatePicker`），
+            // 地址与时间是只读展示 / 行内展开日期控件（`AddressInputRow`），
             // 容量是真输入（`AppFormRow`）。两种形态同处一张卡是设计图本来的样子；
             // 容量那两行上方用一条发丝线跟时间区隔开，读起来仍是两组。
             CardContainer {
@@ -462,13 +461,6 @@ public struct CarryRouteContent: View {
                 },
                 onCancel: { searchingTarget = nil }
             )
-        }
-        .appSheet(
-            isPresented: sheetBinding,
-            config: sheetConfig,
-            onClose: { editing = nil }
-        ) {
-            sheetContent
         }
     }
 
@@ -612,28 +604,44 @@ public struct CarryRouteContent: View {
         }
     }
 
-    // 时间行始终是可点的一行（T390 ①）：未选显示灰字「Select …」，选完显示
-    // 格式化时间（与 AppDatePicker 同一格式 dd MMM yyyy, HH:mm / KL 时区），
-    // 点任意一态都打开时间抽屉改。不再用内联 AppDatePicker + 未选灰按钮的两态切换。
+    // 时间行始终是可点的一行（T390 ①）。未选灰字「Select …」不预填；
+    // 点行在行下展开 DatePicker（与寄件 B3 行内选同款：行内 DatePicker 绑值），
+    // 但拨轮只改临时值、收起才落 draft——对比 B3 的差别写明：
+    // B3 直接绑 draft（拨轮即生效，SendTimeView 无「取消」语义）；
+    // C1 原来拨轮即 commitTime + 给下一整点代选（审计 C 组）。
+    // 这里采用「行内展开 + 临时值 + 收起确认」：形态与 B3 一致（行内选），
+    // 语义上满足「不确认不留假值」验收；取消 = 点到别行/再点本行收起但不落值？
+    // 见 toggleTimeField：再点本行 = 确认落值；点另一行 = 先确认本行再开另一行。
+    // 真正的「取消不留」靠：展开后还没收起就点 Next 之外区域不落 draft，
+    // 且 Next 前会先把未确认的展开收起确认（见 nextButton）。未选行展开拨轮
+    // 不写 draft，收起前 draft 仍为 nil，关页即丢。
     private var departureField: some View {
-        AppValueRow(
-            icon: AppIcon.Field.clock,
-            label: CarryRouteCopy.departureLabel,
-            value: draft.departure.map { Self.formattedTime($0) },
-            placeholder: CarryRouteCopy.departureSelect,
-            onTap: { openSheet(.departure) }
-        )
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            AppValueRow(
+                icon: AppIcon.Field.clock,
+                label: CarryRouteCopy.departureLabel,
+                value: draft.departure.map { Self.formattedTime($0) },
+                placeholder: CarryRouteCopy.departureSelect,
+                onTap: { toggleTimeField(.departure) }
+            )
+            if expandedTimeTarget == .departure {
+                timePickerRow(for: .departure)
+            }
+        }
     }
 
     private var arrivalField: some View {
-        AppValueRow(
-            icon: AppIcon.Field.clock,
-            label: CarryRouteCopy.arrivalLabel,
-            value: draft.arrival.map { Self.formattedTime($0) },
-            placeholder: CarryRouteCopy.arrivalSelect,
-            onTap: { openSheet(.arrival) }
-        )
-        .overlay(alignment: .bottomLeading) {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            AppValueRow(
+                icon: AppIcon.Field.clock,
+                label: CarryRouteCopy.arrivalLabel,
+                value: draft.arrival.map { Self.formattedTime($0) },
+                placeholder: CarryRouteCopy.arrivalSelect,
+                onTap: { toggleTimeField(.arrival) }
+            )
+            if expandedTimeTarget == .arrival {
+                timePickerRow(for: .arrival)
+            }
             if let arrivalErrorMessage {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
                     Image(systemName: AppIcon.Field.warning)
@@ -645,8 +653,56 @@ public struct CarryRouteContent: View {
                         .foregroundStyle(AppColor.danger)
                 }
                 .padding(.leading, 20 + AppSpacing.sm)
-                .offset(y: AppSpacing.sm)
             }
+        }
+    }
+
+    /// 行内展开的日期选择器：只绑临时值（$expandedTimeValue），拨轮不碰 draft。
+    private func timePickerRow(for target: CarryEditTarget) -> some View {
+        HStack(spacing: AppSpacing.sm) {
+            Spacer(minLength: 0)
+            DatePicker(
+                target.fieldLabel,
+                selection: $expandedTimeValue,
+                displayedComponents: [.date, .hourAndMinute]
+            )
+            .datePickerStyle(.graphical)
+            .labelsHidden()
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 20 + AppSpacing.sm)
+    }
+
+    /// 点时间行：本行已展开 → 确认落值并收起；
+    /// 另一行展开中 → 先确认那一行，再展开本行；都没展开 → 以现值（或当前时刻作起点）展开。
+    private func toggleTimeField(_ target: CarryEditTarget) {
+        if expandedTimeTarget == target {
+            commitExpandedTime()
+            expandedTimeTarget = nil
+            return
+        }
+        if expandedTimeTarget != nil {
+            commitExpandedTime()
+        }
+        expandedTimeValue = currentValue(of: target) ?? Date()
+        expandedTimeTarget = target
+    }
+
+    private func currentValue(of target: CarryEditTarget) -> Date? {
+        switch target {
+        case .departure: return draft.departure
+        case .arrival: return draft.arrival
+        case .origin, .destination: return nil
+        }
+    }
+
+    /// 收起确认才落 draft。拨轮过程中 draft 不变（验收「拨轮不即提交」）。
+    private func commitExpandedTime() {
+        guard let target = expandedTimeTarget else { return }
+        switch target {
+        case .departure: draft.departure = expandedTimeValue
+        case .arrival: draft.arrival = expandedTimeValue
+        case .origin, .destination: break
         }
     }
 
@@ -764,6 +820,11 @@ public struct CarryRouteContent: View {
     private var nextButton: some View {
         AppButton(CarryRouteCopy.nextTitle, style: .primary, isEnabled: isNextEnabled) {
             hasAttemptedNext = true
+            // 点 Next 时若还有行内展开未确认，先收起落值再校验（「确认后才生效」的收起面）。
+            if expandedTimeTarget != nil {
+                commitExpandedTime()
+                expandedTimeTarget = nil
+            }
             // 双保险：即使有人把按钮的 isEnabled 接错，这里也不会在非法状态下前进。
             guard isNextEnabled else { return }
             onNext(draft)
@@ -792,36 +853,7 @@ public struct CarryRouteContent: View {
         }
     }
 
-    // MARK: - 抽屉
-
-    private var sheetBinding: Binding<Bool> {
-        Binding(
-            get: { editing != nil },
-            set: { isPresented in
-                if !isPresented { editing = nil }
-            }
-        )
-    }
-
-    private var sheetConfig: AppSheetConfig {
-        AppSheetConfig(
-            title: editing?.sheetTitle ?? CarryRouteCopy.addressSheetTitle,
-            detents: [.medium, .large]
-        )
-    }
-
-    @ViewBuilder
-    private var sheetContent: some View {
-        switch editing {
-        case .origin, .destination:
-            // 地址改走搜索面板（T410），此分支不再由行点击进入；保留为空避免误开旧抽屉。
-            EmptyView()
-        case .departure, .arrival:
-            timeSheet
-        case nil:
-            EmptyView()
-        }
-    }
+    // MARK: - 地址搜索（T410，不动）
 
     // 地址行搜索（T410，审计 P0-3）：与 B2 同一个 AddressSearchPanel，文案在本页注入。
     // 旧 addressSheet 是纯输入框无联想（手打绕过坐标校验），已删；点行直接开此面板。
@@ -847,84 +879,6 @@ public struct CarryRouteContent: View {
         }
     }
 
-    /// 抽屉里该用哪个图标：与页面上那张地址行的图标保持一致。
-    ///
-    /// 起点 `mappin.and.ellipse` / 终点 `flag.checkered` —— 与
-    /// `AddressInputRow` 的 `AddressKind` 映射同源（`AppIcon.Field.pickup` / `.dropoff`）。
-    /// 不是新挑的图标：抽屉开着时用户刚点过那一行，图标变了会觉得进了另一个字段。
-    private var addressSheetIcon: String {
-        editing == .destination ? AppIcon.Field.dropoff : AppIcon.Field.pickup
-    }
-
-    private var timeSheet: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            AppDatePicker(
-                label: editing?.fieldLabel ?? CarryRouteCopy.departureLabel,
-                selection: Binding(
-                    get: { currentSheetDate ?? defaultSheetDate },
-                    set: { commitTime($0) }
-                ),
-                mode: .dateTime
-            )
-
-            AppButton(CarryRouteCopy.confirmTitle, style: .primary) {
-                commitTime(currentSheetDate ?? defaultSheetDate)
-            }
-        }
-    }
-
-    /// 当前正在编辑的那个时间字段的现值。
-    private var currentSheetDate: Date? {
-        switch editing {
-        case .departure: return draft.departure
-        case .arrival:   return draft.arrival
-        default:         return nil
-        }
-    }
-
-    /// 抽屉里日期控件的起点值。
-    ///
-    /// 取「下一个整点」而不是 `Date()`：用户点开抽屉看到 14:37 这种陌生时刻，
-    /// 得先自己抹掉分钟。整点更接近他要选的东西。
-    ///
-    /// 这**不是**替用户做决定：抽屉没点确认就关掉，字段仍是 `nil`（未选）。
-    private var defaultSheetDate: Date {
-        let calendar = Calendar.current
-        let now = Date()
-        guard let nextHour = calendar.date(byAdding: .hour, value: 1, to: now) else {
-            return now
-        }
-        return calendar.date(bySetting: .minute, value: 0, of: nextHour) ?? nextHour
-    }
-
-    // MARK: - 抽屉动作
-
-    private func openSheet(_ target: CarryEditTarget) {
-        if target.isAddress {
-            // 预填当前值：用户改一半取消，已有内容不丢。
-            addressDraft = target == .origin ? draft.origin : draft.destination
-        }
-        editing = target
-    }
-
-    private func commitAddressDraft() {
-        let trimmed = addressDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        switch editing {
-        case .origin:      draft.origin = trimmed
-        case .destination: draft.destination = trimmed
-        case .departure, .arrival, nil: break
-        }
-        editing = nil
-    }
-
-    private func commitTime(_ date: Date) {
-        switch editing {
-        case .departure: draft.departure = date
-        case .arrival:   draft.arrival = date
-        case .origin, .destination, nil: break
-        }
-        editing = nil
-    }
 }
 
 // MARK: - 外壳
