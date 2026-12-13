@@ -869,7 +869,7 @@ public struct MapPickerView: View {
                 searchModel.query = ""
                 searchModel.query = current
             },
-            isFocused: $isSearchFocused
+            isFocused: Binding(get: { isSearchFocused }, set: { isSearchFocused = $0 })
         )
     }
 

@@ -400,6 +400,10 @@ public struct CarryRouteContent: View {
     /// 由面板自己露出（与 B2 同契约），不再有无联想的纯输入框抽屉（P0-3）。
     @State private var searchingTarget: CarryEditTarget?
 
+    /// 容量输入焦点（T416）：两格容量各绑自己的焦点（Bool 会互相顶回）。
+    enum CapacityField: Hashable { case weight, space }
+    @FocusState private var capacityFocus: CapacityField?
+
     // MARK: 依赖
 
     private let onNext: (CarryRouteDraft) -> Void
@@ -448,6 +452,15 @@ public struct CarryRouteContent: View {
             nextButton
             blockerHint
         }
+        // 表单页点空白收键盘（T416 口径②）：只挂在表单容器、不挂地图页。
+        // 必须用 simultaneousGesture：卡片/行是子视图，普通 onTapGesture 会被
+        // 子视图的点击（如地址行展开面板）吃掉且互斥——实测点空白不收。
+        // simultaneous 与子视图点击同发：收键盘的同时行点击照常，
+        // 而容量字段自己的 onTapGesture 抢焦点在外层先判——字段误收后
+        // 内层再把焦点抢回（容量字段点击实测仍可聚焦）。
+        .simultaneousGesture(
+            TapGesture().onEnded { capacityFocus = nil }
+        )
         .sheet(item: $mapTarget) { target in
             mapSheet(target: target)
         }
@@ -761,6 +774,7 @@ public struct CarryRouteContent: View {
                 errorMessage: capacityErrorText(draft.capacityWeight, isWeight: true)
             ) {
                 measuredInput(
+                    field: .weight,
                     text: $draft.capacityWeight,
                     unit: CarryRouteCopy.kilogramUnit
                 )
@@ -774,6 +788,7 @@ public struct CarryRouteContent: View {
                 errorMessage: capacityErrorText(draft.capacityVolume, isWeight: false)
             ) {
                 measuredInput(
+                    field: .space,
                     text: $draft.capacityVolume,
                     unit: CarryRouteCopy.litreUnit
                 )
@@ -790,9 +805,16 @@ public struct CarryRouteContent: View {
     /// 单位用 `caption` 而不是跟输入同字号：它是注解不是内容，
     /// 与 `AppTextField` 原来的处理一致（AX3 下那边会挪到下一行，
     /// 这里行内右侧本来就有空间，不额外分支）。
-    private func measuredInput(text: Binding<String>, unit: String) -> some View {
+    private func measuredInput(field: CapacityField, text: Binding<String>, unit: String) -> some View {
         HStack(spacing: AppSpacing.sm) {
-            AppTextField.bareInput(kind: .decimal, text: text)
+            AppTextField.bareInput(
+                kind: .decimal,
+                text: text,
+                isFocused: Binding(
+                    get: { capacityFocus == field },
+                    set: { if $0 { capacityFocus = field } else if capacityFocus == field { capacityFocus = nil } }
+                )
+            )
             Text(unit)
                 .font(AppFont.caption)
                 .foregroundStyle(AppColor.textSecondary)
@@ -819,6 +841,9 @@ public struct CarryRouteContent: View {
 
     private var nextButton: some View {
         AppButton(CarryRouteCopy.nextTitle, style: .primary, isEnabled: isNextEnabled) {
+            // 延后一轮再收：字段的 onTapGesture 抢焦点在同轮执行，
+            // 同步置 nil 会被抢回（实测键盘不收）；下一轮写入才稳。
+            DispatchQueue.main.async { capacityFocus = nil }
             hasAttemptedNext = true
             // 点 Next 时若还有行内展开未确认，先收起落值再校验（「确认后才生效」的收起面）。
             if expandedTimeTarget != nil {
