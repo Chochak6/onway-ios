@@ -475,20 +475,24 @@ public struct OrderDetailView: View {
     }
 
     public var body: some View {
-        // 自己套 NavigationStack：`AppScreen` 的 `.navigationTitle` 与 `.toolbar`
-        // 都要求栈祖先，否则标题与返回按钮**根本不渲染**（T173/T192 真机实测）。
-        NavigationStack {
-            AppScreen(
-                title: detail.orderId,
-                showsBack: true
-            ) {
-                OrderDetailContent(
-                    detail: detail,
-                    onViewTimeline: onViewTimeline,
-                    onCancel: onCancel,
-                    onCallCarrier: onCallCarrier
-                )
-            }
+        // **不自带 NavigationStack**（T345）。
+        //
+        // 原来这里是 `NavigationStack { AppScreen(...) }` —— 那是「本页是某个栈的根」
+        // 的写法。但本页不是根：它由 `HomeView` / `OrdersListView` 各自那一栈 push 进来，
+        // 父栈已经提供了栈祖先。再套一层会在页面上出现**第二个返回键与第二层标题**。
+        //
+        // 与 `SendParcelView`（同样被 HomeView push）的写法对齐：被 push 的页面
+        // 不自己套栈，`AppScreen` 的 `.navigationTitle` 与 `.toolbar` 由父栈满足。
+        AppScreen(
+            title: detail.orderId,
+            showsBack: true
+        ) {
+            OrderDetailContent(
+                detail: detail,
+                onViewTimeline: onViewTimeline,
+                onCancel: onCancel,
+                onCallCarrier: onCallCarrier
+            )
         }
     }
 }
@@ -542,4 +546,89 @@ public struct OrderDetailView: View {
             )
         )
     }
+}
+// MARK: - 单号 → 详情装配（T345）
+//
+// ─────────────────────────────────────────────────────────────────────────
+// 为什么需要这一层
+// ─────────────────────────────────────────────────────────────────────────
+//
+// 两个入口给过来的都是**单号**（`onSelectOrder(order.id)`），而
+// `OrderDetailView` 要的是 `OrderDetail`。中间这一步原来不存在。
+//
+// `OrderRepository.fetchOrderDetail` 在 UI 层的协议实现里是
+// `fatalError("... not implemented. See T174.")`，所以拿不到真详情。
+//
+// ─────────────────────────────────────────────────────────────────────────
+// 只用真的有的字段，派生不出来的一律留 nil
+// ─────────────────────────────────────────────────────────────────────────
+//
+// 详情**从被点的那条样例订单派生**（`OrdersListSampleData`）：
+//
+//   orderId / status / pickup / dropoff / cargoName / weightText / totalAmount  ← 原样
+//   statusText ← `OrdersListNote.text`（列表副标题，已本地化，同一个事实只有一处真源）
+//   distanceText / windowText / itemNote / carrier ← **nil**（列表数据里没有）
+//
+// 宁可少显示一行，也不填假值：用户点的是 GP-2614，详情里就必须是 GP-2614 的
+// 地址与货物。编一份「看起来很像」的详情比留空白更糟 —— 那是伪造事实。
+public enum OrderDetailSampleData {
+
+    /// 按单号装配详情。
+    ///
+    /// 找不到单号时返回一份**只有单号是真实**的骨架（地址/货物为空串）。
+    /// 为什么不返回 `Optional`：`OrderDetailView` 的 `detail` 是必填参数
+    /// （它收的是「已经算好动作判定的详情」），没有「没有详情」这一态。
+    /// 空串在界面上表现为空行，用户仍能看出点进了哪一单，也不会看到假地址。
+    public static func detail(for orderId: String) -> OrderDetail {
+        guard let order = OrdersListSampleData.allOrders.first(where: { $0.id == orderId }) else {
+            return OrderDetail(
+                orderId: orderId,
+                status: .pending,
+                pickupLabel: "",
+                dropoffLabel: "",
+                cargoName: "",
+                serviceType: "",
+                weightText: ""
+            )
+        }
+        return OrderDetail(
+            orderId: order.id,
+            status: order.status,
+            statusText: order.note.text,
+            pickupLabel: order.pickup,
+            dropoffLabel: order.dropoff,
+            cargoName: order.cargo,
+            serviceType: serviceTypeText(order.serviceType),
+            weightText: order.weight,
+            totalAmount: order.amount
+        )
+    }
+
+    /// 服务类型的显示名。**现在恒为空串**，`OrderDetailContent` 因此隐藏该标签
+    /// （它的判据是 `!detail.serviceType.isEmpty`）。
+    ///
+    /// 理由：`ServiceType` 在 Domain 里只有 rawValue（`EXPRESS` / `SAME_DAY` …），
+    /// 没有显示名、也没有对应 L10n key。写死 `"Express"` 会违反 G-13（界面文案
+    /// 必须走 L10n），而补 key 要动 `localization/pieces/orders.xcstrings` ——
+    /// 不在本卡边界内。所以选「不显示」，而不是「显示一个没本地化的英文」。
+    ///
+    /// 补 4 个 key 之后这里换成 `L10n.text(...)` 即可，调用方不用改。
+    private static func serviceTypeText(_ type: ServiceType) -> String {
+        _ = type
+        return ""
+    }
+}
+
+// MARK: - 取消抽屉的目标（T345）
+//
+// `.sheet(item:)` 要求 `Identifiable`，而 `String` 不是。为它写 retroactive
+// conformance（`extension String: Identifiable`）会影响整个 App，且 stdlib 类型
+// 上加协议一致性是明确不推荐的做法。所以包一层只带单号的小类型。
+//
+// 用 `struct` 而不是把单号塞进 `@State var isCancelling: Bool` + 另一个
+// `String` 变量：两个状态要同时改，漏改一个就会出现「抽屉开着但单号是上一单的」。
+/// 取消抽屉要取消哪一单。
+struct CancelTarget: Identifiable, Equatable {
+    let orderId: String
+    var id: String { orderId }
 }
