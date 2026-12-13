@@ -72,10 +72,11 @@ final class AppDependencies {
         case .mock:
             let authMock = Self.makeAuthMock()
             self.auth = authMock
-            self.orders = OrderRepositoryMock()
-            self.requests = RequestRepositoryMock()
-            self.routes = RouteRepositoryMock()
-            self.carry = CarryRepositoryMock()
+            // T430 仅种子预置：mock 分支走全状态种子；工厂/URL/mode 分支不在本卡范围（T435 收口）。
+            self.orders = OrderRepositoryMock.seeded()
+            self.requests = RequestRepositoryMock.seeded()
+            self.routes = RouteRepositoryMock.seeded()
+            self.carry = CarryRepositoryMock.seeded()
             // 定位**不跟 mode 走**，见 `location` 属性注释。
             self.location = LocationServiceLive()
 

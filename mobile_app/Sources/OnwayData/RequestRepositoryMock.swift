@@ -127,6 +127,25 @@ public final class RequestRepositoryMock: RequestRepository, @unchecked Sendable
         return result
     }
 
+    // MARK: - DEBUG 种子池（T430）
+
+    /// 全状态种子：无候选 / 有候选 / 路线失败各一条（均我发），外加一条他人发的（可接列表出现、自单不可接对照）。
+    /// 候选明细与路由失败由 `RouteRepositoryMock.seeded` 按 requestId 对应返回。
+    public static func seeded(currentUserId: String = "U-a1b2c3d4") -> RequestRepositoryMock {
+        let now = Date()
+        func req(_ id: String, _ candidates: Bool, _ sender: String, _ ago: TimeInterval) -> OrderSummary {
+            OrderSummary(orderId: id, requestId: id, status: .pending, hasCandidates: candidates,
+                         carrierId: nil, senderId: sender,
+                         createdAt: now.addingTimeInterval(-ago), suggestedPrice: Money(cents: 1800))
+        }
+        return RequestRepositoryMock(requests: [
+            req("REQ-SEED-1", false, currentUserId, 3600),
+            req("REQ-SEED-2", true, currentUserId, 7200),
+            req("REQ-SEED-3", false, currentUserId, 10800),
+            req("REQ-SEED-4", false, "U-other-seed", 1800),
+        ], currentUserId: currentUserId)
+    }
+
     // MARK: - 测试与 Preview
 
     public func seed(_ request: OrderSummary) {
