@@ -193,6 +193,13 @@ public enum MapPickerCopy {
     public static var searchUseTyped: String { L10n.text("carry.route.confirm") }
     /// 关闭按钮的无障碍标签。借 `a11y.close`。
     public static var searchClose: String { L10n.text("a11y.close") }
+    /// 输入框清空按钮的无障碍标签（T389）。借 `a11y.close`。
+    ///
+    /// 为什么借 `a11y.close` 而不新造一个 `a11y.clear`：新 key 要动
+    /// `localization/` 下的 catalog 与 7 个产物，而那些文件不在本卡边界内。
+    /// 语义上也说得通 —— 这个按钮做的事就是「结束这段输入」，
+    /// 与关闭一个临时面板同义。若以后有多个地方需要「清空」，再单独提 key。
+    public static var searchClear: String { L10n.text("a11y.close") }
 
     /// 全部文案，供测试断言「无身份名词」「全部已解析」。
     public static var allStrings: [String] {
@@ -203,7 +210,7 @@ public enum MapPickerCopy {
             deniedMessage, restrictedMessage, unavailableMessage,
             servicesDisabledMessage, imprecise, retryLocation,
             searchPlaceholder, searchHint, searching, searchNoResult,
-            searchFailed, searchRetry, searchUseTyped, searchClose,
+            searchFailed, searchRetry, searchUseTyped, searchClose, searchClear,
         ]
     }
 }
@@ -661,8 +668,29 @@ public struct MapPickerView: View {
     /// 拖动中的临时坐标（M-03-04 拖动微调）。
     @State private var draggingCoordinate: GeoPoint?
 
-    /// 搜索面板是否打开（T338）。
-    @State private var isSearching = false
+    /// 搜索输入框是否处于展开状态（T389）。
+    ///
+    /// 单独一个标志而不是看 `searchModel.phase`：选中一条之后输入框里还留着
+    /// 那个地名，此时 `phase` 会回到 `.idle`，但列表必须已经收起 —— 用
+    /// 「输入非空」判断会让列表在选中后重新弹出来。
+    @State private var isSearchExpanded = false
+
+    /// 上一次从建议里选中、并写回输入框的那个地名（T389）。
+    ///
+    /// 用来判断「输入框里的字是用户打的，还是我们替他填的」：
+    /// 相等就说明这是选中结果，列表必须收起。
+    ///
+    /// ⚠️ 为什么不用「置位 → 写入 → 复位」的瞬时标志：`onChange` 不是同步触发的，
+    /// 等它执行时标志已经复位了 —— 实测那样改完列表仍然会重新弹出。
+    /// 必须用**状态**判断，不能用**时序**判断。
+    @State private var lastSelectedName: String?
+
+    /// 搜索状态机（T389）。
+    ///
+    /// 直接用 `AddressSearchPanel` 里那个 `AddressSearchModel`，**没有另写一套** ——
+    /// 它的 `query` 可写、`didSet` 自动触发 `MKLocalSearchCompleter`，
+    /// 正是原地打字需要的东西。本次改动只是把输入控件从 sheet 搬到页面上。
+    @StateObject private var searchModel = AddressSearchModel()
 
     // MARK: 依赖
 
@@ -695,16 +723,27 @@ public struct MapPickerView: View {
             ZStack(alignment: .top) {
                 map(proxy: proxy)
                 overlayContent
-                // 搜索入口压在**地图顶部**（T338）。
+                // 搜索入口压在**地图顶部**（T338 建立，T389 改成真输入框）。
                 //
-                // 为什么是顶部常驻搜索框，而不是一个「搜索」按钮再开二级页：
-                // 用户想选「Mid Valley」时，本能是先把名字打出来，不是先用眼睛
-                // 在地图上找，更不是先点一个按钮。搜索框直接可见 = 少两次操作，
-                // 而且和 Uber / Grab 选目的地的形态一致。
-                //
-                // 放在 `ZStack(alignment: .top)` 而不是塞进底部面板：
+                // 为什么放在 `ZStack(alignment: .top)` 而不是塞进底部面板：
                 // 底部面板是「已选了什么」的汇总区，搜索是「还没选」时的入口，
                 // 两者不该争同一块位置（键盘一弹，底部那块会被压掉）。
+                //
+                // ── T389：从「按钮」改成「就地输入」 ──
+                //
+                // 这里原来是个 `Button`，画成输入框的样子（圆角底 + 放大镜 +
+                // 灰色占位文字），点下去跳到另一个整页面板。写它的理由当时是：
+                //
+                //   > 为什么不就地输入：地图只剩一半高度，建议列表会盖住地图，
+                //   > 用户看不出「我选的这条在哪个位置」。
+                //
+                // **那个取舍有道理，但代价不对。** 用户看到输入框、手指点上去、
+                // 结果跳走 —— 这不是不好看，是**不符合预期**。而且那个担心
+                // 只在「打字时」成立：打字时用户还没选；一旦选中，列表收起、
+                // 地图回来、图钉落在那个位置，看得见。
+                //
+                // 用「不能让列表盖地图」换「不能打字」不划算 —— 前者是一瞬间的
+                // 观感问题，后者是「这个控件根本不工作」。
                 searchEntry
                     .padding(.horizontal, AppSpacing.pageHorizontal)
                     .padding(.top, AppSpacing.sm)
@@ -712,82 +751,123 @@ public struct MapPickerView: View {
         }
         .task { await startLocation() }
         .onDisappear { geocodeTask?.cancel() }
-        // 搜索面板。选中一条就落到当前角色上，与点地图落点走同一条路径
-        // （`applySearchResult` → 同一套 marker + 反查），所以两种方式的结果一致。
-        .sheet(isPresented: $isSearching) {
-            AddressSearchPanel(
-                copy: searchPanelCopy,
-                initialQuery: "",
-                onPick: { result in
-                    isSearching = false
-                    applySearchResult(result)
-                },
-                onCancel: { isSearching = false }
-            )
+        // 选中建议：先收列表，再把地名写回输入框，最后走与「点地图」同一条落点路径。
+        .onChange(of: searchModel.query) { _, newValue in
+            // 用户把内容删空了 → 列表收起，地图露出来。
+            if newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                isSearchExpanded = false
+                return
+            }
+            // 打了字就展开。`.idle` 时 completer 还没回调，列表此刻是空的，
+            // 但 `showsList` 在 `.idle` 返回 false，所以不会闪一个空框。
+            //
+            // 「选中后写回地名」那次也会走到这里，但 `showsSuggestions` 会用
+            // `lastSelectedName` 把列表挡掉，所以不需要在这里判时序。
+            isSearchExpanded = true
         }
     }
 
-    // MARK: - 搜索（T338）
+    // MARK: - 搜索（T338 建立 / T389 改成原地输入）
 
-    /// 顶部的搜索入口。长得像个输入框，但它是**按钮** ——
-    /// 点了打开真正的搜索面板，而不是就地出键盘。
+    /// 顶部的搜索条。**就地输入**，打字时建议列表向下展开并覆盖地图。
     ///
-    /// 为什么不就地输入：地图只剩一半高度，建议列表会盖住地图，
-    /// 用户看不出「我选的这条在哪个位置」。整页面板里地图不可见，
-    /// 但选中后立刻回到地图并落到那一点，反而更清楚。
+    /// 原来这里是个 `Button`（长得像输入框），T389 按用户实测反馈改成真 `TextField`。
+    /// 搜索能力没有重写 —— 复用的是 `AddressSearchModel` 的
+    /// `MKLocalSearchCompleter`，本页只负责把输入与建议画在正确的位置。
+    ///
+    /// 组件是 `AppSearchField`（`OnwayUIKit/Components`），不是本页私有：
+    /// `MapPickerView` 在寄件侧与承运侧各被调用一次，这段 UI 天然共用。
     private var searchEntry: some View {
-        Button {
-            isSearching = true
-        } label: {
-            HStack(spacing: AppSpacing.sm) {
-                Image(systemName: AppIcon.Nav.search)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .accessibilityHidden(true)
-
-                Text(MapPickerCopy.searchPlaceholder)
-                    .font(AppFont.body)
-                    .foregroundStyle(AppColor.textDisabled)
-
-                Spacer(minLength: AppSpacing.xs)
+        AppSearchField(
+            text: $searchModel.query,
+            results: showsSuggestions ? searchModel.suggestions.map(\.title) : [],
+            details: showsSuggestions ? searchModel.suggestions.map(\.subtitle) : [],
+            status: fieldStatus,
+            copy: searchFieldCopy,
+            onSelect: { index in selectSuggestion(at: index) },
+            onClear: {
+                // `text` 已经被组件清空；这里只负责收起列表，
+                // 并让 completer 停止上一次查询（`query` 的 didSet 会处理）。
+                isSearchExpanded = false
+            },
+            onRetry: {
+                // 重发同一次查询：把 query 原样写回，触发 `didSet` 里的 schedule。
+                let current = searchModel.query
+                searchModel.query = ""
+                searchModel.query = current
             }
-            .padding(.horizontal, AppSpacing.md)
-            .padding(.vertical, AppSpacing.sm)
-            .background {
-                RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous)
-                    .fill(AppColor.background)
-                    .shadow(color: AppColor.border, radius: AppSpacing.xs, y: 1)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(MapPickerCopy.searchPlaceholder)
-        .accessibilityAddTraits(.isButton)
+        )
     }
 
-    /// 喂给通用搜索面板的文案。
-    private var searchPanelCopy: AddressSearchPanelCopy {
-        AddressSearchPanelCopy(
-            title: MapPickerCopy.searchPlaceholder,
+    /// 建议列表该不该展开。
+    ///
+    /// 两个条件都要满足：用户确实在打字（`isSearchExpanded`），
+    /// 且输入框里的内容**不是**我们刚刚替他填进去的那个选中地名。
+    ///
+    /// 第二条是这个函数存在的理由：选中一条之后我们把 `query` 写成那个地名，
+    /// 而地名本身又能搜出它自己（搜「Mid Valley Megamall」会出一串
+    /// 「Mid Valley Megamall / BBQ Town Mid Valley Megamall / AEON ...」），
+    /// 不挡就会「点了一条 → 收起 → 立刻又弹出来」，用户以为没选中。
+    ///
+    /// 用户接着打字时 `query` 就变了，第二条不成立，列表自然重新展开。
+    private var showsSuggestions: Bool {
+        guard isSearchExpanded else { return false }
+        if let last = lastSelectedName, searchModel.query == last { return false }
+        return true
+    }
+
+    /// `AddressSearchModel.Phase` → `AppSearchField` 的阶段。
+    ///
+    /// 为什么要转：`AppSearchField` 在 `OnwayUIKit`，不能依赖 `OnwayUI` 里的
+    /// 搜索模型类型（反向依赖不成立）。两者语义一一对应。
+    private var fieldStatus: AppSearchStatus {
+        switch searchModel.phase {
+        case .idle: return .idle
+        case .searching: return .searching
+        case .results: return .results
+        case .noResult: return .noResult
+        case .failed: return .failed
+        }
+    }
+
+    /// 喂给 `AppSearchField` 的文案。
+    private var searchFieldCopy: AppSearchFieldCopy {
+        AppSearchFieldCopy(
             placeholder: MapPickerCopy.searchPlaceholder,
-            hint: MapPickerCopy.searchHint,
             searching: MapPickerCopy.searching,
             noResult: MapPickerCopy.searchNoResult,
             failed: MapPickerCopy.searchFailed,
             retry: MapPickerCopy.searchRetry,
-            // 地图页**不提供**「手打兜底」（T356 打回修的一处）。
-            //
-            // 为什么地址页有、这里没有：地址页的手打结果只要一个名字就能用
-            // （`SendPlaceSelection` 收 `name` + `detail`），而地图页要的是**坐标**。
-            // 手打的文字没有坐标，`applySearchResult` 的 `guard let coordinate`
-            // 只能返回 —— 用户会看到「点『确认：xxx』→ 面板关掉 → 地图上什么都没有
-            // → 没有任何提示」，正是被打回的那条。
-            //
-            // 地图页的兜底本来就该是「点地图选点」：用户已经在这个页面上，
-            // 没有什么比直接点一下更快。所以这里传 `nil`，按钮不渲染。
-            useTypedPrefix: nil,
-            close: MapPickerCopy.searchClose
+            clear: MapPickerCopy.searchClear
         )
+    }
+
+    /// 点某条建议 → 收起列表、写回地名、落点。
+    private func selectSuggestion(at index: Int) {
+        guard index < searchModel.suggestions.count else { return }
+        let completion = searchModel.suggestions[index]
+
+        // 先收列表：用户点了就是要看地图上的结果，不是继续看列表。
+        isSearchExpanded = false
+
+        // `resolve` 是回调式的，返回的是**已经带坐标的** `AddressSearchResult` ——
+        // 不用自己拼，也不用手动发 `MKLocalSearch`。
+        //
+        // 注意它失败时会把 `coordinate` 留成 nil（地名可信、坐标缺了）。那种情况
+        // 交给 `applySearchResult` 的 `guard let coordinate` 挡掉：地图页的价值是
+        // 「这一点在地图上」，没有坐标就没有点可落。
+        searchModel.resolve(completion) { result in
+            // 输入框显示选中的地名（而不是用户打的那几个字）。
+            //
+            // 先记下这个名字再写：`showsSuggestions` 看到「输入内容 == 上次选中」
+            // 就知道这是选中结果而不是新输入，于是不展开列表。
+            lastSelectedName = result.name
+            searchModel.query = result.name
+
+            // 与「点地图」走同一条落点路径（marker + 反查 + 相机），
+            // 所以两种方式的结果完全一致。
+            applySearchResult(result)
+        }
     }
 
     /// 搜索选中一条 → 落到当前角色上。
@@ -795,6 +875,9 @@ public struct MapPickerView: View {
     /// **拿不到坐标就不落点**：地图页的价值是「这一点在地图上」，没有坐标
     /// 就没有点可落。这与地址页不同（地址页只要有文字就能用），所以在函数
     /// 开头就挡掉，而不是让 marker 画在 (0,0)。
+    ///
+    /// （T389 之后本页不再有整页面板，`AddressSearchPanelCopy` 那份文案
+    /// 也随之删掉了 —— 面板仍被地址页 `SendPlaceView` 使用，只是本页不用了。）
     private func applySearchResult(_ result: AddressSearchResult) {
         guard let coordinate = result.coordinate,
               let point = GeoPoint(
