@@ -210,6 +210,12 @@ private func advanceTitle(for status: OrderStatus) -> String? {
 public struct OrderProgressContent: View {
 
     private let job: OrderProgressJob
+    /// 推进按钮是否可用。
+    ///
+    /// 与 `onAdvance` 分开：`onAdvance` 表达「点了要做什么」，这个表达
+    /// 「现在能不能点」。状态推进要落库而状态机还没后端，生产路径传 `false` ——
+    /// 页面可达、信息可读，但按钮明确禁用，不给「点了以为已送达」的空回调。
+    private let isActionAvailable: Bool
     private let onAdvance: (OrderStatus) -> Void
     private let onInvalidAdvance: () -> Void
     private let onCall: () -> Void
@@ -222,11 +228,13 @@ public struct OrderProgressContent: View {
     ///   - onCall: 点「Call」。
     public init(
         job: OrderProgressJob,
+        isActionAvailable: Bool = true,
         onAdvance: @escaping (OrderStatus) -> Void = { _ in },
         onInvalidAdvance: @escaping () -> Void = {},
         onCall: @escaping () -> Void = {}
     ) {
         self.job = job
+        self.isActionAvailable = isActionAvailable
         self.onAdvance = onAdvance
         self.onInvalidAdvance = onInvalidAdvance
         self.onCall = onCall
@@ -397,7 +405,7 @@ public struct OrderProgressContent: View {
                     .font(AppFont.caption)
                     .foregroundStyle(AppColor.textSecondary)
 
-                AppButton(title, style: .primary) {
+                AppButton(title, style: .primary, isEnabled: isActionAvailable) {
                     advance(to: target)
                 }
 
@@ -471,17 +479,21 @@ public struct OrderProgressContent: View {
 public struct OrderProgressView: View {
 
     private let job: OrderProgressJob
+    /// 透传给内容层，见 `OrderProgressContent.isActionAvailable`。
+    private let isActionAvailable: Bool
     private let onAdvance: (OrderStatus) -> Void
     private let onInvalidAdvance: () -> Void
     private let onCall: () -> Void
 
     public init(
         job: OrderProgressJob,
+        isActionAvailable: Bool = true,
         onAdvance: @escaping (OrderStatus) -> Void = { _ in },
         onInvalidAdvance: @escaping () -> Void = {},
         onCall: @escaping () -> Void = {}
     ) {
         self.job = job
+        self.isActionAvailable = isActionAvailable
         self.onAdvance = onAdvance
         self.onInvalidAdvance = onInvalidAdvance
         self.onCall = onCall
@@ -495,10 +507,39 @@ public struct OrderProgressView: View {
         ) {
             OrderProgressContent(
                 job: job,
+                isActionAvailable: isActionAvailable,
                 onAdvance: onAdvance,
                 onInvalidAdvance: onInvalidAdvance,
                 onCall: onCall
             )
         }
+    }
+}
+
+// MARK: - 样例装配（T347）
+//
+// `OrderProgressJob` 外部引用为 0 的原因与 `TaskDetailContent` 相同：
+// 内容层与页面壳都写好了，缺一个入口把它推出来。
+//
+// 数据与 `CarryHomeSampleData.activeJob` 对齐（同一单 GP-2614、同一状态
+// `inTransit`、同一对起终点）—— 用户在首页看到的「Active job」和点进去的
+// 这一页必须是同一件事，否则点进去会像换了一单。
+public enum OrderProgressSampleData {
+
+    /// 按单号取进行中的任务。
+    ///
+    /// 保留参数形态：换真实数据源时签名不变，`HomeView` 的路由不用改。
+    public static func job(for orderNumber: String) -> OrderProgressJob {
+        OrderProgressJob(
+            orderNumber: orderNumber,
+            status: .inTransit,
+            pickup: "Pavilion KL",
+            dropoff: "Mid Valley Megamall",
+            parcel: "Birthday gift · 2 kg",
+            collectCash: Money(cents: 1_800),
+            senderName: "Siti Aminah",
+            senderDetail: "Sender · 4.9 ★",
+            arrivalText: "15:40"
+        )
     }
 }

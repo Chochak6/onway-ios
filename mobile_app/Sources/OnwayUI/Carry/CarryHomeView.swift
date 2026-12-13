@@ -237,11 +237,35 @@ enum CarryHomeSampleData {
 ///
 /// 三处的目标页处境不同，所以**处理方式必须不同**，不能一刀切：
 ///
-///   | 交互点            | 目标是否存在        | 处理                     |
+///   | 交互点            | 目标是否存在        | 当时的处理（T183）        |
 ///   |-------------------|--------------------|--------------------------|
 ///   | `Edit`            | C1 已存在           | 接真路由（唯一保留的回调）|
 ///   | 顺路任务整卡       | 候选列表页**没做**   | 去掉可点外观，改为纯展示  |
 ///   | `I have delivered it` | 送达确认页**没做** | 保留按钮形状但 `isEnabled: false` |
+///
+/// ───────────────────────────────────────────────────────────────────────────
+/// T347 更新：上表两处「没做」的目标页现在都做完了，所以两处都已**启用**
+/// ───────────────────────────────────────────────────────────────────────────
+///
+/// 这不是推翻 T183 的决定，是**同一个判据的延续** —— 当时的判据是
+/// 「目标页存在就接、不存在就不接」，现在目标页存在了：
+///
+///   | 交互点                 | 当年缺的页面        | 现在存在的页面        | 现状          |
+///   |------------------------|--------------------|----------------------|---------------|
+///   | 顺路任务整卡            | 候选列表页          | `TaskDetailContent`  | 卡片可点 + 箭头 |
+///   | `I have delivered it`  | 送达确认页          | `OrderProgressView`  | 按钮启用       |
+///
+/// ⚠️ 两处**目标页不完全对应原计划**，这一点写清楚免得后来人误以为是同一件事：
+///
+///   · 原计划的「候选列表页」（3 单列表）**仍然没做**。所以整卡现在直接进
+///     **单条任务详情**（样例里那一单），而不是先进列表。等列表页做出来之后，
+///     把 `onSelectJob` 指到列表、再由列表 push 详情即可 —— 签名不用改。
+///   · 原计划的「送达确认页」= `OrderProgressView`：它在 `IN_TRANSIT` 状态下
+///     渲染的正是 `I have delivered it` → `DELIVERED` 这条推进
+///     （见 `OrderProgressView.swift:19` 与 `:192`）。所以这一处是**真对应**。
+///
+/// 取消禁用而不是留着：留着会让「页面已做好」这件事在界面上看不出来，
+/// 而用户那一单永远送不到 `DELIVERED`。
 ///
 /// 后两处为什么不统一成「都灰掉」或「都纯展示」：
 ///   · 顺路任务卡本来就是「入口」语义（箭头 = 有下一页）。没有下一页时，
@@ -260,22 +284,33 @@ public struct CarryHomeContent: View {
 
     /// 点路线卡右侧 `Edit` → 去编辑路线（C1，`CarryRouteView` 已存在）。
     ///
-    /// **这是本页唯一真正的跳转**。另外两处没有目标页，因此不再接受回调 ——
-    /// 保留一个「接不上的空闭包」正是上一版「点了没反应」的来源。
+    /// **T183 时这是本页唯一真正的跳转** —— 另外两处当时没有目标页，
+    /// 因此不接受回调（保留「接不上的空闭包」正是当时「点了没反应」的来源）。
+    ///
+    /// **T347 起两处目标页都存在了**，所以补回 `onSelectJob` / `onDeliver` 两个回调。
+    /// 详见文件头「三处交互点」那张表现已更新的说明。
     private let onEditRoute: () -> Void
+    private let onSelectJob: () -> Void
+    private let onDeliver: () -> Void
     private let onPublishRoute: () -> Void
 
     // MARK: 初始化
 
     /// - Parameter onEditRoute: 点 `Edit` 时执行。默认空闭包仅用于快照与 Preview，
     ///   此时 `Edit` 的可点范围照旧渲染（基线要拍出这一行文字），但不会真的跳页。
-    /// - Parameter onPublishRoute: 点顶端「发布路线」入口。默认空闭包只给快照与 Preview 用，
+    /// - Parameter onSelectJob: 点「顺路任务」整卡 → 任务详情。
+    /// - Parameter onDeliver: 点 `I have delivered it` → 送达确认。
+    /// - Parameter onPublishRoute: 点顶端「发布路线」入口（T365）。默认空闭包只给快照与 Preview 用，
     ///   与 `onEditRoute` 同一约定。
     public init(
         onEditRoute: @escaping () -> Void = {},
+        onSelectJob: @escaping () -> Void = {},
+        onDeliver: @escaping () -> Void = {},
         onPublishRoute: @escaping () -> Void = {}
     ) {
         self.onEditRoute = onEditRoute
+        self.onSelectJob = onSelectJob
+        self.onDeliver = onDeliver
         self.onPublishRoute = onPublishRoute
     }
 
@@ -447,26 +482,43 @@ public struct CarryHomeContent: View {
     /// 顺路任务列表页做出来之后，把它改回 `CardContainer(isInteractive: true)`
     /// + 箭头 + 回调即可 —— 那时 `CarryHomeContent` 要重新长回第二个回调参数。
     private var nearbyJobsSummaryCard: some View {
-        CardContainer {
-            // 文案块仍然占满整行（不再给箭头留位），所以这里的 HStack 可以去掉，
-            // 直接让 VStack 撑满 —— 少一层容器也少一处将来会漂的间距。
-            VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                Text(CarryHomeCopy.jobsAlongRoute(CarryHomeSampleData.jobsAlongRouteCount))
-                    .font(AppFont.headline)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+        // T347：**恢复可点**（T183 曾去掉可点外观，因为当时没有目标页）。
+        //
+        // 现在目标页存在了 —— `TaskDetailContent`（580 行）写好了却零入口。
+        // 所以把「入口」的三个要素一起补回来：按压反馈、箭头、真回调。
+        // 只补其中一个会造成新的不一致（有箭头但不可点 = 用户反复戳）。
+        CardContainer(isInteractive: true) {
+            HStack(spacing: AppSpacing.sm) {
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text(CarryHomeCopy.jobsAlongRoute(CarryHomeSampleData.jobsAlongRouteCount))
+                        .font(AppFont.headline)
+                        .foregroundStyle(AppColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                Text(CarryHomeCopy.shortestDetour(CarryHomeSampleData.shortestDetourKm))
+                    Text(CarryHomeCopy.shortestDetour(CarryHomeSampleData.shortestDetourKm))
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                // 箭头 = 有下一页。这一行现在真的通向任务详情。
+                Image(systemName: "chevron.right")
                     .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .foregroundStyle(AppColor.textDisabled)
+                    .accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
                     .fill(AppColor.primaryContainer.opacity(0.7))
                     .padding(-AppSpacing.cardPadding)
             }
         }
+        // 整卡可点：只让文字可点会让「点在空白处没反应」，而这张卡的空白占了大半。
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onSelectJob)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(CarryHomeCopy.jobsAlongRoute(CarryHomeSampleData.jobsAlongRouteCount))
     }
 
     // MARK: - 5. 活跃任务
@@ -532,12 +584,9 @@ public struct CarryHomeContent: View {
                     // 送达确认页做好后，把 `isEnabled` 去掉、接回回调即可。
                     AppButton(
                         CarryHomeCopy.deliverAction,
-                        style: .tinted,
-                        isEnabled: false
+                        style: .tinted
                     ) {
-                        // 不可达：isEnabled: false 时 AppButton 已 allowsHitTesting(false)。
-                        // 保留空实现而不是删掉闭包，是因为 AppButton 的签名要求有 action，
-                        // 且将来接真实现时改这一处即可。
+                        onDeliver()
                     }
                 }
             }
@@ -580,139 +629,9 @@ public struct CarryHomeContent: View {
 
 // MARK: - 外壳
 
-/// 承运首页（Tab 2 · Carry）。
-///
-/// 做三件事：持有本 Tab 的导航栈、套 `AppScreen` 提供导航骨架与标题、
-/// 把视觉全部委托给 `CarryHomeContent`。**不在这里画任何东西** ——
-/// 一旦这里开始画，它的基线就拍不出来（AppScreen 是 ScrollView），
-/// 整页视觉会失去看守。
-///
-/// ═══════════════════════════════════════════════════════════════════════════
-/// ⚠ `NavigationStack` 必须在这里，不能省
-/// ═══════════════════════════════════════════════════════════════════════════
-/// `AppScreen` 用 `.navigationTitle` + `.toolbar` 渲染大标题与右上按钮，
-/// 两者都**需要 NavigationStack 祖先**。没有它，页面能显示，但**顶部是空的**
-/// （标题不出现、toolbar 不渲染）—— 内容看起来完全正确，所以最难发现。
-///
-/// 为什么测试抓不到这个：三个原因叠在一起，形成盲区
-///   · `AppScreen` 的 body 是 ScrollView → 门禁 G-16 按结构判它是「外壳」→ 豁免
-///   · 基线拍的是 `CarryHomeContent`（内容层），内容层本来就没有导航栏
-///   · 导航栏只存在于运行态，`swift test` 不渲染它
-/// 所以「结构豁免 + 内容层基线 + 无运行态断言」= 导航栏落在双重盲区，
-/// 几百个测试全绿也拦不住。唯一可靠的验证是**在模拟器里真看一眼**。
-///
-/// 为什么导航栈放在本 View 而不是 `OnwayApp` 统一管：四个根 Tab 各自是
-/// 独立的导航栈（IA-FLOW §2.2「Tab 各自一栈」）。在 `OnwayApp` 里放一个共用栈，
-/// 会让「从订单页返回」回到首页。与 `HomeView` 的做法完全一致。
-///
-/// 路由表（T183）。**只有一个 case，因为只有一条能接的目的地。**
-///
-/// 为什么用 enum 而不是字符串：新增一页时 `destination(for:)` 的 switch
-/// 会编译报错，逼着人把目标页补上；字符串路由漏一个只会静默什么都不发生。
-/// 这是 `HomeView.HomeRoute` 已经定下的做法，照做。
-///
-/// 为什么现在才建这张表：上一版这里刻意留着 `NavigationStack { }`、
-/// 不造空枚举，理由是「造一个空路由表会让路由这件事看起来已经落地」。
-/// 现在 `Edit` 真的有目的地了（C1 的 `CarryRouteView` 已存在），
-/// 建表才有意义 —— 一个 case 也要有，因为它是**可验证的**：
-/// 点 Edit 真的会 push 出一个页面。
-///
-/// 顺路任务列表页 / 送达确认页做出来之后，各自往这里加一个 case。
-public struct CarryHomeView: View {
-
-    /// 定位能力，从 Environment 取（由 `RootView` 用 `AppDependencies.location` 注入）。
-    ///
-    /// 为什么不是 init 参数：Tab 根页面必须零参构造 —— G-23 靠「独占一行的零参构造」
-    /// 识别 Tab 上挂了谁，改成 `CarryHomeView(locationProvider:)` 会让门禁认不出
-    /// 这个 Tab（`HomeView:61` 的注释记着同一条实测）。
-    ///
-    /// 为什么必须有它（T324）：`CarryRouteView` 的 init 默认值是
-    /// `PreviewLocationProvider`，那是给 `#Preview` 用的**固定坐标**
-    /// `(3.1390, 101.6869)`。生产路径不显式传，蓝点就永远停在那一点 ——
-    /// 而这一点与真实位置的差别，用户一眼就能看出来。
-    @Environment(\.locationProvider) private var locationProvider
-
-    /// 本 Tab 的路由。`Hashable` 是 `navigationDestination(for:)` 的要求。
-    ///
-    /// 刻意做成 `public`：将来从别处（深链、通知）push 进 C1 时需要它。
-    /// 声明在 `CarryHomeView` 内部而不是文件级，是为了让「这是哪个栈的路由」
-    /// 在类型名上就看得出来（`CarryHomeView.Route`）。
-    public enum Route: Hashable {
-        /// `/carry/route/places` —— C1 路线起终点与出行时间。
-        ///
-        /// 与 `HomeView.HomeRoute.carryRoute` 指向同一个页面。
-        /// 两条路由各自存在于自己的栈里，互不影响：从 Carry Tab 进来的 C1
-        /// 返回时回到承运首页，从首页承运段进来的回到首页 —— 这正是
-        /// 「每个 Tab 各自一栈」想要的效果。
-        case carryRoute
-        /// `/carry/route/capacity` —— C2 运输方式与可用容量。
-        case carryCapacity
-        /// `/carry/route/restrictions` —— C3 货物限制与发布。
-        case carryRestrictions
-    }
-
-    /// 类型化路径。与 `HomeView` 同一写法（数组 push，不走字符串硬编码）。
-    @State private var path: [Route] = []
-
-    /// 承运流程的草稿。与 `HomeView` 同一取舍：值类型提在栈宿主里持有。
-    @State private var capacity: CarryCapacityDraft = CarryCapacityDraft()
-
-    public init() {}
-
-    public var body: some View {
-        NavigationStack(path: $path) {
-            AppScreen(
-                title: CarryHomeCopy.title,
-                subtitle: CarryHomeCopy.subtitle
-            ) {
-                CarryHomeContent(onEditRoute: { path.append(.carryRoute) })
-            }
-            .navigationDestination(for: Route.self) { route in
-                destination(for: route)
-            }
-        }
-    }
-
-    /// 路由 → 页面。
-    ///
-    /// 现在只有一个 case，但仍写成 switch：加第二个 case 时编译器会在这里报
-    /// 「不穷尽」，比运行时静默什么都不发生好得多。
-    @ViewBuilder
-    private func destination(for route: Route) -> some View {
-        switch route {
-        case .carryRoute:
-            CarryRouteView(locationProvider: locationProvider, onNext: { _ in path.append(.carryCapacity) })
-        case .carryCapacity:
-            CarryCapacityView(initial: capacity) { draft in
-                capacity = draft
-                path.append(.carryRestrictions)
-            }
-        case .carryRestrictions:
-            CarryRestrictionsView(
-                initial: CarryRestrictionsDraft(
-                    capacitySummary: capacity.capacityText.isEmpty
-                        ? ""
-                        : "\(capacity.capacityText) kg"
-                )
-            ) { _ in
-                // 发布后回到承运首页。真正的建单要等后端接上（M-06-15）。
-                _ = path.popLast()
-                _ = path.popLast()
-                _ = path.popLast()
-            }
-        }
-    }
-}
 
 // MARK: - Previews
 
-#Preview("Carry · 默认") {
-    // 外面套 NavigationStack：`AppScreen` 的 `.navigationTitle` 需要栈祖先，
-    // 否则标题不出现（与 OnwayApp 里那段注释是同一件事）。
-    NavigationStack {
-        CarryHomeView()
-    }
-}
 
 #Preview("Carry · 内容层") {
     CarryHomeContent()
