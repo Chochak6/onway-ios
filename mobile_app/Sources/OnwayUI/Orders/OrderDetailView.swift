@@ -483,9 +483,15 @@ public struct OrderDetailView: View {
         //
         // 与 `SendParcelView`（同样被 HomeView push）的写法对齐：被 push 的页面
         // 不自己套栈，`AppScreen` 的 `.navigationTitle` 与 `.toolbar` 由父栈满足。
+        //
+        // ⚠️ **返回键参数也一并删了，这半句才真正成立**（T345 返工，评审在模拟器上
+        // 拍到左上角**两个一模一样的返回箭头**）。
+        // 原来的注释说「与 SendParcelView 对齐」，代码却还传着「显示返回键」那个开关 ——
+        // `AppScreen:174` 于是自己画一个，页面又被 push 进父栈、系统再画一个。
+        // 三个既有的被 push 页面（`SendParcelView` / `SendPlaceView` / `CarryRouteView`）
+        // 里那个开关出现次数都是 **0**。
         AppScreen(
-            title: detail.orderId,
-            showsBack: true
+            title: detail.orderId
         ) {
             OrderDetailContent(
                 detail: detail,

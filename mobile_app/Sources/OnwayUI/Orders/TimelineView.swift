@@ -372,11 +372,11 @@ public struct TimelineView: View {
     public var body: some View {
         // **不自带 NavigationStack**（T345）：本页由 `HomeView` / `OrdersListView`
         // 那一栈 push 进来，父栈已经给了栈祖先。再套一层会出现第二个返回键。
-        // 理由与 `OrderDetailView.body` 上方那段相同。
+        // 理由与 `OrderDetailView.body` 上方那段相同 —— 包括**不传那个「显示返回键」开关**：
+        // 传了会和父栈的返回键并排成两个（T345 返工，评审实拍）。
         AppScreen(
             title: TimelineCopy.title,
-            subtitle: subtitle,
-            showsBack: true
+            subtitle: subtitle
         ) {
             content
         }
