@@ -385,7 +385,9 @@ public struct HomeContent<CarryContent: View>: View {
     /// 点「Repeat a past request」
     private let onRepeatPastRequest: () -> Void
     /// 点「Saved addresses」
-    private let onSavedAddresses: () -> Void
+private let onSavedAddresses: () -> Void
+    /// 点「See all」→ 看全部订单（T382）。
+    private let onSeeAllOrders: () -> Void
     /// 失败态点「重试」。默认空闭包：骨架期没有数据源可重拉，
     /// 但按钮**必须在**（用户要有一个「再试一次」的出口）。
     private let onRetry: () -> Void
@@ -412,6 +414,7 @@ public struct HomeContent<CarryContent: View>: View {
         onSelectOrder: @escaping (String) -> Void = { _ in },
         onRepeatPastRequest: @escaping () -> Void = {},
         onSavedAddresses: @escaping () -> Void = {},
+        onSeeAllOrders: @escaping () -> Void = {},
         onRetry: @escaping () -> Void = {}
     ) {
         self.segment = segment
@@ -422,6 +425,7 @@ public struct HomeContent<CarryContent: View>: View {
         self.onSelectOrder = onSelectOrder
         self.onRepeatPastRequest = onRepeatPastRequest
         self.onSavedAddresses = onSavedAddresses
+        self.onSeeAllOrders = onSeeAllOrders
         self.onRetry = onRetry
     }
 
@@ -596,7 +600,8 @@ public struct HomeContent<CarryContent: View>: View {
         // （归组件库，不在本卡边界），已上报 req。
         SectionHeader(
             HomeCopy.inProgressTitle,
-            trailingText: HomeCopy.seeAllTitle
+            trailingText: HomeCopy.seeAllTitle,
+            trailingAction: onSeeAllOrders
         )
     }
 
