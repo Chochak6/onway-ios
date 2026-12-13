@@ -404,6 +404,8 @@
 	<string>邮箱</string>
 	<key>field.password</key>
 	<string>密码</string>
+	<key>home.active.searching</key>
+	<string>正在找人接单…</string>
 	<key>home.carry.entry.action</key>
 	<string>发布承运路线</string>
 	<key>home.carry.entry.body</key>
@@ -618,6 +620,8 @@
 	<string>反复取消可能影响你的评分。</string>
 	<key>order.detail.action.cancel</key>
 	<string>取消订单</string>
+	<key>order.detail.action.matches</key>
+	<string>查看匹配</string>
 	<key>order.detail.action.timeline</key>
 	<string>查看时间线</string>
 	<key>order.detail.cargo.item</key>

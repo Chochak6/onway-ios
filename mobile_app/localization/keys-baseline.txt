@@ -228,6 +228,7 @@ home.quick.repeat	1	1
 home.quick.repeatSample	1	1
 home.quick.savedAddresses	1	1
 home.section.inProgress	1	1
+home.active.searching	1	1
 home.section.quickActions	1	1
 home.section.seeAll	1	1
 home.segment.carry	1	1
@@ -312,6 +313,7 @@ order.cancel.summary	1	1
 order.cancel.title	1	1
 order.cancel.warning	1	1
 order.detail.action.cancel	1	1
+order.detail.action.matches	1	1
 order.detail.action.timeline	1	1
 order.detail.cargo.item	1	1
 order.detail.cargo.weight	1	1

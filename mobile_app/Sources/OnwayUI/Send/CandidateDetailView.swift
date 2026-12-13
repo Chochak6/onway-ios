@@ -175,18 +175,29 @@ public struct CandidateDetailContent: View {
     private let context: CandidateDetailContext
     private let onRequest: () -> Void
 
+    /// 是否显示底部 `Request this carrier` 按钮。
+    ///
+    /// 默认 `true`：既有调用方（快照、Preview、订单链入口）零改动，语义不变。
+    /// T424 起的匹配下钻传 `false` —— 本期 Request 不实现（M-08:32,95,113,277），
+    /// 详情只读，不给一个点了没反应的按钮。
+    private let showsRequestButton: Bool
+
     /// - Parameters:
     ///   - candidate: 候选（匹配分 + 展示字段）
     ///   - context: 本页拿不到、由调用方带来的展示信息
     ///   - onRequest: 点 `Request this carrier`
+    ///   - showsRequestButton: 是否显示 Request 按钮。默认 true（既有语义）。
+    ///     传 false = 只读详情（T424 匹配下钻）。
     public init(
         candidate: MatchCandidate,
         context: CandidateDetailContext = .empty,
-        onRequest: @escaping () -> Void = {}
+        onRequest: @escaping () -> Void = {},
+        showsRequestButton: Bool = true
     ) {
         self.candidate = candidate
         self.context = context
         self.onRequest = onRequest
+        self.showsRequestButton = showsRequestButton
     }
 
     // MARK: - Body
@@ -221,7 +232,11 @@ public struct CandidateDetailContent: View {
                 )
             }
 
-            requestButton
+            // 只读详情（T424）传 false 时整行不渲染 —— 不给点了没反应的按钮，
+            // 也不留一个空着的主按钮位。默认 true 时与改前完全一致。
+            if showsRequestButton {
+                requestButton
+            }
         }
     }
 
@@ -492,15 +507,19 @@ public struct CandidateDetailView: View {
     private let candidate: MatchCandidate
     private let context: CandidateDetailContext
     private let onRequest: () -> Void
+    /// 只读开关，透传给内容层（见 `CandidateDetailContent.showsRequestButton`）。
+    private let showsRequestButton: Bool
 
     public init(
         candidate: MatchCandidate,
         context: CandidateDetailContext = .empty,
-        onRequest: @escaping () -> Void = {}
+        onRequest: @escaping () -> Void = {},
+        showsRequestButton: Bool = true
     ) {
         self.candidate = candidate
         self.context = context
         self.onRequest = onRequest
+        self.showsRequestButton = showsRequestButton
     }
 
     public var body: some View {
@@ -525,7 +544,8 @@ public struct CandidateDetailView: View {
             CandidateDetailContent(
                 candidate: candidate,
                 context: context,
-                onRequest: onRequest
+                onRequest: onRequest,
+                showsRequestButton: showsRequestButton
             )
         }
     }

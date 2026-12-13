@@ -62,6 +62,12 @@ enum HomeRoute: Hashable {
     /// 与 T345 的 `orderDetail(String)` / `orderTimeline(String)` 同一做法：
     /// 路由带 id，页面按 id 取数据。
     case candidateDetail(carrierId: String)
+    /// `/orders/<单号>/matches` —— 从订单详情进的匹配列表（T424 订单链）。
+    ///
+    /// 带 `orderId` 而不是复用无参的 `.matches`：`.matches` 是「刚发单」那条链
+    /// （摘要行取 `sendPlace` 草稿）；订单链的摘要行必须取**该单**的
+    /// `pickupLabel`/`dropoffLabel`。混用会让「从另一单进匹配」显示错单的起终点。
+    case orderMatches(orderId: String)
     /// 全部订单（T382）—— 首页「In progress · See all」的落点。
     ///
     /// 只存一个 case 不存参数：内容由 `OrdersListSampleData` 按分段取。

@@ -67,6 +67,8 @@ public enum OrderDetailCopy {
 
     public static var actionTimeline: String { L10n.text("order.detail.action.timeline") }
     public static var actionCancel: String { L10n.text("order.detail.action.cancel") }
+    /// 「查看匹配」主按钮（T424 订单链）。值 "View matches"（en）/「查看匹配」（zh）。
+    public static var actionMatches: String { L10n.text("order.detail.action.matches") }
 
     /// 金额缺失时的占位。与 `OrdersListOrder.missingValue` 同一口径。
     public static let missingAmount = "--"
@@ -102,7 +104,7 @@ public enum OrderDetailCopy {
             cargoWeight, cargoItem,
             carrierCall,
             priceCash, priceNote,
-            actionTimeline, actionCancel,
+            actionTimeline, actionCancel, actionMatches,
         ] + milestones + OrderStatus.allCases.map(statusTitle)
     }
 }
@@ -117,6 +119,7 @@ public struct OrderDetailContent: View {
     private let onViewTimeline: () -> Void
     private let onCancel: () -> Void
     private let onCallCarrier: (String) -> Void
+    private let onViewMatches: () -> Void
 
     /// - Parameters:
     ///   - detail: 已经算好动作判定的订单详情
@@ -124,16 +127,20 @@ public struct OrderDetailContent: View {
     ///   - onCancel: 「取消订单」。是否显示按钮由 `detail.canCancel` 决定，
     ///     本层不另判
     ///   - onCallCarrier: 「致电承运方」，参数是电话号
+    ///   - onViewMatches: 「查看匹配」。是否显示由 `detail.canViewMatches`
+    ///     决定（仅 PENDING），本层不另判
     public init(
         detail: OrderDetail,
         onViewTimeline: @escaping () -> Void = {},
         onCancel: @escaping () -> Void = {},
-        onCallCarrier: @escaping (String) -> Void = { _ in }
+        onCallCarrier: @escaping (String) -> Void = { _ in },
+        onViewMatches: @escaping () -> Void = {}
     ) {
         self.detail = detail
         self.onViewTimeline = onViewTimeline
         self.onCancel = onCancel
         self.onCallCarrier = onCallCarrier
+        self.onViewMatches = onViewMatches
     }
 
     public var body: some View {
@@ -435,6 +442,14 @@ public struct OrderDetailContent: View {
     @ViewBuilder
     private var actionSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            // 查看匹配（T424 订单链）：只有 PENDING 才渲染，元素不存在不是置灰。
+            // 「能不能看匹配」只有 `detail.canViewMatches` 一处判定，本层不另判。
+            if detail.canViewMatches {
+                AppButton(OrderDetailCopy.actionMatches, style: .primary) {
+                    onViewMatches()
+                }
+            }
+
             if detail.canViewTimeline {
                 AppButton(OrderDetailCopy.actionTimeline, style: .secondary) {
                     onViewTimeline()
@@ -461,17 +476,20 @@ public struct OrderDetailView: View {
     private let onViewTimeline: () -> Void
     private let onCancel: () -> Void
     private let onCallCarrier: (String) -> Void
+    private let onViewMatches: () -> Void
 
     public init(
         detail: OrderDetail,
         onViewTimeline: @escaping () -> Void = {},
         onCancel: @escaping () -> Void = {},
-        onCallCarrier: @escaping (String) -> Void = { _ in }
+        onCallCarrier: @escaping (String) -> Void = { _ in },
+        onViewMatches: @escaping () -> Void = {}
     ) {
         self.detail = detail
         self.onViewTimeline = onViewTimeline
         self.onCancel = onCancel
         self.onCallCarrier = onCallCarrier
+        self.onViewMatches = onViewMatches
     }
 
     public var body: some View {
@@ -497,7 +515,8 @@ public struct OrderDetailView: View {
                 detail: detail,
                 onViewTimeline: onViewTimeline,
                 onCancel: onCancel,
-                onCallCarrier: onCallCarrier
+                onCallCarrier: onCallCarrier,
+                onViewMatches: onViewMatches
             )
         }
     }

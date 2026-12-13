@@ -121,7 +121,7 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
     /// 像素基线会红，但看 diff 图很难一眼发现少的是哪一行字。
     func testAllSevenLayersArePresent() {
         let strings = HomeCopy.allStrings
-        XCTAssertEqual(strings.count, 14, "文案条数变了：新增或删除层都要同步更新这条断言")
+        XCTAssertEqual(strings.count, 15, "文案条数变了：新增或删除层都要同步更新这条断言")
 
         // 2. 主操作卡
         XCTAssertTrue(strings.contains(HomeCopy.sendEntryTitle), "缺主操作卡标题")

@@ -485,6 +485,22 @@
           }
         }
       }
+    },
+    "home.active.searching": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Searching for someone to take it…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在找人接单…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
