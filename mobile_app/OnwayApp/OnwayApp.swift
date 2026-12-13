@@ -192,6 +192,78 @@ struct MainTabView: View {
                 }
                 .tag(MainTab.me)
         }
+        // ── TabBar 不透明（T376）────────────────────────────────────────────
+        //
+        // ## 修的是什么
+        //
+        // 改前 TabBar 是半透明材质，内容滚到它下面会**直接透出来**。实测三页都能看到：
+        //   · 首页 Send → `Saved addresses` 文字透过 TabBar
+        //   · 订单列表  → 第 4 条订单的 `Picked up at 14:05` / `RM 24.00` 透出来
+        //   · 我的      → `Sign out` 按钮透出来
+        //
+        // 这是「玻璃感太重」没修完的那一半：上一轮把 `CardContainer` 的 glassEffect
+        // 去了、`AppScreen` 的 material 换了，**但 TabBar 没动** ——
+        // 卡片实心了、底部还是玻璃，一半实一半虚。用户原话「整体玻璃感太重，影响查看效率」。
+        //
+        // 同一个根因还制造了第二个症状：`我的`页静止态 `Sign out`（y 789~841）
+        // 压在 TabBar（y 791 起）上，看着像「被压住/重叠」。content 比视口高约 120pt 是正常的，
+        // **不需要给任何页面加 padding** —— 把 TabBar 变成不透明，滚过去的内容就被正常遮住。
+        //
+        // ## 为什么要两条一起写（它们服务于两个不同系统版本）
+        //
+        // 实测（iPhone 17 Pro / iOS 26.0，用红色诊断色验证「TabBar 区域红色像素占比 0.0%」）：
+        //
+        //   iOS 17~25 —— 经典 TabBar，`.toolbarBackground` **有效**
+        //   iOS 26    —— 浮动 TabBar，`.toolbarBackground` 与 `UITabBarAppearance`
+        //                 **全部被忽略**（三个实验都试过，红色都没出来）
+        //
+        // 所以 iOS 26 需要另一个开关：`scrollEdgeEffectStyle(.hard, for: .bottom)`（iOS 26 新增）。
+        // 它把底部边缘效果从「柔和渐隐」改成「硬边切断」—— 内容到 TabBar 上沿就被遮掉，
+        // 不再渐变穿透。实测有效：`Saved addresses` 与图钉/箭头图标全部消失，
+        // 内容在胶囊上沿被干净切断。
+        //
+        // 两条都写、各自带可用性守卫，才能在 17.0 起的整个部署区间都正确。
+        //
+        // ## 为什么用 `AppColor.surface`
+        //
+        // `surface` 是「卡片/容器背景」，TabBar 属于 chrome/容器，语义对得上，
+        // 且与页面底有一个可测的亮度台阶（浅 #FFFFFF vs #F8FAFC，深 #111827 vs #0B1220）。
+        // 没用 `background`（与页面同色，界线消失）；没用 `canvas`（它是「玻璃卡片背后的
+        // 极淡底」，本卡方向正是去玻璃，语义相反且带偏绿底调）。
+        .tabBarBackground()
+    }
+}
+
+// MARK: - TabBar 不透明
+
+private extension View {
+
+    /// 让 TabBar 不透明（T376）。
+    ///
+    /// 拆成扩展是为了把 `#available` 的守卫收在一处：
+    /// `scrollEdgeEffectStyle` 是 iOS 26 新增，而本工程部署目标 17.0，
+    /// 直接写在 body 里会让 17/18 编译不过。
+    @ViewBuilder
+    func tabBarBackground() -> some View {
+        // iOS 17~25：经典 TabBar，背景色直接生效
+        self
+            .toolbarBackground(AppColor.surface, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
+            // 让编译器看到「上面两条在任何版本都成立」，同时把 iOS 26 的硬边接上
+            .hardBottomScrollEdge()
+    }
+
+    /// iOS 26：底部边缘效果改硬边。
+    ///
+    /// 只在 26.0+ 存在，低版本原样返回。
+    /// 少这一条时，iOS 26 的浮动 TabBar 会把下方内容渐变穿透（见 T376 的实测截图）。
+    @ViewBuilder
+    private func hardBottomScrollEdge() -> some View {
+        if #available(iOS 26.0, *) {
+            self.scrollEdgeEffectStyle(.hard, for: .bottom)
+        } else {
+            self
+        }
     }
 }
 
