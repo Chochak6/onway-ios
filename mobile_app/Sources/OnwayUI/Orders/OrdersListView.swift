@@ -572,13 +572,32 @@ public struct OrdersListView: View {
         self.orderRepository = orders
     }
 
-    /// 当前分段的订单（T425）：去掉本栈已取消成功的单。
+    /// 当前分段的订单（T425 + T428）：样例行打底，去掉已取消单，
+    /// 再按进页重拉回来的最新状态覆写行状态（T428）。
     ///
+    /// 覆写只换 `status` 不换行本身：卡面文案（金额/时间）仍是样例值，
+    /// 状态是仓储实时值——「这单刚被接走」与「卡上写的旧金额」
+    /// 同时存在时，前者是本页要传达的，后者详情页重拉会校正。
     /// 已取消单若按状态映射会落进 Completed 段，副文案仍是旧的
     /// （如「2 matches found」），是假话，所以两段都不显示，
     /// 与 `HomeView` 的口径一致。
     private var orders: [OrdersListOrder] {
         OrdersListSampleData.orders(in: section)
+            .map { row in
+                guard let fresh = refreshedStatuses[row.id] else { return row }
+                return OrdersListOrder(
+                    id: row.id,
+                    status: fresh,
+                    hasCandidates: row.hasCandidates,
+                    cargo: row.cargo,
+                    weight: row.weight,
+                    serviceType: row.serviceType,
+                    pickup: row.pickup,
+                    dropoff: row.dropoff,
+                    note: row.note,
+                    amount: row.amount
+                )
+            }
             .filter { !cancelledIds.contains($0.id) }
     }
 
@@ -628,6 +647,15 @@ public struct OrdersListView: View {
     /// `orders` 计算属性据此把该单从两段过滤掉（理由见其注释）。
     @State private var cancelledIds: Set<String> = []
 
+    /// 进页重拉回来的最新状态（T428，卡面第 4 条）。
+    ///
+    /// 本期无推送，靠进页重拉感知对方状态变化：司机接单后寄件方
+    /// 回到本列表即见该单变 ACCEPTED（并从 Active 段的 pending
+    /// 分组落到 active 分组，仍在 Active 段内）。
+    /// 只存状态映射，行文案仍以样例行为打底（仓储回的是 `OrderSummary`，
+    /// 无 UI 模型字段）；重拉失败该字典为空，列表照常显示样例行。
+    @State private var refreshedStatuses: [String: OrderStatus] = [:]
+
     /// 取消请求进行中。防重复点「Cancel order」重入。
     @State private var isCancelling = false
 
@@ -646,6 +674,8 @@ public struct OrdersListView: View {
         case .orderDetail(let id):
             OrderDetailView(
                 detail: detail(for: id),
+                // T428 进页重拉：本栈 `orderRepository` 与取消链同一份。
+                orders: orderRepository,
                 onViewTimeline: { path.append(.orderTimeline(id)) },
                 onCancel: { cancellingOrderId = CancelTarget(orderId: id) },
                 // 查看匹配（T424 订单链）：按钮只在 PENDING 时渲染
@@ -869,7 +899,32 @@ public struct OrdersListView: View {
             .sheet(item: $cancellingOrderId) { target in
                 cancelSheet(for: target.orderId)
             }
+            // 进页重拉（T428，卡面第 4 条）：本期无推送，靠进页重拉
+            // 感知对方状态变化。切分段时 id 变了会重跑（key 含 section），
+            // 当前段先拉、另一段下次进页再拉 —— 不预拉两段（白拉）。
+            .task(id: section) {
+                await reloadStatuses()
+            }
         }
+    }
+
+    /// 进页重拉状态（T428）。
+    ///
+    /// 按当前分段的 `queryGroups` 逐组查第一页（pageSize 50）：
+    /// `.active` → pending + active 两组各查一次合并。
+    /// 只缓存状态映射（见 `refreshedStatuses` 注释）；任一组失败
+    /// 保留该组旧值、其余照常更新，不整页清空。
+    private func reloadStatuses() async {
+        var fresh: [String: OrderStatus] = refreshedStatuses
+        for group in section.queryGroups {
+            guard let page1 = PositiveInt(1), let size = PositiveInt(50) else { continue }
+            let query = OrderQuery(relationship: .all, group: group, page: page1, pageSize: size)
+            guard let result = try? await orderRepository.fetchOrders(query) else { continue }
+            for item in result.items {
+                fresh[item.orderId] = item.status
+            }
+        }
+        refreshedStatuses = fresh
     }
 
     /// 取消抽屉。与 `HomeView` 里那份是同一形态 —— 两个入口各自持有一份状态，

@@ -493,7 +493,20 @@ public struct OrderDetailContent: View {
 /// B9 页面外壳。套 `AppScreen`（大标题 = 订单号 + 返回），视觉全在内容层。
 public struct OrderDetailView: View {
 
-    private let detail: OrderDetail
+    /// 当前展示的详情（T428）。
+    ///
+    /// 进页时经仓储 `fetchOrderDetail` 重拉一次状态（卡面第 4 条）：
+    /// 寄件方在司机接单后下次进本页即见 ACCEPTED、匹配入口消失。
+    /// 重拉只刷新**状态**（仓储回的是 `OrderSummary`，承运人姓名/电话
+    /// 不在其中，保持传入值的 `carrier` 打底）；
+    /// 重拉失败保留传入值，不白屏、不假翻转。
+    /// `@State` 住在外壳层，内容层（`OrderDetailContent`）仍无状态，
+    /// 基线渲染不受影响。
+    @State private var detail: OrderDetail
+
+    /// 进页重拉的仓储。`nil` = 只用传入值（预览/既有测试零改动）。
+    private let orders: (any OrderRepository)?
+
     private let onViewTimeline: () -> Void
     private let onCancel: () -> Void
     private let onCallCarrier: (String) -> Void
@@ -502,13 +515,15 @@ public struct OrderDetailView: View {
 
     public init(
         detail: OrderDetail,
+        orders: (any OrderRepository)? = nil,
         onViewTimeline: @escaping () -> Void = {},
         onCancel: @escaping () -> Void = {},
         onCallCarrier: @escaping (String) -> Void = { _ in },
         onViewMatches: @escaping () -> Void = {},
         onEdit: @escaping () -> Void = {}
     ) {
-        self.detail = detail
+        _detail = State(initialValue: detail)
+        self.orders = orders
         self.onViewTimeline = onViewTimeline
         self.onCancel = onCancel
         self.onCallCarrier = onCallCarrier
@@ -544,6 +559,42 @@ public struct OrderDetailView: View {
                 onEdit: onEdit
             )
         }
+        // 进页重拉（T428，卡面第 4 条）：本期无推送，靠进页重拉感知
+        // 对方状态变化（司机接单后寄件方进本页即见 ACCEPTED）。
+        // 只刷状态：仓储回 `OrderSummary.status`，其余字段（承运人
+        // 姓名/车型/电话、里程碑文案）保持传入值打底——详情接口补
+        // `CarrierBrief` 字段是后续卡的事，本卡不扩 Domain 协议。
+        // 失败保留原值：不白屏、不假翻转（重拉失败最坏是下次进页再试）。
+        .task(id: detail.orderId) {
+            await reloadStatus()
+        }
+    }
+
+    /// 进页重拉状态（T428）。
+    ///
+    /// 时间线事件（第 6 条反向推进）同样靠进页重拉，但历史事件要
+    /// 专门的接口（仓储现状只有 `fetchOrderDetail` 回状态），
+    /// 本期时间线保持传入值，PR 正文写明，不假装已刷新。
+    private func reloadStatus() async {
+        guard let orders else { return }
+        guard let fresh = try? await orders.fetchOrderDetail(id: detail.orderId) else { return }
+        guard fresh.status != detail.status else { return }
+        detail = OrderDetail(
+            orderId: detail.orderId,
+            status: fresh.status,
+            // 状态变了，旧副文案（如「2 matches found」）在新状态下是假话。
+            statusText: nil,
+            pickupLabel: detail.pickupLabel,
+            dropoffLabel: detail.dropoffLabel,
+            distanceText: detail.distanceText,
+            windowText: detail.windowText,
+            cargoName: detail.cargoName,
+            serviceType: detail.serviceType,
+            weightText: detail.weightText,
+            itemNote: detail.itemNote,
+            carrier: detail.carrier,
+            totalAmount: detail.totalAmount
+        )
     }
 }
 

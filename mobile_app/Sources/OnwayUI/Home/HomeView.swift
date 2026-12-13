@@ -41,6 +41,7 @@
 // 视觉细节一律在 HomeContent.swift；本文件不写任何卡片布局与字号。
 
 import SwiftUI
+import OnwayData
 import OnwayDomain
 import OnwayUIKit
 
@@ -147,6 +148,28 @@ public struct HomeView: View {
     /// 局限见种子那份注释。后端接上后改根注入、删这里的默认。
     private let orders: any OrderRepository
 
+    /// 承运接单仓储（T428）：司机在任务详情点 Accept 真调 `acceptRequest` 落库。
+    ///
+    /// 注入方式与 `orders` 同口径（T425）：init 默认参数兜底，
+    /// `OnwayApp` 的 Tab 壳构造时传入 `AppDependencies.requests`，
+    /// 这样 `HomeView()` 仍可零参构造（G-23 不破）。
+    /// 默认值取与样例单号对齐的种子仓储，预览与既有测试不受影响。
+    private let requests: any RequestRepository
+
+    /// 任务详情接单状态机（T428）。
+    ///
+    /// 状态放在栈宿主（HomeView）而不是详情页内容层：内容层要保持
+    /// 无状态才可离屏渲染拍基线（`@State` 在 `ImageRenderer` 里不跨次保留）。
+    /// `destination(for:)` 是本文件唯一挂路由处，装配时把这一份状态
+    /// 传给 `TaskDetailView`，再由它透传给内容层。
+    @State private var acceptState: AcceptState = .idle
+
+    /// 正在接哪一单（requestId）。`nil` = 没有进行中的接单请求。
+    ///
+    /// 与 `acceptState` 分开存：状态机只回答「现在什么阶段」，
+    /// 不回答「哪一单」——成功后要 push 的是这单一单的详情。
+    @State private var acceptingRequestId: String?
+
     /// 本会话/本栈已取消成功的单号。详情据此覆写为已取消态
     /// （按钮随状态自然消失）；全部订单页据此把该单从两段都过滤掉——
     /// 已取消单若按状态映射会落进 Completed 段，可副文案仍是旧的
@@ -161,10 +184,12 @@ public struct HomeView: View {
 
     public init(
         onSendEntry: @escaping () -> Void = {},
-        orders: any OrderRepository = OrderDetailSampleData.seededRepository
+        orders: any OrderRepository = OrderDetailSampleData.seededRepository,
+        requests: any RequestRepository = RequestRepositoryMock.seeded()
     ) {
         self.onSendEntry = onSendEntry
         self.orders = orders
+        self.requests = requests
     }
 
     // MARK: - 问候语
@@ -260,6 +285,50 @@ public struct HomeView: View {
             }
             isCancelling = false
         }
+    }
+
+    /// 司机接单提交（T428）：真调 `RequestRepository.acceptRequest`。
+    ///
+    /// 状态流转（卡面第 2 条）：
+    ///   `idle/failed → submitting → accepted(orderId)`（push 详情）
+    ///                            `↘ takenByOther`（409，留页）
+    ///                            `↘ gone`（404，留页提示返回）
+    ///                            `↘ failed`（网络/500，可重试）
+    ///
+    /// 防连点：首请发出即置 `.submitting`，`AcceptState.isButtonDisabled`
+    /// 让按钮在 submitting/终态下不可点 —— 这是 M-09-12 的唯一防线，
+    /// 不再额外加 Bool 守卫（两个守卫会打架，见 Domain 层注释）。
+    ///
+    /// 409 不改本地态：`takenByOther` 只替换详情内容区（被抢界面），
+    /// 原任务字段不被「假装已接」污染，与 M-09-11 一致。
+    /// 成功落点：push 本栈的 `.orderDetail(orderId)`（拍板口径），
+    /// 不切 Tab —— 从承运详情接单后看自己那单的进展，返回应回任务列表。
+    private func confirmAccept(requestId: String) {
+        guard acceptState != .submitting else { return }
+        acceptState = .submitting
+        acceptingRequestId = requestId
+        Task {
+            do {
+                let accepted = try await requests.acceptRequest(id: requestId)
+                acceptState = .accepted(orderId: accepted.orderId)
+                path.append(.orderDetail(accepted.orderId))
+            } catch AppError.conflict {
+                // 409 已被别人原子抢占：留页，内容替换为被抢界面。
+                acceptState = .takenByOther
+            } catch AppError.notFound {
+                // 404 已下架：留页提示返回，不弹错、不假装成功。
+                acceptState = .gone
+            } catch {
+                // 网络/500：可重试（failed 态给 Retry，已接线）。
+                acceptState = .failed
+            }
+        }
+    }
+
+    /// 接单失败重试（T428）：从 `.failed` 回到提交。
+    private func retryAccept() {
+        guard let requestId = acceptingRequestId else { return }
+        confirmAccept(requestId: requestId)
     }
 
     /// 详情装配（T425）：样例详情 + 本栈的取消覆写。
@@ -577,17 +646,22 @@ public struct HomeView: View {
         case .carryTaskDetail(let requestId):
             TaskDetailView(
                 task: TaskDetailSampleData.task(for: requestId),
-                // `isActionAvailable: false` —— **页面可达，但不能接单**。
+                // T428 真接线：`isActionAvailable: true` + 真调仓储落库。
                 //
-                // 承运侧还没有仓储，接单要落库（`AcceptState.accepted` 之后页面
-                // 还要跳走），现在没有东西可调。这里刻意**不**传一个空的
-                // `onAccept`：那会让「Accept this job」看起来完全正常、
-                // 点下去毫无反应 —— 正是 T183 记录过的缺陷形态（R-20261211-0539）。
-                //
-                // 所以按钮明确禁用，用户看到的是「这一单的内容」+「暂时不能接」，
-                // 而不是「点了没反应」。等承运仓储落地那张卡把这个改成 true 并接
-                // `onAccept` 即可，页面与路由都不用动。
-                isActionAvailable: false,
+                // 之前这里传 `false`（承运侧无仓储、按钮明确禁用），
+                // 那是 T183 缺陷形态（点了没反应）的对治。现在
+                // `RequestRepository.acceptRequest` 已落地 Live+Mock，
+                // 按钮启用、状态机 `acceptState` 由本宿主持有：
+                //   submitting 防连点 → accepted push `.orderDetail`
+                //   takenByOther(409)/gone(404) 留页替换内容区
+                //   failed 可重试
+                // 自单硬挡在仓储层（Mock `available` 排除 +
+                // `accept` 抛 `forbidden`，已核），前端 TaskDetail
+                // 本期不补 `senderId` 再挡 —— PR 正文如实写明。
+                state: acceptState,
+                isActionAvailable: true,
+                onAccept: { confirmAccept(requestId: requestId) },
+                onRetry: { retryAccept() },
                 onBackToJobs: { path.removeAll() }
             )
         case .carryOrderProgress(let orderNumber):
@@ -608,6 +682,8 @@ public struct HomeView: View {
         case .orderDetail(let id):
             OrderDetailView(
                 detail: detail(for: id),
+                // T428 进页重拉：本栈 `orders` 与取消链同一份。
+                orders: orders,
                 onViewTimeline: { path.append(.orderTimeline(id)) },
                 onCancel: { cancellingOrderId = CancelTarget(orderId: id) },
                 // 查看匹配（T424 订单链）：进同一栈的订单匹配页。
