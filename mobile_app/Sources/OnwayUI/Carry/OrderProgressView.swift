@@ -502,8 +502,7 @@ public struct OrderProgressView: View {
     public var body: some View {
         AppScreen(
             title: OrderProgressCopy.title,
-            subtitle: job.orderNumber,
-            showsBack: true
+            subtitle: job.orderNumber
         ) {
             OrderProgressContent(
                 job: job,
