@@ -706,6 +706,8 @@
 	<string>还没有登录信息</string>
 	<key>send.parcel.blocker.dimensions</key>
 	<string>请填写完整的长宽高</string>
+	<key>send.parcel.blocker.otherName</key>
+	<string>请填写品名后继续</string>
 	<key>send.parcel.blocker.weight</key>
 	<string>请填写有效的重量</string>
 	<key>send.parcel.dimension.height</key>
@@ -724,10 +726,18 @@
 	<string>易碎品</string>
 	<key>send.parcel.kind.label</key>
 	<string>你要寄什么？</string>
+	<key>send.parcel.kind.other</key>
+	<string>其他</string>
 	<key>send.parcel.kind.parcel</key>
 	<string>包裹</string>
 	<key>send.parcel.next</key>
 	<string>下一步</string>
+	<key>send.parcel.otherName.label</key>
+	<string>品名</string>
+	<key>send.parcel.otherName.placeholder</key>
+	<string>如家具、文件箱</string>
+	<key>send.parcel.otherName.required</key>
+	<string>请填写品名</string>
 	<key>send.parcel.subtitle</key>
 	<string>第 1 步，共 4 步</string>
 	<key>send.parcel.title</key>

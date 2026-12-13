@@ -5801,6 +5801,22 @@
         }
       }
     },
+    "send.parcel.blocker.otherName": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the parcel name to continue."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请填写品名后继续"
+          }
+        }
+      }
+    },
     "send.parcel.blocker.weight": {
       "localizations": {
         "en": {
@@ -5945,6 +5961,22 @@
         }
       }
     },
+    "send.parcel.kind.other": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他"
+          }
+        }
+      }
+    },
     "send.parcel.kind.parcel": {
       "localizations": {
         "en": {
@@ -5973,6 +6005,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "下一步"
+          }
+        }
+      }
+    },
+    "send.parcel.otherName.label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parcel name"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "品名"
+          }
+        }
+      }
+    },
+    "send.parcel.otherName.placeholder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Furniture, document box"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如家具、文件箱"
+          }
+        }
+      }
+    },
+    "send.parcel.otherName.required": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the parcel name"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请填写品名"
           }
         }
       }

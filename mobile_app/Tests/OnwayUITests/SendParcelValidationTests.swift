@@ -300,6 +300,6 @@ final class SendParcelValidationTests: XCTestCase {
             ParcelKind.allCases.count,
             "四个类型的 key 不能重复"
         )
-        XCTAssertEqual(ParcelKind.allCases.count, 4, "SCREENS B1 的 Picker 是四个类型")
+        XCTAssertEqual(ParcelKind.allCases.count, 5, "B1 四项 + 其他（T423）")
     }
 }

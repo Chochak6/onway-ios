@@ -95,6 +95,9 @@ public enum ParcelKind: String, CaseIterable, Sendable {
     case parcel
     case box
     case fragile
+    /// 其他（T423）：第五项瓷砖。选中后露出品名输入框（必填），品名进草稿
+    /// `parcelName`，不自创 OTHER 提交枚举（契约 U-3 待核，只进草稿+复核回显）。
+    case other
 
     /// 选项文案的 L10n key。
     public var titleKey: String { "send.parcel.kind.\(rawValue)" }
@@ -113,7 +116,30 @@ public enum ParcelKind: String, CaseIterable, Sendable {
         case .parcel:    return AppIcon.Cargo.parcel
         case .box:       return AppIcon.Cargo.box
         case .fragile:   return AppIcon.Cargo.fragile
+        case .other:     return AppIcon.Nav.edit
         }
+    }
+}
+
+/// B1 的回传草稿（T423）：`onNext` 带回它，HomeView 存一份并在复核页 cargo 段回显。
+///
+/// 只有四项已有字段 + 品名。品名只在选「其他」时有意义（非 other 时为空串），
+/// 进既有 `RequestDraft.parcelName` 域字段的口径，不新增提交枚举（U-3 待核）。
+public struct SendParcelDraft: Equatable, Sendable {
+    public var kind: ParcelKind
+    /// 自定义品名（仅 `.other` 时非空）。回显到复核页 Cargo 段。
+    public var parcelName: String
+
+    public init(kind: ParcelKind = .parcel, parcelName: String = "") {
+        self.kind = kind
+        self.parcelName = parcelName
+    }
+
+    /// 非 other 时一律不带品名：切回四项输入框隐藏，残值不进草稿。
+    public var effectiveParcelName: String {
+        kind == .other
+            ? parcelName.trimmingCharacters(in: .whitespacesAndNewlines)
+            : ""
     }
 }
 
@@ -249,6 +275,27 @@ public enum ParcelValidation {
         guard positiveKilograms(weight) != nil else { return false }
         return true
     }
+
+    /// 选「其他」时品名必填（M-04 `cargoInfo` ≤500 的口径收窄到本卡：
+    /// 只校验非空，长度上限不在本卡）。
+    public static func otherNameError(_ raw: String, kind: ParcelKind) -> FieldError? {
+        guard kind == .other else { return nil }
+        if raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return FieldError(field: "otherName", code: .required)
+        }
+        return nil
+    }
+
+    /// 含品名必填的整体判断（T423）。四项时与 `isStepValid` 等价。
+    public static func isStepValid(
+        dimensions: ParcelDimensions,
+        weight: String,
+        kind: ParcelKind,
+        parcelName: String
+    ) -> Bool {
+        guard isStepValid(dimensions: dimensions, weight: weight) else { return false }
+        return otherNameError(parcelName, kind: kind) == nil
+    }
 }
 
 // MARK: - 按钮提示
@@ -264,12 +311,15 @@ public enum ParcelStepBlocker: Equatable, Sendable {
     case dimensionsInvalid
     /// 重量缺失或非法
     case weightInvalid
+    /// 选了「其他」但品名未填（T423）
+    case otherNameMissing
 
     /// 对应的 L10n key。
     public var messageKey: String {
         switch self {
         case .dimensionsInvalid: return "send.parcel.blocker.dimensions"
         case .weightInvalid:     return "send.parcel.blocker.weight"
+        case .otherNameMissing: return "send.parcel.blocker.otherName"
         }
     }
 
@@ -279,10 +329,15 @@ public enum ParcelStepBlocker: Equatable, Sendable {
     /// 等于把表单变成一张错误清单，用户反而不知道先改哪个。
     public static func first(
         dimensions: ParcelDimensions,
-        weight: String
+        weight: String,
+        kind: ParcelKind = .parcel,
+        parcelName: String = ""
     ) -> ParcelStepBlocker? {
         if dimensions.parsed == nil { return .dimensionsInvalid }
         if ParcelValidation.positiveKilograms(weight) == nil { return .weightInvalid }
+        if ParcelValidation.otherNameError(parcelName, kind: kind) != nil {
+            return .otherNameMissing
+        }
         return nil
     }
 }
@@ -311,6 +366,10 @@ public enum SendParcelCopy {
     public static var heightLabel: String { L10n.text("send.parcel.dimension.height") }
 
     public static var weightLabel: String { L10n.text("send.parcel.weight.label") }
+
+    public static var otherNameLabel: String { L10n.text("send.parcel.otherName.label") }
+    public static var otherNamePlaceholder: String { L10n.text("send.parcel.otherName.placeholder") }
+    public static var otherNameRequired: String { L10n.text("send.parcel.otherName.required") }
 
     /// 单位后缀。SCREENS B1 禁止项：「单位必须随数值出现，不允许裸数字」，
     /// 所以每个数字输入框的值区域都要把单位排在右侧（T178 起由 `AppFormRow`
@@ -347,6 +406,8 @@ public struct SendParcelContent: View {
     @State private var kind: ParcelKind = .parcel
     @State private var dimensions = ParcelDimensions()
     @State private var weight = ""
+    /// 自定义品名（仅选「其他」时采集）。切走后草稿不带残值，见 `SendParcelDraft.effectiveParcelName`。
+    @State private var otherName = ""
     /// 是否已经尝试点过「下一步」。
     ///
     /// 用途：必填提示不能一进页面就红一片——用户还没动手，先被指责一遍。
@@ -355,9 +416,11 @@ public struct SendParcelContent: View {
 
     // MARK: 依赖
 
-    private let onNext: () -> Void
+    /// 带回 B1 草稿（T423）：HomeView 存一份并在复核页回显品名。
+    /// 默认值保持旧无参闭包的调用点可编译（预览/测试不传也能走通）。
+    private let onNext: (SendParcelDraft) -> Void
 
-    public init(onNext: @escaping () -> Void = {}) {
+    public init(onNext: @escaping (SendParcelDraft) -> Void = { _ in }) {
         self.onNext = onNext
     }
 
@@ -423,7 +486,34 @@ public struct SendParcelContent: View {
                 },
                 selection: $kind
             )
+
+            // 品名输入（T423）：只在选「其他」时露出，不选不占行。
+            // 进表单卡里走 AppFormRow（与尺寸/重量同规），错误同行内提示口径。
+            if kind == .other {
+                CardContainer {
+                    AppFormRow(
+                        icon: AppIcon.Nav.edit,
+                        label: SendParcelCopy.otherNameLabel,
+                        errorMessage: otherNameErrorText
+                    ) {
+                        AppTextField.bareInput(
+                            kind: .plain,
+                            text: $otherName,
+                            placeholder: SendParcelCopy.otherNamePlaceholder
+                        )
+                        .accessibilityLabel(SendParcelCopy.otherNameLabel)
+                    }
+                }
+            }
         }
+    }
+
+    private var otherNameErrorText: String? {
+        guard hasAttemptedNext || !otherName.trimmingCharacters(in: .whitespaces).isEmpty else {
+            return nil
+        }
+        guard let error = ParcelValidation.otherNameError(otherName, kind: kind) else { return nil }
+        return SendParcelCopy.otherNameRequired
     }
 
     // MARK: - 尺寸（三个边长）
@@ -578,7 +668,9 @@ public struct SendParcelContent: View {
     /// SCREENS B1：S3「前端校验（重量 ≤ 0、尺寸缺项）→ 字段行内，**不发请求**」。
     /// 所以校验不过时按钮直接禁用，而不是点了之后才报错。
     private var isNextEnabled: Bool {
-        ParcelValidation.isStepValid(dimensions: dimensions, weight: weight)
+        ParcelValidation.isStepValid(
+            dimensions: dimensions, weight: weight, kind: kind, parcelName: otherName
+        )
     }
 
     private var nextButton: some View {
@@ -586,7 +678,7 @@ public struct SendParcelContent: View {
             hasAttemptedNext = true
             // 双保险：即使有人把按钮的 isEnabled 接错，这里也不会在非法状态下前进。
             guard isNextEnabled else { return }
-            onNext()
+            onNext(SendParcelDraft(kind: kind, parcelName: otherName))
         }
     }
 
@@ -603,7 +695,9 @@ public struct SendParcelContent: View {
         if !hasAttemptedNext,
            let blocker = ParcelStepBlocker.first(
                dimensions: dimensions,
-               weight: weight
+               weight: weight,
+               kind: kind,
+               parcelName: otherName
            ) {
             HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
                 Image(systemName: AppIcon.Field.info)
@@ -627,9 +721,9 @@ public struct SendParcelContent: View {
 /// 且不滚动才能离屏渲染出基线（与 HomeView / LoginStepView 同一理由）。
 public struct SendParcelView: View {
 
-    private let onNext: () -> Void
+    private let onNext: (SendParcelDraft) -> Void
 
-    public init(onNext: @escaping () -> Void = {}) {
+    public init(onNext: @escaping (SendParcelDraft) -> Void = { _ in }) {
         self.onNext = onNext
     }
 

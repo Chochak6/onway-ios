@@ -113,6 +113,8 @@ public struct HomeView: View {
     // 让「这一页的数据从哪来」变难追。
     @State private var sendPlace: SendPlaceDraft = SendPlaceDraft()
     @State private var sendTime: SendTimeDraft = SendTimeDraft()
+    /// B1 草稿（T423）：类型 + 自定义品名（仅「其他」时有值）。复核页 cargo 段回显。
+    @State private var sendParcel: SendParcelDraft = SendParcelDraft()
 
     // MARK: - 承运流程草稿
     @State private var carryCapacity: CarryCapacityDraft = CarryCapacityDraft()
@@ -302,7 +304,10 @@ public struct HomeView: View {
         switch route {
         // ── 寄件流程 B1 → B2 → B3 → B4 ──
         case .sendParcel:
-            SendParcelView(onNext: { path.append(.sendPlace) })
+            SendParcelView(onNext: { draft in
+                sendParcel = draft
+                path.append(.sendPlace)
+            })
         case .sendPlace:
             SendPlaceView(initial: sendPlace, locationProvider: locationProvider) { draft in
                 sendPlace = draft
@@ -571,10 +576,18 @@ public struct HomeView: View {
             ))
         }
 
-        // 货物段暂缺：B1 的尺寸/重量是它自己的 `@State`，没对外暴露草稿。
-        // 等 B1 补一个 `onChange` 回传，或等后端接上后从订单读 —— 两者都不该
-        // 在本卡里硬猜。空数组让 B4 自动隐藏这一段（见 `SendReviewDraft`）。
-        return SendReviewDraft(route: route, when: when, cargo: [])
+        // 货物段（T423）：B1 回传类型+品名后只回显品名一项（选「其他」时）。
+        // 尺寸/重量仍是 B1 本地 @State、未回传草稿——不在本卡补，空则该段隐藏。
+        var cargo: [SendReviewItem] = []
+        let parcelName = sendParcel.effectiveParcelName
+        if !parcelName.isEmpty {
+            cargo.append(.init(
+                id: "parcelName",
+                label: L10n.text("send.parcel.otherName.label"),
+                value: parcelName
+            ))
+        }
+        return SendReviewDraft(route: route, when: when, cargo: cargo)
     }
 
     /// 建议价。本期没有真实计价（M-08 未实现），显示占位。
