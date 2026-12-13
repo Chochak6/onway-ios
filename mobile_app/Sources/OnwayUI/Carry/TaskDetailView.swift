@@ -134,6 +134,13 @@ public struct TaskDetailContent: View {
 
     private let task: TaskDetail
     private let state: AcceptState
+    /// 主按钮是否可用。
+    ///
+    /// **不是** `canAccept` 的替代：`canAccept` 说的是「这一单客观上能不能接」
+    /// （顺路、状态允许），这里说的是「本 App 现在能不能真的把接单发出去」。
+    /// 承运侧还没有仓储，所以生产路径传 `false` —— 页面可达、内容可读，
+    /// 但按钮明确禁用，而不是可点却什么都不发生（T183 记录过那个缺陷形态）。
+    private let isActionAvailable: Bool
     private let onAccept: () -> Void
     private let onRetry: () -> Void
     private let onBackToJobs: () -> Void
@@ -149,12 +156,14 @@ public struct TaskDetailContent: View {
     public init(
         task: TaskDetail,
         state: AcceptState = .idle,
+        isActionAvailable: Bool = true,
         onAccept: @escaping () -> Void = {},
         onRetry: @escaping () -> Void = {},
         onBackToJobs: @escaping () -> Void = {}
     ) {
         self.task = task
         self.state = state
+        self.isActionAvailable = isActionAvailable
         self.onAccept = onAccept
         self.onRetry = onRetry
         self.onBackToJobs = onBackToJobs
@@ -353,7 +362,7 @@ public struct TaskDetailContent: View {
         AppButton(
             state == .submitting ? TaskDetailCopy.acceptingA11y : TaskDetailCopy.accept,
             isLoading: state == .submitting,
-            isEnabled: task.canAccept && !state.isButtonDisabled
+            isEnabled: task.canAccept && !state.isButtonDisabled && isActionAvailable
         ) {
             onAccept()
         }
@@ -509,6 +518,13 @@ public struct TaskDetailView: View {
 
     private let task: TaskDetail
     private let state: AcceptState
+    /// 主按钮是否可用。
+    ///
+    /// **不是** `canAccept` 的替代：`canAccept` 说的是「这一单客观上能不能接」
+    /// （顺路、状态允许），这里说的是「本 App 现在能不能真的把接单发出去」。
+    /// 承运侧还没有仓储，所以生产路径传 `false` —— 页面可达、内容可读，
+    /// 但按钮明确禁用，而不是可点却什么都不发生（T183 记录过那个缺陷形态）。
+    private let isActionAvailable: Bool
     private let onAccept: () -> Void
     private let onRetry: () -> Void
     private let onBackToJobs: () -> Void
@@ -516,12 +532,14 @@ public struct TaskDetailView: View {
     public init(
         task: TaskDetail,
         state: AcceptState = .idle,
+        isActionAvailable: Bool = true,
         onAccept: @escaping () -> Void = {},
         onRetry: @escaping () -> Void = {},
         onBackToJobs: @escaping () -> Void = {}
     ) {
         self.task = task
         self.state = state
+        self.isActionAvailable = isActionAvailable
         self.onAccept = onAccept
         self.onRetry = onRetry
         self.onBackToJobs = onBackToJobs
@@ -534,6 +552,7 @@ public struct TaskDetailView: View {
             TaskDetailContent(
                 task: task,
                 state: state,
+                isActionAvailable: isActionAvailable,
                 onAccept: onAccept,
                 onRetry: onRetry,
                 onBackToJobs: onBackToJobs
@@ -558,23 +577,51 @@ public struct TaskDetailView: View {
 
 #if DEBUG
 extension TaskDetail {
-    /// Preview 专用样例。与既有 `#Preview` 的做法一致，不进产品路径。
-    static let preview = TaskDetail(
-        requestId: "GP-2614",
-        cargoName: "Small parcel",
-        specText: "Birthday gift · 2 kg · Medium",
-        serviceType: "EXPRESS",
-        pickupLabel: "Pavilion KL",
-        dropoffLabel: "Mid Valley Megamall",
-        pickupDistanceText: "12.4 km away",
-        windowText: "Today 14:00–18:00",
-        fitsRoute: true,
-        detourText: "+1.2 km",
-        offeredPrice: Money(cents: 1_800),
-        senderName: "Siti Aminah",
-        senderPhone: nil,
-        cargoInfo: "Two boxes of books",
-        orderNote: "Call before arriving"
-    )
+    /// Preview 用的样例。
+    ///
+    /// T347 起**不再自己写一份数据**，而是委托给生产样例
+    /// `TaskDetailSampleData`：同一份样例在两处各写一遍，改一处忘另一处时
+    /// 预览与实际页面就会不一致，而那种不一致没人会去核对。
+    static let preview = TaskDetailSampleData.task(for: "GP-2614")
 }
 #endif
+
+// MARK: - 样例装配（T347）
+//
+// 为什么需要它：`TaskDetailContent` / `TaskDetailView` 写完了（580 行），
+// 但外部引用是 0 —— 没有任何入口把它推出来。要推出来就需要一个 `TaskDetail`。
+//
+// `#if DEBUG` 里的 `TaskDetail.preview` 用不上（不进产品路径），
+// 而承运侧还没有仓储（`CarryHomeSampleData` 的注释写着「接真接口时替换」）。
+// 所以这里按同一约定给一份样例：**字段与设计图 `16-task-detail.png` 一致**，
+// 单号沿用顺路带现有的 `GP-2614`，这样用户从首页承运段点进来看到的是同一单。
+//
+// 接真接口时把这个 enum 换成 ViewModel 的输出即可，调用方不用改。
+public enum TaskDetailSampleData {
+
+    /// 按请求号取任务详情。
+    ///
+    /// 参数现在没有实质用途（只有一份样例），但保留参数形态：
+    /// 换成真实数据源时签名不变，`HomeView` 的路由不用跟着改。
+    public static func task(for requestId: String) -> TaskDetail {
+        TaskDetail(
+            requestId: requestId,
+            cargoName: "Small parcel",
+            specText: "Birthday gift · 2 kg · Medium",
+            serviceType: "EXPRESS",
+            pickupLabel: "Pavilion KL",
+            dropoffLabel: "Mid Valley Megamall",
+            pickupDistanceText: "12.4 km away",
+            windowText: "Today 14:00–18:00",
+            fitsRoute: true,
+            detourText: "+1.2 km",
+            offeredPrice: Money(cents: 1_800),
+            senderName: "Siti Aminah",
+            // 电话号码留 nil：样例不该出现一个能拨通的假号码。
+            // 内容是层对 nil 的处理是「不显示致电按钮」。
+            senderPhone: nil,
+            cargoInfo: "Two boxes of books",
+            orderNote: "Call before arriving"
+        )
+    }
+}

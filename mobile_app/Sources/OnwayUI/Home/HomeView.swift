@@ -211,7 +211,19 @@ public struct HomeView: View {
                 // 整条 C1 → C2 → C3「发布承运路线」就断了。
                 // 路由用本栈自己的 `.carryRoute`（`HomeRoute` 里已有），
                 // 所以返回时会回到首页，与分段的位置一致。
-                carryContent: { CarryHomeContent(onEditRoute: { path.append(.carryRoute) }) },
+                carryContent: {
+                    CarryHomeContent(
+                        onEditRoute: { path.append(.carryRoute) },
+                        // 顺路任务整卡 → 任务详情（T347）。候选列表页还没做，
+                        // 所以暂时直接进单条详情（样例里那一单），不造假列表。
+                        onSelectJob: { path.append(.carryTaskDetail("GP-2614")) },
+                        // `I have delivered it` → 送达确认（T347）。
+                        // 传首页正在显示的那一单，保证「点进去的」和「卡上写的」一致。
+                        onDeliver: {
+                            path.append(.carryOrderProgress(CarryHomeSampleData.activeJob.orderNumber))
+                        }
+                    )
+                },
                 // 点「发布寄件请求」→ 压入 B1。
                 //
                 // 外部回调（onSendEntry）与内部导航**都执行**：
@@ -254,6 +266,12 @@ public struct HomeView: View {
         case carryCapacity
         /// `/carry/route/restrictions` —— C3 货物限制与发布
         case carryRestrictions
+        /// `/carry/task/<请求号>` —— 16 任务详情（T347）
+        ///
+        /// 带请求号：详情页要按请求号取数据，不带参数就只能渲染「某一单」。
+        case carryTaskDetail(String)
+        /// `/carry/progress/<单号>` —— 送达确认 / 订单推进（T347）
+        case carryOrderProgress(String)
     }
 
     @ViewBuilder
@@ -290,6 +308,38 @@ public struct HomeView: View {
                 carryCapacity = draft
                 path.append(.carryRestrictions)
             }
+        // ── 顺路带：任务详情 / 送达确认（T347）──
+        case .carryTaskDetail(let requestId):
+            TaskDetailView(
+                task: TaskDetailSampleData.task(for: requestId),
+                // `isActionAvailable: false` —— **页面可达，但不能接单**。
+                //
+                // 承运侧还没有仓储，接单要落库（`AcceptState.accepted` 之后页面
+                // 还要跳走），现在没有东西可调。这里刻意**不**传一个空的
+                // `onAccept`：那会让「Accept this job」看起来完全正常、
+                // 点下去毫无反应 —— 正是 T183 记录过的缺陷形态（R-20261211-0539）。
+                //
+                // 所以按钮明确禁用，用户看到的是「这一单的内容」+「暂时不能接」，
+                // 而不是「点了没反应」。等承运仓储落地那张卡把这个改成 true 并接
+                // `onAccept` 即可，页面与路由都不用动。
+                isActionAvailable: false,
+                onBackToJobs: { path.removeAll() }
+            )
+        case .carryOrderProgress(let orderNumber):
+            OrderProgressView(
+                job: OrderProgressSampleData.job(for: orderNumber),
+                // 同上的取舍：页面可达、状态可读，但「I have delivered it」**禁用**。
+                //
+                // ⚠️ 这一处与首页卡上那个按钮**不等价**，必须说清：
+                //   · 首页的 `I have delivered it` 现在可点 —— 它只是**跳转到这一页**
+                //     （跳转不需要后端，目标页存在，所以启用是对的）；
+                //   · 这一页的推进按钮要**真的把状态改成 DELIVERED 并落库**，
+                //     状态机还没有后端，所以禁用。
+                // 两者看起来是同名按钮，实际是「导航」与「写状态」两件事。
+                isActionAvailable: false,
+                onCall: {}
+            )
+
         case .carryRestrictions:
             CarryRestrictionsView(
                 initial: CarryRestrictionsDraft(

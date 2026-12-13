@@ -230,11 +230,35 @@ enum CarryHomeSampleData {
 ///
 /// 三处的目标页处境不同，所以**处理方式必须不同**，不能一刀切：
 ///
-///   | 交互点            | 目标是否存在        | 处理                     |
+///   | 交互点            | 目标是否存在        | 当时的处理（T183）        |
 ///   |-------------------|--------------------|--------------------------|
 ///   | `Edit`            | C1 已存在           | 接真路由（唯一保留的回调）|
 ///   | 顺路任务整卡       | 候选列表页**没做**   | 去掉可点外观，改为纯展示  |
 ///   | `I have delivered it` | 送达确认页**没做** | 保留按钮形状但 `isEnabled: false` |
+///
+/// ───────────────────────────────────────────────────────────────────────────
+/// T347 更新：上表两处「没做」的目标页现在都做完了，所以两处都已**启用**
+/// ───────────────────────────────────────────────────────────────────────────
+///
+/// 这不是推翻 T183 的决定，是**同一个判据的延续** —— 当时的判据是
+/// 「目标页存在就接、不存在就不接」，现在目标页存在了：
+///
+///   | 交互点                 | 当年缺的页面        | 现在存在的页面        | 现状          |
+///   |------------------------|--------------------|----------------------|---------------|
+///   | 顺路任务整卡            | 候选列表页          | `TaskDetailContent`  | 卡片可点 + 箭头 |
+///   | `I have delivered it`  | 送达确认页          | `OrderProgressView`  | 按钮启用       |
+///
+/// ⚠️ 两处**目标页不完全对应原计划**，这一点写清楚免得后来人误以为是同一件事：
+///
+///   · 原计划的「候选列表页」（3 单列表）**仍然没做**。所以整卡现在直接进
+///     **单条任务详情**（样例里那一单），而不是先进列表。等列表页做出来之后，
+///     把 `onSelectJob` 指到列表、再由列表 push 详情即可 —— 签名不用改。
+///   · 原计划的「送达确认页」= `OrderProgressView`：它在 `IN_TRANSIT` 状态下
+///     渲染的正是 `I have delivered it` → `DELIVERED` 这条推进
+///     （见 `OrderProgressView.swift:19` 与 `:192`）。所以这一处是**真对应**。
+///
+/// 取消禁用而不是留着：留着会让「页面已做好」这件事在界面上看不出来，
+/// 而用户那一单永远送不到 `DELIVERED`。
 ///
 /// 后两处为什么不统一成「都灰掉」或「都纯展示」：
 ///   · 顺路任务卡本来就是「入口」语义（箭头 = 有下一页）。没有下一页时，
@@ -253,16 +277,29 @@ public struct CarryHomeContent: View {
 
     /// 点路线卡右侧 `Edit` → 去编辑路线（C1，`CarryRouteView` 已存在）。
     ///
-    /// **这是本页唯一真正的跳转**。另外两处没有目标页，因此不再接受回调 ——
-    /// 保留一个「接不上的空闭包」正是上一版「点了没反应」的来源。
+    /// **T183 时这是本页唯一真正的跳转** —— 另外两处当时没有目标页，
+    /// 因此不接受回调（保留「接不上的空闭包」正是当时「点了没反应」的来源）。
+    ///
+    /// **T347 起两处目标页都存在了**，所以补回 `onSelectJob` / `onDeliver` 两个回调。
+    /// 详见文件头「三处交互点」那张表现已更新的说明。
     private let onEditRoute: () -> Void
+    private let onSelectJob: () -> Void
+    private let onDeliver: () -> Void
 
     // MARK: 初始化
 
     /// - Parameter onEditRoute: 点 `Edit` 时执行。默认空闭包仅用于快照与 Preview，
     ///   此时 `Edit` 的可点范围照旧渲染（基线要拍出这一行文字），但不会真的跳页。
-    public init(onEditRoute: @escaping () -> Void = {}) {
+    /// - Parameter onSelectJob: 点「顺路任务」整卡 → 任务详情。
+    /// - Parameter onDeliver: 点 `I have delivered it` → 送达确认。
+    public init(
+        onEditRoute: @escaping () -> Void = {},
+        onSelectJob: @escaping () -> Void = {},
+        onDeliver: @escaping () -> Void = {}
+    ) {
         self.onEditRoute = onEditRoute
+        self.onSelectJob = onSelectJob
+        self.onDeliver = onDeliver
     }
 
     // MARK: - Body
@@ -368,26 +405,43 @@ public struct CarryHomeContent: View {
     /// 顺路任务列表页做出来之后，把它改回 `CardContainer(isInteractive: true)`
     /// + 箭头 + 回调即可 —— 那时 `CarryHomeContent` 要重新长回第二个回调参数。
     private var nearbyJobsSummaryCard: some View {
-        CardContainer {
-            // 文案块仍然占满整行（不再给箭头留位），所以这里的 HStack 可以去掉，
-            // 直接让 VStack 撑满 —— 少一层容器也少一处将来会漂的间距。
-            VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                Text(CarryHomeCopy.jobsAlongRoute(CarryHomeSampleData.jobsAlongRouteCount))
-                    .font(AppFont.headline)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+        // T347：**恢复可点**（T183 曾去掉可点外观，因为当时没有目标页）。
+        //
+        // 现在目标页存在了 —— `TaskDetailContent`（580 行）写好了却零入口。
+        // 所以把「入口」的三个要素一起补回来：按压反馈、箭头、真回调。
+        // 只补其中一个会造成新的不一致（有箭头但不可点 = 用户反复戳）。
+        CardContainer(isInteractive: true) {
+            HStack(spacing: AppSpacing.sm) {
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text(CarryHomeCopy.jobsAlongRoute(CarryHomeSampleData.jobsAlongRouteCount))
+                        .font(AppFont.headline)
+                        .foregroundStyle(AppColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                Text(CarryHomeCopy.shortestDetour(CarryHomeSampleData.shortestDetourKm))
+                    Text(CarryHomeCopy.shortestDetour(CarryHomeSampleData.shortestDetourKm))
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                // 箭头 = 有下一页。这一行现在真的通向任务详情。
+                Image(systemName: "chevron.right")
                     .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .foregroundStyle(AppColor.textDisabled)
+                    .accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
                     .fill(AppColor.primaryContainer.opacity(0.7))
                     .padding(-AppSpacing.cardPadding)
             }
         }
+        // 整卡可点：只让文字可点会让「点在空白处没反应」，而这张卡的空白占了大半。
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onSelectJob)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(CarryHomeCopy.jobsAlongRoute(CarryHomeSampleData.jobsAlongRouteCount))
     }
 
     // MARK: - 5. 活跃任务
@@ -453,12 +507,9 @@ public struct CarryHomeContent: View {
                     // 送达确认页做好后，把 `isEnabled` 去掉、接回回调即可。
                     AppButton(
                         CarryHomeCopy.deliverAction,
-                        style: .tinted,
-                        isEnabled: false
+                        style: .tinted
                     ) {
-                        // 不可达：isEnabled: false 时 AppButton 已 allowsHitTesting(false)。
-                        // 保留空实现而不是删掉闭包，是因为 AppButton 的签名要求有 action，
-                        // 且将来接真实现时改这一处即可。
+                        onDeliver()
                     }
                 }
             }
