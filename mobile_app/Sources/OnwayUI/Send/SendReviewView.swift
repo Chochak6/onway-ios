@@ -82,6 +82,19 @@ public enum SendReviewCopy {
 
     public static var submit: String { L10n.text("send.review.submit") }
     public static var submitting: String { L10n.text("send.review.submitting") }
+    /// 编辑已有寄件单时的主按钮（T425）。只在 `SendReviewMode.edit` 显示。
+    public static var saveChanges: String { L10n.text("send.review.saveChanges") }
+}
+
+/// B4 两种用途（T425）：新建寄件 / 编辑已有寄件单。
+///
+/// `.edit` 只改主按钮文案（Save changes），仍然只调 `onSubmit` 回调、不发请求——
+/// 后端本期没有编辑接口（U-2：`docs/backend/02-delivery-create.md:13` 无
+/// `PUT/PATCH /delivery-requests/{id}`，`:232` 定稿本期无编辑接口），
+/// 所以保存只是退栈回详情，不写新单号、不建单。
+public enum SendReviewMode {
+    case create
+    case edit
 }
 
 // MARK: - 内容层
@@ -92,17 +105,20 @@ public struct SendReviewContent: View {
     private let draft: SendReviewDraft
     private let suggestedPrice: String
     private let isSubmitting: Bool
+    private let mode: SendReviewMode
     private let onSubmit: () -> Void
 
     public init(
         draft: SendReviewDraft,
         suggestedPrice: String,
         isSubmitting: Bool = false,
+        mode: SendReviewMode = .create,
         onSubmit: @escaping () -> Void = {}
     ) {
         self.draft = draft
         self.suggestedPrice = suggestedPrice
         self.isSubmitting = isSubmitting
+        self.mode = mode
         self.onSubmit = onSubmit
     }
 
@@ -188,7 +204,8 @@ public struct SendReviewContent: View {
 
     private var submitButton: some View {
         AppButton(
-            isSubmitting ? SendReviewCopy.submitting : SendReviewCopy.submit,
+            isSubmitting ? SendReviewCopy.submitting
+                : (mode == .edit ? SendReviewCopy.saveChanges : SendReviewCopy.submit),
             style: .primary,
             isLoading: isSubmitting
         ) {
@@ -205,17 +222,20 @@ public struct SendReviewView: View {
     private let draft: SendReviewDraft
     private let suggestedPrice: String
     private let isSubmitting: Bool
+    private let mode: SendReviewMode
     private let onSubmit: () -> Void
 
     public init(
         draft: SendReviewDraft,
         suggestedPrice: String,
         isSubmitting: Bool = false,
+        mode: SendReviewMode = .create,
         onSubmit: @escaping () -> Void = {}
     ) {
         self.draft = draft
         self.suggestedPrice = suggestedPrice
         self.isSubmitting = isSubmitting
+        self.mode = mode
         self.onSubmit = onSubmit
     }
 
@@ -228,6 +248,7 @@ public struct SendReviewView: View {
                 draft: draft,
                 suggestedPrice: suggestedPrice,
                 isSubmitting: isSubmitting,
+                mode: mode,
                 onSubmit: onSubmit
             )
         }

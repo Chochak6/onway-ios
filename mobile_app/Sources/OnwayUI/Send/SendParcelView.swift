@@ -164,6 +164,32 @@ public struct SendParcelDraft: Equatable, Sendable {
     }
 }
 
+extension SendParcelDraft {
+    /// 编辑回填种子（T425）：从订单详情的货物名标签反推 B1 草稿。
+    ///
+    /// 详情数据源只有标签级文本（`OrderDetail.cargoName`，如 `Small parcel`），
+    /// 没有结构化枚举，所以映射规则写死在这里、两栈共用一份：
+    ///   · `Documents` → `.documents`，`Box` → `.box`，`Fragile` → `.fragile`，
+    ///     `Parcel` → `.parcel`（大小写不敏感、去首尾空白后比对）；
+    ///   · 其余非空文本（如 `Small parcel`）→ `.other` + `parcelName = 原文`，
+    ///     让回填在 B1「其他」输入框里可见，用户可改；
+    ///   · 空串 → 默认草稿（`.parcel`，无品名）。
+    /// 这是标签→枚举的近似映射，不是真枚举对齐：后端编辑接口定稿（U-2）后
+    /// 应改由服务端结构化字段回填。尺寸/重量不在草稿里（见 `SendParcelDraft`
+    /// 定义），无源留空重填。
+    public init(cargoName: String) {
+        let name = cargoName.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch name.lowercased() {
+        case "documents": self.init(kind: .documents)
+        case "box": self.init(kind: .box)
+        case "fragile": self.init(kind: .fragile)
+        case "parcel": self.init(kind: .parcel)
+        case "": self.init()
+        default: self.init(kind: .other, parcelName: name)
+        }
+    }
+}
+
 // MARK: - 校验
 
 /// B1 三个字段的校验。
@@ -487,7 +513,21 @@ public struct SendParcelContent: View {
     /// 默认值保持旧无参闭包的调用点可编译（预览/测试不传也能走通）。
     private let onNext: (SendParcelDraft) -> Void
 
-    public init(onNext: @escaping (SendParcelDraft) -> Void = { _ in }) {
+    /// - Parameter initial: 编辑回填种子（T425）。默认空草稿 = 新建寄件的原行为。
+    ///   只种 kind / 品名 / 车型三项；尺寸与重量不在 `SendParcelDraft` 里，
+    ///   无源留空由用户重填（重量文本如 `1.2 kg` 也补不进：B1 校验是正整数 kg）。
+    ///
+    /// 只在 init 时种一次：压栈时机的正确性由调用方保证（编辑链在
+    /// destination 里按单号现算 initial，不读点击瞬间的 @State 快照；
+    /// 见 `OrdersListView` / `HomeView` 的 `.editParcel` 装配）。
+    public init(
+        initial: SendParcelDraft = SendParcelDraft(),
+        onNext: @escaping (SendParcelDraft) -> Void = { _ in }
+    ) {
+        self._kind = State(initialValue: initial.kind)
+        self._otherName = State(initialValue: initial.effectiveParcelName)
+        self._vehicleClass = State(initialValue: initial.vehicleClass)
+        self._specificModel = State(initialValue: initial.specificModel)
         self.onNext = onNext
     }
 
@@ -919,16 +959,23 @@ public struct SendParcelView: View {
 
     private let onNext: (SendParcelDraft) -> Void
 
-    public init(onNext: @escaping (SendParcelDraft) -> Void = { _ in }) {
+    /// - Parameter initial: 编辑回填种子（T425），透传给内容层。默认空草稿不改变既有调用。
+    public init(
+        initial: SendParcelDraft = SendParcelDraft(),
+        onNext: @escaping (SendParcelDraft) -> Void = { _ in }
+    ) {
         self.onNext = onNext
+        self.initial = initial
     }
+
+    private let initial: SendParcelDraft
 
     public var body: some View {
         AppScreen(
             title: SendParcelCopy.title,
             subtitle: SendParcelCopy.subtitle
         ) {
-            SendParcelContent(onNext: onNext)
+            SendParcelContent(initial: initial, onNext: onNext)
         }
     }
 }

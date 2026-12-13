@@ -549,20 +549,37 @@ public struct OrdersListView: View {
     /// 点订单卡
     private let onSelectOrder: (String) -> Void
 
+    /// 订单仓储（T425）：取消真接线的调用对象，不再只关抽屉。
+    ///
+    /// 默认值是与样例单号对齐的种子仓储（`OrderDetailSampleData.seededRepository`），
+    /// 与 `HomeView` 同一份口径。局限见种子那份注释。后端接上后改根注入。
+    private let orderRepository: any OrderRepository
+
+    /// 定位能力，从 Environment 取（与 `HomeView` 同一契约：Tab 根必须零参
+    /// 构造，见 `LocationProviderKey` 的注释）。编辑链 B2 选点需要它。
+    @Environment(\.locationProvider) private var locationProvider
+
     /// 分段选中态。**用 enum 而不是 Bool**，理由见文件头。
     @State private var section: OrdersListSection = .active
 
     public init(
         onSearch: @escaping () -> Void = {},
-        onSelectOrder: @escaping (String) -> Void = { _ in }
+        onSelectOrder: @escaping (String) -> Void = { _ in },
+        orders: any OrderRepository = OrderDetailSampleData.seededRepository
     ) {
         self.onSearch = onSearch
         self.onSelectOrder = onSelectOrder
+        self.orderRepository = orders
     }
 
-    /// 当前分段的订单。
+    /// 当前分段的订单（T425）：去掉本栈已取消成功的单。
+    ///
+    /// 已取消单若按状态映射会落进 Completed 段，副文案仍是旧的
+    /// （如「2 matches found」），是假话，所以两段都不显示，
+    /// 与 `HomeView` 的口径一致。
     private var orders: [OrdersListOrder] {
         OrdersListSampleData.orders(in: section)
+            .filter { !cancelledIds.contains($0.id) }
     }
 
     /// 右上搜索按钮。
@@ -593,23 +610,53 @@ public struct OrdersListView: View {
         /// 带 `orderId`：详情页上下文（取件地）要按单取，路由只带 carrierId
         /// 只能回查候选，取不到「这单从哪出发」。
         case candidateDetail(orderId: String, carrierId: String)
+        /// `/orders/<单号>/edit/parcel` —— 编辑寄件单 B1（T425）
+        case editParcel(orderId: String)
+        /// `/orders/<单号>/edit/place` —— 编辑寄件单 B2（T425）
+        case editPlace(orderId: String)
+        /// `/orders/<单号>/edit/time` —— 编辑寄件单 B3（T425）
+        case editTime(orderId: String)
+        /// `/orders/<单号>/edit/review` —— 编辑寄件单 B4（T425，Save changes）
+        case editReview(orderId: String)
     }
 
     @State private var path: [OrdersListRoute] = []
     @State private var cancellingOrderId: CancelTarget?
     @State private var cancelReason: CancelOrderReason = .planChanged
 
+    /// 本会话/本栈已取消成功的单号。详情据此覆写为已取消态；
+    /// `orders` 计算属性据此把该单从两段过滤掉（理由见其注释）。
+    @State private var cancelledIds: Set<String> = []
+
+    /// 取消请求进行中。防重复点「Cancel order」重入。
+    @State private var isCancelling = false
+
+    /// 取消失败的提示文案。非 nil 时在抽屉里显示、抽屉保持打开可重试。
+    @State private var cancelError: String?
+
+    /// 编辑链草稿（T425）：与 `HomeView` 分开持有一份——两栈独立，
+    /// 编辑哪一单的回填互不串扰。回填规则同 `HomeView.seedEditDrafts`。
+    @State private var editPlaceDraft: SendPlaceDraft = SendPlaceDraft()
+    @State private var editTimeDraft: SendTimeDraft = SendTimeDraft()
+    @State private var editParcelDraft: SendParcelDraft = SendParcelDraft()
+
     @ViewBuilder
     private func destination(for route: OrdersListRoute) -> some View {
         switch route {
         case .orderDetail(let id):
             OrderDetailView(
-                detail: OrderDetailSampleData.detail(for: id),
+                detail: detail(for: id),
                 onViewTimeline: { path.append(.orderTimeline(id)) },
                 onCancel: { cancellingOrderId = CancelTarget(orderId: id) },
                 // 查看匹配（T424 订单链）：按钮只在 PENDING 时渲染
                 // （`canViewMatches`），这里不用再判状态。
-                onViewMatches: { path.append(.orderMatches(id)) }
+                onViewMatches: { path.append(.orderMatches(id)) },
+                // 编辑（T425）：按钮只在 PENDING 时渲染（`canEdit`）。
+                // 先回填三步草稿再压栈，Save 的退栈在 `finishEdit`。
+                onEdit: {
+                    seedEditDrafts(for: id)
+                    path.append(.editParcel(orderId: id))
+                }
             )
         case .orderMatches(let orderId):
             // 订单链匹配页：摘要行取该单起终点，不取寄件草稿口径。
@@ -639,6 +686,148 @@ public struct OrdersListView: View {
         case .orderTimeline(let id):
             // 样例订单没有状态历史 → 空数组走 `TimelineContent` 自己的空态。
             TimelineView(orderId: id, events: [])
+        // ── 编辑寄件单 B1 → B2 → B3 → B4（T425，仅 PENDING）──
+        // 与 `HomeView` 同一拆法：页面与新建链共用同一批外壳，草稿由详情
+        // 回填（`seedEditDrafts`）、B4 走 `.edit` 模式（Save changes）。
+        // Save 只退栈到详情，不发请求、不写单号——编辑接口后端未定稿（U-2：
+        // `docs/backend/02-delivery-create.md` 没有
+        // `PUT/PATCH /delivery-requests/{id}`），定稿前只退栈停预览。
+        case .editParcel(let orderId):
+            // initial 按单号现算、不读 `editParcelDraft`：点 Edit 的同一事务里
+            // 先种 @State 再压栈时，destination 求值可能先于状态提交、读到旧草稿
+            // （T425 实测：种子已算出 other，B1 却拿到默认 parcel）。现算与
+            // `seedEditDrafts` 同源（同一份详情、同一映射），结果一致；
+            // `.id(orderId)` 保证换单编辑时是新视图身份、种子重新生效，
+            // 同一单内返回 B1 时身份不变、用户已改的选择不被种子覆盖。
+            SendParcelView(
+                initial: SendParcelDraft(
+                    cargoName: OrderDetailSampleData.detail(for: orderId).cargoName
+                )
+            ) { draft in
+                editParcelDraft = draft
+                path.append(.editPlace(orderId: orderId))
+            }
+            .id(orderId)
+        case .editPlace(let orderId):
+            // initial 按单号现算、不读 `editPlaceDraft`：同 B1 的时序问题
+            // （点 Edit 同一事务里先种 @State 再压栈，destination 可能先求值）。
+            // `.id(orderId)` 保证换单是新身份；同一单内返回 B2 不被种子覆盖已改值。
+            SendPlaceView(
+                initial: SendPlaceDraft(
+                    pickup: OrderDetailSampleData.detail(for: orderId).pickupLabel,
+                    dropoff: OrderDetailSampleData.detail(for: orderId).dropoffLabel
+                ),
+                locationProvider: locationProvider
+            ) { draft in
+                editPlaceDraft = draft
+                path.append(.editTime(orderId: orderId))
+            }
+            .id(orderId)
+        case .editTime(let orderId):
+            SendTimeView(initial: editTimeDraft) { draft in
+                editTimeDraft = draft
+                path.append(.editReview(orderId: orderId))
+            }
+        case .editReview(let orderId):
+            SendReviewView(
+                draft: editReviewDraft(),
+                suggestedPrice: "—",
+                mode: .edit
+            ) {
+                finishEdit(orderId: orderId)
+            }
+        }
+    }
+
+    /// 编辑链的复核草稿（T425）：与 `HomeView.reviewDraft()` 同一拼装口径，
+    /// 只是数据在编辑三件套草稿里。货物段只回显品名（选「其他」时）。
+    private func editReviewDraft() -> SendReviewDraft {
+        var route: [SendReviewItem] = []
+        if !editPlaceDraft.pickup.trimmingCharacters(in: .whitespaces).isEmpty {
+            route.append(.init(
+                id: "pickup",
+                label: L10n.text("send.review.pickup"),
+                value: editPlaceDraft.pickup
+            ))
+        }
+        if !editPlaceDraft.dropoff.trimmingCharacters(in: .whitespaces).isEmpty {
+            route.append(.init(
+                id: "dropoff",
+                label: L10n.text("send.review.dropoff"),
+                value: editPlaceDraft.dropoff
+            ))
+        }
+
+        var when: [SendReviewItem] = []
+        let formatter = DateFormatter()
+        formatter.dateFormat = "dd MMM yyyy, HH:mm"
+        formatter.timeZone = TimeZone(identifier: "Asia/Kuala_Lumpur")
+        if editTimeDraft.mode == .exact {
+            when.append(.init(
+                id: "exact",
+                label: L10n.text("send.time.mode.exact"),
+                value: formatter.string(from: editTimeDraft.exact)
+            ))
+        } else {
+            when.append(.init(
+                id: "earliest",
+                label: L10n.text("send.time.earliest"),
+                value: formatter.string(from: editTimeDraft.earliest)
+            ))
+            when.append(.init(
+                id: "latest",
+                label: L10n.text("send.time.latest"),
+                value: formatter.string(from: editTimeDraft.latest)
+            ))
+        }
+
+        var cargo: [SendReviewItem] = []
+        let parcelName = editParcelDraft.effectiveParcelName
+        if !parcelName.isEmpty {
+            cargo.append(.init(
+                id: "parcelName",
+                label: L10n.text("send.parcel.otherName.label"),
+                value: parcelName
+            ))
+        }
+        return SendReviewDraft(route: route, when: when, cargo: cargo)
+    }
+
+    /// 详情装配（T425）：样例详情 + 本栈的取消覆写。与 `HomeView` 同口径。
+    private func detail(for orderId: String) -> OrderDetail {
+        let base = OrderDetailSampleData.detail(for: orderId)
+        return cancelledIds.contains(orderId)
+            ? OrderDetailSampleData.cancelled(base)
+            : base
+    }
+
+    /// 编辑回填种子（T425）：用该单详情回填寄件三步草稿后由调用方压栈。
+    ///
+    /// 有源填、无源留空重选，不假装全字段：
+    ///   · 起终点：详情的 `pickupLabel` / `dropoffLabel` 填 B2 文本框；
+    ///   · 品名：`cargoName` 按 `SendParcelDraft(cargoName:)` 的标签映射进 B1；
+    ///   · 时间窗：详情只有 `windowText` 文案、无结构化时刻，重置为默认草稿重选；
+    ///   · 重量：草稿本身无重量字段（B1 校验正整数 kg，`1.2 kg` 这类
+    ///     文案补不进去），留空重填。
+    private func seedEditDrafts(for orderId: String) {
+        let detail = OrderDetailSampleData.detail(for: orderId)
+        editPlaceDraft = SendPlaceDraft(pickup: detail.pickupLabel, dropoff: detail.dropoffLabel)
+        editParcelDraft = SendParcelDraft(cargoName: detail.cargoName)
+        editTimeDraft = SendTimeDraft()
+    }
+
+    /// 编辑保存后退栈（T425）：移除本单的四个编辑页，停回详情。
+    ///
+    /// 不发任何请求——编辑接口后端未定稿（U-2），定稿前只退栈停预览。
+    private func finishEdit(orderId: String) {
+        path.removeAll { route in
+            switch route {
+            case .editParcel(let id), .editPlace(let id),
+                 .editTime(let id), .editReview(let id):
+                return id == orderId
+            default:
+                return false
+            }
         }
     }
 
@@ -686,18 +875,53 @@ public struct OrdersListView: View {
     /// 取消抽屉。与 `HomeView` 里那份是同一形态 —— 两个入口各自持有一份状态，
     /// 但用的是同一个内容层（`CancelOrderContent`）与同一套语义。
     ///
-    /// ⚠️ 「Cancel order」现在**只关抽屉**：`OrderRepository.cancelOrder`
-    /// 在 UI 层仍是 `fatalError`，没有东西可调。不假装成功、不伪造本地已取消态。
+    /// T425 起「Cancel order」真接线：调仓储 `cancelOrder`，成功才关抽屉、
+    /// 并把该单记进 `cancelledIds`（详情刷新为已取消态、列表过滤掉）；
+    /// 失败留抽屉 + 显示 `cancelError` 可重试，不做本地假翻转。
+    /// 抽屉内容层没有错误/loading 参数，所以失败提示在外层包一层
+    /// `VStack`——抽屉本体不改（一行没动）。
     private func cancelSheet(for orderId: String) -> some View {
         let detail = OrderDetailSampleData.detail(for: orderId)
-        return CancelOrderContent(
-            orderId: orderId,
-            cargoName: detail.cargoName,
-            status: detail.status,
-            reason: $cancelReason,
-            onConfirm: { cancellingOrderId = nil },
-            onKeep: { cancellingOrderId = nil }
-        )
+        return VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            CancelOrderContent(
+                orderId: orderId,
+                cargoName: detail.cargoName,
+                status: detail.status,
+                reason: $cancelReason,
+                onConfirm: { confirmCancel(orderId) },
+                onKeep: {
+                    cancelError = nil
+                    cancellingOrderId = nil
+                }
+            )
+            if let cancelError {
+                Text(cancelError)
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(AppColor.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// 确认取消（T425）：真调仓储。与 `HomeView` 同一逻辑。
+    ///
+    /// 成功 → 记进 `cancelledIds` 关抽屉；失败 → 只设 `cancelError`，
+    /// 抽屉不动，用户可改原因再点一次。
+    private func confirmCancel(_ orderId: String) {
+        guard !isCancelling else { return }
+        isCancelling = true
+        cancelError = nil
+        let reason = cancelReason.rawValue
+        Task {
+            do {
+                _ = try await orderRepository.cancelOrder(id: orderId, reason: reason)
+                cancelledIds.insert(orderId)
+                cancellingOrderId = nil
+            } catch {
+                cancelError = L10n.text("order.cancel.failed")
+            }
+            isCancelling = false
+        }
     }
 }
 

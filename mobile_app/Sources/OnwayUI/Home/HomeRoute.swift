@@ -72,4 +72,17 @@ enum HomeRoute: Hashable {
     ///
     /// 只存一个 case 不存参数：内容由 `OrdersListSampleData` 按分段取。
     case allOrders
+    /// `/orders/<单号>/edit/parcel` —— 编辑寄件单 B1（T425）。
+    ///
+    /// 四个编辑 case 都带 `orderId`：与 `.orderMatches(orderId:)` 同一取舍——
+    /// 复用新建链的无参 case 会让「编辑哪一单」只能靠外壳的草稿状态猜，
+    /// 且 Save 退栈要知道回到哪一单的详情。页面本身仍是寄件四步，只是
+    /// 草稿由详情回填、B4 走 `.edit` 模式（见 `SendReviewMode`）。
+    case editParcel(orderId: String)
+    /// `/orders/<单号>/edit/place` —— 编辑寄件单 B2（T425）
+    case editPlace(orderId: String)
+    /// `/orders/<单号>/edit/time` —— 编辑寄件单 B3（T425）
+    case editTime(orderId: String)
+    /// `/orders/<单号>/edit/review` —— 编辑寄件单 B4（T425，Save changes）
+    case editReview(orderId: String)
 }

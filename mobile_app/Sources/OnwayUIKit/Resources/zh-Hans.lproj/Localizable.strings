@@ -638,6 +638,8 @@
 	<string>版本 1.0（预览）</string>
 	<key>order.cancel.confirm</key>
 	<string>取消订单</string>
+	<key>order.cancel.failed</key>
+	<string>暂时取消不了这一单，请重试。</string>
 	<key>order.cancel.keep</key>
 	<string>保留订单</string>
 	<key>order.cancel.note.accepted</key>
@@ -662,6 +664,8 @@
 	<string>反复取消可能影响你的评分。</string>
 	<key>order.detail.action.cancel</key>
 	<string>取消订单</string>
+	<key>order.detail.action.edit</key>
+	<string>编辑</string>
 	<key>order.detail.action.matches</key>
 	<string>查看匹配</string>
 	<key>order.detail.action.timeline</key>
@@ -840,6 +844,8 @@
 	<string>建议价</string>
 	<key>send.review.priceNote</key>
 	<string>线下现金结算</string>
+	<key>send.review.saveChanges</key>
+	<string>保存修改</string>
 	<key>send.review.sectionCargo</key>
 	<string>货物</string>
 	<key>send.review.sectionRoute</key>

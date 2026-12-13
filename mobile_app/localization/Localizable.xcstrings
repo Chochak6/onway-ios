@@ -5240,6 +5240,23 @@
         }
       }
     },
+    "order.cancel.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't cancel this order. Please try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时取消不了这一单，请重试。"
+          }
+        }
+      }
+    },
     "order.cancel.keep": {
       "extractionState": "manual",
       "localizations": {
@@ -5440,6 +5457,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消订单"
+          }
+        }
+      }
+    },
+    "order.detail.action.edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑"
           }
         }
       }
@@ -6891,6 +6925,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "线下现金结算"
+          }
+        }
+      }
+    },
+    "send.review.saveChanges": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save changes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存修改"
           }
         }
       }
