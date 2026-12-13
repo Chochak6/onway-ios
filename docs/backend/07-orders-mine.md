@@ -197,6 +197,8 @@ Authorization: Bearer <access_token>
 - [ ] 无 token → 401；token 乱写 → 401，不是 500
 - [ ] 空结果与有结果共用同一信封（`items` / `page` / `pageSize` / `total`）
 
+**终态与「查看匹配」入口**：`DELIVERED` / `CANCELLED` 是终态，本接口仍返回它们（`group=completed`），但详情匹配入口只在 `PENDING` 存在——终态单进详情**没有**「查看匹配」按钮，历史候选也不回放。`group` / `relationship` 非法枚举值（`group=Foo`、`relationship=foo`）本期按 `400 VALIDATION_FAILED` 处理（指向参数本身），与分页参数越界同口径；此口径须与 SPEC §5.6 同步，见文末「未覆盖」表既有条目。
+
 **三、未覆盖 / 待契约确认**
 
 | 项 | 说明 |

@@ -60,6 +60,34 @@
 
 **承运方没有退出路径**（§6.4）：承运方接受任务后不能取消。唯一的取消入口只对 sender 开放。承运方想退出，走的是「**不接受**」而不是「接了再退」——本期支付是线下现金、无仲裁机制，接受后再退是纠纷源头。
 
+#### 六值转移表（逐格判据，实现方照此写校验）
+
+状态只有六个值（`PENDING` / `ACCEPTED` / `PICKED_UP` / `IN_TRANSIT` / `DELIVERED` / `CANCELLED`）。下表横轴为**当前状态**、纵轴为**客户端提交的目标状态**，每格写明结果：`✓ 接口` 表示合法且走哪个入口，`409` 表示返回 `409 ILLEGAL_STATUS_TRANSITION`（`PICKED_UP → CANCELLED` 一格例外，见表下注）。
+
+| 当前＼目标 | `PENDING` | `ACCEPTED` | `PICKED_UP` | `IN_TRANSIT` | `DELIVERED` | `CANCELLED` |
+|---|---|---|---|---|---|---|
+| `PENDING` | 同状态 409 | ✓ Accept（`05-delivery-accept.md`） | 跳步 409 | 跳步 409 | 跳步 409 | ✓ Cancel（本文件） |
+| `ACCEPTED` | 回退 409 | 同状态 409 | ✓ PATCH | 跳步 409 | 跳步 409 | ✓ Cancel（本文件） |
+| `PICKED_UP` | 回退 409 | 回退 409 | 同状态 409 | ✓ PATCH | 跳步 409 | 409 `CANCELLATION_NOT_ALLOWED`（取件后取消） |
+| `IN_TRANSIT` | 回退 409 | 回退 409 | 回退 409 | 同状态 409 | ✓ PATCH | 409 `CANCELLATION_NOT_ALLOWED` |
+| `DELIVERED` | 终态 409 | 终态 409 | 终态 409 | 终态 409 | 同状态 409 | 终态 409 `CANCELLATION_NOT_ALLOWED` |
+| `CANCELLED` | 终态 409 | 终态 409 | 终态 409 | 终态 409 | 终态 409 | 同状态 409（再取消） |
+
+> 读法：只有 6 格合法（2 格走 Accept/Cancel 入口、3 格走 PATCH、1 格 `PENDING → CANCELLED` 走 Cancel），其余 30 格全是 `409`。**同状态不算幂等成功**——重复点「已取件」要得到明确反馈，不要静默 `200`。
+> `DELIVERED → CANCELLED` 按 `CANCELLATION_NOT_ALLOWED`（语义是「已送达，无法取消」）；其余终态出发一律 `ILLEGAL_STATUS_TRANSITION`。两者的共同点都是 `409` + `currentState`，客户端先刷新不重发。
+> 唯一合法后继原则：每个非终态除取消外只有**恰好一个**合法下一步（`ACCEPTED → PICKED_UP → IN_TRANSIT → DELIVERED` 单链），校验时只认「目标 = 当前状态的唯一后继」，不要写「目标在白名单里」这类宽松判断。
+
+#### 同单编辑（U-2）：本期无编辑接口
+
+产品 M-05-04 要求「仅 `PENDING` 可编辑」，但权威契约未定义编辑端点（见 `02-delivery-create.md` U-2）。本文件定稿：**本期不提供编辑接口**，寄件人改单只能取消后重发（`POST /orders/{id}/cancel` → `POST /delivery-requests`）。理由与窗口划分如下，实现方不得自创 `PATCH /delivery-requests/{id}`：
+
+| 状态 | 可否编辑（本期定稿） | 理由 |
+|---|---|---|
+| `PENDING`（无承运方） | **本期无端点**；将来补时只允许改 `delivery_requests` 可变列，必须重算建议价与匹配 | 此时改目的地/时间窗会让已算的 `matching_records` 与建议价失真，不重算就是脏数据 |
+| `ACCEPTED` 及之后 | 任何形态都不可编辑 | 建议价已冻结为 `totalAmount`，承运方已在路上准备取件；改单等于单方面改约，后端必须以 `409` 拒绝（若防不住前端直调） |
+
+> 前端在 `ACCEPTED` 后「编辑」入口**元素不存在**（非置灰，M-05 AC-M05-1）。补编辑接口须另卡立项，先改 `BACKEND-SPEC.md` §7 再实现。
+
 **状态历史只追加**（§6.5）：每次状态变更（含取消）必须在**同一事务内**向 `order_status_history` 追加一条 `history(actor_user_id, from_status, to_status, note, created_at)`；只 INSERT，永不 UPDATE / DELETE。数据库层面由 `BEFORE UPDATE` / `BEFORE DELETE` 两条触发器强制，任何修改直接报错——订单历史是纠纷排查的唯一依据。
 
 ⚠️ **触发器语法必须匹配权威 SPEC 的数据库方言（MySQL）**：用 `SIGNAL SQLSTATE '45000'`，**不是** PostgreSQL 的 `RAISE EXCEPTION`。权威建表语句见 `docs/api/BACKEND-SPEC.md` §3.1。
