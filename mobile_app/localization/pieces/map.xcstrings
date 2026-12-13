@@ -58,7 +58,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deliver to"
+            "value": "Drop-off"
           }
         },
         "zh-Hans": {
@@ -75,13 +75,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap the map to drop a pin"
+            "value": "Tap the map to place a pin"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "轻点地图落点"
+            "value": "点选地图以放置标记"
           }
         }
       }
@@ -92,13 +92,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Locating you…"
+            "value": "Locating…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在定位…"
+            "value": "定位中…"
           }
         }
       }
@@ -115,7 +115,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在获取你的位置…"
+            "value": "正在获取当前位置…"
           }
         }
       }
@@ -126,13 +126,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location is off — turn it on to use your current position. You can still pick a point on the map."
+            "value": "Location is disabled. Enable location services to use the current position, or pick a point on the map."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "定位已关闭，开启后可用当前位置。仍可在地图上选点。"
+            "value": "定位已关闭。开启定位服务后可使用当前位置，或在地图上选点。"
           }
         }
       }
@@ -143,7 +143,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on"
+            "value": "Enable location"
           }
         },
         "zh-Hans": {
@@ -160,13 +160,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location is approximate — adjust the pin if needed."
+            "value": "Location accuracy is limited. Adjust the pin if necessary."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "定位不够精确，可拖动标记微调。"
+            "value": "定位精度有限，必要时可拖动标记微调。"
           }
         }
       }
@@ -177,13 +177,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location is restricted on this device. Pick a point on the map instead."
+            "value": "Location access is restricted on this device. Pick a point on the map instead."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机定位受限，请在地图上选点。"
+            "value": "本设备定位受限，请在地图上选点。"
           }
         }
       }
@@ -210,13 +210,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location services are off on this device. Pick a point on the map instead."
+            "value": "Location services are disabled on this device. Pick a point on the map instead."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本机的定位服务已关闭。请在地图上选点。"
+            "value": "本设备定位服务已关闭，请在地图上选点。"
           }
         }
       }
@@ -226,13 +226,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can't get your location right now. Pick a point on the map, or try again."
+            "value": "Current location is unavailable. Pick a point on the map, or try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时拿不到你的位置。可以在地图上选点，或重试。"
+            "value": "当前位置暂不可用，请在地图上选点或重试。"
           }
         }
       }
@@ -243,7 +243,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pick up"
+            "value": "Pickup"
           }
         },
         "zh-Hans": {
@@ -276,13 +276,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Type a place name to find it on the map."
+            "value": "Enter a place name to search on the map"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "输入地点名，在地图上找到它。"
+            "value": "输入地点名称以在地图上查找"
           }
         }
       }
@@ -315,7 +315,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "互换取件与送达点"
+            "value": "交换取件点与送达点"
           }
         }
       }
@@ -326,13 +326,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use my current location"
+            "value": "Use current location"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用我的当前位置"
+            "value": "使用当前位置"
           }
         }
       }

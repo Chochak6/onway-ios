@@ -9,7 +9,7 @@
 	<key>a1.welcome.signIn</key>
 	<string>我已经有账号了</string>
 	<key>a1.welcome.tagline</key>
-	<string>顺路共运，随你抵达</string>
+	<string>顺路共运，随行抵达</string>
 	<key>a11y.button.loading</key>
 	<string>%@，加载中</string>
 	<key>a11y.button.loadingHint</key>
@@ -19,7 +19,7 @@
 	<key>a11y.candidate.requestFailed</key>
 	<string>请求失败，%@</string>
 	<key>a11y.candidate.requesting</key>
-	<string>Request，进行中</string>
+	<string>请求进行中</string>
 	<key>a11y.candidate.unavailable</key>
 	<string>Request 不可用，%@</string>
 	<key>a11y.close</key>
@@ -85,15 +85,15 @@
 	<key>auth.register.title</key>
 	<string>创建账号</string>
 	<key>carry.available.change</key>
-	<string>换一条</string>
+	<string>更换路线</string>
 	<key>carry.available.detour</key>
 	<string>仅绕行 %@</string>
 	<key>carry.available.empty.message</key>
-	<string>有人发布请求时会出现在这里。</string>
+	<string>寄件方发布请求后，相关请求将显示在此处。</string>
 	<key>carry.available.empty.title</key>
-	<string>这条路线暂时没有顺路的活</string>
+	<string>该路线暂无可接请求</string>
 	<key>carry.available.error.message</key>
-	<string>检查网络后重试。</string>
+	<string>网络不可用，请检查网络连接后重试</string>
 	<key>carry.available.error.title</key>
 	<string>没能加载任务</string>
 	<key>carry.available.loading</key>
@@ -103,7 +103,7 @@
 	<key>carry.available.retry</key>
 	<string>重试</string>
 	<key>carry.available.subtitle</key>
-	<string>今天顺路的活</string>
+	<string>今日顺路可接请求</string>
 	<key>carry.available.title</key>
 	<string>可接任务</string>
 	<key>carry.capacity.dimensions.length</key>
@@ -113,7 +113,7 @@
 	<key>carry.capacity.dimensions.volume</key>
 	<string>体积</string>
 	<key>carry.capacity.dimensionsHint</key>
-	<string>只读 — 随具体型号自动刷新</string>
+	<string>只读 — 随所选型号自动更新</string>
 	<key>carry.capacity.error.modelRequired</key>
 	<string>请选择具体型号</string>
 	<key>carry.capacity.error.mustBePositive</key>
@@ -125,27 +125,27 @@
 	<key>carry.capacity.mode.walk</key>
 	<string>步行</string>
 	<key>carry.capacity.model.carSedan</key>
-	<string>Car Sedan</string>
+	<string>轿车</string>
 	<key>carry.capacity.model.coldVan42</key>
-	<string>Cold Van 4.2m</string>
+	<string>冷藏货车 4.2 米</string>
 	<key>carry.capacity.model.fourWheelPickup</key>
-	<string>4-Wheel Pickup</string>
+	<string>四轮皮卡</string>
 	<key>carry.capacity.model.ivecoDaily</key>
-	<string>Iveco Daily</string>
+	<string>依维柯 Daily</string>
 	<key>carry.capacity.model.largeTruck</key>
-	<string>Large Truck</string>
+	<string>大型货车</string>
 	<key>carry.capacity.model.mediumTruck</key>
-	<string>Medium Truck</string>
+	<string>中型货车</string>
 	<key>carry.capacity.model.miniVanCity</key>
-	<string>Mini Van City</string>
+	<string>城市微型面包车</string>
 	<key>carry.capacity.model.motorcycleLargeBox</key>
-	<string>Motorcycle Large Box</string>
+	<string>大货箱摩托车</string>
 	<key>carry.capacity.model.motorcycleStandard</key>
-	<string>Motorcycle Standard</string>
+	<string>普通摩托车</string>
 	<key>carry.capacity.model.smallHatchback</key>
-	<string>Small Hatch</string>
+	<string>小型两厢车</string>
 	<key>carry.capacity.model.vanStandard</key>
-	<string>Van Standard</string>
+	<string>普通面包车</string>
 	<key>carry.capacity.next</key>
 	<string>继续</string>
 	<key>carry.capacity.specificModelLabel</key>
@@ -167,9 +167,9 @@
 	<key>carry.capacity.vehicle.medium</key>
 	<string>中型</string>
 	<key>carry.capacity.vehicle.microCargo</key>
-	<string>微型货运</string>
+	<string>微型货运车</string>
 	<key>carry.capacity.vehicle.miniVan</key>
-	<string>小面包</string>
+	<string>微型面包车</string>
 	<key>carry.capacity.vehicle.motorcycle</key>
 	<string>摩托</string>
 	<key>carry.capacity.vehicle.small</key>
@@ -183,15 +183,15 @@
 	<key>carry.home.capacity</key>
 	<string>运载容量</string>
 	<key>carry.home.deliver</key>
-	<string>我已送达</string>
+	<string>确认送达</string>
 	<key>carry.home.earningsNote</key>
-	<string>来自 %d 次配送，均已现金结算</string>
+	<string>来自 %d 次已完成配送，均为现金结算</string>
 	<key>carry.home.edit</key>
 	<string>编辑</string>
 	<key>carry.home.jobsAlongRoute</key>
-	<string>顺路任务 %d 单</string>
+	<string>该路线顺路任务 %d 单</string>
 	<key>carry.home.publishRouteBody</key>
-	<string>告诉我们你的行程与可载空间，顺路的人就能把包裹托给你。</string>
+	<string>发布路线及可用载货空间后，同路线的寄件方即可预约。</string>
 	<key>carry.home.publishRouteTitle</key>
 	<string>发布路线</string>
 	<key>carry.home.shortestDetour</key>
@@ -203,23 +203,23 @@
 	<key>carry.home.willingToCarry</key>
 	<string>可承载</string>
 	<key>carry.progress.advance.delivered</key>
-	<string>我已送达</string>
+	<string>确认送达</string>
 	<key>carry.progress.advance.onTheWay</key>
-	<string>我正在路上</string>
+	<string>前往取件</string>
 	<key>carry.progress.advance.pickup</key>
-	<string>我已取到包裹</string>
+	<string>确认取件</string>
 	<key>carry.progress.call</key>
-	<string>拨打</string>
+	<string>拨打电话</string>
 	<key>carry.progress.collectCash</key>
 	<string>收取现金</string>
 	<key>carry.progress.complete.message</key>
-	<string>向寄件方收取 %@ 现金。</string>
+	<string>向寄件方收取 %@ 现金</string>
 	<key>carry.progress.complete.title</key>
 	<string>任务完成</string>
 	<key>carry.progress.dropoff</key>
 	<string>送达</string>
 	<key>carry.progress.forwardOnly</key>
-	<string>状态只能向前推进，不能撤销。</string>
+	<string>状态仅可向前推进，不可撤销。</string>
 	<key>carry.progress.hint.arriving</key>
 	<string>今天 %@ 送达</string>
 	<key>carry.progress.hint.deliver</key>
@@ -267,7 +267,7 @@
 	<key>carry.restrictions.otherNote.label</key>
 	<string>其他限制</string>
 	<key>carry.restrictions.otherNote.placeholder</key>
-	<string>什么不行？（如不接钢琴）</string>
+	<string>请填写限制说明，如不承运钢琴</string>
 	<key>carry.restrictions.publish</key>
 	<string>发布路线</string>
 	<key>carry.restrictions.publishing</key>
@@ -279,7 +279,7 @@
 	<key>carry.restrictions.smallCargo</key>
 	<string>小件货物</string>
 	<key>carry.restrictions.subtitle</key>
-	<string>你能承运什么</string>
+	<string>承运限制</string>
 	<key>carry.restrictions.title</key>
 	<string>货物限制</string>
 	<key>carry.route.address.placeholder</key>
@@ -299,13 +299,13 @@
 	<key>carry.route.blocker.departure</key>
 	<string>请选择出发时间</string>
 	<key>carry.route.blocker.destination</key>
-	<string>请填写终点地址</string>
+	<string>请填写送达地址</string>
 	<key>carry.route.blocker.origin</key>
-	<string>请填写起点地址</string>
+	<string>请填写取件地址</string>
 	<key>carry.route.capacity.exceedsLimit</key>
-	<string>最多 %@。</string>
+	<string>数值不得超过 %@。</string>
 	<key>carry.route.capacity.notPositive</key>
-	<string>请输入大于 0 的数字。</string>
+	<string>请输入大于 0 的数值</string>
 	<key>carry.route.capacity.volume.label</key>
 	<string>可载空间</string>
 	<key>carry.route.capacity.weight.label</key>
@@ -317,23 +317,23 @@
 	<key>carry.route.departure.select</key>
 	<string>选择出发时间</string>
 	<key>carry.route.destination.hint</key>
-	<string>手输你的到达地址</string>
+	<string>输入送达地址</string>
 	<key>carry.route.destination.label</key>
 	<string>终点</string>
 	<key>carry.route.destination.placeholder</key>
-	<string>输入终点地址</string>
+	<string>填写送达地址</string>
 	<key>carry.route.error.arrivalBeforeDeparture</key>
-	<string>到达时间不能早于出发时间。</string>
+	<string>到达时间必须晚于出发时间</string>
 	<key>carry.route.next</key>
 	<string>下一步</string>
 	<key>carry.route.origin.hint</key>
-	<string>手输你的出发地址</string>
+	<string>输入取件地址</string>
 	<key>carry.route.origin.label</key>
 	<string>起点</string>
 	<key>carry.route.origin.placeholder</key>
-	<string>输入起点地址</string>
+	<string>填写取件地址</string>
 	<key>carry.route.pickOnMap</key>
-	<string>在地图上选路线</string>
+	<string>在地图上选点</string>
 	<key>carry.route.subtitle</key>
 	<string>第 1 步，共 3 步</string>
 	<key>carry.route.title</key>
@@ -343,35 +343,35 @@
 	<key>carry.route.unit.litre</key>
 	<string>L</string>
 	<key>carry.task.accept</key>
-	<string>接这一单</string>
+	<string>接受任务</string>
 	<key>carry.task.accept.note</key>
-	<string>接单后这单归你，接单后不能取消。</string>
+	<string>接受后，该订单即归你所有，接受后不可取消。</string>
 	<key>carry.task.bid.none</key>
-	<string>议价</string>
+	<string>议价接单</string>
 	<key>carry.task.cargoInfo</key>
 	<string>货物信息</string>
 	<key>carry.task.deliver</key>
 	<string>送达</string>
 	<key>carry.task.detour</key>
-	<string>%1$@ · 绕路 %2$@</string>
+	<string>%1$@ · 绕行 %2$@</string>
 	<key>carry.task.failed.message</key>
-	<string>检查网络后重试。</string>
+	<string>网络不可用，请检查网络连接后重试</string>
 	<key>carry.task.failed.retry</key>
 	<string>重试</string>
 	<key>carry.task.failed.title</key>
-	<string>接单没成功</string>
+	<string>无法接受该任务</string>
 	<key>carry.task.fitsRoute</key>
-	<string>顺路</string>
+	<string>与该路线匹配</string>
 	<key>carry.task.fitsRoute.yes</key>
 	<string>是，%@</string>
 	<key>carry.task.gone.back</key>
-	<string>回到可接任务</string>
+	<string>返回可接任务</string>
 	<key>carry.task.gone.message</key>
-	<string>可能已被寄件方取消。</string>
+	<string>寄件方可能已取消该请求。</string>
 	<key>carry.task.gone.title</key>
-	<string>这一单已经没有了</string>
+	<string>该任务已不可用</string>
 	<key>carry.task.noExtraFees</key>
-	<string>佣金由寄件方承担 · 无附加费</string>
+	<string>佣金由寄件方承担，无附加费用</string>
 	<key>carry.task.orderNote</key>
 	<string>订单备注</string>
 	<key>carry.task.pickup</key>
@@ -381,13 +381,13 @@
 	<key>carry.task.senderBid</key>
 	<string>寄件方出价</string>
 	<key>carry.task.taken.back</key>
-	<string>回到可接任务</string>
+	<string>返回可接任务</string>
 	<key>carry.task.taken.footnote</key>
-	<string>任务先到先得，整天都会有新的出现在你的路线上。</string>
+	<string>请求按先到先得的顺序分配，全天该路线将持续有新请求出现。</string>
 	<key>carry.task.taken.message</key>
-	<string>另一位承运方接走了这单。你没有产生任何扣费。</string>
+	<string>该请求已由其他承运方接受，未产生任何费用。</string>
 	<key>carry.task.taken.title</key>
-	<string>这单被别人先接了</string>
+	<string>该任务已被接单</string>
 	<key>carry.task.window</key>
 	<string>时间窗</string>
 	<key>common.actionUnavailable</key>
@@ -401,9 +401,9 @@
 	<key>common.newMatches</key>
 	<string>有新候选</string>
 	<key>common.noOptions</key>
-	<string>无可用选项</string>
+	<string>暂无可用选项</string>
 	<key>common.noVehicleModels</key>
-	<string>暂无车型</string>
+	<string>暂无可选车型</string>
 	<key>common.notEditable</key>
 	<string>不可修改</string>
 	<key>common.processing</key>
@@ -413,31 +413,31 @@
 	<key>common.segmentedControl</key>
 	<string>分段切换</string>
 	<key>error.auth.createdButUnreadable</key>
-	<string>账号已创建，但未能完成登录。请直接登录。</string>
+	<string>账号已创建，但登录未完成，请重新登录。</string>
 	<key>error.auth.emailAlreadyRegistered</key>
 	<string>该邮箱已注册。</string>
 	<key>error.auth.networkOffline</key>
-	<string>网络不可用，请检查连接。</string>
+	<string>网络不可用，请检查网络连接后重试。</string>
 	<key>error.auth.networkRetryable</key>
 	<string>网络错误，请重试。</string>
 	<key>error.auth.unexpected</key>
-	<string>出了点问题，请稍后重试。</string>
+	<string>处理出现异常，请稍后重试。</string>
 	<key>error.credentials.invalid</key>
 	<string>邮箱或密码不正确。</string>
 	<key>error.field.alreadyRegistered</key>
 	<string>该邮箱已注册。</string>
 	<key>error.field.invalidFormat</key>
-	<string>请输入有效的值。</string>
+	<string>请输入有效内容。</string>
 	<key>error.field.mismatch</key>
 	<string>两次输入不一致。</string>
 	<key>error.field.required</key>
 	<string>请填写%@。</string>
 	<key>error.field.tooLong</key>
-	<string>最多 %@ 个字符。</string>
+	<string>长度不得超过 %@ 个字符。</string>
 	<key>error.field.tooLongBytes</key>
 	<string>内容过长（最多 %@ 字节）。</string>
 	<key>error.field.tooShort</key>
-	<string>至少需要 %@ 个字符。</string>
+	<string>长度至少需要 %@ 个字符。</string>
 	<key>field.confirmation</key>
 	<string>确认密码</string>
 	<key>field.displayName</key>
@@ -447,23 +447,23 @@
 	<key>field.password</key>
 	<string>密码</string>
 	<key>home.active.searching</key>
-	<string>正在找人接单…</string>
+	<string>正在寻找接单人…</string>
 	<key>home.carry.entry.action</key>
 	<string>发布承运路线</string>
 	<key>home.carry.entry.body</key>
-	<string>说明你要去哪、还能带多少，同路线的包裹可以交给你。</string>
+	<string>填写目的地与可用空间后，同路线包裹即可预约。</string>
 	<key>home.carry.entry.title</key>
-	<string>发布承运路线</string>
+	<string>顺路承运</string>
 	<key>home.empty.message</key>
-	<string>寄出第一个包裹后，它会出现在这里。</string>
+	<string>寄出第一个包裹后，相关记录将显示在此处。</string>
 	<key>home.empty.title</key>
-	<string>还没有行程</string>
+	<string>暂无行程</string>
 	<key>home.entry.sendSomething</key>
-	<string>寄个东西</string>
+	<string>寄件</string>
 	<key>home.entry.sendSomethingBody</key>
-	<string>找一个正好顺路的承运人</string>
+	<string>查找同方向顺路的人</string>
 	<key>home.error.message</key>
-	<string>出了点问题，请重试。</string>
+	<string>处理出现异常，请重试。</string>
 	<key>home.error.retry</key>
 	<string>重试</string>
 	<key>home.error.title</key>
@@ -475,13 +475,13 @@
 	<key>home.greeting.morning</key>
 	<string>早上好</string>
 	<key>home.note.cashOnly</key>
-	<string>本期只支持货到付款，Onway 不经手资金。</string>
+	<string>本期仅支持货到付款，Onway 不经手资金。</string>
 	<key>home.quick.repeat</key>
-	<string>重复上次的请求</string>
+	<string>重复上次寄件</string>
 	<key>home.quick.repeatSample</key>
 	<string>Pavilion KL → Mid Valley</string>
 	<key>home.quick.savedAddresses</key>
-	<string>已保存的地址</string>
+	<string>已保存地址</string>
 	<key>home.section.inProgress</key>
 	<string>进行中</string>
 	<key>home.section.quickActions</key>
@@ -495,7 +495,7 @@
 	<key>home.send.entry.action</key>
 	<string>发布寄件请求</string>
 	<key>home.send.entry.body</key>
-	<string>说明要寄什么、寄到哪里，顺路的人可以接单。</string>
+	<string>填写所寄物品与目的地后，同路线的人即可接单。</string>
 	<key>home.send.entry.title</key>
 	<string>发布寄件请求</string>
 	<key>home.tab.carry</key>
@@ -517,37 +517,37 @@
 	<key>map.picker.dropoff</key>
 	<string>送达点</string>
 	<key>map.picker.hint</key>
-	<string>轻点地图落点</string>
+	<string>点选地图以放置标记</string>
 	<key>map.picker.locating</key>
-	<string>正在定位…</string>
+	<string>定位中…</string>
 	<key>map.picker.locatingHint</key>
-	<string>正在获取你的位置…</string>
+	<string>正在获取当前位置…</string>
 	<key>map.picker.location.denied</key>
-	<string>定位已关闭，开启后可用当前位置。仍可在地图上选点。</string>
+	<string>定位已关闭。开启定位服务后可使用当前位置，或在地图上选点。</string>
 	<key>map.picker.location.enable</key>
 	<string>开启定位</string>
 	<key>map.picker.location.imprecise</key>
-	<string>定位不够精确，可拖动标记微调。</string>
+	<string>定位精度有限，必要时可拖动标记微调。</string>
 	<key>map.picker.location.restricted</key>
-	<string>本机定位受限，请在地图上选点。</string>
+	<string>本设备定位受限，请在地图上选点。</string>
 	<key>map.picker.location.retry</key>
 	<string>重试</string>
 	<key>map.picker.location.servicesDisabled</key>
-	<string>本机的定位服务已关闭。请在地图上选点。</string>
+	<string>本设备定位服务已关闭，请在地图上选点。</string>
 	<key>map.picker.location.unavailable</key>
-	<string>暂时拿不到你的位置。可以在地图上选点，或重试。</string>
+	<string>当前位置暂不可用，请在地图上选点或重试。</string>
 	<key>map.picker.pickup</key>
 	<string>取件点</string>
 	<key>map.picker.resolving</key>
 	<string>未设置</string>
 	<key>map.picker.search.hint</key>
-	<string>输入地点名，在地图上找到它。</string>
+	<string>输入地点名称以在地图上查找</string>
 	<key>map.picker.search.placeholder</key>
 	<string>搜索地点</string>
 	<key>map.picker.swap</key>
-	<string>互换取件与送达点</string>
+	<string>交换取件点与送达点</string>
 	<key>map.picker.useCurrentLocation</key>
-	<string>用我的当前位置</string>
+	<string>使用当前位置</string>
 	<key>matches.action.request</key>
 	<string>请求</string>
 	<key>matches.action.requesting</key>
@@ -557,9 +557,9 @@
 	<key>matches.best</key>
 	<string>最佳匹配</string>
 	<key>matches.cheapest</key>
-	<string>最便宜</string>
+	<string>最低价格</string>
 	<key>matches.count</key>
-	<string>%@ 个匹配</string>
+	<string>%@ 个匹配结果</string>
 	<key>matches.detail.capacity</key>
 	<string>车辆容量</string>
 	<key>matches.detail.carrierRun</key>
@@ -567,9 +567,9 @@
 	<key>matches.detail.extraDetour</key>
 	<string>额外绕行</string>
 	<key>matches.detail.from</key>
-	<string>起点</string>
+	<string>出发地</string>
 	<key>matches.detail.request</key>
-	<string>请求这位承运方</string>
+	<string>选择该承运方</string>
 	<key>matches.detail.timeWindow</key>
 	<string>时间窗</string>
 	<key>matches.detail.title</key>
@@ -579,35 +579,35 @@
 	<key>matches.detail.vehicle</key>
 	<string>车型</string>
 	<key>matches.detail.yourWindow</key>
-	<string>你的时间窗</string>
+	<string>申请时间窗</string>
 	<key>matches.disclaimer</key>
-	<string>发出请求不代表已完成接单。</string>
+	<string>提交请求并不意味着已完成派单。</string>
 	<key>matches.empty.message</key>
-	<string>发布请求后，有人匹配我们会通知你。</string>
+	<string>发布请求后，有人匹配时将收到通知。</string>
 	<key>matches.empty.title</key>
-	<string>这条路线暂时没有承运方</string>
+	<string>该路线暂无承运方</string>
 	<key>matches.failed.message</key>
-	<string>检查网络后重试。</string>
+	<string>网络不可用，请检查网络连接后重试。</string>
 	<key>matches.failed.title</key>
-	<string>没能加载匹配结果</string>
+	<string>匹配结果加载失败</string>
 	<key>matches.fastest</key>
-	<string>最快</string>
+	<string>最快到达</string>
 	<key>matches.label.away</key>
-	<string>%@ 分钟到达</string>
+	<string>距出发点 %@ 分钟</string>
 	<key>matches.label.match</key>
 	<string>匹配度 %@%%</string>
 	<key>matches.loading</key>
-	<string>正在加载匹配</string>
+	<string>匹配加载中…</string>
 	<key>matches.retry</key>
 	<string>重试</string>
 	<key>matches.subtitle</key>
-	<string>这条路线上的承运方</string>
+	<string>该路线承运方</string>
 	<key>matches.title</key>
 	<string>匹配结果</string>
 	<key>me.action.signOut</key>
 	<string>退出登录</string>
 	<key>me.note.cashOnly</key>
-	<string>本版本仅支持现金</string>
+	<string>本版本仅支持现金支付</string>
 	<key>me.row.about</key>
 	<string>关于 Onway</string>
 	<key>me.row.help</key>
@@ -639,29 +639,29 @@
 	<key>order.cancel.confirm</key>
 	<string>取消订单</string>
 	<key>order.cancel.failed</key>
-	<string>暂时取消不了这一单，请重试。</string>
+	<string>暂时无法取消该订单，请重试。</string>
 	<key>order.cancel.keep</key>
 	<string>保留订单</string>
 	<key>order.cancel.note.accepted</key>
-	<string>承运方已经在前往取件的路上了。</string>
+	<string>承运方已在前往取件点的途中。</string>
 	<key>order.cancel.note.irreversible</key>
-	<string>此操作不可撤销，你需要重新发布一次寄件请求。</string>
+	<string>此操作不可撤销，取消后需重新发布请求。</string>
 	<key>order.cancel.reason.label</key>
 	<string>原因</string>
 	<key>order.cancel.reason.other</key>
-	<string>其它</string>
+	<string>其他</string>
 	<key>order.cancel.reason.planChanged</key>
-	<string>改变主意了</string>
+	<string>行程已变更</string>
 	<key>order.cancel.reason.waiting</key>
-	<string>等太久了</string>
+	<string>等待时间过长</string>
 	<key>order.cancel.reason.wrongDetails</key>
-	<string>信息填错了</string>
+	<string>信息有误</string>
 	<key>order.cancel.summary</key>
 	<string>%1$@ · %2$@</string>
 	<key>order.cancel.title</key>
-	<string>取消这一单？</string>
+	<string>取消该订单？</string>
 	<key>order.cancel.warning</key>
-	<string>反复取消可能影响你的评分。</string>
+	<string>频繁取消可能影响评分。</string>
 	<key>order.detail.action.cancel</key>
 	<string>取消订单</string>
 	<key>order.detail.action.edit</key>
@@ -713,11 +713,11 @@
 	<key>orders.count.other</key>
 	<string>%d 个订单</string>
 	<key>orders.empty.message</key>
-	<string>你寄出或承运的订单会显示在这里。</string>
+	<string>寄出及承运的订单将显示在此处。</string>
 	<key>orders.empty.title</key>
-	<string>还没有订单</string>
+	<string>暂无订单</string>
 	<key>orders.note.arrivingToday</key>
-	<string>今天 %@ 送达</string>
+	<string>今日 %@ 送达</string>
 	<key>orders.note.cancelled</key>
 	<string>%@ 已取消</string>
 	<key>orders.note.delivered</key>
@@ -725,7 +725,7 @@
 	<key>orders.note.matchesFound</key>
 	<string>已找到 %d 个匹配</string>
 	<key>orders.note.onTheWayToPickup</key>
-	<string>正在前往取件</string>
+	<string>前往取件中</string>
 	<key>orders.note.pickedUp</key>
 	<string>%@ 已取件</string>
 	<key>orders.search</key>
@@ -739,27 +739,27 @@
 	<key>orders.timeline.actor.sender</key>
 	<string>寄件方</string>
 	<key>orders.timeline.empty</key>
-	<string>还没有记录</string>
+	<string>暂无记录</string>
 	<key>orders.timeline.empty.message</key>
-	<string>状态变化会显示在这里。</string>
+	<string>状态变更将显示在此处。</string>
 	<key>orders.timeline.noteFrom</key>
 	<string>%@ 的备注</string>
 	<key>orders.timeline.title</key>
 	<string>时间线</string>
 	<key>placeholder.carry.message</key>
-	<string>发布一条路线后，顺路可带的包裹会出现在这里。</string>
+	<string>发布路线后，沿途可带包裹将显示在此处。</string>
 	<key>placeholder.carry.title</key>
-	<string>还没有顺路行程</string>
+	<string>暂无行程</string>
 	<key>placeholder.me.message</key>
-	<string>你的账号信息会显示在这里。</string>
+	<string>登录后账号信息将显示在此处。</string>
 	<key>placeholder.me.title</key>
-	<string>还没有登录信息</string>
+	<string>尚未登录</string>
 	<key>send.parcel.blocker.dimensions</key>
-	<string>请填写完整的长宽高</string>
+	<string>请填写完整的长宽高后继续。</string>
 	<key>send.parcel.blocker.otherName</key>
-	<string>请填写品名后继续</string>
+	<string>请填写品名后继续。</string>
 	<key>send.parcel.blocker.weight</key>
-	<string>请填写有效的重量</string>
+	<string>请填写有效的重量后继续。</string>
 	<key>send.parcel.dimension.height</key>
 	<string>高</string>
 	<key>send.parcel.dimension.length</key>
@@ -769,7 +769,7 @@
 	<key>send.parcel.dimensions.label</key>
 	<string>尺寸</string>
 	<key>send.parcel.kind.box</key>
-	<string>箱子</string>
+	<string>纸箱</string>
 	<key>send.parcel.kind.documents</key>
 	<string>文件</string>
 	<key>send.parcel.kind.fragile</key>
@@ -801,15 +801,15 @@
 	<key>send.parcel.vehicle.modelLabel</key>
 	<string>具体型号</string>
 	<key>send.parcel.vehicle.noModel</key>
-	<string>该大类暂无可选型号，请选其他大类</string>
+	<string>该大类暂无可选型号，请选择其他大类。</string>
 	<key>send.parcel.vehicle.sizeHint</key>
 	<string>参考尺寸</string>
 	<key>send.parcel.vehicle.sizeWarning</key>
-	<string>该包裹大于此型号参考尺寸，仍可提交</string>
+	<string>该包裹大于此型号参考尺寸，仍可提交。</string>
 	<key>send.parcel.weight.label</key>
 	<string>重量</string>
 	<key>send.place.dropoff.hint</key>
-	<string>包裹要送去哪里</string>
+	<string>包裹送达地</string>
 	<key>send.place.dropoff.label</key>
 	<string>送达地</string>
 	<key>send.place.dropoff.pasteHint</key>
@@ -817,15 +817,15 @@
 	<key>send.place.dropoff.placeholder</key>
 	<string>填写卸货地址</string>
 	<key>send.place.error.required</key>
-	<string>取件地与送达地都要填</string>
+	<string>取件地与送达地均为必填。</string>
 	<key>send.place.next</key>
 	<string>继续</string>
 	<key>send.place.pickOnMap</key>
 	<string>在地图上选点</string>
 	<key>send.place.pickup.edit</key>
-	<string>点击修改取件地</string>
+	<string>点击修改取件地址</string>
 	<key>send.place.pickup.hint</key>
-	<string>包裹当前所在地</string>
+	<string>包裹当前位置</string>
 	<key>send.place.pickup.label</key>
 	<string>取件地</string>
 	<key>send.place.pickup.placeholder</key>

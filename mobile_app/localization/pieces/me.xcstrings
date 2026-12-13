@@ -24,13 +24,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cash only in this version"
+            "value": "Cash payment only in this version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本版本仅支持现金"
+            "value": "本版本仅支持现金支付"
           }
         }
       }
