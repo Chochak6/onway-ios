@@ -67,6 +67,16 @@ final class AppSegmentedControlTests: XCTestCase {
             onSelect: { _ in }
         )
         .frame(width: size.width)
+        // 必须铺底（T335）：`ImageRenderer` 把 `Color.clear`（未选中段的高亮块）
+        // 合成到**透明画布**上，合成结果依赖画布 —— 这是本组件固有偏差的来源。
+        //
+        // 本文件 `:95` 已经记过同一条经验（半透明 token 不能当独立背景用），
+        // 但测试自己没遵守：不铺底，画布透明，于是每次改动圆角/颜色，
+        // 未选中段的透明区域都跟着变，偏差从实测的 1.0% 涨到 2.09%，
+        // 吃光容差 0.02 的余量。
+        //
+        // 铺 `AppColor.background` 与其它快照测试一致（它们都走 `stage()` 铺底）。
+        .background(AppColor.background)
         .padding()
 
         // 容差说明见文件末尾的「为什么这张卡的容差是 0.02」
@@ -101,6 +111,16 @@ final class AppSegmentedControlTests: XCTestCase {
             onSelect: { _ in }
         )
         .frame(width: size.width)
+        // 必须铺底（T335）：`ImageRenderer` 把 `Color.clear`（未选中段的高亮块）
+        // 合成到**透明画布**上，合成结果依赖画布 —— 这是本组件固有偏差的来源。
+        //
+        // 本文件 `:95` 已经记过同一条经验（半透明 token 不能当独立背景用），
+        // 但测试自己没遵守：不铺底，画布透明，于是每次改动圆角/颜色，
+        // 未选中段的透明区域都跟着变，偏差从实测的 1.0% 涨到 2.09%，
+        // 吃光容差 0.02 的余量。
+        //
+        // 铺 `AppColor.background` 与其它快照测试一致（它们都走 `stage()` 铺底）。
+        .background(AppColor.background)
         .padding()
 
         try SnapshotHarness.assert(
@@ -122,6 +142,16 @@ final class AppSegmentedControlTests: XCTestCase {
             onSelect: { _ in }
         )
         .frame(width: size.width)
+        // 必须铺底（T335）：`ImageRenderer` 把 `Color.clear`（未选中段的高亮块）
+        // 合成到**透明画布**上，合成结果依赖画布 —— 这是本组件固有偏差的来源。
+        //
+        // 本文件 `:95` 已经记过同一条经验（半透明 token 不能当独立背景用），
+        // 但测试自己没遵守：不铺底，画布透明，于是每次改动圆角/颜色，
+        // 未选中段的透明区域都跟着变，偏差从实测的 1.0% 涨到 2.09%，
+        // 吃光容差 0.02 的余量。
+        //
+        // 铺 `AppColor.background` 与其它快照测试一致（它们都走 `stage()` 铺底）。
+        .background(AppColor.background)
         .padding()
 
         try SnapshotHarness.assert(
