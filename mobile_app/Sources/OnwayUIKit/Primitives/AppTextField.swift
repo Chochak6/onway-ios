@@ -180,9 +180,10 @@ public struct AppTextField: View {
     public static func bareInput(
         kind: Kind,
         text: Binding<String>,
-        placeholder: String = ""
+        placeholder: String = "",
+        isFocused: FocusState<Bool>.Binding? = nil
     ) -> some View {
-        BareInputField(kind: kind, text: text, placeholder: placeholder)
+        BareInputField(kind: kind, text: text, placeholder: placeholder, externalFocus: isFocused)
     }
 }
 
@@ -203,15 +204,23 @@ struct BareInputField: View {
     let kind: AppTextField.Kind
     @Binding var text: String
     let placeholder: String
+    /// 外部焦点绑定（T410）。非 nil 时焦点读写转发到它，宿主在选中建议/确认时
+    /// 置 false 收键盘；nil 时完全走下面的内部 `@FocusState`，既有调用方与
+    /// 基线零变化。不要在页面层另叠 `.focused`——那会与这里的绑定冲突。
+    var externalFocus: FocusState<Bool>.Binding? = nil
 
     @FocusState private var isFocused: Bool
+
+    private var focusBinding: FocusState<Bool>.Binding? {
+        externalFocus ?? $isFocused
+    }
 
     var body: some View {
         ObservableField(
             kind: kind,
             text: $text,
             placeholder: placeholder,
-            isFocused: $isFocused,
+            isFocused: focusBinding,
             isEnabled: true,
             font: AppFont.body,
             textColor: AppColor.textPrimary,
@@ -236,11 +245,11 @@ struct BareInputField: View {
             // 用 `.padding` 改布局会把 12 张含输入框的基线整体推移 6pt，
             // 而基线不在本卡边界内。负 padding 只在绘制层外扩，布局零变化。
             RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
-                .fill(AppColor.primary.opacity(isFocused ? 0.14 : 0))
+                .fill(AppColor.primary.opacity(focusBinding?.wrappedValue ?? false ? 0.14 : 0))
                 .padding(.vertical, -5)
                 .padding(.horizontal, -8)
         }
-        .animation(.easeOut(duration: 0.15), value: isFocused)
+        .animation(.easeOut(duration: 0.15), value: focusBinding?.wrappedValue ?? false)
     }
 }
 

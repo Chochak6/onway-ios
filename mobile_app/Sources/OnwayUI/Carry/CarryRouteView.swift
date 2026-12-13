@@ -396,6 +396,11 @@ public struct CarryRouteContent: View {
     /// 不再有「在地图上选路线」一次填两个的独立入口。
     @State private var mapTarget: CarryEditTarget?
 
+    /// 正在用搜索面板选哪个地址字段（T410）。点地址行开面板（与 B2 同一个
+    /// `AddressSearchPanel`），选中即回填单字段并关页；纯手打兜底仅搜索失败时
+    /// 由面板自己露出（与 B2 同契约），不再有无联想的纯输入框抽屉（P0-3）。
+    @State private var searchingTarget: CarryEditTarget?
+
     // MARK: 依赖
 
     private let onNext: (CarryRouteDraft) -> Void
@@ -447,6 +452,17 @@ public struct CarryRouteContent: View {
         .sheet(item: $mapTarget) { target in
             mapSheet(target: target)
         }
+        .sheet(item: $searchingTarget) { target in
+            AddressSearchPanel(
+                copy: carrySearchPanelCopy(for: target),
+                initialQuery: target == .origin ? draft.origin : draft.destination,
+                onPick: { result in
+                    applySearchResult(result, to: target)
+                    searchingTarget = nil
+                },
+                onCancel: { searchingTarget = nil }
+            )
+        }
         .appSheet(
             isPresented: sheetBinding,
             config: sheetConfig,
@@ -458,11 +474,11 @@ public struct CarryRouteContent: View {
 
     // MARK: - 地图选点（M-03，逐字段）
 
-    /// 逐字段地图页：外层加标题写明在填哪个字段，内层仍是双点 MapPickerView。
+    /// 逐字段地图页（T410）：走 MapPicker 单字段入口。
     ///
-    /// MapPickerView 没有 title/role 入参（本卡不能碰它），所以标题由本页在
-    /// sheet 外层加一行；选完只回填 `target` 对应的那一点，另一点丢弃 ——
-    /// 契约里写明：调用方不能假设地图一次改两个字段。
+    /// 旧写法（审计 P0-2）是开双点地图只取一点、另一点丢弃——用户在地图上
+    /// 明明选了两个点，回来只认一个。现在锁定字段进单字段模式：只渲染该行、
+    /// 落点不切角色、确认只需该点，另一字段在本页不出现，不存在可丢弃的点。
     private func mapSheet(target: CarryEditTarget) -> some View {
         VStack(spacing: 0) {
             Text(mapTitle(for: target))
@@ -473,12 +489,17 @@ public struct CarryRouteContent: View {
                 .padding(.vertical, AppSpacing.md)
                 .background(AppColor.surface)
 
-            MapPickerView(locationProvider: locationProvider) { pickupPoint, dropoffPoint in
-                applyMapPoint(pickupPoint, dropoffPoint, to: target)
-                mapTarget = nil
-            } onBack: {
-                mapTarget = nil
-            }
+            MapPickerView(
+                locationProvider: locationProvider,
+                lockedRole: target == .origin ? .pickup : .dropoff,
+                onConfirmSingle: { point in
+                    applyMapPoint(point, to: target)
+                    mapTarget = nil
+                },
+                onBack: {
+                    mapTarget = nil
+                }
+            )
             .ignoresSafeArea(edges: .bottom)
         }
     }
@@ -492,12 +513,12 @@ public struct CarryRouteContent: View {
         }
     }
 
-    /// 只回填目标字段：picked 点是 pickup 还是 dropoff 取决于在地图上先选了哪个，
-    /// 所以按 target 取对应角色的那一点（From→pickup 点，To→dropoff 点）。
-    private func applyMapPoint(_ pickupPoint: MapPickerPoint, _ dropoffPoint: MapPickerPoint, to target: CarryEditTarget) {
+    /// 只回填目标字段：单字段入口保证这个点就是 target 的字段（T410），
+    /// 不再需要按角色从两个点里挑一个。
+    private func applyMapPoint(_ point: MapPickerPoint, to target: CarryEditTarget) {
         switch target {
-        case .origin: draft.origin = pickupPoint.displayText
-        case .destination: draft.destination = dropoffPoint.displayText
+        case .origin: draft.origin = point.displayText
+        case .destination: draft.destination = point.displayText
         case .departure, .arrival: break
         }
     }
@@ -529,7 +550,7 @@ public struct CarryRouteContent: View {
                 ? CarryRouteCopy.addressRequired
                 : hint(for: target),
             state: showsError ? .error : (filled ? .filled : .placeholder),
-            onTap: { openSheet(target) },
+            onTap: { searchingTarget = target },
             accessory: {
                 mapAccessory(for: target)
             }
@@ -793,7 +814,8 @@ public struct CarryRouteContent: View {
     private var sheetContent: some View {
         switch editing {
         case .origin, .destination:
-            addressSheet
+            // 地址改走搜索面板（T410），此分支不再由行点击进入；保留为空避免误开旧抽屉。
+            EmptyView()
         case .departure, .arrival:
             timeSheet
         case nil:
@@ -801,31 +823,27 @@ public struct CarryRouteContent: View {
         }
     }
 
-    private var addressSheet: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            // 抽屉里才出现真正的输入框。页面主屏不写 TextField（门禁 G-14）：
-            // 地址行本身是只读展示 + 点击动作（`AddressInputRow` 的设计）。
-            //
-            // 形态与页面上的地址行一致：同一套图标（起点 mappin / 终点 flag）、
-            // 同一个标签，只是「值」从只读文字换成了可编辑输入框。
-            // 用 `AppFormRow` 而不是裸 `AppTextField`：后者自带描边与外置标签，
-            // 抽屉里会再出现一次「卡片套白框」。
-            CardContainer {
-                AppFormRow(
-                    icon: addressSheetIcon,
-                    label: editing?.fieldLabel ?? CarryRouteCopy.originLabel
-                ) {
-                    AppTextField.bareInput(
-                        kind: .plain,
-                        text: $addressDraft,
-                        placeholder: CarryRouteCopy.addressSheetPlaceholder
-                    )
-                }
-            }
+    // 地址行搜索（T410，审计 P0-3）：与 B2 同一个 AddressSearchPanel，文案在本页注入。
+    // 旧 addressSheet 是纯输入框无联想（手打绕过坐标校验），已删；点行直接开此面板。
+    private func carrySearchPanelCopy(for target: CarryEditTarget) -> AddressSearchPanelCopy {
+        AddressSearchPanelCopy(
+            title: target.fieldLabel,
+            placeholder: target == .origin ? CarryRouteCopy.originPlaceholder : CarryRouteCopy.destinationPlaceholder,
+            hint: target == .origin ? CarryRouteCopy.originHint : CarryRouteCopy.destinationHint,
+            searching: SendPlaceCopy.searching,
+            noResult: SendPlaceCopy.noResult,
+            failed: SendPlaceCopy.searchFailed,
+            retry: SendPlaceCopy.retry,
+            useTypedPrefix: SendPlaceCopy.useTypedAddress,
+            close: SendPlaceCopy.closeSearch
+        )
+    }
 
-            AppButton(CarryRouteCopy.confirmTitle, style: .primary) {
-                commitAddressDraft()
-            }
+    private func applySearchResult(_ result: AddressSearchResult, to target: CarryEditTarget) {
+        switch target {
+        case .origin: draft.origin = result.name
+        case .destination: draft.destination = result.name
+        case .departure, .arrival: break
         }
     }
 

@@ -408,6 +408,10 @@ public struct MapPickerContent: View {
     private let pickup: MapPickerPoint?
     private let dropoff: MapPickerPoint?
     private let role: MapPickerRole
+    /// 单字段模式（T410）：非 nil 时只渲染该字段那一行，另一字段不出现。
+    /// nil = 双点旧行为（两行 + 互换 + 双点齐才可确认），既有基线据此不变。
+    /// 用户定稿动线是「点哪行只改哪行」：另一字段在单字段页里出现本身就是错。
+    private let singleFieldRole: MapPickerRole?
     private let locationState: LocationState
     private let distanceText: String?
     private let durationText: String?
@@ -423,6 +427,7 @@ public struct MapPickerContent: View {
         pickup: MapPickerPoint? = nil,
         dropoff: MapPickerPoint? = nil,
         role: MapPickerRole = .pickup,
+        singleFieldRole: MapPickerRole? = nil,
         locationState: LocationState = .idle,
         distanceText: String? = nil,
         durationText: String? = nil,
@@ -437,6 +442,7 @@ public struct MapPickerContent: View {
         self.pickup = pickup
         self.dropoff = dropoff
         self.role = role
+        self.singleFieldRole = singleFieldRole
         self.locationState = locationState
         self.distanceText = distanceText
         self.durationText = durationText
@@ -529,18 +535,37 @@ public struct MapPickerContent: View {
     private var pointsCard: some View {
         CardContainer {
             VStack(spacing: 0) {
-                pointRow(role: .pickup, point: pickup)
+                if let singleFieldRole {
+                    pointRow(role: singleFieldRole, point: point(for: singleFieldRole))
+                } else {
+                    pointRow(role: .pickup, point: pickup)
 
-                Rectangle()
-                    .fill(AppColor.border)
-                    .frame(height: AppStroke.hairline)
-                    .padding(.leading, AppSpacing.xl)
+                    Rectangle()
+                        .fill(AppColor.border)
+                        .frame(height: AppStroke.hairline)
+                        .padding(.leading, AppSpacing.xl)
 
-                pointRow(role: .dropoff, point: dropoff)
+                    pointRow(role: .dropoff, point: dropoff)
 
-                if canSwap { swapButton }
+                    if canSwap { swapButton }
+                }
             }
         }
+    }
+
+    private func point(for role: MapPickerRole) -> MapPickerPoint? {
+        switch role {
+        case .pickup: return pickup
+        case .dropoff: return dropoff
+        }
+    }
+
+    /// 单字段模式下确认只要求锁定字段那一点；双点模式仍要求两点齐。
+    private var canConfirm: Bool {
+        if let singleFieldRole {
+            return point(for: singleFieldRole) != nil
+        }
+        return pickup != nil && dropoff != nil
     }
 
     /// 起终点互换（M-03-06）：**只在两点都已落下时出现**。
@@ -618,8 +643,9 @@ public struct MapPickerContent: View {
             AppButton(
                 MapPickerCopy.confirm,
                 style: .primary,
-                // 两个点都落下才能确认 —— 只有一个点就下单，等于把终点留空。
-                isEnabled: pickup != nil && dropoff != nil
+                // 双点模式两个点都落下才能确认（只有一个点就下单等于把终点留空）；
+                // 单字段模式只看锁定字段那一点（T410）。
+                isEnabled: canConfirm
             ) {
                 onConfirm()
             }
@@ -652,6 +678,12 @@ public struct MapPickerView: View {
     @State private var pickup: MapPickerPoint?
     @State private var dropoff: MapPickerPoint?
     @State private var role: MapPickerRole = .pickup
+
+    /// 单字段模式锁定的字段（T410）。非 nil 时：只渲染该行、落点不切 role、
+    /// 确认只要求该字段那一点并走 `onConfirmSingle`。
+    /// 双点旧入口保持 nil，行为与加此字段前逐字一致。
+    private let lockedRole: MapPickerRole?
+    private let initialPoint: MapPickerPoint?
     @State private var locationState: LocationState = .idle
     @State private var isResolving = false
 
@@ -692,16 +724,22 @@ public struct MapPickerView: View {
     /// 正是原地打字需要的东西。本次改动只是把输入控件从 sheet 搬到页面上。
     @StateObject private var searchModel = AddressSearchModel()
 
+    /// 搜索条焦点（T410 补正①）：经 AppSearchField 透传给 bareInput 的宿主绑定。
+    /// 选中建议 / 点 Confirm 时置 false 收键盘（T408 走查实证）。不要页面层叠 `.focused`。
+    @FocusState private var isSearchFocused: Bool
+
     // MARK: 依赖
 
     private let locationProvider: LocationProviding
     private let distanceText: String?
     private let durationText: String?
     private let onConfirm: (MapPickerPoint, MapPickerPoint) -> Void
+    private let onConfirmSingle: (MapPickerPoint) -> Void
     private let onBack: () -> Void
 
     // MARK: 初始化
 
+    /// 双点入口（旧契约，保持兼容）：两个点都落下才能确认，取件定好后自动切送达。
     public init(
         locationProvider: LocationProviding,
         distanceText: String? = nil,
@@ -713,7 +751,42 @@ public struct MapPickerView: View {
         self.distanceText = distanceText
         self.durationText = durationText
         self.onConfirm = onConfirm
+        self.onConfirmSingle = { _ in }
         self.onBack = onBack
+        self.lockedRole = nil
+        self.initialPoint = nil
+    }
+
+    /// 单字段入口（T410）：只选 `lockedRole` 那一个字段。
+    ///
+    /// - 选完不自动切到另一字段，另一字段在本页不出现；
+    /// - 点地图 / 拖拽 / 搜索 / 一键定位都只落到锁定字段；
+    /// - 确认只需该字段那一点，回调 `onConfirmSingle` 后由调用方关页回填，
+    ///   不要求双点齐。本组件不自己关页（与双点契约一致，关页是调用方的事）。
+    /// - `initialPoint`：进页时该字段已有值（用户改单字段）就带进来回显，
+    ///   不预填等于每次改地址都要重选一遍。
+    public init(
+        locationProvider: LocationProviding,
+        lockedRole: MapPickerRole,
+        initialPoint: MapPickerPoint? = nil,
+        onConfirmSingle: @escaping (MapPickerPoint) -> Void = { _ in },
+        onBack: @escaping () -> Void = {}
+    ) {
+        self.locationProvider = locationProvider
+        self.distanceText = nil
+        self.durationText = nil
+        self.onConfirm = { _, _ in }
+        self.onConfirmSingle = onConfirmSingle
+        self.onBack = onBack
+        self.lockedRole = lockedRole
+        self.initialPoint = initialPoint
+        self._role = State(initialValue: lockedRole)
+        if let initialPoint {
+            switch lockedRole {
+            case .pickup: self._pickup = State(initialValue: initialPoint)
+            case .dropoff: self._dropoff = State(initialValue: initialPoint)
+            }
+        }
     }
 
     // MARK: - Body
@@ -795,7 +868,8 @@ public struct MapPickerView: View {
                 let current = searchModel.query
                 searchModel.query = ""
                 searchModel.query = current
-            }
+            },
+            isFocused: $isSearchFocused
         )
     }
 
@@ -867,6 +941,7 @@ public struct MapPickerView: View {
             // 与「点地图」走同一条落点路径（marker + 反查 + 相机），
             // 所以两种方式的结果完全一致。
             applySearchResult(result)
+            isSearchFocused = false
         }
     }
 
@@ -895,7 +970,8 @@ public struct MapPickerView: View {
         case .pickup:
             pickup = picked
             // 与点地图落点一致：取件点定好后自动切到卸货点。
-            role = .dropoff
+            // 单字段模式（T410）不切：另一字段在本页不存在，切过去只会落错槽。
+            if lockedRole == nil { role = .dropoff }
         case .dropoff:
             dropoff = picked
         }
@@ -966,15 +1042,16 @@ public struct MapPickerView: View {
         guard let fix = locationState.fix else { return }
         let point = MapPickerPoint(coordinate: fix.point, address: nil)
 
-        switch role {
+        let target = role
+        switch target {
         case .pickup:
             pickup = point
-            role = .dropoff
+            if lockedRole == nil { role = .dropoff }
         case .dropoff:
             dropoff = point
         }
 
-        reverseGeocode(coordinate: fix.point, for: role == .dropoff ? .pickup : .dropoff)
+        reverseGeocode(coordinate: fix.point, for: target)
     }
 
     // MARK: - 地图
@@ -985,14 +1062,14 @@ public struct MapPickerView: View {
             // 自绘的圆不会随朝向、精度圈变化 —— 而用户认得的正是系统那个蓝点。
             UserAnnotation()
 
-            if let pickup {
+            if lockedRole != .dropoff, let pickup {
                 Annotation("", coordinate: pickup.coordinate.clCoordinate) {
                     marker(role: .pickup, isActive: role == .pickup)
                 }
                 .annotationTitles(.hidden)
             }
 
-            if let dropoff {
+            if lockedRole != .pickup, let dropoff {
                 Annotation("", coordinate: dropoff.coordinate.clCoordinate) {
                     marker(role: .dropoff, isActive: role == .dropoff)
                 }
@@ -1062,7 +1139,8 @@ public struct MapPickerView: View {
         case .pickup:
             pickup = placeholder
             // 取件点落下后自动切到卸货点：用户的下一个动作必然是选终点。
-            role = .dropoff
+            // 单字段模式（T410）不切：锁定的就是这一个字段，没有「下一个」。
+            if lockedRole == nil { role = .dropoff }
         case .dropoff:
             dropoff = placeholder
         }
@@ -1109,6 +1187,7 @@ public struct MapPickerView: View {
                 pickup: pickup,
                 dropoff: dropoff,
                 role: role,
+                singleFieldRole: lockedRole,
                 locationState: locationState,
                 distanceText: distanceText,
                 durationText: durationText,
@@ -1147,6 +1226,13 @@ public struct MapPickerView: View {
     }
 
     private func confirm() {
+        isSearchFocused = false
+        if let lockedRole {
+            let point = lockedRole == .pickup ? pickup : dropoff
+            guard let point else { return }
+            onConfirmSingle(point)
+            return
+        }
         guard let pickup, let dropoff else { return }
         onConfirm(pickup, dropoff)
     }

@@ -22,7 +22,7 @@
 //   ② 点开 → 搜索面板，边打边出**真实建议**（`MKLocalSearchCompleter`）
 //   ③ 选一条 → `MKLocalSearch` 解析出坐标与规范地址（可信，不是手打的）
 //   ④ 已选 → 卡片式（标签 + 地名 + 详细地址 + 箭头），与设计稿 06 一致
-//   ⑤ 地图选点仍保留（另一个入口，一次填两个）
+//   ⑤ 地图选点仍保留（行旁地图键，逐字段单选，T410）
 //
 // ⚠️ 搜索能力是**实测过的**，不是假设（2026-12-13，本机 + 模拟器）：
 //     `MKLocalSearchCompleter` 查 "Mid Valley" 返回 9 条真实建议，
@@ -268,7 +268,9 @@ public struct SendPlaceContent: View {
     /// 定位能力。地图选点要把当前位置变成取件点，所以页面必须拿到它。
     private let locationProvider: LocationProviding
 
-    @State private var isMapPresented = false
+    /// 正在用地图选哪个字段（T410）。同 `searchingField` 的道理用字段值而不是 Bool：
+    /// 「开着地图但不知道在选哪个」是非法态，item 把开没开与为谁开合成一个量。
+    @State private var mapField: SendPlaceField?
 
     public init(
         draft: Binding<SendPlaceDraft>,
@@ -338,11 +340,6 @@ public struct SendPlaceContent: View {
                 }
             }
 
-            // 地图选点入口放在卡片下方、主按钮上方：
-            // 它是「另一种填法」，不是下一步动作，所以不该抢主按钮的位置，
-            // 也不该跑到卡片上方把两个输入框挤下去。
-            mapEntry
-
             nextButton
             blockerHint
         }
@@ -366,6 +363,22 @@ public struct SendPlaceContent: View {
                 },
                 onCancel: { searchingField = nil }
             )
+        }
+        // 单字段地图（T410）：行旁地图键点哪个字段就只选哪个字段，
+        // 另一字段不出现、不自动切换（审计 P0-1/P1-2：旧底部大按钮一次双填、
+        // 且改了另一格用户还以为没改到）。选完只回填该字段然后关页（sheet 的
+        // item 置 nil），与搜索路径同一条「选中即回填单字段」契约。
+        .sheet(item: $mapField) { field in
+            MapPickerView(
+                locationProvider: locationProvider,
+                lockedRole: field == .pickup ? .pickup : .dropoff,
+                onConfirmSingle: { point in
+                    applyMapPoint(point, to: field)
+                    mapField = nil
+                },
+                onBack: { mapField = nil }
+            )
+            .ignoresSafeArea(edges: .bottom)
         }
     }
 
@@ -411,13 +424,17 @@ public struct SendPlaceContent: View {
             // 前者会被 VoiceOver 读成「按钮」，后者只读成一段文字，
             // 读屏用户不知道这里可以点。`.buttonStyle(.plain)` 去掉系统按钮的外观，
             // 视觉完全由下面这坨自绘决定。
-            Button {
-                searchingField = field
-            } label: {
-                rowContent(field)
+            HStack(alignment: .center, spacing: AppSpacing.sm) {
+                Button {
+                    searchingField = field
+                } label: {
+                    rowContent(field)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(accessibilityLabel(for: field))
+
+                mapKey(for: field)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(accessibilityLabel(for: field))
         }
     }
 
@@ -491,40 +508,30 @@ public struct SendPlaceContent: View {
         return "\(label), \(value)"
     }
 
+    /// 行旁地图键（T410，审计 P1-2）：挂在该行右侧，44pt 触控区。
+    ///
+    /// 与行本身互不冒泡：点行进搜索面板、点键进单字段地图。用真 `Button`
+    /// 而不是 `onTapGesture` 是因为它必须能被 VoiceOver 单独朗读/点到
+    /// （onTapGesture 在快照与读屏里都是「一段文字」，见 placeRow 注释）。
+    private func mapKey(for field: SendPlaceField) -> some View {
+        Button {
+            mapField = field
+        } label: {
+            Image(systemName: "map")
+                .font(AppFont.body)
+                .foregroundStyle(AppColor.primary)
+                .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(SendPlaceCopy.pickOnMap)
+    }
+
     // MARK: - 应用选择
 
     private func apply(_ selection: SendPlaceSelection, to field: SendPlaceField) {
         setText(selection.name, for: field)
         selections[field] = selection
-    }
-
-    // MARK: - 地图选点入口（M-03）
-
-    /// 「在地图上选点」按钮。
-    ///
-    /// **与两个地址行并存，不替换它们** —— 这是 M-03-12 的要求：
-    /// 定位或地图不可用时（拒权、服务关闭、模拟器无定位）用户必须还能选地址。
-    ///
-    /// ⚠️ `MapPickerView` 的回调是「一次给两个点」（`(MapPickerPoint, MapPickerPoint)`），
-    /// 没有单点模式。所以这个入口一次填两个位置，不能只填其中一个 ——
-    /// 要改成单点选，得给它加一个只返回一个点的入口，那是 T319 正在改的文件，
-    /// 本卡不能碰。已把这件事写进 PR 正文。
-    private var mapEntry: some View {
-        AppButton(SendPlaceCopy.pickOnMap, style: .secondary) {
-            isMapPresented = true
-        }
-        .sheet(isPresented: $isMapPresented) {
-            MapPickerView(locationProvider: locationProvider) { pickupPoint, dropoffPoint in
-                // 用 displayText：有反查地址就用地址，没有就退回坐标 ——
-                // 坐标虽然不好看，但它是事实，比留空或编地名诚实。
-                applyMapPoint(pickupPoint, to: .pickup)
-                applyMapPoint(dropoffPoint, to: .dropoff)
-                isMapPresented = false
-            } onBack: {
-                isMapPresented = false
-            }
-            .ignoresSafeArea(edges: .bottom)
-        }
     }
 
     /// 把地图选出来的点写进某个位置。
