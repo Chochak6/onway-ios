@@ -577,6 +577,37 @@ public struct OrdersListView: View {
         )
     }
 
+    /// 本 Tab 内的路由（T345）。
+    ///
+    /// 与 `HomeView.HomeRoute` 同名但**各自独立**：每个栈有自己的类型，
+    /// 互不影响。这也是「两个入口到同一个详情页」不等于「共用一个栈」的原因 ——
+    /// 页面类型共用（`OrderDetailView`），栈各归各的（返回时回自己的上一页）。
+    enum OrdersListRoute: Hashable {
+        /// `/orders/<单号>` —— B9 订单详情
+        case orderDetail(String)
+        /// `/orders/<单号>/timeline` —— B11 状态时间线
+        case orderTimeline(String)
+    }
+
+    @State private var path: [OrdersListRoute] = []
+    @State private var cancellingOrderId: CancelTarget?
+    @State private var cancelReason: CancelOrderReason = .planChanged
+
+    @ViewBuilder
+    private func destination(for route: OrdersListRoute) -> some View {
+        switch route {
+        case .orderDetail(let id):
+            OrderDetailView(
+                detail: OrderDetailSampleData.detail(for: id),
+                onViewTimeline: { path.append(.orderTimeline(id)) },
+                onCancel: { cancellingOrderId = CancelTarget(orderId: id) }
+            )
+        case .orderTimeline(let id):
+            // 样例订单没有状态历史 → 空数组走 `TimelineContent` 自己的空态。
+            TimelineView(orderId: id, events: [])
+        }
+    }
+
     public var body: some View {
         // NavigationStack **必须包在外面**：`AppScreen` 用 `.navigationTitle`
         // 渲染大标题、用 `.toolbar` 渲染右上搜索按钮，两者都要求栈祖先。
@@ -591,7 +622,7 @@ public struct OrdersListView: View {
         // 与 `HomeView` 的差别：本页本期没有子页面路由，所以不传 `path`。
         // 将来接订单详情时在这里加 `path: $path` + `.navigationDestination`，
         // 结构与 HomeView 一致。
-        NavigationStack {
+        NavigationStack(path: $path) {
             AppScreen(
                 title: OrdersListCopy.title,
                 // 副标题是**当前分段**的条数，不是总数：切到 Completed 还写
@@ -603,10 +634,36 @@ public struct OrdersListView: View {
                     section: section,
                     orders: orders,
                     onSelectSection: { section = $0 },
-                    onSelectOrder: onSelectOrder
+                    // 点一行 → B9 详情（T345）。改之前 `onSelectOrder` 走的是
+                    // 构造参数默认的空闭包，行上有手型反馈但点下去什么都不发生。
+                    onSelectOrder: { id in path.append(.orderDetail(id)) }
                 )
             }
+            .navigationDestination(for: OrdersListRoute.self) { route in
+                destination(for: route)
+            }
+            // 取消抽屉挂在栈根上（与 `HomeView` 同一取舍：布尔表达不了「哪一单」）。
+            .sheet(item: $cancellingOrderId) { target in
+                cancelSheet(for: target.orderId)
+            }
         }
+    }
+
+    /// 取消抽屉。与 `HomeView` 里那份是同一形态 —— 两个入口各自持有一份状态，
+    /// 但用的是同一个内容层（`CancelOrderContent`）与同一套语义。
+    ///
+    /// ⚠️ 「Cancel order」现在**只关抽屉**：`OrderRepository.cancelOrder`
+    /// 在 UI 层仍是 `fatalError`，没有东西可调。不假装成功、不伪造本地已取消态。
+    private func cancelSheet(for orderId: String) -> some View {
+        let detail = OrderDetailSampleData.detail(for: orderId)
+        return CancelOrderContent(
+            orderId: orderId,
+            cargoName: detail.cargoName,
+            status: detail.status,
+            reason: $cancelReason,
+            onConfirm: { cancellingOrderId = nil },
+            onKeep: { cancellingOrderId = nil }
+        )
     }
 }
 
