@@ -221,7 +221,10 @@ final class AppDependencies {
         }
     }
 
-    private static func makeAuthMock() -> AuthRepositoryMock {
+    // T426（主干既有错误，非本卡引入）：类标 @MainActor 使本方法被主隔离，
+    // nonisolated 的 LiveStack.makeAuth 同步调用必红。它只造一个无隔离状态的
+    // `AuthRepositoryMock`（`@unchecked Sendable`），标 nonisolated 安全且不传染工厂签名。
+    private nonisolated static func makeAuthMock() -> AuthRepositoryMock {
         #if DEBUG
         // Debug 构建预置一个账号，让开发与自动化不必走注册表单
         // （注册页在键盘弹起时按钮会盖住显示名字段，见 AppEnvironment 的注释）。
@@ -237,4 +240,3 @@ final class AppDependencies {
     }
 
 }
-

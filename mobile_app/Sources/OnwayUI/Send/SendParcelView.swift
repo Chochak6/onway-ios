@@ -129,10 +129,31 @@ public struct SendParcelDraft: Equatable, Sendable {
     public var kind: ParcelKind
     /// 自定义品名（仅 `.other` 时非空）。回显到复核页 Cargo 段。
     public var parcelName: String
+    /// 车型大类（T426）：引用共用车型目录真源 `CarryVehicleClass`（与 C2 同源，不复制）。
+    public var vehicleClass: CarryVehicleClass?
+    /// 具体型号（T426）。`microCargo` 无具体型号时恒为 `nil`（占位不可选，不自动落首）。
+    public var specificModel: CarrySpecificModel?
 
-    public init(kind: ParcelKind = .parcel, parcelName: String = "") {
+    public init(
+        kind: ParcelKind = .parcel,
+        parcelName: String = "",
+        vehicleClass: CarryVehicleClass? = nil,
+        specificModel: CarrySpecificModel? = nil
+    ) {
         self.kind = kind
         self.parcelName = parcelName
+        self.vehicleClass = vehicleClass
+        // 型号必须属于大类；错配或空型号大类（microCargo）一律归 `nil`，不造假型号。
+        if let specificModel, specificModel.vehicleClass == vehicleClass {
+            self.specificModel = specificModel
+        } else {
+            self.specificModel = nil
+        }
+    }
+
+    /// 当前所选型号的三维容量只读区间字符串（与 C2 同源）。未选型号（含 microCargo 占位）时为 `nil`。
+    public var vehicleDimensions: (length: String, load: String, volume: String)? {
+        specificModel?.dimensions
     }
 
     /// 非 other 时一律不带品名：切回四项输入框隐藏，残值不进草稿。
@@ -286,6 +307,38 @@ public enum ParcelValidation {
         return nil
     }
 
+    /// 尺寸超所选型号区间提示（T426）：**只提示、允许提交**，绝不拦截。
+    ///
+    /// 区间是真源里的字符串（如 `0.8–1.2m`），只在三填与区间都能数值解析时判定；
+    /// 任一边解析不出（如重量带 `t` 单位的区间 `1.5–2.0t`、体积 `m³`）一律不提示。
+    /// 结构化数值区间表待字典定版另卡，本卡不自创解析表。
+    ///
+    /// - Returns: `true` = 任一边超过对应区间上限（仅长度 m 轴能解析时可比）。
+    public static func exceedsVehicleReference(
+        dimensions: ParcelDimensions,
+        model: CarrySpecificModel?
+    ) -> Bool {
+        guard let model else { return false }
+        guard let lengthCmRange = metreRange(model.dimensions.length) else { return false }
+        // 单边已填即可比：只填了长就拿长比，不等三维齐（提示是即时对照，不是提交拦截）。
+        guard let lengthCmValue = positiveCentimetres(dimensions.length) else { return false }
+        let lengthCm = Double(lengthCmValue)
+        return lengthCm > lengthCmRange.upperBound * 100
+    }
+
+    /// 把形如 `0.8–1.2m` 的长度区间字符串解析成米数双数。解析不出返回 `nil`。
+    /// 只认目录现有格式：数字 + `–` + 数字 + `m`，不猜单位、不做换算表。
+    private static func metreRange(_ raw: String) -> (lowerBound: Double, upperBound: Double)? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasSuffix("m"), !trimmed.hasSuffix("m³") else { return nil }
+        let parts = trimmed.dropLast().split(separator: "–", omittingEmptySubsequences: false)
+        guard parts.count == 2,
+              let low = Double(parts[0].trimmingCharacters(in: .whitespaces)),
+              let high = Double(parts[1].trimmingCharacters(in: .whitespaces)),
+              high >= low else { return nil }
+        return (low, high)
+    }
+
     /// 含品名必填的整体判断（T423）。四项时与 `isStepValid` 等价。
     public static func isStepValid(
         dimensions: ParcelDimensions,
@@ -371,6 +424,16 @@ public enum SendParcelCopy {
     public static var otherNamePlaceholder: String { L10n.text("send.parcel.otherName.placeholder") }
     public static var otherNameRequired: String { L10n.text("send.parcel.otherName.required") }
 
+    /// 车型两层（T426）：大类芯片 + 具体型号下拉，引用 C2 共用目录文案口径。
+    public static var vehicleLabel: String { L10n.text("send.parcel.vehicle.label") }
+    public static var vehicleModelLabel: String { L10n.text("send.parcel.vehicle.modelLabel") }
+    /// microCargo 无型号时的占位提示（下拉禁用 + 行内提示，不造型号）。
+    public static var vehicleNoModel: String { L10n.text("send.parcel.vehicle.noModel") }
+    /// 尺寸行下参考区间标签（字符串对照，只提示不拦截）。
+    public static var vehicleSizeHint: String { L10n.text("send.parcel.vehicle.sizeHint") }
+    /// 超所选型号参考区间时的行内提示（允许提交）。
+    public static var vehicleSizeWarning: String { L10n.text("send.parcel.vehicle.sizeWarning") }
+
     /// 单位后缀。SCREENS B1 禁止项：「单位必须随数值出现，不允许裸数字」，
     /// 所以每个数字输入框的值区域都要把单位排在右侧（T178 起由 `AppFormRow`
     /// 的 field 闭包自己排，`bareInput` 不带单位参数）。
@@ -408,6 +471,10 @@ public struct SendParcelContent: View {
     @State private var weight = ""
     /// 自定义品名（仅选「其他」时采集）。切走后草稿不带残值，见 `SendParcelDraft.effectiveParcelName`。
     @State private var otherName = ""
+    /// 车型大类（T426）：默认不选（寄件人不必先选车）；选了才显示型号与参考区间。
+    @State private var vehicleClass: CarryVehicleClass?
+    /// 具体型号（T426）：仅当属于所选大类且该大类有型号时有值；microCargo 恒为 `nil`。
+    @State private var specificModel: CarrySpecificModel?
     /// 是否已经尝试点过「下一步」。
     ///
     /// 用途：必填提示不能一进页面就红一片——用户还没动手，先被指责一遍。
@@ -457,6 +524,8 @@ public struct SendParcelContent: View {
                 }
             }
 
+            vehicleReferenceHint
+
             nextButton
             blockerHint
         }
@@ -487,6 +556,8 @@ public struct SendParcelContent: View {
                 selection: $kind
             )
 
+            vehicleSection
+
             // 品名输入（T423）：只在选「其他」时露出，不选不占行。
             // 进表单卡里走 AppFormRow（与尺寸/重量同规），错误同行内提示口径。
             if kind == .other {
@@ -514,6 +585,126 @@ public struct SendParcelContent: View {
         }
         guard let error = ParcelValidation.otherNameError(otherName, kind: kind) else { return nil }
         return SendParcelCopy.otherNameRequired
+    }
+
+    // MARK: - 车型层（T426：引用 C2 共用目录真源，不复制）
+
+    /// 车型两层选车：大类芯片（10）→ 具体型号下拉（11）。
+    ///
+    /// 引用同一真源 `CarryVehicleClass` / `CarrySpecificModel`（定义在 C2 的
+    /// `CarryCapacityView.swift`），只读引用、不得复制一份目录。
+    /// 寄件人不选车也能提交：大类默认未选，选了大类后有型号才落具体型号；
+    /// `microCargo` 无具体型号时显示占位不可选态（下拉禁用 + 行内提示），不造型号。
+    @ViewBuilder
+    private var vehicleSection: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            Text(SendParcelCopy.vehicleLabel)
+                .font(AppFont.subheadline)
+                .foregroundStyle(AppColor.textSecondary)
+
+            vehicleClassChips
+
+            if let vehicleClass {
+                let models = CarrySpecificModel.models(for: vehicleClass)
+                if models.isEmpty {
+                    // microCargo 大类无具体型号（真源为空）：占位不可选态，不自动落首个型号。
+                    AppPicker(
+                        label: SendParcelCopy.vehicleModelLabel,
+                        selection: Binding<CarrySpecificModel>(
+                            get: { specificModel ?? .vanStandard },
+                            set: { _ in }
+                        ),
+                        options: [],
+                        errorMessage: SendParcelCopy.vehicleNoModel,
+                        isEnabled: false
+                    )
+                } else {
+                    AppPicker(
+                        label: SendParcelCopy.vehicleModelLabel,
+                        selection: Binding<CarrySpecificModel>(
+                            get: { specificModel ?? models[0] },
+                            set: { specificModel = $0 }
+                        ),
+                        options: models.map { AppPicker<CarrySpecificModel>.Option($0, label: $0.title) }
+                    )
+                }
+            }
+        }
+    }
+
+    /// 大类芯片行：横向滚动单选，选中高亮。文案走真源 `titleKey` 既有 key，不新造。
+    private var vehicleClassChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: AppSpacing.sm) {
+                ForEach(CarryVehicleClass.allCases, id: \.self) { vehicleClass in
+                    Button {
+                        selectVehicle(vehicleClass)
+                    } label: {
+                        Text(L10n.text(vehicleClass.titleKey))
+                            .font(AppFont.subheadline)
+                            .padding(.horizontal, AppSpacing.md)
+                            .padding(.vertical, AppSpacing.sm)
+                            // 底形照 C2 chips 同款（Capsule），页面层禁手搓 RoundedRectangle。
+                            .background {
+                                Capsule(style: .continuous)
+                                    .fill(
+                                        self.vehicleClass == vehicleClass
+                                            ? AppColor.primaryContainer
+                                            : AppColor.tileFill
+                                    )
+                            }
+                            .foregroundStyle(
+                                self.vehicleClass == vehicleClass
+                                    ? AppColor.primary
+                                    : AppColor.textSecondary
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(
+                        self.vehicleClass == vehicleClass ? [.isButton, .isSelected] : .isButton
+                    )
+                }
+            }
+        }
+    }
+
+    /// 切大类时同步型号：该大类有型号且当前型号不属于它才落首个；空型号大类（microCargo）恒清除不落首。
+    private func selectVehicle(_ newClass: CarryVehicleClass) {
+        vehicleClass = newClass
+        let models = CarrySpecificModel.models(for: newClass)
+        if models.isEmpty {
+            specificModel = nil
+        } else if specificModel?.vehicleClass != newClass {
+            specificModel = models[0]
+        }
+    }
+
+    /// 尺寸行下的参考区间与超区间提示（T426）：字符串对照，能解析（长度 m 轴）才判，解析不出不提示。
+    /// 只提示、允许提交，绝不加入 `isNextEnabled` 拦截。
+    @ViewBuilder
+    private var vehicleReferenceHint: some View {
+        if let specificModel {
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                Text("\(SendParcelCopy.vehicleSizeHint): \(specificModel.dimensions.length) / \(specificModel.dimensions.load) / \(specificModel.dimensions.volume)")
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if ParcelValidation.exceedsVehicleReference(dimensions: dimensions, model: specificModel) {
+                    HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+                        Image(systemName: AppIcon.Field.info)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .accessibilityHidden(true)
+                        Text(SendParcelCopy.vehicleSizeWarning)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .padding(.horizontal, AppSpacing.md)
+            .padding(.vertical, AppSpacing.sm)
+        }
     }
 
     // MARK: - 尺寸（三个边长）
@@ -678,7 +869,12 @@ public struct SendParcelContent: View {
             hasAttemptedNext = true
             // 双保险：即使有人把按钮的 isEnabled 接错，这里也不会在非法状态下前进。
             guard isNextEnabled else { return }
-            onNext(SendParcelDraft(kind: kind, parcelName: otherName))
+            onNext(SendParcelDraft(
+                kind: kind,
+                parcelName: otherName,
+                vehicleClass: vehicleClass,
+                specificModel: specificModel
+            ))
         }
     }
 
