@@ -549,8 +549,6 @@ public struct OrderDetail: Equatable, Sendable {
     /// 订单金额。未定价为 nil。
     public let totalAmount: Money?
 
-    // MARK: 初始化
-
     public init(
         orderId: String,
         status: OrderStatus,

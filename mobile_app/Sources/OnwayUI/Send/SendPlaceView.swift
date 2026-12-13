@@ -267,10 +267,7 @@ public struct SendPlaceContent: View {
     /// 定位能力。地图选点要把当前位置变成取件点，所以页面必须拿到它。
     private let locationProvider: LocationProviding
 
-    /// 地图选点面板是否展开。
     @State private var isMapPresented = false
-
-    // MARK: 初始化
 
     public init(
         draft: Binding<SendPlaceDraft>,

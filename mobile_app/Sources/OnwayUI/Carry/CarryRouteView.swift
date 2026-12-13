@@ -155,9 +155,7 @@ public enum CarryRouteValidation {
     // 否则用户填 999999 只会被服务端 400 拒掉。上限取「一辆家用车顺路带货」的
     // 现实可达量级，与 `ParcelValidation` 的重量上限取同一口径。
 
-    /// 可载重量上限，kg。
     public static let weightMaxKilograms = 2000
-    /// 可载空间上限，L。
     public static let volumeMaxLitres = 20000
 
     // MARK: 地址
@@ -333,7 +331,6 @@ public enum CarryEditTarget: String, Equatable, Identifiable, CaseIterable {
 
     public var id: String { rawValue }
 
-    /// 抽屉标题。
     public var sheetTitle: String {
         switch self {
         case .origin:      return CarryRouteCopy.originPlaceholder
@@ -392,7 +389,6 @@ public struct CarryRouteContent: View {
     /// 点了按钮之后才展示行内错误。
     @State private var hasAttemptedNext = false
 
-    /// 地图选点面板是否展开。
     @State private var isMapPresented = false
 
     // MARK: 依赖
@@ -401,8 +397,6 @@ public struct CarryRouteContent: View {
 
     /// 定位能力（M-03-02：定位是地图选点的主功能）。
     private let locationProvider: LocationProviding
-
-    // MARK: 初始化
 
     /// - Parameters:
     ///   - initialDraft: 初始草稿。默认全空（真实入口路径）；
