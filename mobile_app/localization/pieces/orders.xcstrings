@@ -41,13 +41,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The carrier is already on the way to pick up."
+            "value": "The carrier is already travelling to the pickup point."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "承运方已经在前往取件的路上了。"
+            "value": "承运方已在前往取件点的途中。"
           }
         }
       }
@@ -58,13 +58,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This cannot be undone. You would need to publish a new request."
+            "value": "This action cannot be undone. A new request will be required."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此操作不可撤销，你需要重新发布一次寄件请求。"
+            "value": "此操作不可撤销，取消后需重新发布请求。"
           }
         }
       }
@@ -98,7 +98,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "其它"
+            "value": "其他"
           }
         }
       }
@@ -109,13 +109,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Changed my mind"
+            "value": "Plans have changed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "改变主意了"
+            "value": "行程已变更"
           }
         }
       }
@@ -126,13 +126,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting too long"
+            "value": "Waited too long"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等太久了"
+            "value": "等待时间过长"
           }
         }
       }
@@ -143,13 +143,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wrong details"
+            "value": "Incorrect details"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "信息填错了"
+            "value": "信息有误"
           }
         }
       }
@@ -183,7 +183,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消这一单？"
+            "value": "取消该订单？"
           }
         }
       }
@@ -194,13 +194,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Repeated cancellations can affect your rating."
+            "value": "Repeated cancellations may affect the rating."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "反复取消可能影响你的评分。"
+            "value": "频繁取消可能影响评分。"
           }
         }
       }
@@ -245,13 +245,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't cancel this order. Please try again."
+            "value": "Unable to cancel this order. Please try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时取消不了这一单，请重试。"
+            "value": "暂时无法取消该订单，请重试。"
           }
         }
       }
@@ -415,7 +415,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Onway does not handle payment"
+            "value": "Onway does not process payment"
           }
         },
         "zh-Hans": {
@@ -633,13 +633,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Orders you send or carry will show up here."
+            "value": "Sent and carried orders will appear here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你寄出或承运的订单会显示在这里。"
+            "value": "寄出及承运的订单将显示在此处。"
           }
         }
       }
@@ -655,7 +655,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有订单"
+            "value": "暂无订单"
           }
         }
       }
@@ -671,7 +671,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天 %@ 送达"
+            "value": "今日 %@ 送达"
           }
         }
       }
@@ -729,13 +729,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On the way to pickup"
+            "value": "Travelling to pickup"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在前往取件"
+            "value": "前往取件中"
           }
         }
       }
@@ -844,13 +844,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No events yet"
+            "value": "No records yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有记录"
+            "value": "暂无记录"
           }
         }
       }
@@ -867,7 +867,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "状态变化会显示在这里。"
+            "value": "状态变更将显示在此处。"
           }
         }
       }

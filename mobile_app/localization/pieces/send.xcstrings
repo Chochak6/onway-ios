@@ -75,13 +75,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cheapest"
+            "value": "Lowest price"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最便宜"
+            "value": "最低价格"
           }
         }
       }
@@ -98,7 +98,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 个匹配"
+            "value": "%@ 个匹配结果"
           }
         }
       }
@@ -126,7 +126,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Carrier's run"
+            "value": "Carrier route"
           }
         },
         "zh-Hans": {
@@ -143,7 +143,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extra detour"
+            "value": "Additional detour"
           }
         },
         "zh-Hans": {
@@ -166,7 +166,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "起点"
+            "value": "出发地"
           }
         }
       }
@@ -183,7 +183,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请求这位承运方"
+            "value": "选择该承运方"
           }
         }
       }
@@ -262,13 +262,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your window"
+            "value": "Requested window"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的时间窗"
+            "value": "申请时间窗"
           }
         }
       }
@@ -279,13 +279,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sending a request does not assign the job yet."
+            "value": "Submitting a request does not yet assign the job."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发出请求不代表已完成接单。"
+            "value": "提交请求并不意味着已完成派单。"
           }
         }
       }
@@ -296,13 +296,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publish your request and we will notify you when someone matches."
+            "value": "Publish a request to receive a notification when a carrier matches."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发布请求后，有人匹配我们会通知你。"
+            "value": "发布请求后，有匹配的承运方时将收到通知。"
           }
         }
       }
@@ -313,13 +313,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No carriers along your route"
+            "value": "No carriers along this route yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这条路线暂时没有承运方"
+            "value": "该路线暂无承运方"
           }
         }
       }
@@ -330,13 +330,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check your connection and try again."
+            "value": "Network unavailable. Please check the connection and try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检查网络后重试。"
+            "value": "网络不可用，请检查网络连接后重试。"
           }
         }
       }
@@ -347,13 +347,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't load matches"
+            "value": "Failed to load matches"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没能加载匹配结果"
+            "value": "匹配结果加载失败"
           }
         }
       }
@@ -370,7 +370,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最快"
+            "value": "最快到达"
           }
         }
       }
@@ -387,7 +387,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 分钟到达"
+            "value": "距出发点 %@ 分钟"
           }
         }
       }
@@ -415,13 +415,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading matches"
+            "value": "Loading matches…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在加载匹配"
+            "value": "匹配加载中…"
           }
         }
       }
@@ -449,13 +449,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Carriers along your route"
+            "value": "Carriers along this route"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这条路线上的承运方"
+            "value": "该路线承运方"
           }
         }
       }
@@ -482,13 +482,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fill in all three dimensions to continue."
+            "value": "Enter all three dimensions to continue."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请填写完整的长宽高"
+            "value": "请填写完整的长宽高后继续。"
           }
         }
       }
@@ -504,7 +504,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请填写品名后继续"
+            "value": "请填写品名后继续。"
           }
         }
       }
@@ -520,7 +520,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请填写有效的重量"
+            "value": "请填写有效的重量后继续。"
           }
         }
       }
@@ -600,7 +600,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "箱子"
+            "value": "纸箱"
           }
         }
       }
@@ -850,13 +850,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No model available for this vehicle class. Please choose another class."
+            "value": "No model is available for this vehicle class. Please select another class."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该大类暂无可选型号，请选其他大类"
+            "value": "该大类暂无可选型号，请选择其他大类。"
           }
         }
       }
@@ -866,7 +866,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reference cargo size"
+            "value": "Reference size"
           }
         },
         "zh-Hans": {
@@ -882,13 +882,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your parcel is larger than this model's reference size. It can still be submitted."
+            "value": "The parcel exceeds this model reference size and can still be submitted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该包裹大于此型号参考尺寸，仍可提交"
+            "value": "该包裹大于此型号参考尺寸，仍可提交。"
           }
         }
       }
@@ -914,13 +914,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Where the parcel should go"
+            "value": "Destination of the parcel"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "包裹要送去哪里"
+            "value": "包裹送达地"
           }
         }
       }
@@ -962,7 +962,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter unloading address"
+            "value": "Enter drop-off address"
           }
         },
         "zh-Hans": {
@@ -978,13 +978,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Both addresses are required"
+            "value": "Both pickup and drop-off addresses are required."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取件地与送达地都要填"
+            "value": "取件地与送达地均为必填。"
           }
         }
       }
@@ -1027,13 +1027,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap to edit pickup"
+            "value": "Tap to edit pickup address"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点击修改取件地"
+            "value": "点击修改取件地址"
           }
         }
       }
@@ -1043,13 +1043,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Where the parcel is now"
+            "value": "Current location of the parcel"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "包裹当前所在地"
+            "value": "包裹当前位置"
           }
         }
       }
@@ -1364,7 +1364,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Latest cannot be earlier than earliest."
+            "value": "The latest time cannot be earlier than the earliest time."
           }
         },
         "zh-Hans": {

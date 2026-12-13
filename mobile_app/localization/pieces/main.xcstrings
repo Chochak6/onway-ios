@@ -22,7 +22,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Please wait for the current action to finish"
+            "value": "Please wait for the current action to complete"
           }
         },
         "zh-Hans": {
@@ -70,13 +70,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request, in progress"
+            "value": "Request in progress"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request，进行中"
+            "value": "请求进行中"
           }
         }
       }
@@ -167,7 +167,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t load"
+            "value": "Failed to load"
           }
         },
         "zh-Hans": {
@@ -237,7 +237,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无可用选项"
+            "value": "暂无可用选项"
           }
         }
       }
@@ -253,7 +253,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂无车型"
+            "value": "暂无可选车型"
           }
         }
       }
@@ -328,13 +328,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your account was created, but we could not finish signing you in. Please sign in."
+            "value": "The account has been created, but sign-in could not be completed. Please sign in."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "账号已创建，但未能完成登录。请直接登录。"
+            "value": "账号已创建，但登录未完成，请重新登录。"
           }
         }
       }
@@ -360,13 +360,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Network unavailable. Please check your connection."
+            "value": "Network unavailable. Please check the connection and try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网络不可用，请检查连接。"
+            "value": "网络不可用，请检查网络连接后重试。"
           }
         }
       }
@@ -398,7 +398,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "出了点问题，请稍后重试。"
+            "value": "处理出现异常，请稍后重试。"
           }
         }
       }
@@ -446,7 +446,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请输入有效的值。"
+            "value": "请输入有效内容。"
           }
         }
       }
@@ -456,7 +456,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Values do not match."
+            "value": "The values do not match."
           }
         },
         "zh-Hans": {
@@ -488,13 +488,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Must be at most %@ characters."
+            "value": "Length must not exceed %@ characters."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最多 %@ 个字符。"
+            "value": "长度不得超过 %@ 个字符。"
           }
         }
       }
@@ -504,7 +504,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Too long (%@ bytes maximum)."
+            "value": "Content is too long (maximum %@ bytes)."
           }
         },
         "zh-Hans": {
@@ -520,13 +520,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Must be at least %@ characters."
+            "value": "Length must be at least %@ characters."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "至少需要 %@ 个字符。"
+            "value": "长度至少需要 %@ 个字符。"
           }
         }
       }
@@ -600,13 +600,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publish a route and parcels going your way will appear here."
+            "value": "Publish a route to see parcels along the way."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发布一条路线后，顺路可带的包裹会出现在这里。"
+            "value": "发布路线后，沿途可带包裹将显示在此处。"
           }
         }
       }
@@ -622,7 +622,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有顺路行程"
+            "value": "暂无行程"
           }
         }
       }
@@ -632,13 +632,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your account details will appear here."
+            "value": "Account details will appear here after sign-in."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的账号信息会显示在这里。"
+            "value": "登录后账号信息将显示在此处。"
           }
         }
       }
@@ -654,7 +654,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有登录信息"
+            "value": "尚未登录"
           }
         }
       }

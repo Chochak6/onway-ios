@@ -22,13 +22,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share where you are heading and how much space you have. Parcels on your route can book it."
+            "value": "Publish the destination and available space. Parcels along the route can then be booked."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "说明你要去哪、还能带多少，同路线的包裹可以交给你。"
+            "value": "填写目的地与可用空间后，同路线包裹即可预约。"
           }
         }
       }
@@ -38,13 +38,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Carry along your route"
+            "value": "Carry along this route"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发布承运路线"
+            "value": "顺路承运"
           }
         }
       }
@@ -55,13 +55,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send your first parcel and it will show up here."
+            "value": "The first sent parcel will appear here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "寄出第一个包裹后，它会出现在这里。"
+            "value": "寄出第一个包裹后，相关记录将显示在此处。"
           }
         }
       }
@@ -78,7 +78,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有行程"
+            "value": "暂无行程"
           }
         }
       }
@@ -88,13 +88,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send something"
+            "value": "Send a parcel"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "寄个东西"
+            "value": "寄件"
           }
         }
       }
@@ -104,13 +104,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Find a carrier already heading that way"
+            "value": "Find a carrier already travelling in that direction"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "找一个正好顺路的承运人"
+            "value": "查找同方向的承运方"
           }
         }
       }
@@ -127,7 +127,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "出了点问题，请重试。"
+            "value": "处理出现异常，请重试。"
           }
         }
       }
@@ -138,7 +138,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -155,7 +155,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load"
+            "value": "Failed to load"
           }
         },
         "zh-Hans": {
@@ -225,7 +225,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本期只支持货到付款，Onway 不经手资金。"
+            "value": "本期仅支持货到付款，Onway 不经手资金。"
           }
         }
       }
@@ -235,13 +235,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Repeat a past request"
+            "value": "Repeat a previous request"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重复上次的请求"
+            "value": "重复上次寄件"
           }
         }
       }
@@ -273,7 +273,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存的地址"
+            "value": "已保存地址"
           }
         }
       }
@@ -315,7 +315,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See all"
+            "value": "View all"
           }
         },
         "zh-Hans": {
@@ -379,13 +379,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tell us what you are sending and where it goes. Someone travelling your route can take it."
+            "value": "Enter what is being sent and the destination. Someone travelling the same route can accept it."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "说明要寄什么、寄到哪里，顺路的人可以接单。"
+            "value": "填写所寄物品与目的地后，同路线的人即可接单。"
           }
         }
       }
@@ -497,7 +497,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在找人接单…"
+            "value": "正在寻找接单人…"
           }
         }
       }

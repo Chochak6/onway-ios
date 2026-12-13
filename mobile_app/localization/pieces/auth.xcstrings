@@ -22,7 +22,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No payment goes through the app"
+            "value": "No payment is processed in the app"
           }
         },
         "zh-Hans": {
@@ -60,7 +60,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "顺路共运，随你抵达"
+            "value": "顺路共运，随行抵达"
           }
         }
       }
