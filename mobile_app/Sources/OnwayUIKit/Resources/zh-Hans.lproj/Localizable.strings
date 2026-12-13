@@ -484,10 +484,18 @@
 	<string>本机定位受限，请在地图上选点。</string>
 	<key>map.picker.location.retry</key>
 	<string>重试</string>
+	<key>map.picker.location.servicesDisabled</key>
+	<string>本机的定位服务已关闭。请在地图上选点。</string>
+	<key>map.picker.location.unavailable</key>
+	<string>暂时拿不到你的位置。可以在地图上选点，或重试。</string>
 	<key>map.picker.pickup</key>
 	<string>取件点</string>
 	<key>map.picker.resolving</key>
 	<string>未设置</string>
+	<key>map.picker.search.hint</key>
+	<string>输入地点名，在地图上找到它。</string>
+	<key>map.picker.search.placeholder</key>
+	<string>搜索地点</string>
 	<key>map.picker.swap</key>
 	<string>互换取件与送达点</string>
 	<key>map.picker.useCurrentLocation</key>

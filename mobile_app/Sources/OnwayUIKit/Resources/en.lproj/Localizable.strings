@@ -484,10 +484,18 @@
 	<string>Location is restricted on this device. Pick a point on the map instead.</string>
 	<key>map.picker.location.retry</key>
 	<string>Retry</string>
+	<key>map.picker.location.servicesDisabled</key>
+	<string>Location services are off on this device. Pick a point on the map instead.</string>
+	<key>map.picker.location.unavailable</key>
+	<string>Can't get your location right now. Pick a point on the map, or try again.</string>
 	<key>map.picker.pickup</key>
 	<string>Pick up</string>
 	<key>map.picker.resolving</key>
 	<string>Not set</string>
+	<key>map.picker.search.hint</key>
+	<string>Type a place name to find it on the map.</string>
+	<key>map.picker.search.placeholder</key>
+	<string>Search for a place</string>
 	<key>map.picker.swap</key>
 	<string>Swap pickup and drop-off</string>
 	<key>map.picker.useCurrentLocation</key>
