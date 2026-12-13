@@ -122,6 +122,110 @@
 | 表单行（标签+值） | **56** | 同上 |
 | 发丝线 | **1** | 【现状】`AppStroke.hairline`；**禁止再用 0.5**（`AppFormDivider.swift:127` 现在是 0.5，与之冲突） |
 
+### 2.5 迁移映射表 —— **按值对，不按名字对** ⚠️
+
+> ## 不许按名字迁移。
+>
+> `AppSpacing.xs` 的值是 **4**，它对应的是 **`DK.Space.xxs`（4）**，不是 `DK.Space.xs`（8）。
+>
+> 按名字对名字（`App.xs → DK.xs`）会让**全站间距整体放大一格**。这个错误**不报错、不红测试、每个值都合法**，只会让所有页面看起来「松了一点」，没人说得清哪里不对。
+>
+> **规格写错能看出来，映射错看不出来。**
+
+#### 为什么这条比规格本身更危险
+
+规格里的 16 写成了 20，评审一眼能看出「这个卡片太肥」；但映射错是**全局同向偏移**：
+
+- 编译通过 ✅
+- 单测全绿 ✅（因为每个 token 都还是合法 CGFloat）
+- 快照基线全红 ❌ —— 而且 160 张一起红，看起来像「有人动了组件」，排查方向会被带偏
+
+所以这一节必须**先于** S1–S6 任何一步执行。
+
+#### A. 间距：同值不同名（**前四档差一格**）
+
+| 生产 token | 值 | → 正确对应 | 值 | ❌ 错误按名字对应 | 错误后的值 |
+|---|---|---|---|---|---|
+| `AppSpacing.xs` | **4** | **`DK.Space.xxs`** | 4 | `DK.Space.xs` | 8（**翻倍**） |
+| `AppSpacing.sm` | **8** | **`DK.Space.xs`** | 8 | `DK.Space.sm` | 12 |
+| `AppSpacing.md` | **12** | **`DK.Space.sm`** | 12 | `DK.Space.md` | 16 |
+| `AppSpacing.lg` | **16** | **`DK.Space.md`** | 16 | `DK.Space.lg` | 20 |
+| `AppSpacing.pageHorizontal` | **20** | `DK.Space.page` | 20 | — | 名字不同，反而安全 |
+| `AppSpacing.cardPadding` | **16** | `DK.Space.md` | 16 | — | — |
+
+**结论：4/8/12/16 四档整体错位一格。** 20 那档因为名字不同（`page` vs `pageHorizontal`）反而侥幸对上。
+
+#### B. 间距：上段**根本没有对应值**（不能靠映射，必须定值）
+
+16 往上两边就分叉了：
+
+| 值 | 生产 `AppSpacing` | DesignPreview `DK.Space` | 处理 |
+|---|---|---|---|
+| 20 | （无档位，只有 `pageHorizontal`） | `lg` | **降为 16** 或只用于页面边距 |
+| 24 | `xl` | **无** | 保留 24（本规格 §2.1 采用） |
+| 28 | **无** | `xl` | **改为 24** |
+| 32 | `xxl` | **无** | 保留 32 |
+| 40 | **无**（本次新增 `hero`） | `xxl` | 新增 `hero = 40` |
+
+**这不是"映射"，是"两边都要改"**：DesignPreview 的 `lg(20)` 与 `xl(28)` 在目标刻度里没有位置，必须落到 16 与 24。
+
+#### C. 圆角：**同名不同值**（比 A 更危险）
+
+| token 名 | 生产 `AppRadius` | DesignPreview `DK.Radius` | 危险 |
+|---|---|---|---|
+| **`card`** | **12** | **16** | 🔴 **同名，值差 4** |
+| **`tile`** | **8** | **10** | 🔴 **同名，值差 2** |
+| `control` | （无此名，用 `lg=12`） | **12** | 名字不同，值相同 |
+| `sheet` | （无此名） | **28** | 生产缺这一档 |
+| `input` | **8** | （无此名） | — |
+| `button` | **12** | （无，用 capsule） | — |
+| `capsule` | **9999** | （无此名） | 生产几乎没用（1 处） |
+
+**为什么 C 比 A 更危险**：A 里名字差一格，动手的人会愣一下；C 里 `card` 就是 `card`，**名字完全对上，谁都不会怀疑**，于是 16 被静默写成 12，或者反过来。**越是同名，越要对着数值核。**
+
+#### D. 字号：三种情况都有
+
+| 生产 `AppFont` | 实际 | DesignPreview `DK.Font2` | 实际 | 情况 |
+|---|---|---|---|---|
+| `body` | 17 | `body` | 17 | ✅ 同名同值（唯一安全的一对） |
+| **`title`** | **20**（`.title3`） | **`title`** | **28**（`.title`） | 🔴 **同名不同值，差 8** |
+| `headline` | 17 semibold | `section` | 17 semibold | 同值不同名 |
+| `subheadline` | 15 | `sub` | 15 | 同值不同名 |
+| `caption` | 12 | `tag` | 12 medium | 同值，但 DK 多了 `.medium` 字重 |
+| `display` | 34 bold | `display` | 34 bold | ✅ 同名同值 |
+| `titleLarge` | 22（`.title2`） | （无） | — | 生产多一档 |
+| `callout` | 16 | （无） | — | 生产多一档 |
+| `captionSmall` | 11 | `meta` | **13** | 🔴 值不同（11 vs 13） |
+| `monoDigits` | 17 mono | `numeric` | **20** mono | 🔴 值不同（17 vs 20） |
+
+**`title` 这一对是全局最贵的坑**：页面主标题在 25 屏里每屏都有，20 与 28 差 8pt，肉眼立刻能看出"头重"。
+
+#### E. 执行纪律（三条）
+
+1. **禁止任何形式的全局重命名**（不做 `sed`/IDE rename）。逐文件、逐处、对着**数值**替换。
+2. **每次替换后跑一次数值断言**，把"看起来对"变成"算出来对"：
+
+```swift
+// 生产侧：这些值一个都不许动
+XCTAssertEqual(AppSpacing.xs, 4)
+XCTAssertEqual(AppSpacing.sm, 8)
+XCTAssertEqual(AppSpacing.md, 12)
+XCTAssertEqual(AppSpacing.lg, 16)
+
+// 设计侧：迁移后必须落在这个刻度上（注意 xxs 不是 xs）
+XCTAssertEqual(DK.Space.xxs, 4)   // ← 4 在这里，不在 DK.Space.xs
+XCTAssertEqual(DK.Space.xs, 8)
+XCTAssertEqual(DK.Space.sm, 12)
+XCTAssertEqual(DK.Space.md, 16)
+```
+
+3. **先改 DesignPreview，再改生产**（或反过来），**不许并行**。两边同时动，快照红了你分不清是哪边造成的偏移。
+
+#### F. 一句话记忆法
+
+> **间距：数值相等才搬，名字相等不算数。**
+> **圆角与字号：名字相等更要核，因为同名的两个值不一样。**
+
 ---
 
 ## 3. 核心组件规格
@@ -393,7 +497,7 @@
 | **S2** | `AppSpacing` 加 `hero 40`；`AppFormRow` 标签 `footnote 13`、标签↔值 4、行上下 10 | 7 个表单页 |
 | **S3** | `CardContainer` 去 `glassEffect` 改实心；`AppBackdrop` 光斑降到 6/8% | 全部页面 |
 | **S4** | `AppFormDivider` 0.5 → `AppStroke.hairline`；`AppTextField` 四边 12 | 局部 |
-| **S5** | DesignPreview 的 `DKTheme` 按 §2.1/§2.2 换算表对齐（让它继续当"设计基准"而不是"另一套实现"） | 设计预览 |
+| **S5** | DesignPreview 的 `DKTheme` 按 **§2.5 迁移映射表**对齐（**按值对，不按名字对**；`App.xs(4)` ↔ `DK.xxs(4)`）。目的：让它继续当"设计基准"而不是"另一套实现" | 设计预览 |
 | **S6** | 全量重录基线 + 深色补齐 | 160 张（以实际计数为准） |
 
 **S1 单独就能回答用户"太长方形"**：全站按钮从 12 方角变胶囊，是观感变化最明显的一步，且不动任何布局尺寸。
