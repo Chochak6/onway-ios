@@ -22,8 +22,14 @@ public struct SectionHeader: View {
     /// 右侧文字被点击时执行。`nil` 表示纯文字（旧行为，其它页面在用）。
     ///
     /// 为什么把「有没有动作」做成独立参数，而不是给 `trailingText` 换类型：
-    /// `trailingText` 现在有 4 处调用方只想要一段说明文字（如订单详情的单号），
-    /// 换类型会逼它们全部改。加一个可选闭包，旧调用方一个字不用动。
+    /// 换类型会让**所有**调用方被迫改成成对传参，即使它们只想要一段说明文字。
+    /// 加一个独立的可选闭包，旧调用方一个字不用动 —— 这也是「视觉零变化」
+    /// 能成立的前提（`trailingText == nil` 与「有文字无动作」两条路径都不进
+    /// `Button` 分支）。
+    ///
+    /// 实测调用面：`trailingText` 目前只有 1 处（`HomeContent:603` 的 See all），
+    /// 其余 `SectionHeader` 调用只传 title。**本条原写「4 处」，是错的** ——
+    /// 评审核出来后更正（T382）。
     private let trailingAction: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -84,11 +90,16 @@ public struct SectionHeader: View {
                     trailingLabel(trailingText)
                 }
                 .buttonStyle(.plain)
-                // 44pt 是 HIG 的触摸底线。文字本身只有 14pt 高，不加这个
-                // 用户很难点中（尤其 See all 这种常用的次要动作）。
-                .frame(minHeight: 44)
-                // 只撑高不撑宽：横向仍贴右侧，否则会把标题挤窄。
-                .contentShape(Rectangle())
+                // 44pt 是 HIG 的触摸底线，文字本身只有 ~16pt 高。
+                //
+                // ⚠️ **不能用 `.frame(minHeight: 44)`**：那会把这一行真的撑高，
+                // 标题区变高、整页下移 —— 实测 `HomeContentRedesignSnapshotTests`
+                // 四张基线全红，低区还测出 1.27% 的位移。
+                // 「让 See all 能点」不该改页面布局。
+                //
+                // `contentShape` 的 `inset(by:)` 只扩大**命中区**，不参与布局：
+                // 16pt 文字上下各外扩 14pt ≈ 44pt 触摸区，视觉与排版都不动。
+                .contentShape(Rectangle().inset(by: -14))
                 .accessibilityAddTraits(.isButton)
             } else {
                 trailingLabel(trailingText)

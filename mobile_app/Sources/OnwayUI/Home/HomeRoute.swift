@@ -62,4 +62,8 @@ enum HomeRoute: Hashable {
     /// 与 T345 的 `orderDetail(String)` / `orderTimeline(String)` 同一做法：
     /// 路由带 id，页面按 id 取数据。
     case candidateDetail(carrierId: String)
+    /// 全部订单（T382）—— 首页「In progress · See all」的落点。
+    ///
+    /// 只存一个 case 不存参数：内容由 `OrdersListSampleData` 按分段取。
+    case allOrders
 }

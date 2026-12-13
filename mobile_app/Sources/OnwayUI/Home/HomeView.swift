@@ -101,6 +101,8 @@ public struct HomeView: View {
     /// 外壳持有状态，内容层只按传入的段渲染 —— 与 LoginView/LoginContent 同一拆法。
     ///
     /// 初始 `.send`：寄件是本产品主路径（寄件人发起请求是交易起点）。
+    /// 全部订单页的分段（Active / Completed…）。由该页自己的分段控件驱动。
+    @State private var ordersSection: OrdersListSection = .active
     @State private var segmentState: HomeSegment = .send
 
     // MARK: - 寄件流程草稿
@@ -280,6 +282,12 @@ public struct HomeView: View {
                 // `.onTapGesture { onSelectOrder(order.id) }` 也是死的。
                 onSelectOrder: { id in
                     path.append(.orderDetail(id))
+                },
+                // 「See all」→ 全部订单（T382）。用户原话：「还有那个『查看全部的
+                // 订单列表』」。用本栈 push 而不是切 Tab：语义上「从首页看全部」
+                // 是往下走一层，返回应回首页；切 Tab 会换掉整个栈。
+                onSeeAllOrders: {
+                    path.append(.allOrders)
                 }
             )
         }
@@ -287,6 +295,7 @@ public struct HomeView: View {
 
     // 路由表 `HomeRoute` 在同目录 `HomeRoute.swift`（T355 抽出）：
     // 加页面改那个文件，改装配改这里，两者互不挡。本文件只留装配。
+
 
     @ViewBuilder
     private func destination(for route: HomeRoute) -> some View {
@@ -419,6 +428,39 @@ public struct HomeView: View {
                 )
             ) { _ in
                 path.removeAll()
+            }
+
+        // ── 全部订单（T382）──
+        case .allOrders:
+            // ⚠️ **不要 push `OrdersListView`**：它自带
+            // `NavigationStack(path: $path)`（它是 Orders Tab 的根页）。
+            // 被 push 进本栈 = 栈中栈 → 两个返回键，与 MatchesView 那个
+            // 缺陷（#132）同一类。
+            //
+            // 所以这里直接用**内容层** `OrdersListContent`（无栈、无 AppScreen），
+            // 外面套 `AppScreen(showsBack: false)`：
+            //   · 不加自有 NavigationStack → 本栈提供唯一返回键
+            //   · `showsBack: false` 也重要：`AppScreen` 在 `true` 时会在
+            //     `.topBarLeading` 自绘一个返回键，叠上系统那个又是两个
+            allOrdersView
+        }
+    }
+
+    /// 全部订单页（无自有栈）。
+    private var allOrdersView: some View {
+        AppScreen(
+            title: OrdersListCopy.title,
+            subtitle: OrdersListCopy.countSubtitle(
+                OrdersListSampleData.orders(in: ordersSection).count
+            )
+        ) {
+            VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                OrdersListContent(
+                    section: ordersSection,
+                    orders: OrdersListSampleData.orders(in: ordersSection),
+                    onSelectSection: { ordersSection = $0 },
+                    onSelectOrder: { _ in }
+                )
             }
         }
     }
