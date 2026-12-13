@@ -42,6 +42,10 @@
 //       - Tab 内页面的底栏自动避开 Tab Bar（旧版是硬编码 96pt，猜错的页面被压住）
 //       - 内容滚动时底栏不跟着滚走（主操作永远在，不用往上翻去找）
 //
+//   · Tab 根页内容底部预留避让（T422 V6/V7）：浮动 TabBar 不在滚动几何里，
+//     系统安全区只避让到栏顶边；内容尾行若只留 xl(24) 会被药丸压住。
+//     故 stack 底部改为 xl + xxl(32) 的统一避让（见 stack 注释）。
+//
 //   · 删掉 `titleDisplayMode`。旧版传 `.inline` 是为了绕开「大标题不参与
 //     内容推挤、键盘一来压住输入框」。新版内容可滚，大标题会随内容滚走，
 //     那个重叠前提已经不存在；再留着这个开关只会让每页自己去猜该传哪个。
@@ -71,6 +75,16 @@ public struct AppScreen<Content: View, Footer: View>: View {
     private let subtitle: String?
     private let showsBack: Bool
     private let trailing: [BarAction]
+    /// 导航标题模式（T422 V5）：默认 `.large`（所有页面现状不变）；C1 因展开
+    /// 时间行时大标题↔小栏居中跳变，固定 `.inline` 保持同一形态。
+    /// 发散控制：类型在本文件定义（macOS 编译期也可用），默认 `.large`，
+    /// 只允许调用方显式传 `.inline`，不把开关发散给每页自选。
+    public enum TitleDisplayMode: Sendable, Equatable {
+        case large
+        case inline
+    }
+
+    private let titleDisplayMode: TitleDisplayMode
     private let content: Content
     private let footer: Footer
 
@@ -97,6 +111,7 @@ public struct AppScreen<Content: View, Footer: View>: View {
         subtitle: String? = nil,
         showsBack: Bool = false,
         trailing: [BarAction] = [],
+        titleDisplayMode: TitleDisplayMode = .large,
         @ViewBuilder content: () -> Content,
         @ViewBuilder footer: () -> Footer = { EmptyView() }
     ) {
@@ -104,6 +119,7 @@ public struct AppScreen<Content: View, Footer: View>: View {
         self.subtitle = subtitle
         self.showsBack = showsBack
         self.trailing = trailing
+        self.titleDisplayMode = titleDisplayMode
         self.content = content()
         self.footer = footer()
     }
@@ -112,9 +128,10 @@ public struct AppScreen<Content: View, Footer: View>: View {
 
     /// 标题下方的内容块。
     ///
-    /// 底部不再加固定 padding：有底栏时 `safeAreaInset` 已经让滚动区避开它，
-    /// 没底栏时 20pt 的小留白够用。旧版那个 96pt 是为了手填 Tab Bar 高度，
-    /// 现在已经由系统安全区接管。
+    /// 底部留白分两段：系统安全区已避让到浮动 TabBar 顶边，内容尾行再留
+    /// xl(24) 的呼吸距仍会被药丸压住（T422 V6/V7 实测：Sign out / 末卡价格行）。
+    /// 故统一改为 xl + xxl(56)，只在 AppScreen 一处生效，各页不逐页加 padding。
+    /// 有 footer 时 safeAreaInset 已避开底栏，此留白只是尾部呼吸距，无害叠加。
     private var stack: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             if let subtitle {
@@ -127,7 +144,7 @@ public struct AppScreen<Content: View, Footer: View>: View {
             content
         }
         .padding(.horizontal, AppSpacing.pageHorizontal)
-        .padding(.bottom, AppSpacing.xl)
+        .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -169,7 +186,7 @@ public struct AppScreen<Content: View, Footer: View>: View {
         // 快照测试跑在 macOS 宿主上，不加条件编译整个组件库在那里编不过——
         // 这是本项目已有的坑（见 AppTextField 的 keyboardType 处理）。
         #if os(iOS)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(titleDisplayMode == .inline ? .inline : .large)
         .toolbar {
             if showsBack {
                 ToolbarItem(placement: .topBarLeading) {
@@ -257,6 +274,7 @@ extension AppScreen where Footer == EmptyView {
         subtitle: String? = nil,
         showsBack: Bool = false,
         trailing: [BarAction] = [],
+        titleDisplayMode: TitleDisplayMode = .large,
         @ViewBuilder content: () -> Content
     ) {
         self.init(
@@ -264,6 +282,7 @@ extension AppScreen where Footer == EmptyView {
             subtitle: subtitle,
             showsBack: showsBack,
             trailing: trailing,
+            titleDisplayMode: titleDisplayMode,
             content: content,
             footer: { EmptyView() }
         )

@@ -534,9 +534,16 @@ public struct CarryRouteContent: View {
         // 两行之间不画交换按钮：SCREENS C1 的组件清单里没有它
         // （B2 才有 `arrow.up.arrow.down`）。少一个可点目标，
         // 也是少一个「点了没反应」的位置。
-        VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            addressRow(kind: .pickup, target: .origin)
-            addressRow(kind: .dropoff, target: .destination)
+        //
+        // V3 版式对齐 B2 单大卡（T422）：外层一张 CardContainer，
+        // 内含 pickup 行 / AppFormDivider / dropoff 行。行走共享组件内嵌形态
+        // （不自带底/描边），地图 accessory 与主体点击热区布局原样保留。
+        CardContainer {
+            VStack(spacing: 0) {
+                addressRow(kind: .pickup, target: .origin)
+                AppFormDivider()
+                addressRow(kind: .dropoff, target: .destination)
+            }
         }
     }
 
@@ -556,6 +563,7 @@ public struct CarryRouteContent: View {
                 : hint(for: target),
             state: showsError ? .error : (filled ? .filled : .placeholder),
             onTap: { searchingTarget = target },
+            presentation: .embedded,
             accessory: {
                 mapAccessory(for: target)
             }
@@ -688,7 +696,11 @@ public struct CarryRouteContent: View {
 
     /// 点时间行：本行已展开 → 确认落值并收起；
     /// 另一行展开中 → 先确认那一行，再展开本行；都没展开 → 以现值（或当前时刻作起点）展开。
+    ///
+    /// 展开前先收键盘（V4）：键盘若留在容量格，日历下半会被键盘盖住。
+    /// 走 T416 已合入的 `capacityFocus` 失焦口，不写 resign 野路子。
     private func toggleTimeField(_ target: CarryEditTarget) {
+        capacityFocus = nil
         if expandedTimeTarget == target {
             commitExpandedTime()
             expandedTimeTarget = nil
@@ -910,15 +922,11 @@ public struct CarryRouteContent: View {
 
 /// C1 页面外壳。只套 `AppScreen` 与导航，视觉全在 `CarryRouteContent`。
 ///
-/// `scrolls: false`：一块卡片 + 一个按钮，iPhone 一屏放得下；
-/// 且不滚动才能离屏渲染出基线（与 HomeView / LoginStepView / SendParcelView 同一理由）。
+/// 外壳只套 AppScreen。
 ///
-/// `titleDisplayMode: .inline`：本页**有输入框且内容不滚动**。T162 的真机实测说明
-/// 大标题在键盘弹出时不参与推挤，会和上移的内容重叠；`.inline` 的小标题属于
-/// 导航栏本身，随导航栏一起移动，不重叠。
-///
-/// `keyboardPadding` 保持默认 `true`：本页在 Tab 内，底部那 96pt 是 Tab Bar 高度，
-/// 不是白占（与全屏模态的认证页不同）。
+/// V5 标题跳变（T422）：AppScreen 默认 `.large`，展开时间行时导航栏由大标题
+/// 折叠为居中小标题、形态跳变。本页固定 `.inline`（见 body 的 titleDisplayMode），
+/// 展开前后同一形态；其余页面默认 `.large` 不变。
 public struct CarryRouteView: View {
 
     private let locationProvider: LocationProviding
@@ -935,7 +943,9 @@ public struct CarryRouteView: View {
     public var body: some View {
         AppScreen(
             title: CarryRouteCopy.title,
-            subtitle: CarryRouteCopy.subtitle
+            subtitle: CarryRouteCopy.subtitle,
+            // V5：本页固定内联标题，展开/收起时间行时标题形态不再跳变。
+            titleDisplayMode: .inline
         ) {
             CarryRouteContent(locationProvider: locationProvider, onNext: onNext)
         }

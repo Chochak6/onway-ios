@@ -58,6 +58,13 @@ public enum AddressRowState: Sendable, Equatable {
 
 public struct AddressInputRow: View {
 
+    /// 呈现形态（T422 V3）：`.standalone` 是现行独立描边卡（默认，旧调用方零变化）；
+    /// `.embedded` 是放进外层单卡后的内嵌行——不自带底/clip/描边，error 改行内信号。
+    public enum Presentation: Sendable, Equatable {
+        case standalone
+        case embedded
+    }
+
     private let kind: AddressKind
     private let title: String
     private let subtitle: String
@@ -75,6 +82,7 @@ public struct AddressInputRow: View {
     /// 更关键的是 **`nil` 分支**：旧 init 不经过 `AnyView`、不经过任何额外容器，
     /// 直接走原来那棵视图树。「空槽零基线变化」靠的是这条，不是靠「看起来一样」。
     private let accessory: AnyView?
+    private let presentation: Presentation
 
     /// 圆标基准 24pt。必须 `@ScaledMetric`——写死会让大字号下圆标相对文案过小（§3.6.7）。
     @ScaledMetric(relativeTo: .body) private var markerSize: CGFloat = 24
@@ -84,13 +92,15 @@ public struct AddressInputRow: View {
         title: String,
         subtitle: String,
         state: AddressRowState = .filled,
-        onTap: (() -> Void)? = nil
+        onTap: (() -> Void)? = nil,
+        presentation: Presentation = .standalone
     ) {
         self.kind = kind
         self.title = title
         self.subtitle = subtitle
         self.state = state
         self.onTap = onTap
+        self.presentation = presentation
         self.accessory = nil
     }
 
@@ -108,6 +118,7 @@ public struct AddressInputRow: View {
         subtitle: String,
         state: AddressRowState = .filled,
         onTap: (() -> Void)? = nil,
+        presentation: Presentation = .standalone,
         @ViewBuilder accessory: () -> Accessory
     ) {
         self.kind = kind
@@ -115,6 +126,7 @@ public struct AddressInputRow: View {
         self.subtitle = subtitle
         self.state = state
         self.onTap = onTap
+        self.presentation = presentation
         self.accessory = AnyView(accessory())
     }
 
@@ -208,11 +220,16 @@ public struct AddressInputRow: View {
             }
         }
         .padding(AppSpacing.sm)
-        .background(AppColor.surface)
+        // 内嵌形态（T422 V3）：外层单卡负责底/clip/描边，本行不自带边框。
+        // error 不画整行红框，改行内信号：副文案 danger（subtitleColor 已是）+
+        // 圆标描边 danger（marker），与 B2 行内红字口径一致；可达性保留。
+        .background(presentation == .standalone ? AppColor.surface : Color.clear)
         .clipShape(RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
-                .stroke(borderColor, lineWidth: 1)
+            if presentation == .standalone {
+                RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
+                    .stroke(borderColor, lineWidth: 1)
+            }
         }
         .contentShape(Rectangle())
     }
@@ -237,6 +254,11 @@ public struct AddressInputRow: View {
         ZStack {
             Circle()
                 .fill(markerFill)
+            // 内嵌错误态：圆标加 danger 描边代替整行红框（T422 V3③）。
+            if presentation == .embedded, state == .error {
+                Circle()
+                    .strokeBorder(AppColor.danger, lineWidth: 1)
+            }
             Text(kind.letter)
                 .font(AppFont.caption)
                 .foregroundStyle(AppColor.onPrimary)

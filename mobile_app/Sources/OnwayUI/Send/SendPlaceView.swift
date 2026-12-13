@@ -460,7 +460,8 @@ public struct SendPlaceContent: View {
                         Text(detail)
                             .font(AppFont.caption)
                             .foregroundStyle(AppColor.textSecondary)
-                            .lineLimit(2)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
@@ -570,7 +571,7 @@ public struct SendPlaceContent: View {
                     .foregroundStyle(
                         draft.canSwap ? AppColor.primary : AppColor.textDisabled
                     )
-                    .frame(width: 32, height: 32)
+                    .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

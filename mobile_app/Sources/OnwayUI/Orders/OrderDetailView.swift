@@ -442,8 +442,9 @@ public struct OrderDetailContent: View {
     @ViewBuilder
     private var actionSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            // 查看匹配（T424 订单链）：只有 PENDING 才渲染，元素不存在不是置灰。
-            // 「能不能看匹配」只有 `detail.canViewMatches` 一处判定，本层不另判。
+            // V9（T422）：PENDING 时 View matches 是唯一实心主按钮（T424 回调保留）；
+            // Timeline 降级描边（不与主按钮同高同宽）；Cancel 用既有 .destructive
+            // 无底红字置底，不私拼颜色。判定只读 detail.canViewMatches/canCancel。
             if detail.canViewMatches {
                 AppButton(OrderDetailCopy.actionMatches, style: .primary) {
                     onViewMatches()
@@ -454,14 +455,16 @@ public struct OrderDetailContent: View {
                 AppButton(OrderDetailCopy.actionTimeline, style: .secondary) {
                     onViewTimeline()
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: true, vertical: false)
             }
 
-            // 「能不能取消」只有 `detail.canCancel` 一处判定，本层不写
-            // `status == .pending || status == .accepted`。
             if detail.canCancel {
-                AppButton(OrderDetailCopy.actionCancel, style: .danger) {
+                AppButton(OrderDetailCopy.actionCancel, style: .destructive) {
                     onCancel()
                 }
+                .frame(maxWidth: .infinity, alignment: .center)
+                .fixedSize(horizontal: true, vertical: false)
             }
         }
     }
