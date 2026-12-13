@@ -2,429 +2,326 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | v1.0（2026-12-13） |
+| 版本 | **v2.0（2026-12-13 返工）** —— v1.0 的 P4 前提（「地图没有输入框」）已过时，T338 的搜索早已合并 |
 | 作者 | 交互设计师 |
 | 上游 | `INTERACTION-AUDIT.md`（PR #124）——那份说「哪里不对」，这份说「改成什么样」 |
-| 范围 | 审计里的 4 条阻塞：P1 订单详情接线 / P2 寄件已发布 / P3 承运已发布 / P4 地图选点 |
-| 边界 | 只出方案，不改代码；文案给的是**建议值**，落地需加 L10n key（我会标出 key 名） |
-| 不重复 | 问题成因见审计文档，本文只写方案 |
+| 返工依据 | 评审 8 条（PR #128 review）：P4 前提过时 / P1 归 #122 / P2P3 契约不足 / 取消理由自相矛盾 / 依据分级要收紧 |
+| 边界 | 只出方案，不改代码。**本文每条「缺」都附 grep / 源码行号**；跟不上的已降级为【判断】 |
 
-## 0. 一句话总纲
+## 0. 版本说明：v1.0 错在哪
 
-4 条阻塞里 3 条是同一个病：**主流程走完没有终点屏**。
+| v1.0 写的 | 实际（最新 `origin/onway-ios`） |
+|---|---|
+| P4「地图没有任何输入框」 | `MapPickerView.swift` 有 `searchEntry`（body `:708`、定义 `:738`）+ `AddressSearchPanel`（`:718`）+ `applySearchResult`（`:723` 调用、`:798` 定义）。**搜索已上线** |
+| §5 把 `map.picker.search.placeholder` 当新 key | 已存在：`en.lproj/Localizable.strings:497`，值 `Search for a place` |
+| §5 把 `map.picker.title.pickup/.dropoff` 当新 key | **不需要**：角色标签已有（`MapPickerCopy.pickup` = `Pick up`、`.dropoff` = `Deliver to`，用法在 `MapPickerView.swift:99-100`） |
+| §3⑤ POI 在 `:727` | **行号错**：`.excludingAll` 在 **`:919`** |
+| §1「`OnwayApp.swift:181` 要改」 | **不用改**：#122 在 `OrdersListView` 内部自带 `@State path` + `NavigationStack` + `.navigationDestination` |
+| §1「chevron 一行新增」 | #122 里 `chevron` **零命中**（`gh pr diff 122 \| grep -c chevron` → 0），可点性靠既有 `contentShape` 成立 |
 
-所以本文的核心不是「设计 4 个页面」，是**给两条主流程补上终点，并让终点能回答三个问题**：
+**根因**：v1.0 读的是切分支时的旧代码，而 T338/T356 的搜索是在那之后合并的。
+**教训**：凡「某功能不存在」的结论，必须在**最新主干**上 grep 一次再写，否则就是在报旧账。
 
-1. 我的东西**发出去了吗**？
-2. 现在**在等什么**？
-3. 我**现在能做什么**？
+## 0.1 一句话总纲
+
+主流程走完没有终点屏 → 用户不知道东西发出去了没有。
+本文的核心是：**给两条主流程补终点，并让终点回答三个问题**（发出去了吗 / 在等什么 / 我能做什么）。
 
 ---
 
-## 1. P1 · 订单详情：把已有的接上，并决定「哪些操作在列表、哪些在详情」
+## 1. P1 · 订单详情：实现归 #122，本文只补一个待定视觉决定
 
-### ① 现在的流程
+**P1 的实现不在本文范围。** #122 正在做，且已覆盖：
 
-寄件方或承运方在订单列表看到一张单 → 点下去 → **什么也没发生**（`OrdersListView.swift:507` 有手势，但 `OnwayApp.swift:181` 传的是无参构造，`onSelectOrder` 走默认空闭包）。
+| 你需要的 | #122 状态（`gh pr diff 122` 核过） |
+|---|---|
+| `@State private var path: [OrdersListRoute]` | ✅ 已有 |
+| `NavigationStack(path: $path)` | ✅ 已有 |
+| `.navigationDestination(for: OrdersListRoute.self)` | ✅ 已有 |
+| 点行 → B9：`onSelectOrder: { id in path.append(.orderDetail(id)) }` | ✅ 已有 |
+| 时间线入口：`onViewTimeline: { path.append(.orderTimeline(id)) }` | ✅ 已有 |
+| 改 `OnwayApp.swift:181` | ❌ **不需要**（#122 只动 4 个文件，不含 `OnwayApp`） |
 
-### ② 用户的真实期望
-
-> 「这单现在怎么样了？我要不要做点什么？」
-
-用户点卡片时的心理不是「打开一个详情页」，是**「我想知道要不要行动」**。所以他期待的下一屏必须**先给状态，再给动作**，而不是先给一堆字段。
-
-### ③ 新流程
+**三页本体确实都写好了**（我核过行数：`OrderDetailView` 545 / `CancelOrderSheet` 361 / `TimelineView` 470），
 
 ```
-屏 O1：Orders（已存在）
-┌──────────────────────────────────────────┐
-│ Active | Completed            （分段）   │
-│                                          │
-│ ┌──────────────────────────────────────┐ │
-│ │ GP-2614               [In transit]   │ │
-│ │ Pavilion KL → Mid Valley Megamall    │ │
-│ │ Arriving today, 16:20            ›   │ │  ← 新增：右侧 chevron（告诉用户「可点」）
-│ └──────────────────────────────────────┘ │
-└──────────────────────────────────────────┘
-        ↓ 点整张卡片（不是只点 chevron）
-屏 B9：Order detail（已存在，接线即可）
-┌──────────────────────────────────────────┐
-│ ‹  GP-2614                               │
-│                                          │
-│ ┌ 状态头 ──────────────────────────────┐ │
-│ │ In transit                           │ │
-│ │ Arriving today, 16:20                │ │
-│ │ ●────────●────────●────────○         │ │
-│ │ Published Accepted Picked up Delivered│ │
-│ └──────────────────────────────────────┘ │
-│ ┌ 路线 ────────────────────────────────┐ │
-│ │ Pick up    Pavilion KL               │ │
-│ │ Deliver    Mid Valley Megamall       │ │
-│ │ Distance   9.4 km                    │ │
-│ │ Window     Today 14:00–18:00         │ │
-│ └──────────────────────────────────────┘ │
-│ ┌ 货物 / 承运人 / 价格 ────────────────┐ │
-│ │ …（已有）                            │ │
-│ └──────────────────────────────────────┘ │
-│                                          │
-│ [ View timeline ]        ← 次按钮（已有） │
-│ [ Cancel order ]         ← 危险按钮（已有，仅 PENDING/ACCEPTED 出现）
-└──────────────────────────────────────────┘
-        ↓ 点 Cancel order（仅可取消时）
-屏 B10：取消确认（已存在）
-┌──────────────────────────────────────────┐
-│ Cancel this order?                       │
-│ This cannot be undone. You would need to  │
-│ publish a new request.                    │
-│ Repeated cancellations can affect your    │
-│ rating.                                   │
-│                                          │
-│ Reason                                   │
-│ ( ) Changed my mind                       │
-│ ( ) Waiting too long                      │
-│ ( ) Wrong details                         │
-│ (•) Other                                 │
-│                                          │
-│ [ Cancel order ]（危险）  [ Keep order ]  │
-└──────────────────────────────────────────┘
-        ↓ 确认
-返回 B9，状态头变 Cancelled + 「This order was cancelled」
+grep -c "" mobile_app/Sources/OnwayUI/Orders/OrderDetailView.swift      → 545
+grep -c "" mobile_app/Sources/OnwayUI/Orders/CancelOrderSheet.swift     → 361
+grep -c "" mobile_app/Sources/OnwayUI/Orders/TimelineView.swift         → 470
 ```
 
-**用户每步看到什么**
+### 留给本文的唯一决定：列表卡要不要加可视 chevron
 
-| 步 | 用户看到 | 用户在想的 |
-|---|---|---|
-| 点卡片 | 状态头大字 + 里程碑条 | 「哦，在路上，16:20 到」 |
-| 看到 Cancel | 只有可取消时才出现 | 「还能退」 |
-| 点 Cancel | 弹层带后果 + 原因 | 「退了会怎样」→ 文案回答了他 |
-| 确认 | 回到详情，状态已变 | 「退掉了，要重发得新建」 |
+**现状**：`gh pr diff 122 | grep -c chevron` → **0**，可点性只靠 `contentShape` + `onTapGesture`（肉眼看不到「可点」）。
 
-### ④ 为什么这样设计
+**【判断】**：加 chevron 是**可选的可见性增强**，不是修复。理由：iOS 列表行本来就有「点整行进详情」的惯例，缺 chevron 会降低可发现性，但不阻断任务。
 
-| 设计点 | 依据 |
-|---|---|
-| 点整张卡片而不是只点 chevron | **判断**。卡片本身已经是可点语义（代码里已有 `onTapGesture` + `.contentShape`），加 chevron 只是补**可见性**；把可点区域缩成 24pt 的箭头会违反 44pt 触控最小面积（HIG 转述：`ios-design-guidelines` §1.1） |
-| 破坏性操作（取消）**只放详情，不进列表行** | **判断 + 审计结论**。列表行内滑动取消在物流单场景误触代价高（取消不可撤销），而且我们已经有 B10 二次确认；多一层入口只会让误触概率上升 |
-| 操作只放两个（时间线 / 取消） | **判断**。承运方的「推进状态」属于 C8，不该混进详情；把推进放详情会让寄件方也看到不该他做的按钮 |
-| 取消弹层带**原因选择** | 已有实现（`order.cancel.reason.*` 四个原因），保留。理由：原因能为「重复取消影响评分」提供解释上下文 |
+**裁决（按 Lead）：chevron 单独开卡**，不塞进 #122 —— 那是返工卡，混新需求会让「返工是否完成」无法判定。
 
-### ⑤ 与现有代码的差距
-
-| 项 | 状态 |
-|---|---|
-| `OrderDetailContent` / `OrderDetailView`（`OrderDetailView.swift:114-453`） | ✅ **已写好**：状态头 + 里程碑 + 路线 + 货物 + 承运人 + 价格 + 两个动作齐全，`canCancel` 已按状态控制 |
-| `CancelOrderSheet`（`CancelOrderSheet.swift`） | ✅ **已写好**：原因 + 不可逆提示 + 评分警告 |
-| `TimelineView`（`TimelineView.swift`） | ✅ **已写好** |
-| `OrdersListView` 的导航 | ❌ 缺：文件内注释自己写了「将来接订单详情时在这里加 `path` + `.navigationDestination`」（`OrdersListView.swift:592`） |
-| `OnwayApp.swift:181` 的构造 | ❌ 缺：`OrdersListView()` 没传 `onSelectOrder` |
-| 首页订单卡 | ❌ 缺：`HomeContent` 的 `onSelectOrder` 由 `HomeView` 传空闭包 |
-| 卡片右侧 chevron | ❌ 缺：视觉新增（一行） |
-
-**结论：P1 是「接线 + 一个 chevron」，不是设计新页面。预计改动 3–4 个文件（`OrdersListView` / `OnwayApp` / `HomeView` / 卡片 chevron）、无新增 L10n key。**
+**操作布局（本文保留结论，不重复实现）**：详情页只放两个动作（`View timeline` 次按钮 / `Cancel order` 危险按钮，且后者仅在 `canCancel` 时出现）；承运方推进仍归 C8。
 
 ---
 
 ## 2. P2 + P3 · 已发布屏（共用一套模板）
 
-### 2.0 先回答「该不该共用」
+### 2.0 为什么共用
 
-**该共用。** 理由不是「省事」，是两者回答的是**同一个问题**：
+两者回答同一个问题（发出去了吗 / 在等什么 / 我能做什么），七个槽位一一对应：
 
-| | P2 寄件 | P3 承运 |
-|---|---|---|
-| 刚做了什么 | `Submit request` | `Publish route` |
-| 用户此刻的疑问 | 发出去了吗 / 在等什么 / 我能做什么 | 一样 |
-| 等的对象 | 承运方来接单 | 寄件方来发单 |
-| 主操作 | 看这单 | 看沿途可接的单 |
+| 槽位 | P2 寄件 | P3 承运 | 差异性质 |
+|---|---|---|---|
+| 标题 | `Request published` | `Route published` | 文案 |
+| 摘要 | `GP-2614 · Pavilion KL → Mid Valley` | `Pavilion KL → Mid Valley · Today 14:00–18:00` | 文案 |
+| **等待卡** | **B5 候选卡**（姓名/评分/报价） | **C4 任务卡**（取件地/绕路/报酬） | 🔴 **不同实体** |
+| 等待卡次操作 | `Cancel request`（有落点：走 B10） | `Edit route`（有落点：回 C1） | 🔴 **第二个动作位** |
+| 主操作 | `View order` | `See jobs on this route` | 文案 + 落点 |
+| 次操作 | `Back to home` | `Back to home` | 相同 |
+| 失败文案 | `Couldn't publish your request` | `Couldn't publish your route` | 文案（可合并成一个 key + 参数） |
 
-**结构完全相同，只有名词与主操作不同** —— 这正是团队规则里「同一版式、同一信息层次、仅文案或主动作按角色分叉 → 一个组件 + 角色参数」的情形。
-做成两屏的代价是：以后改「等待中」的措辞要改两处，必然漂。
+**前两行是纯文案，第三、四行不是。** 所以契约不能是 `object: .request(id) | .route(id)` —— 纯文案参数表达不了「一块结构不同的卡 + 一个带落点的次操作」。
 
-**所以：一个 `PublishResultScreen`，入参 `object: .request(id) | .route(id)`。**
+### 2.1 契约（按评审要求改）
 
-### ① 现在的流程
+```swift
+struct PublishResultScreen<WaitingCard: View>: View {
+    let kind: PublishKind                 // 只用来取文案，不承载结构
+    let summary: String
+    @ViewBuilder let waitingCard: () -> WaitingCard   // 两种实体卡由调用方注入
+    let primaryTitle: String
+    let onPrimary: () -> Void
+    let secondaryTitle: String?           // Cancel request / Edit route
+    let onSecondary: (() -> Void)?
+    let onBackHome: () -> Void
+}
+```
 
-提交/发布成功 → **直接回首页**（`HomeView.swift:282` / `:301`），首页只显示进行中的订单 → 用户看到「什么都没发生」。
+**为什么这样切**：`kind` 只喂文案（标题、等待区标题、失败文案），**结构差异全部走 `@ViewBuilder` + 闭包**。
+这样实现不会分叉成两个私有 view —— 而如果按 v1.0 的 `object:` 签名，实现到「等待卡里嵌 B5 候选卡还是 C4 任务卡」时**必然**退化成两个分支。
 
-### ② 用户的真实期望
+**结构证据**：`grep -rn "PublishResult" mobile_app/Sources/` → **0**（该组件不存在，需新建）。
 
-> 「我按了提交，它到底收没收到？现在是不是该等？我要不要关掉 App？」
-
-真实期望是**一句确认**，而不是回到一个和刚才一样的首页。
-
-### ③ 新流程（共用模板）
+### 2.2 新流程
 
 ```
 屏 R：已发布（新）
 ┌──────────────────────────────────────────┐
-│                    ✓                     │  ← 成功态图标（大）
-│            Request published             │  ← 标题
-│  GP-2614 · Pavilion KL → Mid Valley       │  ← 对象摘要（一行）
-│                                          │
-│ ┌ 等待区 ──────────────────────────────┐ │
-│ │ （三种状态之一，见 2.1）              │ │
-│ └──────────────────────────────────────┘ │
-│                                          │
-│ [ View order ]        ← 主操作（P2）      │
-│   或 [ See jobs on this route ]  ←（P3）  │
-│                                          │
-│ Back to home          ← 次操作（文字按钮） │
+│                    ✓                     │
+│            Request published             │
+│  GP-2614 · Pavilion KL → Mid Valley       │
+│ ┌ 等待区（三态之一，见 2.3）────────────┐ │
+│ │ …                                     │ │
+│ └───────────────────────────────────────┘ │
+│ [ View order ]                            │
+│ Back to home                              │
 └──────────────────────────────────────────┘
 ```
 
-**承运方版（P3）文案差异**
+### 2.3 等待区三态
 
-| 位置 | P2 寄件 | P3 承运 |
-|---|---|---|
-| 标题 | `Request published` | `Route published` |
-| 摘要 | `GP-2614 · Pavilion KL → Mid Valley` | `Pavilion KL → Mid Valley · Today 14:00–18:00` |
-| 主操作 | `View order` | `See jobs on this route` |
-| 等待区标题 | `No carrier yet` | `No requests along your route yet` |
-
-### 2.1 等待区的三态（这是这一屏的主体）
-
-**A. 刚发布 · 还没人响应（最常见）**
+**A. 刚发布 · 没人响应**
 
 ```
-┌──────────────────────────────────────┐
-│ 🔍 No carrier yet                    │
-│ We're notifying carriers along your  │
-│ route. You'll get a notification     │
-│ when someone matches.                │
-│                                      │
-│ Cancel request        ← 文字按钮     │
-└──────────────────────────────────────┘
+No carrier yet
+We're notifying carriers along your route.
+You'll get a notification when someone matches.
+                                    （次操作）Cancel request
 ```
+P3 对应：`No requests along your route yet` / `We'll notify you when a sender publishes along this route.` / `Edit route`
 
-- P3 对应：`No requests along your route yet` / `We'll notify you when a sender publishes along this route.` / 次操作 `Edit route`
-- **为什么给「取消请求」**：等待态最怕的是「我发错了但没法退」。IPA 里寄件方在 PENDING 可取消（IA-FLOW §0 第 5 条），所以这里必须有出口。
+**B. 有响应**：等待卡换成本体（P2 → B5 候选卡前 2 条 + `See all matches`；P3 → C4 任务卡前 2 条 + 主操作）。
 
-**B. 有响应了（有人接单 / 有单可接）**
+**C. 加载中**：等待区出骨架条，**标题区立刻显示**（不要让整屏空着）。
+
+### 2.4 失败态（没发出去，不算「已发布」）
 
 ```
-┌──────────────────────────────────────┐
-│ 📦 2 carriers matched                │  ← P3：3 requests along your route
-│ Aiman R. · 4.9 ★ · RM 18.00          │
-│ Farid K. · 4.8 ★ · RM 20.00          │
-│                                      │
-│ [ See all matches ]                  │
-└──────────────────────────────────────┘
+Couldn't publish your request
+Check your connection and try again.
+Your details are still here.
+[ Try again ]  [ Edit details ]
 ```
-- 直接复用 B5（`MatchesView`）的候选卡；**这里只显示前 2 条**，更多走主操作进 B5。
-- P3 复用 C4（`CarryAvailableView`）的任务卡。
+**留在 B4 / C3 原地**，不跳新屏。关键是把草稿留住 —— 失败后 `path.removeAll()` 会让用户重填四步。
 
-**C. 加载中**
+### 2.5 与现有代码的差距（每条带 grep）
 
-```
-┌──────────────────────────────────────┐
-│ ▨▨▨▨▨▨▨▨                             │  ← 骨架（复用 EmptyStateView 之外的骨架条）
-│ ▨▨▨▨▨                                │
-└──────────────────────────────────────┘
-```
-- 规则：**发布后的第一帧必须是「已发布」标题**，等待区用骨架，不要整屏转圈（HIG 转述 §8.2：skeleton 而不是 blocking spinner）。
-
-### 2.2 失败态（发布/提交本身失败，没进入已发布）
-
-```
-┌──────────────────────────────────────┐
-│ ⚠ Couldn't publish your request      │
-│ Check your connection and try again. │
-│ Your details are still here.         │  ← 关键：告诉用户草稿还在
-│                                      │
-│ [ Try again ]      [ Edit details ]  │
-└──────────────────────────────────────┘
-```
-- **不要**在失败时 `path.removeAll()`：草稿必须留在栈上，否则用户要重填四步。
-- 失败态**留在 B4 / C3 原地**（不跳新屏），用行内错误块。
-
-### 2.3 「已发布」之后回来还能看到吗
-
-这是模板能否成立的关键：**用户关掉 App 再进来，首页必须显示这张单**。
-- P2：提交后订单进 PENDING，首页「In progress」区应出现它（首页数据源接上后自动成立）。
-- P3：Carry 段必须从「发布引导」变成「路线卡 + 沿途 N 单」（审计 P13）——**否则已发布屏只是一次性安慰**。
-
-### ④ 为什么这样设计
-
-| 设计点 | 依据 |
+| 项 | 证据 |
 |---|---|
-| 独立「已发布」屏，而不是回首页 + Toast | **判断**。Toast 会消失，而用户的问题是**持续性的**（「在等谁」），需要可回看的落点。同理：招车类 App 在发出请求后进入「正在为你寻找」屏，而不是回首页——**这一条我没有本轮抓取原文，属我的判断** |
-| P2/P3 共用组件 | 团队规则（同版式 + 仅文案/主动作按角色分叉 → 一个组件 + 角色参数）；结构依据见 2.0 表格 |
-| 等待态给「取消请求」出口 | 产品裁定：PENDING 可取消（IA-FLOW §0 第 5 条） |
-| 失败态不进「已发布」屏 | 语义：没发出去就不是「已发布」。混在一起会让用户以为发出去了 |
-| 骨架而非转圈 | HIG 转述 §8.2（`ios-design-guidelines`） |
-
-### ⑤ 与现有代码的差距
-
-| 项 | 状态 |
-|---|---|
-| `SendReviewView` 提交按钮 + `isSubmitting`（`SendReviewView.swift:83-84, 189-199`） | ✅ 已写好：`Submit request` / `Submitting…`，加载态已接 |
-| `CarryRestrictionsView` 发布按钮（`:152-153, 284+`） | ✅ 已写好：`Publish route` / `Publishing…` |
-| `MatchesView`（B5）候选列表 + `.noMatch` / `.routeFailure` 两态 | ✅ 已写好（`MatchesView.swift:235-259`） |
-| `CarryAvailableView`（C4）任务列表 + `.noData` / `.routeFailure` | ✅ 已写好（`CarryAvailableView.swift:300-316`） |
-| `PublishResultScreen` | ❌ **要新做**（约 1 个文件，两个 role 分支） |
-| `HomeView` 路由（`.publishResult(...)`） | ❌ 要加 1 个 case |
-| L10n | ❌ 需新增约 **8 个 key**（见 §5） |
+| `SendReviewView` 提交 + 加载态已就绪 | `SendReviewView.swift:83-84`（`Submit request` / `Submitting…`）、`:189-199` |
+| `CarryRestrictionsView` 发布 + 加载态已就绪 | `CarryRestrictionsView.swift:152-153`（`Publish route` / `Publishing…`）、`:284+` |
+| B5 候选列表 + 两态已就绪 | `MatchesView.swift:235-259`（`.noMatch` / `.routeFailure`） |
+| C4 任务列表 + 两态已就绪 | `CarryAvailableView.swift:300-316` |
+| **`PublishResultScreen`** | ❌ 缺 → `grep -rn "PublishResult" mobile_app/Sources/` = **0** |
+| **`HomeView` 路由** | ❌ 缺 → `grep -c "publishResult" HomeView.swift` = **0** |
+| L10n | ❌ 缺 6 个 key（见 §5） |
 
 ---
 
-## 3. P4 · 地图选点页的完整交互
+## 3. P4 · 地图选点：只剩「单点模式 + POI」两件
 
-### ① 现在的流程
+### 3.0 先纠正 v1.0
 
-B2 选地址 → 点「在地图上选点」→ 地图，**没有任何输入框**，只能点/拖地图落点 → 确认 → **同时写回取件与送达两个地址**。
-
-### ② 用户的真实期望
-
-> 「我知道那地方叫什么（Pavilion 三楼星巴克），但不知道在图上的哪一格。」
-
-用户不期待「学会用地图」，他期待**能打字**。当他真的打字失败时，才愿意拖地图。
-
-### ③ 新流程
+**搜索已经做好了，不是要做。**
 
 ```
-屏 M3：选点（改造后）
-┌──────────────────────────────────────────┐
-│ ‹  Set drop-off  （标题随 role：pickup/drop-off）│
-│ ┌──────────────────────────────────────┐ │
-│ │ 🔍 Search a place or address         │ │ ← 新增：顶部搜索条（点开=地址搜索面板）
-│ └──────────────────────────────────────┘ │
-│ ┌──────────────────────────────────────┐ │
-│ │                                      │ │
-│ │        [ 地图 · 保留地名 ]            │ │ ← 改：POI 不再全关
-│ │              P                       │ │
-│ │                                      │ │
-│ │  ┌────────────────────────────────┐  │ │
-│ │  │ Tap the map to drop a pin      │  │ │ ← 已有（仅未落点时显示）
-│ │  └────────────────────────────────┘  │ │
-│ └──────────────────────────────────────┘ │
-│                                          │
-│ 📍 Use my current location   ← 已有      │
-│                                          │
-│ [ Confirm ]              ← 已有          │
-│ ‹ Back                   ← 已有（文字）  │
-└──────────────────────────────────────────┘
-      ↓ 点搜索条
-屏 S：地址搜索（已存在，直接复用）
-┌──────────────────────────────────────────┐
-│ Cancel   ┌────────────────────────────┐  │
-│          │ Pavilion KL                │  │
-│          └────────────────────────────┘  │
-│  Pavilion KL, Bukit Bintang              │
-│  Pavilion KL, Level 3 · Starbucks        │
-│  …                                       │
-└──────────────────────────────────────────┘
-      ↓ 选中
-回到 M3：图钉移到该点，地址条显示地名 → 用户可再拖微调 → Confirm
+git show origin/onway-ios:.../MapPickerView.swift | grep -n "searchEntry"
+  708:                searchEntry          ← body 里在用
+  738:    private var searchEntry: some View  ← 长得像输入框，实际是按钮（点开面板）
+grep -n "AddressSearchPanel\|applySearchResult"
+  718:            AddressSearchPanel(
+  723:                    applySearchResult(result)
+  798:    private func applySearchResult(_ result: AddressSearchResult)
 ```
 
-**用户每步看到什么**
+配套 key 也已存在（`en.lproj/Localizable.strings:495/497`）：
 
-| 步 | 用户看到 | 说明 |
+```
+map.picker.search.hint         Type a place name to find it on the map.
+map.picker.search.placeholder  Search for a place
+```
+
+**所以 v1.0 §3③「新增顶部搜索条」、§3④「不用 .searchable 是判断」、§5 的两个 search/title key，全部作废。**
+
+另外 v1.0 说 POI 在 `:727` 是错的：
+
+```
+grep -n "excludingAll" → 919
+```
+
+### 3.1 现在真正缺的两件
+
+| # | 缺什么 | 证据 |
 |---|---|---|
-| 进页 | 标题「Set drop-off」+ 搜索条 + 地图 | 一眼看出「这里能打字」 |
-| 打字 | 建议列表（已有组件） | 与 B2 完全一致，不用学第二套 |
-| 选中 | 图钉落位 + 地址名 | 用户确认「就是这个」 |
-| 拖微调 | 图钉跟手，地址实时反查 | 已有能力 |
-| 确认 | 回 B2，**只改当前这一格** | 关键修复 |
+| ① | **单点模式**：`onConfirm` 是双点 `(MapPickerPoint, MapPickerPoint)` | `MapPickerView.swift:672`（声明）、`:681`（init 默认值）；全文件该签名出现 **2** 次 |
+| ② | **POI 全关**：地图上没有任何地名 | `:919` `.mapStyle(... pointsOfInterest: .excludingAll)` |
 
-### 3.1 定位失败的三档（这部分现在只有一档）
+**这两件之外，选点页的搜索、定位提示条、轻点落点、长按微调、反查，全部已就绪。**
 
-| 情形 | 现在 | 改成 |
+### 3.2 单点模式：为什么必须改契约
+
+现在 B2 点「在地图上选点」→ 回调一次给两个点 → 两个地址**一起被覆盖**：
+
+```
+SendPlaceView.swift:517-521
+  MapPickerView(locationProvider:) { pickupPoint, dropoffPoint in
+      applyMapPoint(pickupPoint, to: .pickup)
+      applyMapPoint(dropoffPoint, to: .dropoff)
+```
+
+用户只想改送达地，取件地被静默改掉。**这是 v1.0 审计 P6，也是 P4 现在唯一的真缺口。**
+
+**改法（建议）**：给 `MapPickerView` 加一个只回单点的入口，例如
+
+```swift
+MapPickerView(locationProvider:, role: .dropoff) { point in ... }   // 单点
+MapPickerView(locationProvider:) { pickup, dropoff in ... }          // 双点（保留给 C1）
+```
+
+`role` 已存在（`MapPickerRole: .pickup/.dropoff`，`MapPickerView.swift:61`），且角色标签已在用（`MapPickerCopy.pickup` = `Pick up`、`.dropoff` = `Deliver to`，`:99-100`），**不需要新增标题 key**。
+
+### 3.3 POI：一行改动，但要产品定范围
+
+```
+现在：.pointsOfInterest: .excludingAll        （:919）
+建议：保留交通与地标，关掉商业 POI
+```
+
+**【判断】**：全关的代价是「用户在陌生区域认不出这是哪」；全开的代价是地图变花、与「信息密度优先」冲突。留交通/地标是折中。
+**这条没有外部依据，是判断**；范围需产品确认（见 §8）。
+
+### 3.4 定位失败的降级（现状四档，只差一处）
+
+| 情形 | 现状 | 建议 |
 |---|---|---|
-| 用户还没授权 | 提示 + `Enable location` | 保留，但**同时**在搜索条下方给 `Search instead`（不让用户以为必须授权） |
-| 已拒绝（denied） | 只给「去设置」 | 加 `Try again`（从设置回来点一下即可），并且**页面其余部分照常可用**（能搜、能拖） |
-| 定位失败 / 超时 | `Retry`（仅可重试时给） | 保留 |
+| 未授权 | 提示 + `Enable location` | 保留，并在提示里明说「仍可搜索或点地图」 |
+| 已拒绝 | 只给「去设置」 | 加 `Try again`（从设置回来点一下即可） |
+| 定位失败/超时 | `Retry`（仅可重试时） | 保留 |
 | 精度不足 | 一句提示 | 保留 |
 
-文案建议：
-- `Location is off. You can still search or tap the map.`（替代现在只有「去开启」的压迫感）
-- `Try again`
-- `Finding address…`（反查中）
+`LocationBanner` 结构已支持四档（`MapPickerView.swift:228` 起），**只差 denied 档加一个动作**。
 
-### ④ 为什么这样设计
+### 3.5 差距汇总（带证据）
 
-| 设计点 | 依据 |
+| 项 | 证据 |
 |---|---|
-| 搜索条放**顶部**、压在地图上 | **调研**：Grab 的选点页把地址栏放顶部，**点地址栏即可输入完整地址**，同时可以拖地图微调（[Grab 帮助中心](https://grabpassengerhelp.zendesk.com/hc/es/articles/360001392648-Setting-your-pickup-and-destination#1)）；Lalamove 主页也是「先填地址或在地图上 pinpoint」（[Lalamove 指南](https://www.lalamove.com/en-my/blog/a-guide-to-booking-a-house-moving-service-with-lalamove#1)）。**结论：搜索与地图是并列的两条路，搜索在上** |
-| 不用系统 `.searchable` 而是点开搜索面板 | **判断**。`.searchable` 会把搜索框吸进导航栏并在聚焦时顶掉地图，选点场景需要「一边看地图一边搜」，所以复用 B2 的面板（且它与 B2 行为一致，用户不用学两次） |
-| 保留地名（POI 不全关） | **判断 + 现有代码反证**：现在 `.pointsOfInterest: .excludingAll`（`MapPickerView.swift:727`）让地图上没有任何名字，用户在陌生区域无从判断「这是哪」。建议只关掉商业 POI、保留交通与地标 |
-| 「定位不可用也要能选点」 | **调研**：Uber 在无定位权限时仍允许手动输入上/下车点（[Uber 位置说明](https://help.uber.com/lv-LV/ubereats/restaurants/article/how-uber-uses-location-information)）。我们的 8.3 边界（只读地图 + P/D 标记）不受影响 |
-| 一次只改一格 | **判断**。这是审计 P6 的修复；技术上需要给 `MapPickerView` 加单点模式（见 ⑤） |
-
-### ⑤ 与现有代码的差距
-
-| 项 | 状态 |
-|---|---|
-| `LocationBanner` 四档提示（`MapPickerView.swift:197-330`） | ✅ 已写好，只需补 denied 的 `Try again` |
-| 轻点落点 + 长按拖动微调（`:740-770`） | ✅ 已写好（T319 修的） |
-| `AddressSearchSheet`（`SendPlaceView.swift:716-930`） | ✅ 已写好，可直接复用 |
-| 搜索条 + 单点模式 | ❌ **要新做**：`MapPickerView` 现在只有 `(pickup, dropoff)` 双点回调（`SendPlaceView.swift:492-505` 的调用方注释也写了这件事） |
-| POI 策略 | ❌ 改一行（`.excludingAll` → 过滤后保留交通/地标） |
-| 标题随 role 变化 | ❌ 要新做（现在没有单点模式，就没有「Set drop-off」标题的概念） |
+| 搜索条 + 面板 + 选中落点 | ✅ `:708` / `:718` / `:723,798` |
+| 定位四档提示条 | ✅ `:197-330` |
+| 轻点落点 / 长按微调 | ✅ `:933`（`SpatialTapGesture`）、`:948`（长按微调） |
+| **单点模式** | ❌ `:672,681` 双点签名（2 处） |
+| **POI 策略** | ❌ `:919` |
+| denied 的 `Try again` | ❌ 需改 `:320-331` 那一档 |
 
 ---
 
-## 4. 落地顺序与难度
+## 4. 落地顺序（按裁决调整）
 
-| 顺位 | 项 | 改动面 | 难度 | 为什么 |
+| 顺位 | 项 | 改动面 | 难度 | 说明 |
 |---|---|---|---|---|
-| 1 | **P1 接线** | 3 文件，0 新 key | ★☆☆ | 页面全在，只缺路由 |
-| 2 | **P2/P3 已发布屏** | 1 新文件 + 2 路由 + ~8 key | ★★☆ | 组件共用；难点是「回来还能看到」（首页/Carry 段数据） |
-| 3 | **P4 选点搜索** | 1 文件 + 组件加单点模式 + POI 一行 | ★★★ | **最难**：要动 `MapPickerView` 的回调契约，而它同时被 B2 与 C1 使用，改契约必须两边一起验收 |
+| — | P1 | 归 **#122** | — | 本文不再排期；chevron 另开卡 |
+| 1 | **P2 + P3 已发布屏** | 1 新组件 + 2 路由 + 6 key | ★★☆ | 组件签名见 §2.1；难点在「回来还能看到」（首页 / Carry 段数据） |
+| 2 | **P4 单点模式 + POI** | 1 文件 + 1 调用方（B2）+ 一行 mapStyle | ★★☆ | **比 P2/P3 简单**：搜索已就绪，只剩契约改造 |
 
-**最难落地的是 P4**，原因不是设计复杂，是**契约耦合**：单点模式一加，B2（只想改一格）与 C1（要两个点）就得走不同入参，`SendPlaceView` 与 `CarryRouteView` 两个调用方都要改，且 C1 的「一次填两点」体验会被拆开。这值得单独一张卡。
+**P4 为什么不再是最难**：v1.0 把它评 ★★★ 的理由是「要新建搜索」，那是错的。
+现在它只有「单点模式动契约」这一件硬活，而 P2/P3 要新组件 + 新路由 + 两块不同实体卡 —— **P2/P3 更难**。
+
+**P4 仍要单独一张卡**：`MapPickerView` 同时被 B2 与 C1 使用，改契约要两边一起验收（C1 保留双点）。
 
 ---
 
-## 5. 需要新增的 L10n key（建议值）
+## 5. 需要新增的 L10n key（只剩 6 个）
 
-> 只列**新文案**；已有复用的不列。key 名按现有命名风格（`模块.场景.语义`）。
+> v1.0 列 15 个，其中 9 个是已有 key 或不需要 —— 已删。
 
 | key | en | 用在哪 |
 |---|---|---|
 | `publish.result.request.title` | `Request published` | P2 标题 |
-| `publish.result.request.waiting.title` | `No carrier yet` | P2 等待态 |
-| `publish.result.request.waiting.message` | `We're notifying carriers along your route. You'll get a notification when someone matches.` | P2 等待态 |
+| `publish.result.request.waiting` | `No carrier yet` | P2 等待标题 |
+| `publish.result.request.waitingMessage` | `We're notifying carriers along your route. You'll get a notification when someone matches.` | P2 等待说明 |
 | `publish.result.route.title` | `Route published` | P3 标题 |
-| `publish.result.route.waiting.title` | `No requests along your route yet` | P3 等待态 |
-| `publish.result.route.waiting.message` | `We'll notify you when a sender publishes along this route.` | P3 等待态 |
-| `publish.result.action.viewOrder` | `View order` | P2 主操作 |
-| `publish.result.action.seeJobs` | `See jobs on this route` | P3 主操作 |
-| `publish.result.action.home` | `Back to home` | 两屏次操作 |
-| `publish.failed.title` | `Couldn't publish your request` | 失败态（P3 用 `Couldn't publish your route`，共用一个 key + 参数也可） |
-| `publish.failed.keepDraft` | `Your details are still here.` | 失败态 |
-| `map.picker.searchPlaceholder` | `Search a place or address` | P4 搜索条 |
-| `map.picker.location.deniedAlt` | `Location is off. You can still search or tap the map.` | P4 拒权 |
-| `map.picker.location.tryAgain` | `Try again` | P4 拒权重试 |
-| `map.picker.title.pickup` / `.dropoff` | `Set pickup` / `Set drop-off` | P4 标题 |
+| `publish.result.route.waiting` | `No requests along your route yet` | P3 等待标题 |
+| `publish.result.route.waitingMessage` | `We'll notify you when a sender publishes along this route.` | P3 等待说明 |
+
+复用已有：`Submit request` / `Publish route` / `Submitting…` / `Publishing…` / `Retry` / 四个取消原因 / `Tap the map to drop a pin` / `Search for a place` / `Pick up` / `Deliver to`。
 
 ---
 
 ## 6. 明确不做的
 
-| 不做 | 为什么 |
+| 不做 | 理由 |
 |---|---|
-| 列表行内滑动取消 | 破坏性 + 误触代价高；详情里已有二次确认 |
 | 详情页放「推进状态」 | 承运方推进是 C8 的事，混进来会让寄件方看到不该做的按钮 |
-| 「已发布」屏做成 Toast | 用户的问题是持续性的（在等谁），Toast 会消失 |
-| 新造第 27 个页面做 P3 | Carry 段加「路线卡 + 沿途 N 单」即可（审计 P13），复用 C4 |
+| 「已发布」做成 Toast | 用户的问题是持续性的（在等谁），Toast 会消失 |
+| 新建第 27 个页面做 P3 | Carry 段加「路线卡 + 沿途 N 单」即可 |
+| **列表行内滑动取消**（v1.0 理由已换，见 §6.1） | 见下 |
+
+### 6.1 取消为什么只放详情（v1.0 理由作废）
+
+v1.0 写的是：「误触代价高（不可撤销），**而且我们已经有 B10 二次确认**；多一层入口只会让误触概率上升。」
+**后半句把前半句取消了** —— 列表行入口同样要走 B10，确认层数一样，误触成本并不比详情更高。
+
+换成两条站得住的：
+
+1. **单一取消路径**：取消是终态操作，只留一个入口，用户和实现者都只需维护一条路径（这条也是 v1.0 §8 待确认 #1 自己提到的，那才是真理由）。
+2. **手势冲突**：列表行已经整块可点（`.onTapGesture` + `.contentShape`，`OrdersListView.swift:507`），再叠 `swipeActions` 等于同一区域挂两个手势；滑动手势会先吃掉 touch，导致「想点却滑了」或「想滑却点进去了」。
 
 ---
 
-## 7. 依据分级汇总
+## 7. 依据分级（按评审收紧）
 
-| 结论 | 级别 |
-|---|---|
-| 搜索与地图是并列两条路，搜索在上（选点） | **调研**（Grab 帮助中心、Lalamove 指南） |
-| 无定位权限仍须能手动选点 | **调研**（Uber 位置说明）+ 我们自己的 STATE-MATRIX B2 |
-| 骨架优先于 blocking spinner | **调研**（HIG 转述 `ios-design-guidelines` §8.2） |
-| 卡片整块可点 + chevron 只做可见性 | **判断** |
-| 已发布屏该独立存在、不该用 Toast | **判断**（本轮未抓竞品原文，仅按「用户问题具有持续性」推理） |
-| P2/P3 共用一套模板 | **团队规则** + 结构对照表（§2.0） |
-| 等待态要给取消出口 | **产品裁定**（IA-FLOW §0，PENDING 可取消） |
-| POI 保留交通与地标 | **判断** |
-| 取消只放详情 | **判断**（审计已论证误触成本） |
+| 结论 | 级别 | 说明 |
+|---|---|---|
+| 选点页需要搜索（已实现） | **代码** | `MapPickerView.swift:708/718/723/798` |
+| 单点模式需要改契约 | **代码** | `:672/681` 双点签名，`:517-521` 调用方双写 |
+| 已发布屏不存在 | **代码** | `grep -rn PublishResult` = 0 |
+| 取消只放详情：单一路径 + 手势冲突 | **判断** | 无外部出处，靠代码事实（整块可点已存在）推理 |
+| 「已发布」该独立成屏、不用 Toast | **判断**（自曝） | **本轮没有抓竞品原文**，只按「用户问题具有持续性」推理，不能当权威 |
+| P2/P3 共用模板 | **团队规则 + 结构对照** | 见 §2.0 七槽位表 |
+| 等待态给取消出口 | **产品裁定** | IA-FLOW §0：PENDING 可取消 |
+| 骨架优先于 blocking spinner | **二手转述** | 来自 `ios-design-guidelines` 技能对 HIG 的转述，**未读 Apple 原文**（HIG 页面 JS 渲染，`web_fetch` 只拿到标题） |
+| 搜索条在顶部、地图在下 | **判断** | v1.0 标成「调研」，实际 Grab 的页面结构我只读到文字描述（帮助中心说明「移动地图」与「点地址栏输入」并存），**没有截图为证**，故降级为判断 |
+| POI 保留交通与地标 | **判断** | 无外部出处 |
+| 卡片整块可点 + chevron 只做可见性 | **判断** | 44pt 触控是 HIG 转述，chevron 是审美/可发现性取舍 |
+
+**自曝一条**：v1.0 把「搜索在上」写成调研结论，是把「Grab 帮助中心提到两种方式并存」过度解读成了「布局是搜索在上」。**这是本轮第二个应该被降级的地方。**
 
 ---
 
@@ -432,8 +329,8 @@ B2 选地址 → 点「在地图上选点」→ 地图，**没有任何输入框
 
 | # | 分支 | 选项 | 我的倾向 |
 |---|---|---|---|
-| 1 | 已发布屏的「取消请求」是否直达取消，还是先回详情再取消 | 直达（少一步）/ 走 B10 确认（多一层） | 走 B10，保持取消只有一条路径 |
-| 2 | P3 已发布屏的主操作是「看沿途单」还是「编辑路线」 | 看单 / 编辑 | 看单（编辑是低频） |
-| 3 | 选点页 POI 保留范围 | 全关 / 全开 / 只留交通与地标 | 只留交通与地标 |
-| 4 | 已发布屏是否允许「分享这条路线」 | 做 / 不做 | 不做（无分享接口） |
-| 5 | 发布成功后要不要自动弹通知授权 | 弹 / 不弹 | 不弹，在等待态文案里说明「会通知你」，授权入口放设置页 |
+| 1 | POI 保留范围 | 全关（现状）/ 只留交通与地标 / 全开 | 只留交通与地标 |
+| 2 | 已发布屏的「取消请求」是否直达 | 直达 B10 / 先回 B9 再取消 | 直达 B10（少一步，且仍然只有一条取消路径） |
+| 3 | P3 主操作 | 看沿途单 / 编辑路线 | 看沿途单 |
+| 4 | 失败态是否允许「编辑详情」跳回上一步 | 允许 / 只有重试 | 允许 |
+| 5 | 角色标签是否需要页面标题 | 不要（现状）/ 要 `Set drop-off` | **不要**：现有 `Pick up`/`Deliver to` 已区分，加标题是重复 |
