@@ -706,6 +706,8 @@
 	<string>Not signed in yet</string>
 	<key>send.parcel.blocker.dimensions</key>
 	<string>Fill in all three dimensions to continue.</string>
+	<key>send.parcel.blocker.otherName</key>
+	<string>Enter the parcel name to continue.</string>
 	<key>send.parcel.blocker.weight</key>
 	<string>Enter a valid weight to continue.</string>
 	<key>send.parcel.dimension.height</key>
@@ -724,10 +726,18 @@
 	<string>Fragile</string>
 	<key>send.parcel.kind.label</key>
 	<string>What are you sending?</string>
+	<key>send.parcel.kind.other</key>
+	<string>Other</string>
 	<key>send.parcel.kind.parcel</key>
 	<string>Parcel</string>
 	<key>send.parcel.next</key>
 	<string>Next</string>
+	<key>send.parcel.otherName.label</key>
+	<string>Parcel name</string>
+	<key>send.parcel.otherName.placeholder</key>
+	<string>e.g. Furniture, document box</string>
+	<key>send.parcel.otherName.required</key>
+	<string>Enter the parcel name</string>
 	<key>send.parcel.subtitle</key>
 	<string>Step 1 of 4</string>
 	<key>send.parcel.title</key>

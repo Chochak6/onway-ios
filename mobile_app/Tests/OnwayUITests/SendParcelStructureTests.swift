@@ -333,7 +333,7 @@ final class SendParcelStructureTests: XCTestCase {
     @MainActor
     func testPageCanBeConstructed() {
         _ = SendParcelView()
-        _ = SendParcelView(onNext: {})
+        _ = SendParcelView(onNext: { _ in })
         _ = SendParcelContent()
         _ = HomeView()
     }
