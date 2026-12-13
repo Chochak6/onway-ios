@@ -105,6 +105,43 @@ final class MapPickerSnapshotTests: XCTestCase {
         )
     }
 
+    /// 单字段模式（T410）：只渲染锁定字段行，另一字段不出现。
+    @MainActor
+    func testContentSingleDropoff() throws {
+        try SnapshotHarness.assert(
+            stage(
+                MapPickerContent(
+                    dropoff: dropoffPoint,
+                    role: .dropoff,
+                    singleFieldRole: .dropoff,
+                    locationState: .located(preciseFix)
+                )
+            ),
+            name: "MapPickerContent_single_dropoff",
+            size: CGSize(width: width, height: 440),
+            tolerance: 0.02
+        )
+    }
+
+    @MainActor
+    func testContentSingleDropoffDark() throws {
+        try SnapshotHarness.assert(
+            stage(
+                MapPickerContent(
+                    dropoff: dropoffPoint,
+                    role: .dropoff,
+                    singleFieldRole: .dropoff,
+                    locationState: .located(preciseFix)
+                ),
+                scheme: .dark
+            ),
+            name: "MapPickerContent_single_dropoff_dark",
+            size: CGSize(width: width, height: 440),
+            scheme: .dark,
+            tolerance: 0.02
+        )
+    }
+
     /// 未落点空态 —— 必须给操作指引，不是空白
     @MainActor
     func testContentEmpty() throws {
@@ -282,6 +319,26 @@ final class MapPickerSnapshotTests: XCTestCase {
     // MARK: - 能构造
 
     @MainActor
+    /// 单字段模式（T410）：落点不自动切角色 —— 单字段页没有「下一个」，
+    /// 自动切过去等于在单字段页里偷偷开始选另一字段（审计 P0-2 的丢点根源）。
+    func testSingleFieldDoesNotAdvanceRole() throws {
+        let source = try sourceCode()
+        // 三条自动切角色路径都必须在单字段（lockedRole == nil）时才生效；
+        // 直接数 `role = .dropoff` 并断言它被 lockedRole 门控，避免回退成无条件切换。
+        let advances = source.components(separatedBy: "role = .dropoff").count - 1
+        XCTAssertGreaterThanOrEqual(advances, 3, "搜索/拖拽/一键定位三条落点路径都应存在")
+        let gated = source.components(separatedBy: "if lockedRole == nil { role = .dropoff }").count - 1
+        XCTAssertEqual(gated, advances, "每条自动切角色都必须被单字段门控，不能只改其中一条")
+    }
+
+    /// 单字段入口必须存在且与双点旧入口并存（卡面兼容要求）。
+    func testSingleFieldEntryExistsAlongsideDual() throws {
+        let source = try sourceCode()
+        XCTAssertTrue(source.contains("lockedRole: MapPickerRole"), "单字段入口参数缺失")
+        XCTAssertTrue(source.contains("onConfirmSingle"), "单字段回调缺失")
+        XCTAssertTrue(source.contains("onConfirm: @escaping (MapPickerPoint, MapPickerPoint)"), "双点旧入口被改动，兼容性破了")
+    }
+
     func testViewCanBeConstructed() {
         let stub = StubLocationProvider(state: .located(preciseFix))
         _ = MapPickerView(locationProvider: stub)

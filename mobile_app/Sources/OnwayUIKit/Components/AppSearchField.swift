@@ -111,6 +111,9 @@ public struct AppSearchField: View {
     private let onSelect: (Int) -> Void
     private let onClear: () -> Void
     private let onRetry: () -> Void
+    /// 外部焦点绑定（T410）。默认 nil = `BareInputField` 内部焦点，既有行为与
+    /// 基线不变；非 nil 时宿主在选中建议/确认后置 false 收键盘。
+    private let isFocused: FocusState<Bool>.Binding?
 
     public init(
         text: Binding<String>,
@@ -120,8 +123,10 @@ public struct AppSearchField: View {
         copy: AppSearchFieldCopy,
         onSelect: @escaping (Int) -> Void = { _ in },
         onClear: @escaping () -> Void = {},
-        onRetry: @escaping () -> Void = {}
+        onRetry: @escaping () -> Void = {},
+        isFocused: FocusState<Bool>.Binding? = nil
     ) {
+        self.isFocused = isFocused
         self._text = text
         self.results = results
         self.details = details
@@ -190,9 +195,10 @@ public struct AppSearchField: View {
             // 表象是测试绿但 placeholder/输入/建议数量全不进比对，守不住回归。
             // `bareInput` 的可见层是自绘 `Text`，只有它能被快照量到。
             //
-            // ⚠️ 焦点语义的取舍（卡面要求报取舍，不硬加修饰器）：
-            //   · `bareInput` 的宿主 `BareInputField` **自带** `@FocusState`，
-            //     外部再叠 `.focused($isFocused)` 会与它的绑定冲突 —— 不叠。
+            // ⚠️ 焦点语义（T410 更新）：外部绑定必须经 `isFocused` 参数透传给
+            //   `bareInput`，不要在页面层叠 `.focused` —— 那会与 `BareInputField`
+            //   内部 `@FocusState` 冲突。默认 nil 时走内部焦点，行为与基线不变；
+            //   需要「选中后收键盘」的主机传自己的 `@FocusState` 绑定即可。
             //   · `.submitLabel(.search)` 在 `bareInput` **没有入口**
             //     （`Kind` 只有 plain/secure/decimal，键盘类型也不暴露）。
             //     本组件也不需要它：return 键不触发任何动作，用户靠点建议行选中。
@@ -201,15 +207,15 @@ public struct AppSearchField: View {
             //   · 旧代码里「整条点下去聚焦」的 `.onTapGesture` 也删了：
             //     `ObservableField` 外层已有 `onTapGesture` 主动设焦点
             //     （原生层 opacity 0 时不参与命中测试，靠这条才点得进去）。
-            AppTextField.bareInput(kind: .plain, text: $text, placeholder: copy.placeholder)
+            AppTextField.bareInput(kind: .plain, text: $text, placeholder: copy.placeholder, isFocused: isFocused)
                 // 输入框本身就是可点的 —— 点它出键盘，不跳走。
                 .accessibilityLabel(copy.placeholder)
 
             if !text.isEmpty {
                 Button {
                     text = ""
-                    // 不在这里失焦：`bareInput` 的焦点由它自己持有，组件外无法清；
-                    // 留着也无妨 —— 清空完用户接着打字，本来就要焦点在框里。
+                    // 清空时不失焦：用户接着打字本来就要焦点；外部绑定非 nil 时
+                    // 宿主若想收键盘在 onClear 里置 false 即可，这里不替它决定。
                     onClear()
                 } label: {
                     Image(systemName: AppIcon.Nav.close)
