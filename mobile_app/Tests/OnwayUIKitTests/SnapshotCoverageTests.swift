@@ -560,6 +560,26 @@ final class SnapshotCoverageTests: XCTestCase {
     }
 
     @MainActor
+    func testAddressInputRowPickupFilledWithAccessory() throws {
+        try SnapshotHarness.assert(
+            stage(AddressInputRow(
+                kind: .pickup,
+                title: "Subang Jaya",
+                subtitle: "Pickup · Today 15:30",
+                onTap: {},
+                accessory: {
+                    // 基线哑 accessory：正式调用方会放真实地图按钮。
+                    Image(systemName: "map")
+                        .font(AppFont.body)
+                        .foregroundStyle(AppColor.primary)
+                }
+            )),
+            name: "AddressInputRow_pickup_filled_accessory",
+            size: CGSize(width: width, height: 100)
+        )
+    }
+
+    @MainActor
     func testAddressInputRowDark() throws {
         try SnapshotHarness.assert(
             stage(VStack(spacing: AppSpacing.sm) {
@@ -579,6 +599,26 @@ final class SnapshotCoverageTests: XCTestCase {
             }),
             name: "AddressInputRow_all_dark",
             size: CGSize(width: width, height: 210),
+            scheme: .dark
+        )
+    }
+
+    @MainActor
+    func testAddressInputRowWithAccessoryDark() throws {
+        try SnapshotHarness.assert(
+            stage(AddressInputRow(
+                kind: .pickup,
+                title: "Subang Jaya",
+                subtitle: "Pickup · Today 15:30",
+                onTap: {},
+                accessory: {
+                    Image(systemName: "map")
+                        .font(AppFont.body)
+                        .foregroundStyle(AppColor.primary)
+                }
+            )),
+            name: "AddressInputRow_pickup_filled_accessory_dark",
+            size: CGSize(width: width, height: 100),
             scheme: .dark
         )
     }
