@@ -85,7 +85,7 @@ struct RootView: View {
             //
             // 外面不再套 NavigationStack——每个 Tab 自己的页面（HomeView 等）
             // 内部已经有 AppScreen 提供的导航骨架；再套一层会让标题出现两次。
-            MainTabView()
+            MainTabView(dependencies: dependencies)
                 // 定位从根注入，Tab 根页面保持零参构造（G-23 依赖这个形状）。
                 .environment(\.locationProvider, dependencies.location)
         } else {
@@ -155,12 +155,25 @@ enum MainTab: Hashable, CaseIterable {
 /// Tab 壳。四个 Tab 各自是一个页面根，彼此不共享导航栈。
 struct MainTabView: View {
 
+    /// 全 App 仓储组装（由 `RootView` 注入，与 `dependencies` 同一份）。
+    ///
+    /// T428 起把 `requests` 传给 `HomeView`：司机接单真调
+    /// `RequestRepository.acceptRequest`。`HomeView()` 仍可零参构造
+    /// （默认参数兜底，G-23 不破），这里显式传根注入的实例，
+    /// 与 `orders` 现走种子默认的局限并存 —— 根注入统一是后续卡的事，
+    /// 本卡只把接单链路接到根仓储，不顺手改取消链。
+    let dependencies: AppDependencies
+
+    init(dependencies: AppDependencies) {
+        self.dependencies = dependencies
+    }
+
     @State private var selection: MainTab = .home
 
     var body: some View {
         TabView(selection: $selection) {
             // 首页用**真实**的 HomeView，不是占位页。
-            HomeView()
+            HomeView(requests: dependencies.requests)
                 .tabItem {
                     Label(L10n.text(MainTab.home.titleKey), systemImage: MainTab.home.systemImage)
                 }
@@ -352,7 +365,7 @@ struct AuthFlowRoot: View {
 }
 
 #Preview("四 Tab 壳（已登录）") {
-    MainTabView()
+    MainTabView(dependencies: AppDependencies())
 }
 
 // MARK: - 认证仓储的构造
