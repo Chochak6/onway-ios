@@ -6478,6 +6478,86 @@
         }
       }
     },
+    "send.parcel.vehicle.label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vehicle"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "车型"
+          }
+        }
+      }
+    },
+    "send.parcel.vehicle.modelLabel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Specific model"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "具体型号"
+          }
+        }
+      }
+    },
+    "send.parcel.vehicle.noModel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No model available for this vehicle class. Please choose another class."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该大类暂无可选型号，请选其他大类"
+          }
+        }
+      }
+    },
+    "send.parcel.vehicle.sizeHint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reference cargo size"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "参考尺寸"
+          }
+        }
+      }
+    },
+    "send.parcel.vehicle.sizeWarning": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your parcel is larger than this model's reference size. It can still be submitted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该包裹大于此型号参考尺寸，仍可提交"
+          }
+        }
+      }
+    },
     "send.parcel.weight.label": {
       "localizations": {
         "en": {

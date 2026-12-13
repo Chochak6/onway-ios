@@ -788,6 +788,16 @@
 	<string>厘米</string>
 	<key>send.parcel.unit.kg</key>
 	<string>千克</string>
+	<key>send.parcel.vehicle.label</key>
+	<string>车型</string>
+	<key>send.parcel.vehicle.modelLabel</key>
+	<string>具体型号</string>
+	<key>send.parcel.vehicle.noModel</key>
+	<string>该大类暂无可选型号，请选其他大类</string>
+	<key>send.parcel.vehicle.sizeHint</key>
+	<string>参考尺寸</string>
+	<key>send.parcel.vehicle.sizeWarning</key>
+	<string>该包裹大于此型号参考尺寸，仍可提交</string>
 	<key>send.parcel.weight.label</key>
 	<string>重量</string>
 	<key>send.place.dropoff.hint</key>

@@ -788,6 +788,16 @@
 	<string>cm</string>
 	<key>send.parcel.unit.kg</key>
 	<string>kg</string>
+	<key>send.parcel.vehicle.label</key>
+	<string>Vehicle</string>
+	<key>send.parcel.vehicle.modelLabel</key>
+	<string>Specific model</string>
+	<key>send.parcel.vehicle.noModel</key>
+	<string>No model available for this vehicle class. Please choose another class.</string>
+	<key>send.parcel.vehicle.sizeHint</key>
+	<string>Reference cargo size</string>
+	<key>send.parcel.vehicle.sizeWarning</key>
+	<string>Your parcel is larger than this model's reference size. It can still be submitted.</string>
 	<key>send.parcel.weight.label</key>
 	<string>Weight</string>
 	<key>send.place.dropoff.hint</key>
