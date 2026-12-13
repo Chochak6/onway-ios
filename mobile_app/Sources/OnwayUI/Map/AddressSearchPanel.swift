@@ -67,7 +67,23 @@ struct AddressSearchPanelCopy {
     /// 重试按钮。
     var retry: String
     /// 「照你写的这个用」的前半句，渲染成 `前缀: 原文`。
-    var useTypedPrefix: String
+    ///
+    /// `nil` 表示**调用方不要这个兜底**，整个按钮不渲染。
+    ///
+    /// ## 为什么是可选而不是传空串（T356）
+    ///
+    /// 地图页不能有这个按钮，但**不是因为它不好，是因为它在那里做不到**：
+    /// 地址页的手打兜底只要一个名字（`SendPlaceSelection` 收 `name` + `detail`），
+    /// 而地图页要的是**坐标本身** —— 手打的文字没有坐标，
+    /// `applySearchResult` 里 `guard let coordinate` 只能返回。
+    /// 结果就是用户点「确认：xxx」后面板关掉、地图上什么都没有、也没有提示。
+    ///
+    /// 留着这个按钮，等于承诺一件这件事做不到的事。
+    ///
+    /// ⚠️ 注意不能靠「传空串」来关掉它：消费点写的是
+    /// `"\(prefix): \(typedText)"`，空串会渲染出一个冒号开头的怪按钮。
+    /// 所以类型本身必须是可选的，由 `nil` 表达「不渲染」。
+    var useTypedPrefix: String?
     /// 关闭按钮的无障碍标签。
     var close: String
 }
@@ -300,7 +316,13 @@ struct AddressSearchPanel: View {
             message(copy.noResult, tone: .secondary)
 
         case .failed:
-            // 只有服务真的挂了才露出兜底：用户可以照自己写的提交。
+            // 服务真的挂了才走到这里：给一句错误 + 重试，
+            // **以及调用方愿意要的话**，再给一条「照你写的用」的兜底。
+            //
+            // 兜底不是每个调用方都要：地址页要（它只收名字），
+            // 地图页不要（它收坐标，而手打的文字没有坐标）——
+            // 后者传 `useTypedPrefix: nil`，那个按钮就不渲染。
+            // 这样「搜索失败后会出现什么」由调用方决定，而不是面板替它决定。
             failureBlock
 
         case .results:
@@ -333,11 +355,20 @@ struct AddressSearchPanel: View {
                 model.query = text
             }
 
-            // 手打兜底。仅在失败时出现。
+            // 手打兜底。仅在失败时出现，且**只在调用方要它时**出现（`nil` 就不渲染）。
             // 用 `.secondary` 而不是 `.primary`：它不是推荐路径，
-            // 但必须够显眼 —— 这是用户此刻唯一的出路。
-            AppButton("\(copy.useTypedPrefix): \(typedText)", style: .secondary) {
-                onPick(AddressSearchResult(name: typedText, detail: nil, coordinate: nil))
+            // 但必须够显眼 —— 在地址页那是用户此刻唯一的出路。
+            //
+            // 为什么整块用 `if let` 包住而不是判断前缀是否为空：
+            // 消费点拼的是 `"\(prefix): \(typedText)"`，前缀为空会渲染成
+            // 「`: 用户输入`」这种怪按钮 —— 关掉一个功能要真的不渲染它。
+            if let prefix = copy.useTypedPrefix {
+                AppButton("\(prefix): \(typedText)", style: .secondary) {
+                    // 注意这条回调交出的 `coordinate` 恒为 `nil`：手打的文字没有坐标。
+                    // 需要坐标的调用方（地图页）应该传 `useTypedPrefix: nil` 把整个
+                    // 按钮关掉，而不是收到一个没有坐标的结果再去猜。
+                    onPick(AddressSearchResult(name: typedText, detail: nil, coordinate: nil))
+                }
             }
         }
         .padding(.horizontal, AppSpacing.pageHorizontal)

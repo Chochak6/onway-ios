@@ -775,7 +775,17 @@ public struct MapPickerView: View {
             noResult: MapPickerCopy.searchNoResult,
             failed: MapPickerCopy.searchFailed,
             retry: MapPickerCopy.searchRetry,
-            useTypedPrefix: MapPickerCopy.searchUseTyped,
+            // 地图页**不提供**「手打兜底」（T356 打回修的一处）。
+            //
+            // 为什么地址页有、这里没有：地址页的手打结果只要一个名字就能用
+            // （`SendPlaceSelection` 收 `name` + `detail`），而地图页要的是**坐标**。
+            // 手打的文字没有坐标，`applySearchResult` 的 `guard let coordinate`
+            // 只能返回 —— 用户会看到「点『确认：xxx』→ 面板关掉 → 地图上什么都没有
+            // → 没有任何提示」，正是被打回的那条。
+            //
+            // 地图页的兜底本来就该是「点地图选点」：用户已经在这个页面上，
+            // 没有什么比直接点一下更快。所以这里传 `nil`，按钮不渲染。
+            useTypedPrefix: nil,
             close: MapPickerCopy.searchClose
         )
     }
