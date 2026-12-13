@@ -112,9 +112,6 @@ public struct AppSearchField: View {
     private let onClear: () -> Void
     private let onRetry: () -> Void
 
-    /// 键盘是否弹着。用来决定「点一下输入框」之后要不要真的聚焦。
-    @FocusState private var isFocused: Bool
-
     public init(
         text: Binding<String>,
         results: [String] = [],
@@ -186,18 +183,33 @@ public struct AppSearchField: View {
                 .foregroundStyle(AppColor.textSecondary)
                 .accessibilityHidden(true)
 
-            TextField("", text: $text, prompt: prompt)
-                .font(AppFont.body)
-                .foregroundStyle(AppColor.textPrimary)
-                .focused($isFocused)
-                .submitLabel(.search)
+            // 必须经 `AppTextField.bareInput`，不能裸 `TextField`（T402 返工）。
+            //
+            // 裸 `TextField` 在 `ImageRenderer` 离屏渲染时退化成黄条 + 禁止符
+            // （`AppTextField.swift` 有实测表：7022 黄像素且与配置无关），
+            // 表象是测试绿但 placeholder/输入/建议数量全不进比对，守不住回归。
+            // `bareInput` 的可见层是自绘 `Text`，只有它能被快照量到。
+            //
+            // ⚠️ 焦点语义的取舍（卡面要求报取舍，不硬加修饰器）：
+            //   · `bareInput` 的宿主 `BareInputField` **自带** `@FocusState`，
+            //     外部再叠 `.focused($isFocused)` 会与它的绑定冲突 —— 不叠。
+            //   · `.submitLabel(.search)` 在 `bareInput` **没有入口**
+            //     （`Kind` 只有 plain/secure/decimal，键盘类型也不暴露）。
+            //     本组件也不需要它：return 键不触发任何动作，用户靠点建议行选中。
+            //     若以后需要，回 `AppTextField` 给 `bareInput` 开一个参数，
+            //     不要在本页绕过组件直接写 `TextField`。
+            //   · 旧代码里「整条点下去聚焦」的 `.onTapGesture` 也删了：
+            //     `ObservableField` 外层已有 `onTapGesture` 主动设焦点
+            //     （原生层 opacity 0 时不参与命中测试，靠这条才点得进去）。
+            AppTextField.bareInput(kind: .plain, text: $text, placeholder: copy.placeholder)
                 // 输入框本身就是可点的 —— 点它出键盘，不跳走。
                 .accessibilityLabel(copy.placeholder)
 
             if !text.isEmpty {
                 Button {
                     text = ""
-                    isFocused = false
+                    // 不在这里失焦：`bareInput` 的焦点由它自己持有，组件外无法清；
+                    // 留着也无妨 —— 清空完用户接着打字，本来就要焦点在框里。
                     onClear()
                 } label: {
                     Image(systemName: AppIcon.Nav.close)
@@ -217,29 +229,33 @@ public struct AppSearchField: View {
                 .fill(AppColor.background)
                 .shadow(color: AppColor.border, radius: AppSpacing.xs, y: 1)
         }
-        // 整条都能点进输入状态：用户点放大镜或空白处也应该是「开始打字」，
-        // 而不是什么都没发生。
-        .contentShape(Rectangle())
-        .onTapGesture { isFocused = true }
-    }
-
-    private var prompt: Text {
-        Text(copy.placeholder).foregroundStyle(AppColor.textDisabled)
     }
 
     // MARK: - 建议列表
 
     @ViewBuilder
+    private var rows: some View {
+        ForEach(Array(results.enumerated()), id: \.offset) { index, title in
+            row(index: index, title: title, detail: detail(at: index))
+            if index < results.count - 1 {
+                Divider().background(AppColor.border)
+            }
+        }
+    }
+
+    @ViewBuilder
     private var list: some View {
         if !results.isEmpty {
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(Array(results.enumerated()), id: \.offset) { index, title in
-                        row(index: index, title: title, detail: detail(at: index))
-                        if index < results.count - 1 {
-                            Divider().background(AppColor.border)
-                        }
-                    }
+            // 放得下就不套 ScrollView：离屏渲染拍不到 scroll content
+            // （AppScreen.swift 有实测记录：6 张卡片渲染结果只剩背景色）。
+            // 建议数不多时列表天然不到 280 上限，直接排版真机与快照一致；
+            // 超过上限才启用滚动 —— 那个分支离屏拍不到，但真机可滚，
+            // 与整页基线做不到是同一条已知限制。
+            if results.count <= 5 {
+                VStack(spacing: 0) { rows }
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) { rows }
                 }
             }
         } else {
@@ -255,11 +271,13 @@ public struct AppSearchField: View {
 
     private func row(index: Int, title: String, detail: String) -> some View {
         Button {
-            isFocused = false
+            // 不在这里失焦：`bareInput` 的焦点由它自己持有，组件外无法清。
+            // 选中后焦点留在框里、键盘还弹着 —— 用户若想改选直接打字即可，
+            // 真机上就是这个行为。收起列表靠 `onSelect` 上层处理，不靠失焦。
             onSelect(index)
         } label: {
             HStack(spacing: AppSpacing.sm) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Text(title)
                         .font(AppFont.body)
                         .foregroundStyle(AppColor.textPrimary)
