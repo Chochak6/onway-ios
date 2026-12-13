@@ -156,6 +156,10 @@
 	<string>Edit</string>
 	<key>carry.home.jobsAlongRoute</key>
 	<string>%d jobs along your route</string>
+	<key>carry.home.publishRouteBody</key>
+	<string>Tell us where you are driving and what you can carry. People along your route can send parcels with you.</string>
+	<key>carry.home.publishRouteTitle</key>
+	<string>Publish a route</string>
 	<key>carry.home.shortestDetour</key>
 	<string>Shortest detour +%@ km</string>
 	<key>carry.home.subtitle</key>

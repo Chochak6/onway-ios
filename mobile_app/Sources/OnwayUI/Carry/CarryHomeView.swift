@@ -74,6 +74,13 @@ enum CarryHomeCopy {
     /// 副标题。
     static var subtitle: String { L10n.text("carry.home.subtitle") }
 
+    // MARK: 1.5 发布路线入口
+
+    /// 发布路线的标题。与寄件侧 `HomeCopy.sendEntryTitle`（「Send a parcel」）对等。
+    static var publishRouteTitle: String { L10n.text("carry.home.publishRouteTitle") }
+    /// 发布路线的说明。与寄件侧 `sendEntryBody` 对等。
+    static var publishRouteBody: String { L10n.text("carry.home.publishRouteBody") }
+
     // MARK: 2. 路线状态卡
 
     static var edit: String { L10n.text("carry.home.edit") }
@@ -256,13 +263,20 @@ public struct CarryHomeContent: View {
     /// **这是本页唯一真正的跳转**。另外两处没有目标页，因此不再接受回调 ——
     /// 保留一个「接不上的空闭包」正是上一版「点了没反应」的来源。
     private let onEditRoute: () -> Void
+    private let onPublishRoute: () -> Void
 
     // MARK: 初始化
 
     /// - Parameter onEditRoute: 点 `Edit` 时执行。默认空闭包仅用于快照与 Preview，
     ///   此时 `Edit` 的可点范围照旧渲染（基线要拍出这一行文字），但不会真的跳页。
-    public init(onEditRoute: @escaping () -> Void = {}) {
+    /// - Parameter onPublishRoute: 点顶端「发布路线」入口。默认空闭包只给快照与 Preview 用，
+    ///   与 `onEditRoute` 同一约定。
+    public init(
+        onEditRoute: @escaping () -> Void = {},
+        onPublishRoute: @escaping () -> Void = {}
+    ) {
         self.onEditRoute = onEditRoute
+        self.onPublishRoute = onPublishRoute
     }
 
     // MARK: - Body
@@ -271,11 +285,76 @@ public struct CarryHomeContent: View {
         // 区块之间 `xl`（24），与 `HomeContent` 同一节奏：
         // 区块内标题与内容的间距由 `SectionHeader` 自带的纵向留白承担。
         VStack(alignment: .leading, spacing: AppSpacing.xl) {
+            publishRouteCard
             routeCard
             nearbyJobsSummaryCard
             activeJobSection
             earningsSection
         }
+    }
+
+    // MARK: - 1.5 发布路线入口
+
+    /// 顶端「发布路线」入口。**与寄件侧 `HomeContent.mainActionCard` 完全对等。**
+    ///
+    /// ── 为什么它要常驻、不能和下面的路线卡合并 ──────────────────────────
+    ///
+    /// 「发布一条路线」和「我已有路线是什么状态」是**两件事**：
+    ///
+    ///   · 新用户**没有路线** → 只有这张入口卡，否则他无处发布（撤 Carry Tab 后
+    ///     承运侧首页就是全部入口，这正是本卡补的缺口）；
+    ///   · 老用户**有路线** → 仍要「再发一条」（明天换一条路线、不同行程），
+    ///     合并进路线卡就没有第二次发布的入口。
+    ///
+    /// 寄件侧已经是这个形态：入口卡常驻 + 下面列进行中的订单。两侧对称。
+    ///
+    /// ── 与「Edit」的区别（两个都指向 C1，但不是同一个动作）─────────────
+    ///
+    ///   · 本卡 = **空态进入**（`CarryRouteView` 的 `initialDraft` 默认全空）
+    ///   · `Edit` = 带着当前路线进去改
+    /// C1 的 `initialDraft` 默认值就是空草稿，所以两条路都不需要新参数 ——
+    /// 发布走 `.carryRoute` 且不传 draft，编辑走同一条（本周 C1 尚未接回填，
+    /// 两者当前行为相同；接回填时编辑那条传 draft 即可，路由不用改）。
+    private var publishRouteCard: some View {
+        // 样式与 `HomeContent.mainActionCard` 逐行一致：同一个视觉语言，
+        // 不另创一套。改这里时请同步看那一处。
+        CardContainer(isInteractive: true) {
+            HStack(spacing: AppSpacing.md) {
+                Image(systemName: AppIcon.Field.route)
+                    .font(AppFont.titleLarge)
+                    .fontWeight(AppIcon.weightLarge)
+                    .foregroundStyle(AppColor.primary)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text(CarryHomeCopy.publishRouteTitle)
+                        .font(AppFont.headline)
+                        .foregroundStyle(AppColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text(CarryHomeCopy.publishRouteBody)
+                        .font(AppFont.subheadline)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: AppSpacing.sm)
+
+                Image(systemName: AppIcon.Nav.forward)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textDisabled)
+                    .accessibilityHidden(true)
+            }
+            // accent 淡染：负内边距撑到卡片边缘，卡片自己的 clipShape 裁成同一组圆角。
+            .background {
+                RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                    .fill(AppColor.primaryContainer.opacity(0.7))
+                    .padding(-AppSpacing.cardPadding)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onPublishRoute)
+        .accessibilityAddTraits(.isButton)
     }
 
     // MARK: - 2. 路线状态卡
