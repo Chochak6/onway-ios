@@ -548,7 +548,7 @@ public struct TaskDetailView: View {
     public var body: some View {
         // 标题用请求号：设计稿 `DKPage(title: "GP-2614")`，让用户在与寄件人
         // 沟通时报得出单号。副标题留空（设计稿 `subtitle: nil`）。
-        AppScreen(title: task.requestId, showsBack: true) {
+        AppScreen(title: task.requestId) {
             TaskDetailContent(
                 task: task,
                 state: state,
