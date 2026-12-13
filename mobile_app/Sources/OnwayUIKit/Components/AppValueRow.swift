@@ -1,0 +1,85 @@
+// OnwayUIKit —— 业务组件：可点值行（只读展示 + 点击进抽屉）
+//
+// 为什么在 AppFormRow 之外再加这个组件（T390）：
+// AppFormRow 的契约是「图标 + 标签 + 一个真正的输入控件」（真 TextField），
+// 它的 field 默认被染成 `AppFont.body` + `AppColor.textPrimary`，
+// 表达不了「还没选 → 灰占位字 + 整行可点 + 右侧 chevron」这三种状态。
+// 出发/到达时间正是这种形态：未选时显示「Select departure time」灰字，
+// 选完显示格式化时间，两种态都要点开抽屉改。
+//
+// 所以 AppValueRow 只补 AppFormRow 缺的三项，排布与它完全同源：
+//   · 20pt 图标槽（与 AppFormRow 同宽，标签左边缘对齐）
+//   · 标签 caption + secondary、值 body（已选 textPrimary / 未选 textDisabled）
+//   · 行内上下留白 10pt、行间靠 AppFormDivider 分隔（与 AppFormRow 同规）
+// 点击用 onTapGesture（与 AddressInputRow 同一做法）：包成系统 Button 会把
+// 按下反馈风格套上来，且 ImageRenderer 画不出系统 Button —— 基线会失效。
+
+import SwiftUI
+
+/// 一行「标签 + 当前值（或灰占位）+ chevron」，整行可点。
+public struct AppValueRow: View {
+
+    private let icon: String?
+    private let label: String
+    /// 已选值；`nil` 或空串都表示未选（显示 placeholder）。
+    private let value: String?
+    private let placeholder: String
+    private let onTap: () -> Void
+
+    public init(
+        icon: String?,
+        label: String,
+        value: String?,
+        placeholder: String,
+        onTap: @escaping () -> Void
+    ) {
+        self.icon = icon
+        self.label = label
+        self.value = value
+        self.placeholder = placeholder
+        self.onTap = onTap
+    }
+
+    private var hasValue: Bool {
+        guard let value else { return false }
+        return !value.isEmpty
+    }
+
+    public var body: some View {
+        HStack(alignment: .top, spacing: AppSpacing.sm) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(AppFont.subheadline.weight(AppIcon.weightSmall))
+                    .foregroundStyle(AppColor.textSecondary)
+                    .frame(width: 20, alignment: .leading)
+                    // 图标纯装饰：标签已经把这一行说清楚了（同 AppFormRow）。
+                    .accessibilityHidden(true)
+            }
+
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                Text(label)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textSecondary)
+
+                Text(hasValue ? value! : placeholder)
+                    .font(AppFont.body)
+                    .foregroundStyle(hasValue ? AppColor.textPrimary : AppColor.textDisabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 0)
+
+            Image(systemName: AppIcon.Nav.forward)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
+                .accessibilityHidden(true)
+        }
+        // 行上下留白与 AppFormRow 同规：10pt（见 AppFormRow body 注释）。
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+        .onTapGesture { onTap() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label): \(hasValue ? value! : placeholder)")
+        .accessibilityAddTraits(.isButton)
+    }
+}

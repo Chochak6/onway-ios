@@ -238,6 +238,7 @@ public enum CarryRouteCopy {
     /// 副标题里的「Step 1 of 3」。步数由 `AppStepBar` 视觉呈现，
     /// 但读屏用户看不到那几根细条，所以标题下方必须有一句文字说明。
     public static var subtitle: String { L10n.text("carry.route.subtitle") }
+    public static var routeTitle: String { L10n.text("carry.route.title") }
 
     // MARK: 起点 / 终点
 
@@ -389,7 +390,11 @@ public struct CarryRouteContent: View {
     /// 点了按钮之后才展示行内错误。
     @State private var hasAttemptedNext = false
 
-    @State private var isMapPresented = false
+    /// 正在用地图选哪一个地址字段；`nil` = 地图没开。
+    ///
+    /// 逐字段进地图（T390）：两个地址行各有一个地图键，点哪个就只回填哪个，
+    /// 不再有「在地图上选路线」一次填两个的独立入口。
+    @State private var mapTarget: CarryEditTarget?
 
     // MARK: 依赖
 
@@ -436,22 +441,11 @@ public struct CarryRouteContent: View {
                 }
             }
 
-            // C1 是「路线」，所以地图要回填起点**和**终点两行，
-            // 与 B2 的单点不同 —— 这里不能只填一个。
-            mapEntry
-
             nextButton
             blockerHint
         }
-        .sheet(isPresented: $isMapPresented) {
-            MapPickerView(locationProvider: locationProvider) { originPoint, destinationPoint in
-                draft.origin = originPoint.displayText
-                draft.destination = destinationPoint.displayText
-                isMapPresented = false
-            } onBack: {
-                isMapPresented = false
-            }
-            .ignoresSafeArea(edges: .bottom)
+        .sheet(item: $mapTarget) { target in
+            mapSheet(target: target)
         }
         .appSheet(
             isPresented: sheetBinding,
@@ -462,15 +456,49 @@ public struct CarryRouteContent: View {
         }
     }
 
-    // MARK: - 地图选点（M-03）
+    // MARK: - 地图选点（M-03，逐字段）
 
-    /// 「在地图上选路线」。
+    /// 逐字段地图页：外层加标题写明在填哪个字段，内层仍是双点 MapPickerView。
     ///
-    /// 与上面的地址行**并存**（M-03-12：地图不可用时手工输入兜底）。
-    /// 放在卡片下方而不是卡片内：卡片是「字段」，这是「另一种填法」。
-    private var mapEntry: some View {
-        AppButton(CarryRouteCopy.pickOnMap, style: .secondary) {
-            isMapPresented = true
+    /// MapPickerView 没有 title/role 入参（本卡不能碰它），所以标题由本页在
+    /// sheet 外层加一行；选完只回填 `target` 对应的那一点，另一点丢弃 ——
+    /// 契约里写明：调用方不能假设地图一次改两个字段。
+    private func mapSheet(target: CarryEditTarget) -> some View {
+        VStack(spacing: 0) {
+            Text(mapTitle(for: target))
+                .font(AppFont.headline)
+                .foregroundStyle(AppColor.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.vertical, AppSpacing.md)
+                .background(AppColor.surface)
+
+            MapPickerView(locationProvider: locationProvider) { pickupPoint, dropoffPoint in
+                applyMapPoint(pickupPoint, dropoffPoint, to: target)
+                mapTarget = nil
+            } onBack: {
+                mapTarget = nil
+            }
+            .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    /// 地图页标题：From 进写 Pickup，To 进写 Drop-off（卡面验收 4）。
+    private func mapTitle(for target: CarryEditTarget) -> String {
+        switch target {
+        case .origin: return CarryRouteCopy.originLabel
+        case .destination: return CarryRouteCopy.destinationLabel
+        case .departure, .arrival: return CarryRouteCopy.routeTitle
+        }
+    }
+
+    /// 只回填目标字段：picked 点是 pickup 还是 dropoff 取决于在地图上先选了哪个，
+    /// 所以按 target 取对应角色的那一点（From→pickup 点，To→dropoff 点）。
+    private func applyMapPoint(_ pickupPoint: MapPickerPoint, _ dropoffPoint: MapPickerPoint, to target: CarryEditTarget) {
+        switch target {
+        case .origin: draft.origin = pickupPoint.displayText
+        case .destination: draft.destination = dropoffPoint.displayText
+        case .departure, .arrival: break
         }
     }
 
@@ -501,8 +529,28 @@ public struct CarryRouteContent: View {
                 ? CarryRouteCopy.addressRequired
                 : hint(for: target),
             state: showsError ? .error : (filled ? .filled : .placeholder),
-            onTap: { openSheet(target) }
+            onTap: { openSheet(target) },
+            accessory: {
+                mapAccessory(for: target)
+            }
         )
+    }
+
+    /// 地图键（T390 ②）：挂在地址行 accessory 槽，点击只打开地图、不触发整行编辑抽屉
+    /// —— 不冒泡靠 AddressInputRow 的布局（手势只加在主体区域，见该文件头）。
+    ///
+    /// 无 AppIcon.map 常量，按约定用系统 SF Symbol "map"；图标键走 onTapGesture
+    /// 是仓内既有范式（HomeContent / OrderProgressView 同一做法），AppButton 是
+    /// 全宽标题按钮、画不出图标键。触控区 44pt（AppTouchTarget.minimum）。
+    private func mapAccessory(for target: CarryEditTarget) -> some View {
+        Image(systemName: "map")
+            .font(AppFont.body)
+            .foregroundStyle(AppColor.primary)
+            .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
+            .contentShape(Rectangle())
+            .onTapGesture { mapTarget = target }
+            .accessibilityLabel(mapTitle(for: target))
+            .accessibilityAddTraits(.isButton)
     }
 
     private func placeholder(for target: CarryEditTarget) -> String {
@@ -543,48 +591,52 @@ public struct CarryRouteContent: View {
         }
     }
 
-    @ViewBuilder
+    // 时间行始终是可点的一行（T390 ①）：未选显示灰字「Select …」，选完显示
+    // 格式化时间（与 AppDatePicker 同一格式 dd MMM yyyy, HH:mm / KL 时区），
+    // 点任意一态都打开时间抽屉改。不再用内联 AppDatePicker + 未选灰按钮的两态切换。
     private var departureField: some View {
-        if draft.departure != nil {
-            AppDatePicker(
-                label: CarryRouteCopy.departureLabel,
-                selection: Binding(
-                    get: { draft.departure ?? Date() },
-                    set: { draft.departure = $0 }
-                ),
-                mode: .dateTime,
-                // 出发没有「太早」的限制：可以发布明天、下周的路线。
-                // 传 range 反而挡住合法输入。
-                errorMessage: nil
-            )
-        } else {
-            AppButton(
-                CarryRouteCopy.departureSelect,
-                style: .secondary,
-                action: { openSheet(.departure) }
-            )
+        AppValueRow(
+            icon: AppIcon.Field.clock,
+            label: CarryRouteCopy.departureLabel,
+            value: draft.departure.map { Self.formattedTime($0) },
+            placeholder: CarryRouteCopy.departureSelect,
+            onTap: { openSheet(.departure) }
+        )
+    }
+
+    private var arrivalField: some View {
+        AppValueRow(
+            icon: AppIcon.Field.clock,
+            label: CarryRouteCopy.arrivalLabel,
+            value: draft.arrival.map { Self.formattedTime($0) },
+            placeholder: CarryRouteCopy.arrivalSelect,
+            onTap: { openSheet(.arrival) }
+        )
+        .overlay(alignment: .bottomLeading) {
+            if let arrivalErrorMessage {
+                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+                    Image(systemName: AppIcon.Field.warning)
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.danger)
+                        .accessibilityHidden(true)
+                    Text(arrivalErrorMessage)
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.danger)
+                }
+                .padding(.leading, 20 + AppSpacing.sm)
+                .offset(y: AppSpacing.sm)
+            }
         }
     }
 
-    @ViewBuilder
-    private var arrivalField: some View {
-        if draft.arrival != nil {
-            AppDatePicker(
-                label: CarryRouteCopy.arrivalLabel,
-                selection: Binding(
-                    get: { draft.arrival ?? Date() },
-                    set: { draft.arrival = $0 }
-                ),
-                mode: .dateTime,
-                errorMessage: arrivalErrorMessage
-            )
-        } else {
-            AppButton(
-                CarryRouteCopy.arrivalSelect,
-                style: .secondary,
-                action: { openSheet(.arrival) }
-            )
-        }
+    /// 与 AppDatePicker 相同的展示格式（dd MMM yyyy, HH:mm / Asia/Kuala_Lumpur），
+    /// 保证行上显示的时间与抽屉里看到的一致。
+    private static func formattedTime(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_MY")
+        formatter.dateFormat = "dd MMM yyyy, HH:mm"
+        formatter.timeZone = TimeZone(identifier: "Asia/Kuala_Lumpur")
+        return formatter.string(from: date)
     }
 
     /// 到达早于出发时的行内提示。
