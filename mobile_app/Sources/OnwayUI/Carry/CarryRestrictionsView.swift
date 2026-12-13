@@ -27,11 +27,16 @@ import OnwayUIKit
 
 // MARK: - 限制项
 
-/// 三个具体限制 + 一个互斥的「不限制」。
+/// 三个具体限制 + 「其他」+ 一个互斥的「不限制」。
+///
+/// 与后端口径（`docs/backend/10-data-dictionary.md` §5）：`restrictionTags` 只有
+/// SMALL_CARGO / COLD_CHAIN / NO_FRAGILE 三值，「不限制」对应空数组而非 tag；
+/// 「其他」备注在服务端暂无字段（T415），仅进草稿不提交，不伪造 tags 值。
 public enum CarryRestriction: String, CaseIterable, Hashable, Sendable {
     case smallCargo
     case coldChain
     case noFragile
+    case other
     case noLimit
 
     var titleKey: String {
@@ -39,6 +44,7 @@ public enum CarryRestriction: String, CaseIterable, Hashable, Sendable {
         case .smallCargo: return "carry.restrictions.smallCargo"
         case .coldChain:  return "carry.restrictions.coldChain"
         case .noFragile:  return "carry.restrictions.noFragile"
+        case .other:      return "carry.restrictions.other"
         case .noLimit:    return "carry.restrictions.noLimit"
         }
     }
@@ -60,20 +66,25 @@ public enum CarryRestriction: String, CaseIterable, Hashable, Sendable {
 /// 不需要自己判断「现在能不能点」。
 public struct CarryRestrictionsDraft: Equatable, Sendable {
 
-    /// 已选中的项。`.noLimit` 与其余项不会同时存在。
+    /// 已选中的项。`.noLimit` 与其余项（含 `.other`）不会同时存在。
     public private(set) var selected: Set<CarryRestriction>
     /// 是否参与拼单。
     public var sharedDelivery: Bool
+    /// 「其他」备注原文。仅草稿：服务端 `restrictionTags` 暂无对应字段（字典 §5），不提交。
+    public var otherNote: String
     /// 可用容量摘要（上一步带过来的只读回显）。
     public let capacitySummary: String
 
     public init(
         selected: Set<CarryRestriction> = [],
         sharedDelivery: Bool = true,
+        otherNote: String = "",
         capacitySummary: String = ""
     ) {
         self.selected = Self.normalized(selected)
         self.sharedDelivery = sharedDelivery
+        // 不限制开启时备注不保留：与「什么都接」矛盾，且切回时不该冒出旧字。
+        self.otherNote = selected.contains(.noLimit) ? "" : otherNote
         self.capacitySummary = capacitySummary
     }
 
@@ -112,8 +123,9 @@ public struct CarryRestrictionsDraft: Equatable, Sendable {
                 // 取消「不限制」→ 其余项恢复可选（它们本来就是空的）
                 selected.remove(item)
             } else {
-                // 勾上「不限制」→ 清掉其余全部，只留它一个
+                // 勾上「不限制」→ 清掉其余全部（含「其他」），只留它一个；备注同步清空
                 selected = [item]
+                otherNote = ""
             }
             return
         }
@@ -128,9 +140,15 @@ public struct CarryRestrictionsDraft: Equatable, Sendable {
     /// 已选项的数量（用于页面上的计数）。
     public var selectedCount: Int { selected.count }
 
-    /// 提交前的拦截项。本期**允许一项都不选**（等于「什么都接」），
-    /// 所以这里恒返回 nil —— 保留这个函数是为了将来加规则时有统一入口。
-    public func validate() -> String? { nil }
+    /// 提交前的拦截项。空选允许（等于什么都接）；但勾了「其他」必须写清备注，
+    /// 只勾不写等于把限制丢了——行内标「请填写其他限制说明」。
+    public func validate() -> String? {
+        if selected.contains(.other),
+           otherNote.trimmingCharacters(in: .whitespaces).isEmpty {
+            return CarryRestrictionsCopy.errorOtherNoteRequired
+        }
+        return nil
+    }
 }
 
 // MARK: - 文案（唯一来源）
@@ -147,6 +165,14 @@ public enum CarryRestrictionsCopy {
     }
     public static var capacitySummary: String {
         L10n.text("carry.restrictions.capacitySummary")
+    }
+
+    public static var otherNoteLabel: String { L10n.text("carry.restrictions.otherNote.label") }
+    public static var otherNotePlaceholder: String {
+        L10n.text("carry.restrictions.otherNote.placeholder")
+    }
+    public static var errorOtherNoteRequired: String {
+        L10n.text("carry.restrictions.error.otherNoteRequired")
     }
 
     public static var publish: String { L10n.text("carry.restrictions.publish") }
@@ -201,9 +227,26 @@ public struct CarryRestrictionsContent: View {
                     index, item in
                     if index > 0 { AppFormDivider() }
                     restrictionRow(item)
+                    if item == .other && draft.isOn(.other) {
+                        otherNoteField
+                    }
                 }
             }
         }
+    }
+
+    /// 「其他」备注：勾选后才出现；不限制开启时整行禁用（勾选随互斥清除，此处不会到达）。
+    private var otherNoteField: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            AppTextField(
+                label: CarryRestrictionsCopy.otherNoteLabel,
+                text: $draft.otherNote,
+                errorMessage: draft.validate(),
+                placeholder: CarryRestrictionsCopy.otherNotePlaceholder
+            )
+        }
+        .padding(.top, AppSpacing.xs)
+        .padding(.bottom, AppSpacing.md)
     }
 
     private func restrictionRow(_ item: CarryRestriction) -> some View {
@@ -289,7 +332,7 @@ public struct CarryRestrictionsContent: View {
         ) {
             onPublish(draft)
         }
-        .disabled(isPublishing)
+        .disabled(isPublishing || draft.validate() != nil)
     }
 }
 
