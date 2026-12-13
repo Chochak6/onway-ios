@@ -52,6 +52,20 @@ public final class CarryRepositoryMock: CarryRepository, @unchecked Sendable {
         return money
     }
 
+    // MARK: - DEBUG 种子池（T430）
+
+    /// 当月已送达收益种子：三笔已送达订单金额合计（承运首页收益卡有数）。
+    public static func seeded(currentUserId: String = "U-a1b2c3d4") -> CarryRepositoryMock {
+        let now = Date()
+        let mock = CarryRepositoryMock(currentUserId: currentUserId)
+        for (ago, cents) in [(86400.0, 18900), (172800.0, 17500), (259200.0, 15900)] {
+            if let amount = Money(cents: cents) {
+                mock.seedDelivery(at: now.addingTimeInterval(-ago), amount: amount)
+            }
+        }
+        return mock
+    }
+
     // MARK: - 测试与 Preview
 
     public func seedDelivery(at date: Date, amount: Money) {

@@ -71,10 +71,74 @@ public final class RouteRepositoryMock: RouteRepository, @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
 
-        // M-08 未实现。返回 `routeServiceFailed` 而不是 `noEligibleCandidate` ——
-        // 后者是「算过了，没有合适的人」，那是**结论**；
-        // 我们这里是「压根没算」，谎称算过会误导用户。
-        return .routeServiceFailed(.providerUnavailable)
+        // DEBUG 种子按 requestId 分派（T430）：SEED-1 无候选、SEED-2 三候选降序、SEED-3 路线失败可重试。
+        // 未知 id 仍返回 routeServiceFailed —— 「没算」不能谎称「算过无匹配」。
+        switch requestId {
+        case "REQ-SEED-1": return .noEligibleCandidate
+        case "REQ-SEED-2": return .candidates(Self.seededCandidates(requestId: requestId))
+        case "REQ-SEED-3": return .routeServiceFailed(.providerUnavailable)
+        default:           return .routeServiceFailed(.providerUnavailable)
+        }
+    }
+
+    /// 三候选（96/88/74 降序，含姓名/车型/车牌/报价/ETA 四项展示字段）。
+    private static func seedScore(_ value: Double) -> Score {
+        let clamped = min(max(value.isFinite ? value : 0.5, 0.0), 1.0)
+        guard let score = Score(clamped) else { fatalError("seed score out of range") }
+        return score
+    }
+
+    private static var seedDistance: Distance {
+        guard let distance = Distance(meters: 800) else { fatalError("seed detour out of range") }
+        return distance
+    }
+
+    private static var seedPenalty: Score {
+        guard let penalty = Score(0.05) else { fatalError("seed penalty out of range") }
+        return penalty
+    }
+
+    static func seededCandidates(requestId: String) -> [MatchCandidate] {
+        func c(_ carrier: String, _ percent: Int, _ score: Double, _ name: String,
+               _ vehicle: String, _ plate: String, _ eta: Int, _ priceCents: Int) -> MatchCandidate {
+            MatchCandidate(
+                requestId: requestId, carrierId: carrier,
+                score: seedScore(score), detour: seedDistance,
+                breakdown: MatchScoreBreakdown(
+                    routeSimilarity: seedScore(score),
+                    capacityMatch: seedScore(score),
+                    timeCompatibility: seedScore(score),
+                    detourPenalty: seedPenalty, total: seedScore(score)),
+                displayName: name, vehicleModel: vehicle, plateNumber: plate,
+                matchPercent: percent, price: Money(cents: priceCents), etaMinutes: eta)
+        }
+        return [
+            c("U-carrier-96", 96, 0.96, "Aina Rahman", "Cold Van 4.2m", "WQK 8184", 18, 18900),
+            c("U-carrier-88", 88, 0.88, "Daniel Tan", "Van 2.8t", "BMA 2210", 26, 17500),
+            c("U-carrier-74", 74, 0.74, "Priya Nair", "Pickup 1t", "VKY 9042", 35, 15900),
+        ]
+    }
+
+    /// DEBUG 种子：两条我的路线（在架）。
+    public static func seeded(currentUserId: String = "U-a1b2c3d4") -> RouteRepositoryMock {
+        func pt(_ lat: Double, _ lon: Double) -> GeoPoint {
+            guard let point = GeoPoint(latitude: lat, longitude: lon) else {
+                // 种子坐标皆为合法吉隆坡范围，走到这里说明常量写错，必须暴露而非静默造假点。
+                fatalError("seed route coordinate out of range")
+            }
+            return point
+        }
+        let now = Date()
+        let cap: (Int) -> PositiveInt = { value in
+            guard let positive = PositiveInt(value) else { fatalError("seed capacity must be positive") }
+            return positive
+        }
+        return RouteRepositoryMock(routes: [
+            RouteSummary(routeId: "R-SEED-1", origin: pt(3.1390, 101.6869), destination: pt(3.0820, 101.6180),
+                         departureTime: now.addingTimeInterval(3600), transportMode: .van, capacityLiters: cap(1200)),
+            RouteSummary(routeId: "R-SEED-2", origin: pt(3.0820, 101.6180), destination: pt(5.4141, 100.3293),
+                         departureTime: now.addingTimeInterval(86400), transportMode: .car, capacityLiters: cap(450)),
+        ], currentUserId: currentUserId)
     }
 
     // MARK: - 查询

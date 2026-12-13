@@ -196,6 +196,47 @@ public final class OrderRepositoryMock: OrderRepository, @unchecked Sendable {
         return history[orderId] ?? []
     }
 
+    // MARK: - DEBUG 种子池（T430）
+
+    /// 全状态种子：我发 PENDING×2（含/不含候选）、ACCEPTED（带承运方）、我接 IN_TRANSIT、DELIVERED、CANCELLED。
+    /// 历史事件在 `seededHistory` 里单独挂（`seed` 只写 store，不写 history）。
+    public static func seeded(currentUserId: String = "U-a1b2c3d4") -> OrderRepositoryMock {
+        let now = Date()
+        func ord(_ id: String, _ status: OrderStatus, _ candidates: Bool,
+                 _ carrier: String?, _ sender: String, _ ago: TimeInterval) -> OrderSummary {
+            OrderSummary(orderId: id, requestId: id, status: status, hasCandidates: candidates,
+                         carrierId: carrier, senderId: sender,
+                         createdAt: now.addingTimeInterval(-ago), suggestedPrice: Money(cents: 1800))
+        }
+        let mock = OrderRepositoryMock(orders: [
+            ord("GP-SEED-1", .pending, false, nil, currentUserId, 3600),
+            ord("GP-SEED-2", .pending, true, nil, currentUserId, 7200),
+            ord("GP-SEED-3", .accepted, false, "U-carrier-96", currentUserId, 10800),
+            ord("GP-SEED-4", .inTransit, false, currentUserId, "U-sender-other", 14400),
+            ord("GP-SEED-5", .delivered, false, "U-carrier-88", currentUserId, 86400),
+            ord("GP-SEED-6", .cancelled, false, nil, currentUserId, 90000),
+        ], currentUserId: currentUserId)
+        mock.seedHistoryForVerifiedSeed()
+        return mock
+    }
+
+    /// 给种子单补时间线（承运推进四态、已取消、已完成各有事件链）。
+    private func seedHistoryForVerifiedSeed() {
+        let t = Date()
+        func ev(_ id: String, _ from: OrderStatus, _ to: OrderStatus, _ ago: TimeInterval, _ note: String? = nil) {
+            history[id, default: []].append(StatusHistoryEvent(
+                orderId: id, fromStatus: from, toStatus: to, actorId: currentUserId,
+                at: t.addingTimeInterval(-ago), note: note))
+        }
+        ev("GP-SEED-3", .pending, .accepted, 9000)
+        ev("GP-SEED-4", .accepted, .pickedUp, 12000)
+        ev("GP-SEED-4", .pickedUp, .inTransit, 10000)
+        ev("GP-SEED-5", .accepted, .pickedUp, 80000)
+        ev("GP-SEED-5", .pickedUp, .inTransit, 70000)
+        ev("GP-SEED-5", .inTransit, .delivered, 60000)
+        ev("GP-SEED-6", .pending, .cancelled, 85000, "seed cancelled")
+    }
+
     // MARK: - 私有
 
     @discardableResult
