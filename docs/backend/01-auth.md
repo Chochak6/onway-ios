@@ -174,6 +174,20 @@ JWT 结构：
 
 **403 绝不可返回成 401**：401 会把用户踢下线，而 403 只是「你没这条资源的权限」，用户仍是正常登录状态。
 
+### 身份边界（全部受保护接口通用，这是本文件给其他功能的硬约束）
+
+登录成功后系统里只有**一个身份**：`users` 表的一行（`user_id`）。JWT 里没有角色字段；**`sender` / `carrier` 是订单上的关系，不是账号属性**，同一用户可以在 A 单是寄件方、在 B 单是承运方，也可以在同一张单上既不是（被禁止接自己的单）。
+
+| 约束 | 规则 |
+|---|---|
+| 身份只认 `sub` | 每个受保护接口的 `currentUserId` **只**从 JWT `sub` 取；请求体 / 查询参数里出现 `senderId` / `carrierId` / `userId` / `actorId` 一律静默忽略、不报错，**绝不**拿它参与鉴权或落库 |
+| 写归属两处 | 全系统只有两条写路径会产生归属：建单时写 `sender_user_id`（`02-delivery-create.md`），接单时写 `carrier_user_id`（`05-delivery-accept.md`）。除此之外任何接口都不得写这两个列 |
+| 禁自接 | `sender_user_id = currentUserId` 时接单被 `403 CANNOT_ACCEPT_OWN_REQUEST` 拒绝；`available` 列表也必须排除本人单（服务端过滤，不是前端隐藏） |
+| 角色现查 | 是否管理员、是否是该单指派的承运方/寄件方，全部按 `sub` 查库判定，**不读 token 里的任何字段**（token 里也确实没有） |
+| 查看越权 = 404 | 查看类接口关系不对时返回 `404`（与「不存在」同码同文案），见 `04-delivery-browse.md`；写操作关系不对返回 `403` 具体码。上界判据在 `09-errors.md` §2.1 |
+
+> 这张表是**约束**不是建议：哪个接口放行了客户端自带的用户 ID，等于是给越权开后门 —— 攻击者把 `senderId` 改成受害者即可代发、代接。评审本目录任何接口时先查这条。
+
 ## 依赖
 
 - 本目录其它功能文档（`02-delivery-create.md`、`04-delivery-browse.md`、`05-delivery-accept.md`、`06-order-status.md`、`07-orders-mine.md`、`08-admin.md`）：所有受保护接口依赖本文件的 JWT 与认证中间件，`userId` 一律从 `sub` 派生

@@ -322,7 +322,62 @@ Authorization: Bearer <access_token>
 9. **越权为什么用 404 而不是 403**：403 等于确认「这个请求存在，只是你不能看」；拿到 403 就知道猜中了一个真实 ID，可以继续枚举、统计、推断业务量。404 把「不存在」与「无权」压成同一个响应，拿不到额外信息。代价是排障分不清「路径写错」还是「没权限」——用 `traceId` 在服务端日志里区分，不要把区别暴露在响应里。
 
    > **与权威文档冲突（已知差异，待契约负责人裁定）**：`BACKEND-SPEC.md` §7.6 的失败响应写的是 `403 FORBIDDEN`（与该请求/订单无关时），附录 A 也把它挂在 `GET /delivery-requests/{id}` 上。本文件按**不泄露存在性**执行 404，客户端 mock 也只有 `detail_404`、没有 `detail_403`。要改成 403 必须先同步 SPEC 与客户端，不能只改这一行。
-10. **本接口明确不做**（已知限制，不要自行扩展）：
+10. **终态订单的匹配结果**：`DELIVERED` / `CANCELLED` 是终态。详情接口对终态单**不再返回候选**：形态二（无合格候选）或直接不带候选列表，`hasCandidates` 按实际值回显但不触发重算。下单侧选人入口在 `PENDING` 才有，终态进详情无「查看匹配」按钮（见 `07-orders-mine.md` 错误码段附注）。
+
+#### 匹配算法（打分公式 + 硬过滤四条 + 双向接单）
+
+匹配只在**创建寄件请求成功后异步计算**（`02-delivery-create.md` 规则 15），结果只写 `matching_records`，**不改变 `orders.status`、不写 `carrier_user_id`**。本接口两个读接口（`available` 排序、`{id}` 详情候选）共用同一套分数、两个方向呈现，不要混成一个列表。
+
+**硬过滤四条**（任一命中即淘汰，不参与打分；淘汰条数回显在形态二的 `rejectedByHardFilter`）：
+
+| # | 条件 | 淘汰键（`rejectedByHardFilter`） |
+|---|---|---|
+| 1 | **容量**：包裹长/重/体积任一超过车辆上限（`capacityLengthMeters.max` / `capacityLoadTons.max` / `capacityVolumeM3.max`） | `INSUFFICIENT_CAPACITY` |
+| 2 | **温度/限制**：包裹需冷链（`temperature = COLD/FROZEN`）但车辆不支持，或包裹违反车辆货物限制标签（`restrictionTags`） | `GOODS_RESTRICTION` |
+| 3 | **时间窗**：承运方时段与期望取件时间窗无交集 | `TIME_WINDOW_UNSATISFIABLE` |
+| 4 | **自单排除**：承运方就是寄件方本人（`carrierId = senderId`）——列表直接不展示、打分名单里也没有；不计入 `rejectedByHardFilter`（这是资格排除，不是能力淘汰） | —（资格排除，不计数） |
+
+**加权打分**（只对通过硬过滤者算，各分量先归一 0–1）：
+
+```
+score = 0.40 × routeSimilarity + 0.30 × capacityMatch + 0.30 × timeCompatibility − detourPenalty
+```
+
+| 分量 | 含义 | 备注 |
+|---|---|---|
+| `routeSimilarity` | 承运路线与取送路线的相似度（0–1） | 需路线服务；失败走形态三 |
+| `capacityMatch` | 三维「是否都满足 + 余量比例」归一分（0–1） | 不是单值比值；三维有一维超限已在硬过滤淘汰 |
+| `timeCompatibility` | 时间窗重合度（0–1） | 与 `timeWindowFit` 同源；`EXPRESS`/`PRIORITY` 严格、窄窗权重更高，`SCHEDULED` 宽松 |
+| `detourPenalty` | 绕路惩罚，≥ 0，从总分扣除 | 单位与前三项同为 0–1 标尺；实现时归一并钳制总分 ∈ [0, 1] |
+
+- 权重 `0.40 / 0.30 / 0.30` 为服务端配置（如环境变量/配置中心），**客户端不得硬编码**（门禁 G-04）；调权只需改服务端配置，客户端无感（换权重后排序变化即可验收）。
+- 低于最低分阈值（也服务端配置，如 `0.60`）的候选不进列表；阈值调高只减少条数、不报错。
+- `matchPercent = round(score × 100)`，服务端算好下发；`score` 保留 4 位小数。排序键就是 `score` 本身（降序），百分比只是展示，**不得用百分比反推排序**（两位整数会把并列关系压掉）。
+- `candidateLimit` 默认 20；商品侧「高于阈值的候选」截断时按 `score` 降序取前 N，同分按 `carrierId` 升序。
+
+**双向接单（定稿，M-08 §9.3）**：同一份分数两个方向成环，交点只有承运方在任务详情点 **Accept** 一处写归属。
+
+| 方向 | 路径 | 终点 |
+|---|---|---|
+| 承运向环 | 发路线（`03-routes.md`）→ 本文件 `available` 看可接任务 → 详情点 **Accept** | `POST /delivery-requests/{id}/accept` 原子抢占（`05-delivery-accept.md`）；失败 `409` 留页提示「已被接单」并刷新，不跳页、不假成功 |
+| 寄件向环 | 发单（`02-delivery-create.md`）→ 本文件详情只读看候选（无 Request/Accept） | 司机 Accept 后订单变 `ACCEPTED`，寄件人刷新可见；司机未 Accept 前本页不写任何归属 |
+
+三硬规则在本文件的落点：① 禁自接——`available` 已排除本人单、详情无 Accept 入口、Accept 接口再以 `403 CANNOT_ACCEPT_OWN_REQUEST` 兜底；② `409` 留页——见 `05-delivery-accept.md`；③ 承运只推进状态、寄件只取消——见 `06-order-status.md` 状态机。本期**无推送**，状态变化靠进页重拉（`available` / 详情 / 候选页进入即拉最新）。
+
+**U-4 候选字段定稿**：候选卡片只保留四样可上屏信息外加两样排序字段，恰好六个，不多不少——
+
+| 字段 | 出现位置 | 取值 |
+|---|---|---|
+| `displayName` | 候选卡姓名 | 承运方姓名（`carrierDisplayName` 同义，线下认人） |
+| `vehicleModel` + `plateNumber` | 车型·车牌 | 如 `Cold Van` · `WQK 8184`（线下认车，必填） |
+| `etaMinutes` | 「N min away」 | 到取件点的预计分钟（`etaToPickupMinutes` 同义） |
+| `matchPercent` | 「N% match」 | 0–100 整数，服务端算好下发 |
+| `score` | 排序与阈值判定 | 0.0–1.0，4 位小数 |
+| `priceRM` | 候选报价 | `{cents, currencyCode}`；**不是**建议价（建议价在 `order.suggestedPrice`） |
+
+> 分数构成（路线/容量/时间三分量 + 绕路罚分）**不对寄件方展开**：接口只回总分 `score`/`matchPercent`，不回分量。需要调参排障时看服务端日志，不进响应体。`timeWindowFit` 是时间兼容度的同源分，保留回显便于对账，但不单独成卡片元素。
+
+11. **本接口明确不做**（已知限制，不要自行扩展）：
     - 搜索 / 筛选：契约只有路径参数；
     - 状态历史：契约没有 `history` 字段，历史只落库；
     - 已取消 / 已完成的单仍可看：只要关系成立就能看，状态不限制可见性。
