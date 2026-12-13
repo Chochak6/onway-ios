@@ -65,6 +65,17 @@ public struct AddressInputRow: View {
     /// nil 时只读（OrderCard 内用），不显示 chevron、不响应点击。
     private let onTap: (() -> Void)?
 
+    /// 行尾的附加控件（T388）。`nil` 表示没有 —— 此时渲染路径与加槽前**完全一致**。
+    ///
+    /// 为什么用 `AnyView?` 而不是让整个 struct 变泛型：
+    /// 变泛型会让 `AddressInputRow<EmptyView>` 泄漏到所有调用方的类型里，
+    /// 以后想把实例存进数组或做 `some View` 返回值都会被迫标注。
+    /// 存成 `AnyView?` 只付一次类型擦除的钱，调用方的写法一个字不变。
+    ///
+    /// 更关键的是 **`nil` 分支**：旧 init 不经过 `AnyView`、不经过任何额外容器，
+    /// 直接走原来那棵视图树。「空槽零基线变化」靠的是这条，不是靠「看起来一样」。
+    private let accessory: AnyView?
+
     /// 圆标基准 24pt。必须 `@ScaledMetric`——写死会让大字号下圆标相对文案过小（§3.6.7）。
     @ScaledMetric(relativeTo: .body) private var markerSize: CGFloat = 24
 
@@ -80,6 +91,31 @@ public struct AddressInputRow: View {
         self.subtitle = subtitle
         self.state = state
         self.onTap = onTap
+        self.accessory = nil
+    }
+
+    /// 带行尾附加控件的写法（T388）。
+    ///
+    /// `accessory` 渲染在 `chevron.right` **之前**：`[圆标] 文案 · accessory · chevron`。
+    ///
+    /// - Parameter accessory: 行尾控件（如「在地图上选点」按钮）。空实现等同不传。
+    ///
+    /// ⚠️ 传进来的控件**自己可点，且不会触发整行 `onTap`** ——
+    /// 见 `accessorySlot` 里的 `.highPriorityGesture`。
+    public init<Accessory: View>(
+        kind: AddressKind,
+        title: String,
+        subtitle: String,
+        state: AddressRowState = .filled,
+        onTap: (() -> Void)? = nil,
+        @ViewBuilder accessory: () -> Accessory
+    ) {
+        self.kind = kind
+        self.title = title
+        self.subtitle = subtitle
+        self.state = state
+        self.onTap = onTap
+        self.accessory = AnyView(accessory())
     }
 
     public var body: some View {
@@ -91,9 +127,17 @@ public struct AddressInputRow: View {
             //    快照基线拍到的是系统占位符而不是组件外观——G-15 的快照基线因此失效。
             // 用 onTapGesture 保留点击能力，再用 accessibilityAddTraits(.isButton)
             // 让 VoiceOver 仍然把它当按钮朗读，能力不丢。
+            //
+            // ⚠️ 点击手势只加在**主体区域**（见 `rowContent`），不加在整行：
+            // accessory 在主体之外，点击 accessory 不会触发整行 onTap。
+            // 若把手势加在整行再靠子控件优先抢点击，调用方用的 AppButton
+            // （内部 simultaneousGesture，不消费点击）仍会冒泡；实测空
+            // TapGesture 也会把 accessory 内部手势一起吞掉。
             .contentShape(Rectangle())
-            .onTapGesture { onTap?() }
-            .accessibilityElement(children: .ignore)
+            // 有 accessory 时必须让它独立成元素：`.ignore` 会把槽里的按钮吞进整行，
+            // VoiceOver 用户既找不到也点不到它（第三方的地图键于是不存在）。
+            // 没有 accessory 时维持原来的 `.ignore`——整行一个朗读单元，行为不变。
+            .accessibilityElement(children: accessory == nil ? .ignore : .contain)
             .accessibilityLabel(accessibilityLabel)
             .accessibilityAddTraits(onTap == nil ? [] : .isButton)
             // 只读态（onTap == nil）不提供编辑动作，VoiceOver 也不会念「可编辑」（§3.6.4 disabled）
@@ -106,23 +150,54 @@ public struct AddressInputRow: View {
 
     private var rowContent: some View {
         HStack(spacing: AppSpacing.sm) {
-            marker
+            // 点击热区只覆盖主体（圆标 + 文案 + Spacer 到 accessory 左边缘）。
+            // accessory 在此之外，点它不会触发整行 onTap；空槽时热区即整行，
+            // 与加槽前一致。背景/描边仍在外层 HStack 上，视觉不变。
+            Group {
+                if onTap != nil {
+                    HStack(spacing: AppSpacing.sm) {
+                        marker
 
-            VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                Text(title)
-                    .font(AppFont.body)
-                    .foregroundStyle(titleColor)
-                    // 主文案绝不截断（§1.2），多行时纵向撑开
-                    .fixedSize(horizontal: false, vertical: true)
+                        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                            Text(title)
+                                .font(AppFont.body)
+                                .foregroundStyle(titleColor)
+                                .fixedSize(horizontal: false, vertical: true)
 
-                Text(subtitle)
-                    .font(AppFont.caption)
-                    .foregroundStyle(subtitleColor)
-                    // 副文案允许单行（§1.2），但 AX 下要能换行撑开
-                    .fixedSize(horizontal: false, vertical: true)
+                            Text(subtitle)
+                                .font(AppFont.caption)
+                                .foregroundStyle(subtitleColor)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        Spacer(minLength: AppSpacing.xs)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { onTap?() }
+                } else {
+                    HStack(spacing: AppSpacing.sm) {
+                        marker
+
+                        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                            Text(title)
+                                .font(AppFont.body)
+                                .foregroundStyle(titleColor)
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            Text(subtitle)
+                                .font(AppFont.caption)
+                                .foregroundStyle(subtitleColor)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        Spacer(minLength: AppSpacing.xs)
+                    }
+                }
             }
 
-            Spacer(minLength: AppSpacing.xs)
+            if let accessory {
+                accessorySlot(accessory)
+            }
 
             // chevron 固定在右，不参与换行（§3.6.7）
             if onTap != nil {
@@ -140,6 +215,20 @@ public struct AddressInputRow: View {
                 .stroke(borderColor, lineWidth: 1)
         }
         .contentShape(Rectangle())
+    }
+
+    /// 行尾附加控件（T388）。
+    ///
+    /// 不在此处加任何手势拦截：不冒泡靠的是**布局**——整行点击手势只加在主体
+    /// 区域（见 `rowContent`），accessory 在主体之外。调用方在槽里放什么
+    /// （AppButton / 系统 Button / 带手势的图标）都按它自己的方式响应点击，
+    /// 不会被外层手势吞掉，也不会触发整行 `onTap`。
+    ///
+    /// 实测教训：曾在槽外包 `.highPriorityGesture(TapGesture())` 想靠优先级
+    /// 抢点击，结果空手势胜出后把槽内点击一起吞了（accessory 无反应且整行
+    /// 也不触发）——「不冒泡」要连「槽内可点」一起验，不能只看抽屉没弹。
+    private func accessorySlot(_ accessory: AnyView) -> some View {
+        accessory
     }
 
     // MARK: - 圆形标记
@@ -285,4 +374,38 @@ public struct AddressInputRow: View {
     .padding(AppSpacing.pageHorizontal)
     .background(AppColor.background)
     .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+/// Preview / 基线用的哑 accessory：正式调用方会放真实地图按钮。
+/// 这里故意不用系统 Button——ImageRenderer 画不出它（见文件头第 2 条）。
+private var previewAccessory: some View {
+    Image(systemName: "map")
+        .font(AppFont.body)
+        .foregroundStyle(AppColor.primary)
+        .accessibilityLabel("Map")
+}
+
+#Preview("Pickup · filled · accessory") {
+    AddressInputRow(
+        kind: .pickup,
+        title: "Subang Jaya",
+        subtitle: "Pickup · Today 15:30",
+        onTap: {},
+        accessory: { previewAccessory }
+    )
+    .padding(AppSpacing.pageHorizontal)
+    .background(AppColor.background)
+}
+
+#Preview("Pickup · filled · accessory · dark") {
+    AddressInputRow(
+        kind: .pickup,
+        title: "Subang Jaya",
+        subtitle: "Pickup · Today 15:30",
+        onTap: {},
+        accessory: { previewAccessory }
+    )
+    .padding(AppSpacing.pageHorizontal)
+    .background(AppColor.background)
+    .preferredColorScheme(.dark)
 }
