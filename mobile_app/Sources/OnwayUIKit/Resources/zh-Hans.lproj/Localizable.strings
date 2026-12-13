@@ -106,6 +106,16 @@
 	<string>今天顺路的活</string>
 	<key>carry.available.title</key>
 	<string>可接任务</string>
+	<key>carry.capacity.dimensions.length</key>
+	<string>长度</string>
+	<key>carry.capacity.dimensions.load</key>
+	<string>载重</string>
+	<key>carry.capacity.dimensions.volume</key>
+	<string>体积</string>
+	<key>carry.capacity.dimensionsHint</key>
+	<string>只读 — 随具体型号自动刷新</string>
+	<key>carry.capacity.error.modelRequired</key>
+	<string>请选择具体型号</string>
 	<key>carry.capacity.error.mustBePositive</key>
 	<string>容量必须大于 0</string>
 	<key>carry.capacity.mode.bicycle</key>
@@ -114,8 +124,32 @@
 	<string>汽车</string>
 	<key>carry.capacity.mode.walk</key>
 	<string>步行</string>
+	<key>carry.capacity.model.carSedan</key>
+	<string>Car Sedan</string>
+	<key>carry.capacity.model.coldVan42</key>
+	<string>Cold Van 4.2m</string>
+	<key>carry.capacity.model.fourWheelPickup</key>
+	<string>4-Wheel Pickup</string>
+	<key>carry.capacity.model.ivecoDaily</key>
+	<string>Iveco Daily</string>
+	<key>carry.capacity.model.largeTruck</key>
+	<string>Large Truck</string>
+	<key>carry.capacity.model.mediumTruck</key>
+	<string>Medium Truck</string>
+	<key>carry.capacity.model.miniVanCity</key>
+	<string>Mini Van City</string>
+	<key>carry.capacity.model.motorcycleLargeBox</key>
+	<string>Motorcycle Large Box</string>
+	<key>carry.capacity.model.motorcycleStandard</key>
+	<string>Motorcycle Standard</string>
+	<key>carry.capacity.model.smallHatchback</key>
+	<string>Small Hatch</string>
+	<key>carry.capacity.model.vanStandard</key>
+	<string>Van Standard</string>
 	<key>carry.capacity.next</key>
 	<string>继续</string>
+	<key>carry.capacity.specificModelLabel</key>
+	<string>具体型号</string>
 	<key>carry.capacity.title</key>
 	<string>运力</string>
 	<key>carry.capacity.unit.kg</key>
@@ -220,12 +254,20 @@
 	<string>可用容量</string>
 	<key>carry.restrictions.coldChain</key>
 	<string>冷链</string>
+	<key>carry.restrictions.error.otherNoteRequired</key>
+	<string>请填写其他限制说明</string>
 	<key>carry.restrictions.noFragile</key>
 	<string>不接易碎品</string>
 	<key>carry.restrictions.noLimit</key>
 	<string>不限制</string>
 	<key>carry.restrictions.noLimitHint</key>
 	<string>开启后其余选项不可选</string>
+	<key>carry.restrictions.other</key>
+	<string>其他</string>
+	<key>carry.restrictions.otherNote.label</key>
+	<string>其他限制</string>
+	<key>carry.restrictions.otherNote.placeholder</key>
+	<string>什么不行？（如不接钢琴）</string>
 	<key>carry.restrictions.publish</key>
 	<string>发布路线</string>
 	<key>carry.restrictions.publishing</key>

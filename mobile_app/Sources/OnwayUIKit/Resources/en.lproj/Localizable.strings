@@ -106,6 +106,16 @@
 	<string>Along your route today</string>
 	<key>carry.available.title</key>
 	<string>Available</string>
+	<key>carry.capacity.dimensions.length</key>
+	<string>Length</string>
+	<key>carry.capacity.dimensions.load</key>
+	<string>Load</string>
+	<key>carry.capacity.dimensions.volume</key>
+	<string>Volume</string>
+	<key>carry.capacity.dimensionsHint</key>
+	<string>Read-only — follows the specific model</string>
+	<key>carry.capacity.error.modelRequired</key>
+	<string>Select a specific model</string>
 	<key>carry.capacity.error.mustBePositive</key>
 	<string>Capacity must be greater than 0</string>
 	<key>carry.capacity.mode.bicycle</key>
@@ -114,8 +124,32 @@
 	<string>Car</string>
 	<key>carry.capacity.mode.walk</key>
 	<string>Walk</string>
+	<key>carry.capacity.model.carSedan</key>
+	<string>Car Sedan</string>
+	<key>carry.capacity.model.coldVan42</key>
+	<string>Cold Van 4.2m</string>
+	<key>carry.capacity.model.fourWheelPickup</key>
+	<string>4-Wheel Pickup</string>
+	<key>carry.capacity.model.ivecoDaily</key>
+	<string>Iveco Daily</string>
+	<key>carry.capacity.model.largeTruck</key>
+	<string>Large Truck</string>
+	<key>carry.capacity.model.mediumTruck</key>
+	<string>Medium Truck</string>
+	<key>carry.capacity.model.miniVanCity</key>
+	<string>Mini Van City</string>
+	<key>carry.capacity.model.motorcycleLargeBox</key>
+	<string>Motorcycle Large Box</string>
+	<key>carry.capacity.model.motorcycleStandard</key>
+	<string>Motorcycle Standard</string>
+	<key>carry.capacity.model.smallHatchback</key>
+	<string>Small Hatch</string>
+	<key>carry.capacity.model.vanStandard</key>
+	<string>Van Standard</string>
 	<key>carry.capacity.next</key>
 	<string>Continue</string>
+	<key>carry.capacity.specificModelLabel</key>
+	<string>Specific model</string>
 	<key>carry.capacity.title</key>
 	<string>Capacity</string>
 	<key>carry.capacity.unit.kg</key>
@@ -220,12 +254,20 @@
 	<string>Available capacity</string>
 	<key>carry.restrictions.coldChain</key>
 	<string>Cold chain</string>
+	<key>carry.restrictions.error.otherNoteRequired</key>
+	<string>Describe the other restriction</string>
 	<key>carry.restrictions.noFragile</key>
 	<string>No fragile goods</string>
 	<key>carry.restrictions.noLimit</key>
 	<string>No restrictions</string>
 	<key>carry.restrictions.noLimitHint</key>
 	<string>Other options are disabled while this is on</string>
+	<key>carry.restrictions.other</key>
+	<string>Other</string>
+	<key>carry.restrictions.otherNote.label</key>
+	<string>Other restriction</string>
+	<key>carry.restrictions.otherNote.placeholder</key>
+	<string>What can't you carry? (e.g. pianos)</string>
 	<key>carry.restrictions.publish</key>
 	<string>Publish route</string>
 	<key>carry.restrictions.publishing</key>
