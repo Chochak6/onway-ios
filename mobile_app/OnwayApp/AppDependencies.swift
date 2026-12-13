@@ -17,6 +17,14 @@
 //
 //   不要在别处 new 具体类型 —— 那样切换就会漏掉那一处，而且漏在没人测的地方。
 //
+//   ⚠️ 唯一入口收口（T435）：五仓储只能在本文件 new；live/mixed 的真接口栈
+//   只能经 `LiveStack` 工厂构造（同一 tokenStore、同一 HTTPClient）。
+//   别处 new `*Live` 仓储或自建 `HTTPClient`/`AuthenticatedHTTPClient`/
+//   `InMemoryAuthTokenStore` 都算第二入口，gate G-31 会红。
+//   替代三段式：① `AppEnvironment.mode` 切 `.live(.local/.lan/.prod)`（URL
+//   只改 `BackendConfig` 预置）；② 只接一部分用 `.mixed` 逐项指定；
+//   ③ 页面要拿依赖一律经 `AppDependencies` 的公开属性，不自建。
+//
 // ─────────────────────────────────────────────────────────────────
 // 为什么用 class 而不是 struct
 // ─────────────────────────────────────────────────────────────────
@@ -80,53 +88,135 @@ final class AppDependencies {
             self.location = LocationServiceLive()
 
         case .live(let config):
-            // 真接口需要 token。这里用一个共享的 tokenStore，
-            // 由 AuthViewModel 在登录后写入。
-            //
-            // ⚠️ 目前 tokenStore 是内存实现 —— 进程重启就丢 token。
-            // 接真后端时要换成 Keychain 实现，否则每次启动都要重新登录。
-            let tokenStore = InMemoryAuthTokenStore()
-            let client = HTTPClient(
-                baseURL: config.baseURL,
-                timeoutSeconds: config.timeoutSeconds
-            )
-            let authed = AuthenticatedHTTPClient(client: client, tokenStore: tokenStore)
-
-            self.auth = AuthRepositoryLive(
-                baseURL: config.baseURL,
-                timeoutSeconds: config.timeoutSeconds
-            )
-            self.orders = OrderRepositoryLive(client: authed)
-            self.requests = RequestRepositoryLive(http: authed)
-            self.routes = RouteRepositoryLive(client: authed)
-            self.carry = CarryRepositoryLive(client: authed)
+            // 真接口栈只经 LiveStack 工厂：五仓共享同一 tokenStore 与
+            // HTTPClient，登录写入一次、四仓都读得到（见 LiveStack 注释）。
+            let stack = LiveStack(config: config)
+            self.auth = stack.makeAuth()
+            self.orders = stack.makeOrders()
+            self.requests = stack.makeRequests()
+            self.routes = stack.makeRoutes()
+            self.carry = stack.makeCarry()
             self.location = LocationServiceLive()
 
         case .mixed(let mixed):
-            self.auth = Self.makeAuth(mixed.auth)
-            self.orders = Self.makeOrders(mixed.orders)
-            self.requests = Self.makeRequests(mixed.requests)
-            self.routes = Self.makeRoutes(mixed.routes)
-            self.carry = Self.makeCarry(mixed.carry)
+            // mixed 同样收口：所有 live 项共用一个 LiveStack 工厂实例，
+            // 不再每仓各 new 一份 tokenStore（那会登录态分裂：
+            // 一仓登录写了 token，另一仓读到的是另一个空 store）。
+            // 没有任何 live 项时工厂不构造（纯 Mock 时零开销）。
+            let stack = LiveStack(mixed: mixed)
+            self.auth = stack.makeAuth(mixed.auth)
+            self.orders = stack.makeOrders(mixed.orders)
+            self.requests = stack.makeRequests(mixed.requests)
+            self.routes = stack.makeRoutes(mixed.routes)
+            self.carry = stack.makeCarry(mixed.carry)
             // 定位**不跟 mode 走**，见 `location` 属性注释。
             self.location = LocationServiceLive()
         }
     }
 
-    // MARK: - 逐项工厂
+    // MARK: - 真接口栈工厂（唯一入口）
     //
-    // 每个方法都接受一个 `Route`，`.mock` 走内存实现，`.live` 走真接口。
-    // 过渡期（后端只做好了一半）用这些逐个切换，不必等全部完成。
+    // live 与 mixed 的真接口仓储**只能**经这里构造：一个 `LiveStack` 实例
+    // 内部持有一份 `InMemoryAuthTokenStore` 和一份 `HTTPClient`，
+    // 四个带认证的仓储共用同一份 `AuthenticatedHTTPClient`。
+    // 这样登录写入的 token 五仓共享——不再每仓各 new 一份 store
+    // （旧写法会让一仓登录、另一仓 401）。
+    //
+    // ⚠️ auth 仓例外：`AuthRepositoryLive` 自持 `URLSession`、自拼请求，
+    // 且登录/注册接口本身不带 token，不吃 `AuthenticatedHTTPClient`。
+    // 它仍只在这一处 new（gate G-31 的白名单含本文件），并注明原因。
 
-    private static func makeAuth(_ route: AppEnvironment.Mixed.Route) -> any AuthRepository {
-        switch route {
-        case .mock:
-            return makeAuthMock()
-        case .live(let config):
-            return AuthRepositoryLive(
-                baseURL: config.baseURL,
+    /// 一次真接口栈：同一 tokenStore + 同一 HTTPClient 派生四仓。
+    struct LiveStack {
+        let config: BackendConfig
+        let tokenStore: InMemoryAuthTokenStore
+        let authedClient: AuthenticatedHTTPClient
+
+        init(config: BackendConfig) {
+            precondition(config.isUsable, "BackendConfig 未填可用 URL（prod 占位空串不能直接 live）：\(config.baseURL)")
+            self.config = config
+            // ⚠️ 目前 tokenStore 是内存实现 —— 进程重启就丢 token。
+            // 接真后端时要换成 Keychain 实现，否则每次启动都要重新登录。
+            self.tokenStore = InMemoryAuthTokenStore()
+            self.authedClient = AuthenticatedHTTPClient(
+                client: HTTPClient(
+                    baseURL: config.resolvedBaseURL,
+                    timeoutSeconds: config.timeoutSeconds
+                ),
+                tokenStore: tokenStore
+            )
+        }
+
+        /// mixed 入口：用第一个 live 项的 config 建栈；全 mock 时退回 local
+        /// 预置占位（栈根本不会被用到，`make*` 都走 mock 分支）。
+        init(mixed: AppEnvironment.Mixed) {
+            let firstLive: BackendConfig? = [
+                mixed.auth, mixed.orders, mixed.requests, mixed.routes, mixed.carry,
+            ].compactMap { route in
+                if case .live(let config) = route { return config }
+                return nil
+            }.first
+            self.init(config: firstLive ?? .local)
+        }
+
+        func makeAuth() -> any AuthRepository {
+            AuthRepositoryLive(
+                baseURL: config.resolvedBaseURL,
                 timeoutSeconds: config.timeoutSeconds
             )
+        }
+
+        func makeOrders() -> any OrderRepository {
+            OrderRepositoryLive(client: authedClient)
+        }
+
+        func makeRequests() -> any RequestRepository {
+            RequestRepositoryLive(http: authedClient)
+        }
+
+        func makeRoutes() -> any RouteRepository {
+            RouteRepositoryLive(client: authedClient)
+        }
+
+        func makeCarry() -> any CarryRepository {
+            CarryRepositoryLive(client: authedClient)
+        }
+
+        // MARK: mixed 逐项
+
+        func makeAuth(_ route: AppEnvironment.Mixed.Route) -> any AuthRepository {
+            switch route {
+            case .mock: return AppDependencies.makeAuthMock()
+            case .live: return makeAuth()
+            }
+        }
+
+        func makeOrders(_ route: AppEnvironment.Mixed.Route) -> any OrderRepository {
+            switch route {
+            case .mock: return OrderRepositoryMock()
+            case .live: return makeOrders()
+            }
+        }
+
+        func makeRequests(_ route: AppEnvironment.Mixed.Route) -> any RequestRepository {
+            switch route {
+            case .mock: return RequestRepositoryMock()
+            case .live: return makeRequests()
+            }
+        }
+
+        func makeRoutes(_ route: AppEnvironment.Mixed.Route) -> any RouteRepository {
+            switch route {
+            case .mock: return RouteRepositoryMock()
+            case .live: return makeRoutes()
+            }
+        }
+
+        func makeCarry(_ route: AppEnvironment.Mixed.Route) -> any CarryRepository {
+            switch route {
+            case .mock: return CarryRepositoryMock()
+            case .live: return makeCarry()
+            }
         }
     }
 
@@ -143,70 +233,6 @@ final class AppDependencies {
         #else
         return AuthRepositoryMock()
         #endif
-    }
-
-    private static func makeOrders(_ route: AppEnvironment.Mixed.Route) -> any OrderRepository {
-        switch route {
-        case .mock:
-            return OrderRepositoryMock()
-        case .live(let config):
-            let client = HTTPClient(
-                baseURL: config.baseURL,
-                timeoutSeconds: config.timeoutSeconds
-            )
-            let tokenStore = InMemoryAuthTokenStore()
-            return OrderRepositoryLive(
-                client: AuthenticatedHTTPClient(client: client, tokenStore: tokenStore)
-            )
-        }
-    }
-
-    private static func makeRequests(_ route: AppEnvironment.Mixed.Route) -> any RequestRepository {
-        switch route {
-        case .mock:
-            return RequestRepositoryMock()
-        case .live(let config):
-            let client = HTTPClient(
-                baseURL: config.baseURL,
-                timeoutSeconds: config.timeoutSeconds
-            )
-            let tokenStore = InMemoryAuthTokenStore()
-            return RequestRepositoryLive(
-                http: AuthenticatedHTTPClient(client: client, tokenStore: tokenStore)
-            )
-        }
-    }
-
-    private static func makeRoutes(_ route: AppEnvironment.Mixed.Route) -> any RouteRepository {
-        switch route {
-        case .mock:
-            return RouteRepositoryMock()
-        case .live(let config):
-            let client = HTTPClient(
-                baseURL: config.baseURL,
-                timeoutSeconds: config.timeoutSeconds
-            )
-            let tokenStore = InMemoryAuthTokenStore()
-            return RouteRepositoryLive(
-                client: AuthenticatedHTTPClient(client: client, tokenStore: tokenStore)
-            )
-        }
-    }
-
-    private static func makeCarry(_ route: AppEnvironment.Mixed.Route) -> any CarryRepository {
-        switch route {
-        case .mock:
-            return CarryRepositoryMock()
-        case .live(let config):
-            let client = HTTPClient(
-                baseURL: config.baseURL,
-                timeoutSeconds: config.timeoutSeconds
-            )
-            let tokenStore = InMemoryAuthTokenStore()
-            return CarryRepositoryLive(
-                client: AuthenticatedHTTPClient(client: client, tokenStore: tokenStore)
-            )
-        }
     }
 
 }

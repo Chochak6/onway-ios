@@ -1244,6 +1244,66 @@ ${disabled}" \
 
 check_signing_not_disabled
 
+# ─────────────────────────────────────────────────────────────────────────────
+# G-31 真接口唯一入口：别处不得 new 真仓储（防第二入口，T435）
+#
+# 为什么：`AppDependencies.LiveStack` 是五仓储的唯一构造点，tokenStore 与
+# HTTPClient 只在那里造一次。别处再 new 一个 `*Live` 或自建
+# `AuthenticatedHTTPClient`/`InMemoryAuthTokenStore`，就会出现「一处登录、
+# 另一处读到空 store 401」的登录态分裂，而且编译期一声不响。
+# 本段扫 `Sources/` + `OnwayApp/*.swift`（不含 Tests、`.build`）：命中处
+# 不是 AppDependencies.swift 本身、也不是 `#Preview` 块即红。注释里的类型名
+# 提及不算（先剥掉 `//` 与 `///` 开头的行再扫）。
+# ─────────────────────────────────────────────────────────────────────────────
+echo "--- 真接口唯一入口检查（G-31，防第二入口）---"
+G31_HITS="$(python3 - <<'PY'
+import re, pathlib
+roots = [pathlib.Path("Sources"), pathlib.Path("OnwayApp")]
+needles = [
+    r"\bOrderRepositoryLive\s*\(",
+    r"\bRequestRepositoryLive\s*\(",
+    r"\bRouteRepositoryLive\s*\(",
+    r"\bCarryRepositoryLive\s*\(",
+    r"\bAuthRepositoryLive\s*\(",
+    r"\bAuthenticatedHTTPClient\s*\(",
+    r"\bInMemoryAuthTokenStore\s*\(",
+]
+pat = re.compile("|".join(needles))
+# 已知豁免（不在 T435 修改面，归后续卡，与 AppEntryStructureTests 同源登记）：
+# OnwayApp.swift 的 AuthRoot 里 AuthViewModel 自带一份 InMemoryAuthTokenStore
+# （登录流既有接线）。它与 LiveStack 的 store 不是同一实例——登录写入与
+# 四仓读取的接线统一要改 OnwayApp.swift/AuthViewModel，超出 T435 边界。
+KNOWN_EXEMPT = {"OnwayApp.swift"}
+for root in roots:
+    if not root.exists():
+        continue
+    for p in sorted(root.rglob("*.swift")):
+        if p.name == "AppDependencies.swift" or p.name in KNOWN_EXEMPT:
+            continue
+        lines = p.read_text(encoding="utf-8", errors="ignore").splitlines()
+        in_preview = False
+        for i, line in enumerate(lines, 1):
+            if "#Preview" in line:
+                in_preview = True
+                continue
+            if in_preview:
+                continue
+            stripped = line.strip()
+            if stripped.startswith("//"):
+                continue
+            if pat.search(line):
+                print(f"{p}:{i}: {stripped[:100]}")
+PY
+)"
+if [ -n "$G31_HITS" ]; then
+  echo "$G31_HITS"
+  fail "G-31 有 ${G31_HITS} 处在 AppDependencies 之外 new 真仓储/客户端（第二入口）" \
+       "真接口栈只能经 AppDependencies.LiveStack 构造：那里一份 tokenStore + 一份 HTTPClient 喂四仓。在别处自建会让登录态在仓储之间分裂（一仓登录、另一仓 401），且切换 mode 时漏掉这一处。" \
+       "替代三段式：① 全真切 \\(AppEnvironment.mode = .live(.local)\\\\)，URL 只改 BackendConfig 预置；② 只接一部分用 .mixed 逐项指定；③ 页面拿依赖一律经 AppDependencies 的公开属性，不要自建。Preview/测试里确需构造的，把测试代码挪进 Tests/（本段不扫 Tests）或在 #Preview 块内。"
+else
+  echo "  ✓ 真仓储只在 AppDependencies 构造（G-31）"
+fi
+
 # 卡面分支前缀校验（T394）：acceptance 里写死的 origin/<prefix>/ 或 --type <prefix>
 # 必须落在 .wf/wf.config.json 的 types 白名单内。卡面写错前缀会让 check 恒红、
 # 或 grep -c 输出 0 被误读成「内容全没了」——派卡/合并前就拦住。
