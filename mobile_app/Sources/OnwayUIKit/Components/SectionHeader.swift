@@ -19,15 +19,26 @@ public struct SectionHeader: View {
 
     private let title: String
     private let trailingText: String?
+    /// 右侧文字被点击时执行。`nil` 表示纯文字（旧行为，其它页面在用）。
+    ///
+    /// 为什么把「有没有动作」做成独立参数，而不是给 `trailingText` 换类型：
+    /// `trailingText` 现在有 4 处调用方只想要一段说明文字（如订单详情的单号），
+    /// 换类型会逼它们全部改。加一个可选闭包，旧调用方一个字不用动。
+    private let trailingAction: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// - Parameters:
     ///   - title: 分组标题
     ///   - trailingText: 右侧辅助文字（如单号）。nil 时只显示标题。
-    public init(_ title: String, trailingText: String? = nil) {
+    public init(
+        _ title: String,
+        trailingText: String? = nil,
+        trailingAction: (() -> Void)? = nil
+    ) {
         self.title = title
         self.trailingText = trailingText
+        self.trailingAction = trailingAction
     }
 
     public var body: some View {
@@ -64,14 +75,36 @@ public struct SectionHeader: View {
     @ViewBuilder
     private var trailingView: some View {
         if let trailingText {
-            Text(trailingText)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
-                // 右侧辅助文字属于「允许 lineLimit(1)」的类别（§1.2），
-                // 但 AX3 下换行到标题下方后要能完整显示，故只在横排时限制单行。
-                .lineLimit(shouldStackTrailing ? nil : 1)
-                .fixedSize(horizontal: false, vertical: true)
+            if let trailingAction {
+                // 有动作 → 可点。**外观与纯文字完全一致**（同一个 font / 颜色 /
+                // lineLimit），只多了点击能力 —— 这是「让 See all 能点」而不是
+                // 「把 See all 改成按钮」：视觉上不该出现一条新的着色链接，
+                // 那会与设计图不一致。
+                Button(action: trailingAction) {
+                    trailingLabel(trailingText)
+                }
+                .buttonStyle(.plain)
+                // 44pt 是 HIG 的触摸底线。文字本身只有 14pt 高，不加这个
+                // 用户很难点中（尤其 See all 这种常用的次要动作）。
+                .frame(minHeight: 44)
+                // 只撑高不撑宽：横向仍贴右侧，否则会把标题挤窄。
+                .contentShape(Rectangle())
+                .accessibilityAddTraits(.isButton)
+            } else {
+                trailingLabel(trailingText)
+            }
         }
+    }
+
+    /// 右侧文字的**唯一**绘制处 —— 可点与纯文字共用，保证两条路径像素一致。
+    private func trailingLabel(_ text: String) -> some View {
+        Text(text)
+            .font(AppFont.caption)
+            .foregroundStyle(AppColor.textSecondary)
+            // 右侧辅助文字属于「允许 lineLimit(1)」的类别（§1.2），
+            // 但 AX3 下换行到标题下方后要能完整显示，故只在横排时限制单行。
+            .lineLimit(shouldStackTrailing ? nil : 1)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// 有右侧文字、且到了 AX3，才需要改成上下排。
