@@ -345,7 +345,7 @@
 	<key>carry.task.accept</key>
 	<string>Accept job</string>
 	<key>carry.task.accept.note</key>
-	<string>Acceptance assigns this order to the carrier. Cancellation is not permitted after acceptance.</string>
+	<string>Accepting assigns this order to you. Cancellation is not permitted after acceptance.</string>
 	<key>carry.task.bid.none</key>
 	<string>Open bid</string>
 	<key>carry.task.cargoInfo</key>
@@ -583,7 +583,7 @@
 	<key>matches.disclaimer</key>
 	<string>Submitting a request does not yet assign the job.</string>
 	<key>matches.empty.message</key>
-	<string>Publish a request to receive a notification when a carrier matches.</string>
+	<string>Publish a request to be notified when someone matches.</string>
 	<key>matches.empty.title</key>
 	<string>No carriers along this route yet</string>
 	<key>matches.failed.message</key>

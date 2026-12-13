@@ -2804,13 +2804,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acceptance assigns this order to the carrier. Cancellation is not permitted after acceptance."
+            "value": "Accepting assigns this order to you. Cancellation is not permitted after acceptance."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "接受后订单即归承运方，接受后不可取消。"
+            "value": "接受后，该订单即归你所有，接受后不可取消。"
           }
         }
       }
@@ -3763,7 +3763,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查找同方向的承运方"
+            "value": "查找同方向顺路的人"
           }
         }
       }
@@ -4770,13 +4770,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publish a request to receive a notification when a carrier matches."
+            "value": "Publish a request to be notified when someone matches."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发布请求后，有匹配的承运方时将收到通知。"
+            "value": "发布请求后，有人匹配时将收到通知。"
           }
         }
       }

@@ -1790,13 +1790,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acceptance assigns this order to the carrier. Cancellation is not permitted after acceptance."
+            "value": "Accepting assigns this order to you. Cancellation is not permitted after acceptance."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "接受后订单即归承运方，接受后不可取消。"
+            "value": "接受后，该订单即归你所有，接受后不可取消。"
           }
         }
       }

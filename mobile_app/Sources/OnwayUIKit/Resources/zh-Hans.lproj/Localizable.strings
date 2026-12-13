@@ -345,7 +345,7 @@
 	<key>carry.task.accept</key>
 	<string>接受任务</string>
 	<key>carry.task.accept.note</key>
-	<string>接受后订单即归承运方，接受后不可取消。</string>
+	<string>接受后，该订单即归你所有，接受后不可取消。</string>
 	<key>carry.task.bid.none</key>
 	<string>议价接单</string>
 	<key>carry.task.cargoInfo</key>
@@ -461,7 +461,7 @@
 	<key>home.entry.sendSomething</key>
 	<string>寄件</string>
 	<key>home.entry.sendSomethingBody</key>
-	<string>查找同方向的承运方</string>
+	<string>查找同方向顺路的人</string>
 	<key>home.error.message</key>
 	<string>处理出现异常，请重试。</string>
 	<key>home.error.retry</key>
@@ -583,7 +583,7 @@
 	<key>matches.disclaimer</key>
 	<string>提交请求并不意味着已完成派单。</string>
 	<key>matches.empty.message</key>
-	<string>发布请求后，有匹配的承运方时将收到通知。</string>
+	<string>发布请求后，有人匹配时将收到通知。</string>
 	<key>matches.empty.title</key>
 	<string>该路线暂无承运方</string>
 	<key>matches.failed.message</key>
