@@ -156,6 +156,10 @@
 	<string>编辑</string>
 	<key>carry.home.jobsAlongRoute</key>
 	<string>顺路任务 %d 单</string>
+	<key>carry.home.publishRouteBody</key>
+	<string>告诉我们你的行程与可载空间，顺路的人就能把包裹托给你。</string>
+	<key>carry.home.publishRouteTitle</key>
+	<string>发布路线</string>
 	<key>carry.home.shortestDetour</key>
 	<string>最短绕行 +%@ 公里</string>
 	<key>carry.home.subtitle</key>

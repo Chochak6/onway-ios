@@ -211,7 +211,16 @@ public struct HomeView: View {
                 // 整条 C1 → C2 → C3「发布承运路线」就断了。
                 // 路由用本栈自己的 `.carryRoute`（`HomeRoute` 里已有），
                 // 所以返回时会回到首页，与分段的位置一致。
-                carryContent: { CarryHomeContent(onEditRoute: { path.append(.carryRoute) }) },
+                carryContent: {
+                    CarryHomeContent(
+                        onEditRoute: { path.append(.carryRoute) },
+                        // 顶端「发布路线」→ C1（空草稿）。与 `Edit` 同一条路由：
+                        // `CarryRouteView` 的 `initialDraft` 默认就是全空草稿，
+                        // 所以「空态进入」不需要额外参数，也不该为它另开一条路由
+                        // —— 两条路由指向同一个页面，只会让「返回后回哪」变难解释。
+                        onPublishRoute: { path.append(.carryRoute) }
+                    )
+                },
                 // 点「发布寄件请求」→ 压入 B1。
                 //
                 // 外部回调（onSendEntry）与内部导航**都执行**：
