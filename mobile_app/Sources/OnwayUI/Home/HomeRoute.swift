@@ -1,0 +1,65 @@
+// OnwayUI —— 首页路由表：本 Tab 内可压栈的页面
+//
+// 来源：自 `HomeView.swift` 抽出（T355）。抽出前它定义在 HomeView 内部，
+// 每加一个页面都要改 HomeView.swift —— 那是所有人挤一个文件、互相挡 claim
+// 的根源。抽到独立文件后：加页面的卡只改本文件（小文件、冲突面小），
+// 改视图装配的卡只改 HomeView.swift，两者可以并行。
+//
+// 本文件只有类型定义，没有任何渲染逻辑：搬移不改变任何视觉路径，
+// 因此快照基线应 0 改动（基线变了说明动错了地方）。
+
+import Foundation
+
+/// 本 Tab 内可压栈的页面。
+///
+/// 用 enum 而不是字符串：新增一个页面时 `destination(for:)` 的 switch
+/// 会编译报错，逼着人把目标页补上。字符串路由漏一个只会静默什么都不发生。
+///
+/// ⚠ `carryRoute` 保留是有意的：首页承运段的 `Edit`（路线摘要卡右上，
+///   修改现有 C1 路线）通过它进入 C1。T337 撤掉 Carry 独立 Tab 后，
+///   首页承运段是 app 内进入 C1 的入口，
+///   删掉这个 case 就等于关掉「修改路线」这条路。
+enum HomeRoute: Hashable {
+    /// `/send/parcel` —— B1 包裹信息（T163）
+    case sendParcel
+    /// `/send/place` —— B2 取件地与送达地
+    case sendPlace
+    /// `/send/time` —— B3 取件时间
+    case sendTime
+    /// `/send/review` —— B4 核对与提交
+    case sendReview
+    /// `/carry/route/places` —— C1 路线起终点与出行时间（T164）
+    case carryRoute
+    /// `/carry/route/capacity` —— C2 运输方式与可用容量
+    case carryCapacity
+    /// `/carry/route/restrictions` —— C3 货物限制与发布
+    case carryRestrictions
+    /// `/carry/task/<请求号>` —— 16 任务详情（T347）
+    ///
+    /// 带请求号：详情页要按请求号取数据，不带参数就只能渲染「某一单」。
+    case carryTaskDetail(String)
+    /// `/carry/progress/<单号>` —— 送达确认 / 订单推进（T347）
+    case carryOrderProgress(String)
+    /// `/orders/<单号>` —— B9 订单详情（T345）
+    ///
+    /// 带单号而不是空 case：详情页要按单号取数据，
+    /// 不带参数就只能渲染一份「某一单」的内容，点哪一行都一样。
+    case orderDetail(String)
+    /// `/orders/<单号>/timeline` —— B11 状态时间线（T345）
+    case orderTimeline(String)
+
+    // ── 匹配与候选（T346）──
+    /// `/send/matches` —— B5 匹配候选列表（M-08-07/08）
+    case matches
+    /// `/send/matches/<carrierId>` —— B6 候选人详情（M-08 的展开视图）
+    ///
+    /// **带 `carrierId` 而不是 `MatchCandidate` 本身**：
+    /// `path` 是 `[HomeRoute]`，元素必须 `Hashable`，而 `MatchCandidate`
+    /// 只声明了 `Equatable, Sendable`（`MatchResult.swift:95`）。
+    /// 给它补 `Hashable` 要动 `OnwayDomain` 的共享类型 —— 不在本卡边界，
+    /// 而路由只需要一个能定位候选的键，`carrierId` 就够。
+    ///
+    /// 与 T345 的 `orderDetail(String)` / `orderTimeline(String)` 同一做法：
+    /// 路由带 id，页面按 id 取数据。
+    case candidateDetail(carrierId: String)
+}

@@ -33,6 +33,10 @@ final class SendParcelStructureTests: XCTestCase {
 
     private let pagePath = "Sources/OnwayUI/Send/SendParcelView.swift"
     private let homePath = "Sources/OnwayUI/Home/HomeView.swift"
+    /// 路由枚举自 T355 起在独立文件。判据 1–2 跟着读这里，
+    /// 否则断言的是「HomeView.swift 里必须有这行」——枚举搬走后那行不存在，
+    /// 测试会拦下正确的重构。
+    private let homeRoutePath = "Sources/OnwayUI/Home/HomeRoute.swift"
 
     // MARK: - 页面要素（SCREENS B1 逐条）
 
@@ -225,22 +229,32 @@ final class SendParcelStructureTests: XCTestCase {
 
     /// 首页入口卡必须真的能把用户推进 B1。
     ///
-    /// 三层判据：
-    ///   1. `HomeView` 有类型化路由 `HomeRoute`
-    ///   2. `.sendParcel` case 存在且 `destination` 分支返回 `SendParcelView`
-    ///   3. `onSendEntry` 里真的 `path.append(.sendParcel)`
+    /// 五条判据层层递进 —— 枚举 → case → append → 装配 → 注册，
+    /// 缺任何一环，「点了没去处」都会以不同形态复现：
+    ///   1. 有类型化路由枚举 `HomeRoute`（`HomeRoute.swift`）
+    ///   2. `.sendParcel` case 存在（`HomeRoute.swift`）
+    ///   3. `onSendEntry` 里真的 `path.append(.sendParcel)`（`HomeView.swift`）
+    ///   4. `destination` 分支返回 `SendParcelView`（`HomeView.swift`）
+    ///   5. 注册了 `navigationDestination(for: HomeRoute.self)`（`HomeView.swift`）
+    ///
+    /// 为什么分两个文件读（T355 枚举抽出之后）：
+    ///   1–2 守「路由长什么样」（类型定义，在 `HomeRoute.swift`）
+    ///   3–5 守「路由怎么被用起来」（视图装配，在 `HomeView.swift`）
+    /// 搬移只搬了前者。所以这里拆成两个变量，而不是把路径全换掉 ——
+    /// 把装配判据也搬走，会让「回调没 append」这类真 bug 从这条测试里溜过去。
     ///
     /// 第 3 条是关键：前两条都在，但回调里没 append（或 append 了别的）
     /// 时，按钮依然「点了没去处」——那正是本卡要修的问题。
     func testHomeSendEntryPushesParcelPage() throws {
         let lines = try codeLines(of: homePath)
+        let routeLines = try codeLines(of: homeRoutePath)
 
         XCTAssertTrue(
-            lines.contains { $0.contains("enum HomeRoute") },
+            routeLines.contains { $0.contains("enum HomeRoute") },
             "必须有类型化路由枚举（IA-FLOW §2.3 禁止字符串硬编码）"
         )
         XCTAssertTrue(
-            lines.contains { $0.contains("case sendParcel") },
+            routeLines.contains { $0.contains("case sendParcel") },
             "路由里必须有 sendParcel"
         )
         XCTAssertTrue(
