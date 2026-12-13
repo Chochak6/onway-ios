@@ -399,14 +399,39 @@ public struct MatchesView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            AppScreen(
-                title: MatchesCopy.title,
-                subtitle: subtitle,
-                showsBack: true
-            ) {
-                content
-            }
+        // ⚠️ **本页不自带 `NavigationStack`**（T346 改）。
+        //
+        // 它现在要被 `HomeView` 的栈 push，而 `HomeView` 自己就是那个栈的根
+        // （`HomeView.swift` 里 `path` 配 `.navigationDestination`）。
+        // 再套一层 `NavigationStack` 会得到**两个返回键、两层标题**。
+        //
+        // 对照同仓另外三种写法：
+        //   · 被 push 的 `SendParcelView` —— 直接 `AppScreen(`，不自带栈
+        //   · `CandidateDetailView` —— 注释明写「本页不自带 `NavigationStack`，
+        //     它是 B5 候选列表 push 出来的子页」
+        //   · Tab 根的 `HomeView` —— 栈在它身上，因为它是根
+        //
+        // 本页原来带栈，是因为它一度被当成独立根页；现在它只作为 push 目标存在。
+        AppScreen(
+            title: MatchesCopy.title,
+            subtitle: subtitle,
+            // `showsBack: false` —— **返回键由导航栈提供**（T346 返工）。
+            //
+            // 上面那段注释说「本页只作为 push 目标存在」是对的，但我改栈时
+            // 没把这行跟着改，于是运行态出现了**两个返回键**：
+            //   · `AppScreen` 的 `showsBack` 在 `.toolbar` 里插一个
+            //     `ToolbarItem(.topBarLeading)`（`AppScreen.swift:174`）
+            //   · 页面进了 `NavigationStack` 后，系统自己再画一个
+            //
+            // 为什么之前没暴露：主干上本页不可达，`showsBack: true` 是死代码。
+            // T346 把它接通了，于是第一次可达就现形。
+            //
+            // 同仓被 push 的页面都不自绘返回键 —— `SendParcelView` 根本不传
+            // 这个参数（默认 `false`）。`showsBack` 这个参数本身没问题，
+            // 独立根页仍然需要它；只是本页不是根页。
+            showsBack: false
+        ) {
+            content
         }
     }
 

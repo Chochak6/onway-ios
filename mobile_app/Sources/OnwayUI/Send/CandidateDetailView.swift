@@ -504,11 +504,23 @@ public struct CandidateDetailView: View {
     }
 
     public var body: some View {
-        // 标题就是承运人名字（设计图 `DKPage(title: c.name, showsBack: true)`）。
-        // 名字缺失时退到车型，再缺就是空标题 —— 不编假名。
+        // 标题就是承运人名字。名字缺失时退到车型，再缺就是空标题 —— 不编假名。
+        //
+        // `showsBack: false` —— **返回键由导航栈提供**（T384 返工，与
+        // `MatchesView` 同一个缺陷、同一个根因）。
+        //
+        // 设计稿那句 `DKPage(title: c.name, showsBack: true)` 是**独立根页**的写法
+        // （`DKPage` 大概自带栈）。本页不是根页：
+        //   `HomeView` →push→ `MatchesView` →push→ 本页
+        // 栈在 `HomeView` 身上。在这个位置再自绘一个，运行态就是两个返回键 ——
+        // `AppScreen.swift:174` 的 `if showsBack` 会插一个
+        // `ToolbarItem(.topBarLeading)`，系统在 `NavigationStack` 里再画一个。
+        //
+        // 本页自己的注释早就写对了：「本页不自带 `NavigationStack`，
+        // 它是 B5 候选列表 push 出来的子页」。跟 `showsBack` 保持一致。
         AppScreen(
             title: candidate.displayName ?? candidate.vehicleModel ?? "",
-            showsBack: true
+            showsBack: false
         ) {
             CandidateDetailContent(
                 candidate: candidate,
