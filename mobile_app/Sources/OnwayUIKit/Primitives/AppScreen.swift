@@ -235,7 +235,12 @@ public struct AppFooterBar<Content: View>: View {
                 // 安全区，不需要手算 —— 旧版硬编码 96pt 猜错了几个页面。
                 .padding(.bottom, AppSpacing.md)
         }
-        .background(.regularMaterial)
+        // v2.0 玻璃降级：`.regularMaterial` → 不透明底色。
+        //
+        // 页面本身不需要毛玻璃 —— 它后面就是 `AppBackdrop` 的光斑。铺 material
+        // 等于在光斑上再糊一层半透膜，卡片透出来的就是「光斑 + 膜」两层叠加，
+        // 这正是用户说的「玻璃感太重」。
+        .background(AppColor.canvas)
     }
 }
 

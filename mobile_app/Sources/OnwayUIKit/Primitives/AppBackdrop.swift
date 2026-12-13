@@ -31,21 +31,24 @@ public struct AppBackdrop: View {
             GeometryReader { geo in
                 let w = geo.size.width
                 let h = geo.size.height
-                let strength: Double = scheme == .dark ? 0.16 : 0.12
+                // v2.0 玻璃降级：12%/16% → 8%/10%。
+                // 光斑保留（全去掉背景会变成死板单色），但弱到「不抢视线」——
+                // 用户报「玻璃感太重」，而光斑正是让卡片透出花底的那一层。
+                let strength: Double = scheme == .dark ? 0.10 : 0.08
 
                 ZStack {
                     // 主斑：左上，最大
                     Circle()
                         .fill(AppColor.primary.opacity(strength))
                         .frame(width: w * 1.15)
-                        .blur(radius: 110)
+                        .blur(radius: 140)
                         .offset(x: -w * 0.34, y: -h * 0.26)
 
                     // 副斑：右下，同色相
                     Circle()
                         .fill(AppColor.primary.opacity(strength * 0.8))
                         .frame(width: w * 0.95)
-                        .blur(radius: 120)
+                        .blur(radius: 150)
                         .offset(x: w * 0.30, y: h * 0.30)
                 }
             }

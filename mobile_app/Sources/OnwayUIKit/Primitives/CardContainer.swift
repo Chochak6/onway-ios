@@ -60,17 +60,15 @@ public struct CardContainer<Content: View>: View {
         content
             .padding(padding.value)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Liquid Glass：iOS 26 的原生材质，不是半透明白底。
+            // 卡片底：v2.0 起是**不透明 surface + 发丝描边**，不再是玻璃。
             //
-            // 两条硬约束（都是踩过的坑）：
-            // 1. 页面必须铺 AppBackdrop。玻璃是折射，纯白底上会退化成白圆角矩形。
-            // 2. 玻璃只能作用在**背景层**。直接对整块内容用 glassEffect 会把
-            //    卡内的高对比填充（黑色主按钮、深色胶囊）一起冲淡成灰，
-            //    看起来像全部禁用。
-            .background {
+            // 旧注释（已失效，留此备查）：这里原是 Liquid Glass 背景层，
+            // 靠「页面必须铺 AppBackdrop」「玻璃只能作用在背景层」两条约束兜着。
+            // 现在不需要那两条了 —— 实心底不采样背后，纯白底上也不会退化。
+            .background(AppColor.surface)
+            .overlay {
                 RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                    .fill(.clear)
-                    .modifier(GlassCardSurface())
+                    .strokeBorder(AppColor.glassHairline, lineWidth: 1)
             }
             .clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
             .overlay {
@@ -126,52 +124,16 @@ public struct CardContainer<Content: View>: View {
     .environment(\.dynamicTypeSize, .accessibility3)
 }
 
-// MARK: - 玻璃底
+// MARK: - 关于「玻璃」的一段历史（v2.0 起不再适用）
 //
-// 三条分支，**不要顺手合并**。下面这段说明比代码本身重要。
+// 这里原有一个 `GlassCardSurface`：iOS 26+ 用 `glassEffect`，17–25 退回
+// `material`，macOS 快照宿主单独钉在 `material`。
 //
-// 一、`#if os(iOS)` 是**平台**判断，不是版本判断。它有两个作用，第二个从没被写下来过：
+// **v2.0 全部删掉了。** 原因见 `CardContainer.body` 里那段 —— 用户报
+// 「玻璃感太重，影响查看效率」，而玻璃是折射、不是半透明，对扫读列表是直接
+// 的效率损失。现在是全平台统一的不透明底色 + 发丝描边，没有分支，
+// 也就没有「三条分支不要顺手合并」这种警告存在的必要了。
 //
-//   1. 真机上 iOS 26 用原生 Liquid Glass，更早的版本退回 material。
-//   2. **把 macOS 快照宿主永久钉在 material 上。**
-//      注意 `glassEffect` 在 macOS 26 SDK 里**同样存在**，所以技术上完全可以把
-//      `#if os(iOS)` + `#available` 合并成 `#available(iOS 26.0, macOS 26.0, *)`。
-//      **千万别这么改。** 合并之后快照测试（跑在 macOS 宿主上）会渲染真玻璃，
-//      而 CI 宿主升级 macOS 的那天，81 张快照基线会**整批变红**——并且看起来
-//      像「有人改了代码」，排查成本极高。现在这个 `#else` 把 macOS 钉死在 material，
-//      快照基线就不随宿主 OS 漂移。
-//
-// 二、iOS 17–25 的回退分支**刻意与 macOS 分支不同**：它多了 1pt 发丝描边。
-//     原因：`material` 是均匀半透明，**没有玻璃的边缘高光**，浅色下卡片与背景
-//     几乎分不出来（实测内部亮度差只有 4.4/255，边界只比背景暗 4.8）。
-//     加描边后边界比背景暗 25.4，内部对比保持不变——见 AppColor.glassHairline
-//     注释里的实测数据。macOS 那支**不加**描边，是为了不动现有基线：
-//     快照宿主只需要稳定，真实用户看到的是 iOS 那支。
+// 那段警告当年确实重要（合并分支会让 CI 升 macOS 时 81 张基线整批变红），
+// 现在的前提消失了：不再有平台/版本分支，快照宿主与真机走同一条路径。
 
-private struct GlassCardSurface: ViewModifier {
-
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-    }
-
-    func body(content: Content) -> some View {
-        #if os(iOS)
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: .rect(cornerRadius: AppRadius.card))
-        } else {
-            // 描边用 strokeBorder 而不是 stroke：stroke 画在边界正中，
-            // 外侧一半会被 CardContainer 外层的 clipShape 裁掉，看起来只剩 0.5pt。
-            content
-                .background(.regularMaterial)
-                .overlay {
-                    shape.strokeBorder(AppColor.glassHairline, lineWidth: 1)
-                }
-        }
-        #else
-        // macOS 快照宿主：保持原样。改动这里等于改 81 张基线的渲染基准。
-        content
-            .background(.regularMaterial)
-            .clipShape(shape)
-        #endif
-    }
-}

@@ -149,7 +149,11 @@ public struct AppTextField: View {
                     .foregroundStyle(AppColor.textSecondary)
             }
         }
-        .padding(AppSpacing.sm)
+        // 内边距 v2.0 §3.2：四边 8 → 水平 14 / 垂直 12。
+        // 原来 8pt 时文字几乎贴着描边（规格要求 ≥ 10pt）；分开设是因为
+        // 水平多一点才显得「这一行有呼吸」，垂直多会是虚胖。
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .background(isEnabled ? AppColor.surface : AppColor.background)
         .clipShape(RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous))
         .overlay {

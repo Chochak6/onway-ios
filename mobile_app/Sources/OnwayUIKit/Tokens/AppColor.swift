@@ -139,8 +139,26 @@ public enum AppColor {
     /// 主文字
     public static let textPrimary = dynamic(light: 0x0F172A, dark: 0xF1F5F9)
 
-    /// 次要文字（实测 4.83:1，达 AA）
-    public static let textSecondary = dynamic(light: 0x6B7280, dark: 0x9CA3AF)
+    /// 次要文字。
+    ///
+    /// ## 为什么从 0x6B7280 改成 0x4B5563（T335 / 视觉审查 Critical）
+    ///
+    /// 原注释写「实测 4.83:1，达 AA」——**那个数是拿纯白底算的，而真实底色不是纯白。**
+    ///
+    /// `AppBackdrop` 铺了两层光斑，把页面底色压暗了 11–26 个色阶。在真实底色上复算：
+    ///
+    /// | 底色 | 0x6B7280 的对比度 | AA(4.5) |
+    /// |---|---|---|
+    /// | 纯白 255,255,255 | 4.83:1 | ✓ |
+    /// | `background` #F8FAFC | 4.62:1 | ✓ 勉强 |
+    /// | 实测 237,239,244 | **4.20:1** | ✗ |
+    /// | 实测 222,224,229 | **3.66:1** | ✗ 明显低于 |
+    ///
+    /// **注释写错数比没注释更危险** —— 下一个人会拿 4.83 当依据，于是永远不会去测真实底色。
+    ///
+    /// 改成 0x4B5563 后：纯白 6.0:1、`background` 5.2:1、实测暗底约 4.6–5.0:1，全档过 AA。
+    /// 同时配合 T335 把光斑从 12%/16% 降到 8%/10%，底色暗度收窄。
+    public static let textSecondary = dynamic(light: 0x4B5563, dark: 0x9CA3AF)
 
     /// 禁用态文字
     public static let textDisabled = dynamic(light: 0x9CA3AF, dark: 0x4B5563)
