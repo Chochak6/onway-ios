@@ -285,63 +285,8 @@ public struct HomeView: View {
         }
     }
 
-    // MARK: - 路由
-
-    /// 本 Tab 内可压栈的页面。
-    ///
-    /// 用 enum 而不是字符串：新增一个页面时 `destination(for:)` 的 switch
-    /// 会编译报错，逼着人把目标页补上。字符串路由漏一个只会静默什么都不发生。
-    ///
-    /// ⚠ `carryRoute` 保留是有意的：C1（路线起终点）在删掉页内分段之前
-    ///   是由首页承运段 push 进来的。现在它的入口在 `CarryHomeView` 那一栈里，
-    ///   但**本页这一条还不能删** —— 删了它，`HomeRoute` 就只剩一个 case，
-    ///   而 C1 的调用方（`CarryRouteView`）此刻仍由本文件负责构造。
-    ///   等 `CarryHomeView` 长出真正的承运首页（后续卡）时，这条随
-    ///   `CarryRouteView` 的构造一起搬过去，那时本文件只剩 `sendParcel`。
-    enum HomeRoute: Hashable {
-        /// `/send/parcel` —— B1 包裹信息（T163）
-        case sendParcel
-        /// `/send/place` —— B2 取件地与送达地
-        case sendPlace
-        /// `/send/time` —— B3 取件时间
-        case sendTime
-        /// `/send/review` —— B4 核对与提交
-        case sendReview
-        /// `/carry/route/places` —— C1 路线起终点与出行时间（T164）
-        case carryRoute
-        /// `/carry/route/capacity` —— C2 运输方式与可用容量
-        case carryCapacity
-        /// `/carry/route/restrictions` —— C3 货物限制与发布
-        case carryRestrictions
-        /// `/carry/task/<请求号>` —— 16 任务详情（T347）
-        ///
-        /// 带请求号：详情页要按请求号取数据，不带参数就只能渲染「某一单」。
-        case carryTaskDetail(String)
-        /// `/carry/progress/<单号>` —— 送达确认 / 订单推进（T347）
-        case carryOrderProgress(String)
-        /// `/orders/<单号>` —— B9 订单详情（T345）
-        ///
-        /// 带单号而不是空 case：详情页要按单号取数据，
-        /// 不带参数就只能渲染一份「某一单」的内容，点哪一行都一样。
-        case orderDetail(String)
-        /// `/orders/<单号>/timeline` —— B11 状态时间线（T345）
-        case orderTimeline(String)
-
-        // ── 匹配与候选（T346）──
-        /// `/send/matches` —— B5 匹配候选列表（M-08-07/08）
-        case matches
-        /// `/send/matches/<carrierId>` —— B6 候选人详情（M-08 的展开视图）
-        ///
-        /// **带 `carrierId` 而不是 `MatchCandidate` 本身**：
-        /// `path` 是 `[HomeRoute]`，元素必须 `Hashable`，而 `MatchCandidate`
-        /// 只声明了 `Equatable, Sendable`（`MatchResult.swift:95`）。
-        /// 给它补 `Hashable` 要动 `OnwayDomain` 的共享类型 —— 不在本卡边界，
-        /// 而路由只需要一个能定位候选的键，`carrierId` 就够。
-        ///
-        /// 与 T345 的 `orderDetail(String)` / `orderTimeline(String)` 同一做法：
-        /// 路由带 id，页面按 id 取数据。
-        case candidateDetail(carrierId: String)
-    }
+    // 路由表 `HomeRoute` 在同目录 `HomeRoute.swift`（T355 抽出）：
+    // 加页面改那个文件，改装配改这里，两者互不挡。本文件只留装配。
 
     @ViewBuilder
     private func destination(for route: HomeRoute) -> some View {
