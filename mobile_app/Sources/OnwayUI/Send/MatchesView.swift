@@ -415,7 +415,21 @@ public struct MatchesView: View {
         AppScreen(
             title: MatchesCopy.title,
             subtitle: subtitle,
-            showsBack: true
+            // `showsBack: false` —— **返回键由导航栈提供**（T346 返工）。
+            //
+            // 上面那段注释说「本页只作为 push 目标存在」是对的，但我改栈时
+            // 没把这行跟着改，于是运行态出现了**两个返回键**：
+            //   · `AppScreen` 的 `showsBack` 在 `.toolbar` 里插一个
+            //     `ToolbarItem(.topBarLeading)`（`AppScreen.swift:174`）
+            //   · 页面进了 `NavigationStack` 后，系统自己再画一个
+            //
+            // 为什么之前没暴露：主干上本页不可达，`showsBack: true` 是死代码。
+            // T346 把它接通了，于是第一次可达就现形。
+            //
+            // 同仓被 push 的页面都不自绘返回键 —— `SendParcelView` 根本不传
+            // 这个参数（默认 `false`）。`showsBack` 这个参数本身没问题，
+            // 独立根页仍然需要它；只是本页不是根页。
+            showsBack: false
         ) {
             content
         }
