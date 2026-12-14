@@ -514,18 +514,21 @@ public struct HomeView: View {
 
     /// 首页那一屏本身（不含导航栈）。
     private var homeScreen: some View {
-        // 标题与副标题按设计图（DesignPreview/SendHomeScreen.swift）：
+        // **没有大标题**（T487，用户两轮拍板后的最终口径）。
         //
-        //     DKPage(title: "Send", subtitle: "Good afternoon, Meng")
+        // 第一轮用户说「在 Home 就是 Home，你搞个 Send 是什么意思」，我以为是改名；
+        // 紧接着用户又说「首页标题不要了」「没必要搞一个左上角标题」。
+        // 所以最终口径不是把 "Send" 改成 "Home"，也不是用大标题换小标题，
+        // 而是**彻底不传**。
         //
-        // 旧版写的是品牌字 "Onway"（依据 SCREENS.md H-01 的旧口径）。
-        // 现在 Owner 要求整体以 DesignPreview 为准，所以改成 "Send"。
+        // 写法：整段隐藏导航栏（`.toolbar(.hidden, for: .navigationBar)`）。
+        // 实测了「`title: ""` + `.inline`」的退路 —— 它会留一条系统发丝分界线
+        // 和一段标准栏高，用户明确要求「没有线、不留空白、不留半透明位」，
+        // 所以退路不成立。真正的「没有导航栏」只能藏栏本身。
         //
-        // 副标题是**问候语 + 用户名**，随时间变化：
-        //   时间段判断在 `GreetingPeriod`（纯函数，可单测），
-        //   文案在 catalog（home.greeting.morning / afternoon / evening）。
-        // 不在这里写 if —— 判断逻辑写进视图就没法单独测，也没法统一改边界。
-        AppScreen(title: L10n.text("home.title.send"), subtitle: greetingSubtitle) {
+        // 问候语（`greetingSubtitle`）保留：它是走 `subtitle` 的内容行，
+        // 不是栏标题，与导航栏无关，不在本卡要去掉的范围里。
+        AppScreen(title: "", subtitle: greetingSubtitle, titleDisplayMode: .inline) {
             // ─────────────────────────────────────────────────────────────
             // ⚠ 与 T170 的交接契约（本卡先按目标形态写，见下）
             // ─────────────────────────────────────────────────────────────
@@ -656,6 +659,12 @@ public struct HomeView: View {
                 inProgressCard
             }
         }
+        // 整段藏起导航栏（T487）：大标题与导航栏底线、标准栏高都不留。
+        // 子页面（push 进来）会按自己的需要恢复导航栏 ——
+        // `.toolbar(.hidden)` 只在这一页生效，push 后子页有自己的栏。
+        #if os(iOS)
+        .toolbar(.hidden, for: .navigationBar)
+        #endif
     }
 
     /// 进行中小卡：一行「In progress · Searching for a carrier…」+ chevron。
