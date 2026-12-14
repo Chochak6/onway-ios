@@ -178,7 +178,10 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
     /// 所以把「设计图上的那两条」钉成断言。
     func testSampleOrdersMatchDesignReference() {
         let orders = HomeSampleData.activeOrders
-        XCTAssertEqual(orders.count, 2, "设计图只展示 2 条进行中的订单")
+        // T459：设计定稿要求这一组显示**全部**进行中订单（徽标计数 + View all N），
+        // 不再是「只展示 2 条」。条数与订单列表 Active 段对齐（4 条），
+        // 太少则「漏单」这个 bug 在首页照不出来。
+        XCTAssertEqual(orders.count, 4, "进行中订单须与订单列表 Active 段等量（4 条）")
 
         let first = orders[0]
         XCTAssertEqual(first.id, "GP-2614")
@@ -351,7 +354,7 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         }
 
         XCTAssertEqual(describe(.loading), "loading")
-        XCTAssertEqual(describe(.loaded(HomeSampleData.activeOrders)), "loaded(2)")
+        XCTAssertEqual(describe(.loaded(HomeSampleData.activeOrders)), "loaded(4)")
         XCTAssertEqual(describe(.empty), "empty")
         XCTAssertEqual(describe(.failed(message: "boom")), "failed(boom)")
 
@@ -415,13 +418,20 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         )
 
         // 下半张：Quick actions 标题 + 两行快捷入口 + 底部说明。
-        // 从 62% 处切 —— 这个比例是靠人眼看基线图定的，
-        // 保证切点落在订单卡下方、Quick actions 上方那片留白里。
+        //
+        // 切点比例是**靠人眼看基线图定的**，要求落在「订单卡下方、
+        // Quick actions 上方」那片留白里。T459 把四张浮卡并成一张分组卡后，
+        // 卡片底部（含 View all 行）比原来低了约 70pt，原来的 0.62 已经落在
+        // 卡内的 View all 行上 —— 那一行加载态是灰占位、有数据态是文字，
+        // 必然有像素差，测的就不再是「下半张有没有位移」而是「那一行长得像不像」，
+        // 这正是这个测试本来要避免的误报（见上面「为什么切下半张」）。
+        // 跟着留白下移到 0.72：仍在卡片之下、Quick actions 之上。
+        let bandTopRatio = 0.72
         let band = CGRect(
             x: 0,
-            y: canvasSize.height * 0.62,
+            y: canvasSize.height * bandTopRatio,
             width: canvasSize.width,
-            height: canvasSize.height * 0.38
+            height: canvasSize.height * (1 - bandTopRatio)
         )
         let loadingBand = try XCTUnwrap(loading.cropping(to: band), "loading 下半张裁剪失败")
         let loadedBand = try XCTUnwrap(loaded.cropping(to: band), "loaded 下半张裁剪失败")

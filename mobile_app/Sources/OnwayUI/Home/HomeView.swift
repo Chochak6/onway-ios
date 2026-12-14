@@ -105,6 +105,14 @@ public struct HomeView: View {
     /// 全部订单页的分段（Active / Completed…）。由该页自己的分段控件驱动。
     @State private var ordersSection: OrdersListSection = .active
     @State private var segmentState: HomeSegment = .send
+    /// 首页「In progress」区的四态。
+    ///
+    /// ── 为什么必须在这里显式传（T459）────────────────────────────────
+    /// 不传时 `HomeContent` 走默认参数 `.loaded(HomeSampleData.activeOrders)`，
+    /// 看起来也能出数据 —— 但那意味着**页面数据来自库里的默认值**而不是
+    /// 宿主决定：真接接口后这里要换成请求结果，默认参数那条路会悄悄继续
+    /// 用样例值，症状是「接口回来了但首页还是旧单」。显式传，数据来源一处。
+    @State private var homePhase: HomePhase = .loaded(HomeSampleData.activeOrders)
 
     // MARK: - 寄件流程草稿
     //
@@ -432,6 +440,8 @@ public struct HomeView: View {
                 onSelectSegment: { selected in
                     segmentState = selected
                 },
+                // 四态由本视图给（见 `homePhase` 的注释）：不传就走库里的默认值。
+                phase: homePhase,
                 // 承运段的内容由本文件组装 —— HomeContent 不认识 CarryHomeContent
                 // 这个类型（理由见 HomeContent 类型注释「承运内容怎么进来」）。
                 //

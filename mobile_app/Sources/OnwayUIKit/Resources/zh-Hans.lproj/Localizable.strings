@@ -454,6 +454,12 @@
 	<string>密码</string>
 	<key>home.active.searching</key>
 	<string>正在寻找接单人…</string>
+	<key>home.card.inProgressCount</key>
+	<string>%@ 单进行中</string>
+	<key>home.card.pickedUpArriving</key>
+	<string>%1$@ 已取件 · 预计今天 %2$@ 送达</string>
+	<key>home.card.viewAllInProgress</key>
+	<string>查看全部 %@ 单进行中</string>
 	<key>home.carry.entry.action</key>
 	<string>发布承运路线</string>
 	<key>home.carry.entry.body</key>

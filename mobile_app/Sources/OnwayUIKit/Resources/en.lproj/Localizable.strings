@@ -454,6 +454,12 @@
 	<string>Password</string>
 	<key>home.active.searching</key>
 	<string>Searching for someone to take it…</string>
+	<key>home.card.inProgressCount</key>
+	<string>%@ in progress</string>
+	<key>home.card.pickedUpArriving</key>
+	<string>Picked up %1$@ · arriving today %2$@</string>
+	<key>home.card.viewAllInProgress</key>
+	<string>View all %@ in progress</string>
 	<key>home.carry.entry.action</key>
 	<string>Publish a carry route</string>
 	<key>home.carry.entry.body</key>
