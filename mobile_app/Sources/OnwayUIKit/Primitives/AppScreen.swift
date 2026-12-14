@@ -224,20 +224,19 @@ public struct AppScreen<Content: View, Footer: View>: View {
         // 这是本项目已有的坑（见 AppTextField 的 keyboardType 处理）。
         #if os(iOS)
         .navigationBarTitleDisplayMode(titleDisplayMode == .inline ? .inline : .large)
-        // ── 导航栏底（T471）：内容滚到栏下时不得穿透 ────────────────────
+        // ── 导航栏底（T471 引入、T502 收紧）：滚到栏下才浮现，顶部透明 ────
         //
-        // 缺陷现象（用户 2026-12-14 截图发现，证据 T469/03-all-states.png 顶部）：
-        // 页面上滚时大标题「Send」与卡片文字直接叠在一起，可读性被破坏。
+        // T471 修的是「页面上滚时大标题与卡片文字叠在一起」：此前从未给
+        // 导航栏任何背景，内容会从内联标题字下面穿过去。T471 的修法是
+        // 强制可见的栏底 + 指定底色——底色可遮挡是对的，但强制可见
+        // 按系统语义是「无论滚到哪都保持可见」，于是
+        // 页面停在顶部时栏底也被强制画出，形成一条常驻背板（用户真机
+        // 反馈「顶部又背板，不符合 UI 风格」）。
         //
-        // 根因：本页此前只写了 `.navigationBarTitleDisplayMode(.large)`，
-        // **从未给导航栏任何背景**。iOS 的 large title 在滚动离顶后，
-        // 系统本会画一层 bar background；但那层底只有在栏被标记为
-        // 「可见」时才画 —— 不标记时栏是透明的，滚动内容于是从字下面穿过去。
-        //
-        // 修法只用 SwiftUI 系统 API（不自绘栏、不引 UIKit appearance 代理）：
-        //   1. `.toolbarBackground(.visible, for: .navigationBar)` —— 让系统画栏底。
-        //      只写颜色不写 visible 时，系统仍可能按 scroll-edge 规则保持透明。
-        //   2. `.toolbarBackground(AppColor.canvas, for: .navigationBar)` —— 指定底色。
+        // T502 只去掉 `.visible` 一行：visibility 回到系统默认 `.automatic`，
+        // 栏底随 List/ScrollView 的落点浮现——顶部透明、滚上去才出现底色，
+        // 仍保留 T471 的 canvas 底色挡穿透。只用 SwiftUI 系统 API
+        //（不自绘假栏、不引 UIKit appearance 代理、不加 hard 边缘效果）。
         //
         // 为什么选 canvas 而不是 `AppColor.background`：本页背景是
         // `.background(AppBackdrop())`，而 `AppBackdrop` 铺的就是 `AppColor.canvas`
@@ -253,7 +252,6 @@ public struct AppScreen<Content: View, Footer: View>: View {
         //
         // 深色不出现色带的关键：canvas 是同一 dynamic token，
         // 栏底与页面底取的是同一个值，不存在「两套颜色需要手工对齐」这件事。
-        .toolbarBackground(.visible, for: .navigationBar)
         .toolbarBackground(AppColor.canvas, for: .navigationBar)
         .toolbar {
             if showsBack {
