@@ -601,6 +601,25 @@ public struct OrdersListView: View {
             .filter { !cancelledIds.contains($0.id) }
     }
 
+    /// 时间线页的事件集（T463）：按订单当前状态取演示历史。
+    ///
+    /// 与 `HomeView.timelineEvents` 同口径：状态优先取 `refreshedStatuses`
+    /// （详情刚刷新过的真实状态），其次样例原始状态；本栈取消成功的单
+    /// 按 `.cancelled` 给。查不到该单（不在样例订单里）→ 返回 `[]` 走空态，
+    /// 不硬塞假事件。
+    private func timelineEvents(for orderId: String) -> [StatusHistoryEvent] {
+        guard let order = OrdersListSampleData.allOrders.first(where: { $0.id == orderId }) else {
+            return []
+        }
+        let status: OrderStatus
+        if cancelledIds.contains(orderId) {
+            status = .cancelled
+        } else {
+            status = refreshedStatuses[orderId] ?? order.status
+        }
+        return TimelineDemoHistory.events(for: status, orderId: orderId)
+    }
+
     /// 右上搜索按钮。
     ///
     /// `AppScreen.BarAction` 是泛型类型的嵌套类型，这里必须把 `AppScreen` 的
@@ -714,8 +733,9 @@ public struct OrdersListView: View {
                 EmptyView()
             }
         case .orderTimeline(let id):
-            // 样例订单没有状态历史 → 空数组走 `TimelineContent` 自己的空态。
-            TimelineView(orderId: id, events: [])
+            // 按该单当前状态取演示事件集（T463）。
+            // 查不到该单 → 空数组走 `TimelineContent` 自己的空态（见 `timelineEvents`）。
+            TimelineView(orderId: id, events: timelineEvents(for: id))
         // ── 编辑寄件单 B1 → B2 → B3 → B4（T425，仅 PENDING）──
         // 与 `HomeView` 同一拆法：页面与新建链共用同一批外壳，草稿由详情
         // 回填（`seedEditDrafts`）、B4 走 `.edit` 模式（Save changes）。
