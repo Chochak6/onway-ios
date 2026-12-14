@@ -115,6 +115,35 @@ final class OrderFlowSnapshotTests: XCTestCase {
         )
     }
 
+    // MARK: - T478 共享时间步骤（显式 role，不吃默认）
+
+    /// 寄件角色（.send）：分段文案应为 Pickup appointment / Pickup window。
+    @MainActor
+    func testTimeModeSendRole() throws {
+        try SnapshotHarness.assert(
+            stage(TimeModeContent(
+                role: .send,
+                draft: .constant(SendTimeDraft(mode: .exact, exact: fixedDate(hour: 15)))
+            )),
+            name: "TimeModeContent_default",
+            size: CGSize(width: width, height: 400)
+        )
+    }
+
+    /// 承运角色（.carry）：同一布局，分段文案应为 Departure appointment / Departure window。
+    @MainActor
+    func testTimeModeCarryRoleDark() throws {
+        try SnapshotHarness.assert(
+            stage(TimeModeContent(
+                role: .carry,
+                draft: .constant(SendTimeDraft(mode: .exact, exact: fixedDate(hour: 15)))
+            )),
+            name: "TimeModeContent_dark",
+            size: CGSize(width: width, height: 400),
+            scheme: .dark
+        )
+    }
+
     // ═══════════════════════════════════════════════════════════════
     // MARK: - B4 复核页
     // ═══════════════════════════════════════════════════════════════

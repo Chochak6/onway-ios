@@ -396,6 +396,10 @@
 	<string>This job has been taken</string>
 	<key>carry.task.window</key>
 	<string>Time window</string>
+	<key>carry.time.mode.exact</key>
+	<string>Departure appointment</string>
+	<key>carry.time.mode.window</key>
+	<string>Departure window</string>
 	<key>common.actionUnavailable</key>
 	<string>This action is currently unavailable.</string>
 	<key>common.loadFailed</key>
@@ -935,9 +939,9 @@
 	<key>send.time.latest</key>
 	<string>Latest</string>
 	<key>send.time.mode.exact</key>
-	<string>Exact time</string>
+	<string>Pickup appointment</string>
 	<key>send.time.mode.window</key>
-	<string>Time window</string>
+	<string>Pickup window</string>
 	<key>send.time.next</key>
 	<string>Continue</string>
 	<key>send.time.subtitle</key>

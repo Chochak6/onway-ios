@@ -2581,6 +2581,40 @@
           }
         }
       }
+    },
+    "carry.time.mode.exact": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Departure appointment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出发预约时间"
+          }
+        }
+      }
+    },
+    "carry.time.mode.window": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Departure window"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出发时间段"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
