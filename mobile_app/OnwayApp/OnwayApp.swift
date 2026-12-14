@@ -173,7 +173,7 @@ struct MainTabView: View {
     var body: some View {
         TabView(selection: $selection) {
             // 首页用**真实**的 HomeView，不是占位页。
-            HomeView(requests: dependencies.requests)
+            HomeView(requests: dependencies.requests, routes: dependencies.routes)
                 .tabItem {
                     Label(L10n.text(MainTab.home.titleKey), systemImage: MainTab.home.systemImage)
                 }
