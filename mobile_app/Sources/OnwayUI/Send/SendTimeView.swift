@@ -30,12 +30,24 @@ public enum SendTimeMode: String, CaseIterable, Hashable, Sendable {
     case exact
     case window
 
-    var titleKey: String {
-        switch self {
-        case .exact:  return "send.time.mode.exact"
-        case .window: return "send.time.mode.window"
+    var titleKey: String { titleKey(for: .send) }
+
+    /// 按角色取模式文案键（T478）：同一组件、同一布局，文案按角色区分。
+    func titleKey(for role: TimePickerRole) -> String {
+        switch (role, self) {
+        case (.send, .exact):  return "send.time.mode.exact"
+        case (.send, .window): return "send.time.mode.window"
+        case (.carry, .exact):  return "carry.time.mode.exact"
+        case (.carry, .window): return "carry.time.mode.window"
         }
     }
+}
+
+/// 时间步骤的角色（T478）：寄件用取货、承运用出发，文案按此区分，
+/// 布局与交互由一套组件实现，不许两边各写一套。
+public enum TimePickerRole: Hashable, Sendable {
+    case send
+    case carry
 }
 
 // MARK: - 草稿
@@ -111,7 +123,6 @@ public enum SendTimeCopy {
 public struct SendTimeContent: View {
 
     @Binding private var draft: SendTimeDraft
-    @State private var didAttemptSubmit = false
     private let onNext: (SendTimeDraft) -> Void
 
     public init(
@@ -129,20 +140,48 @@ public struct SendTimeContent: View {
         self.init(draft: .constant(initial), onNext: onNext)
     }
 
+    public var body: some View {
+        // T478：委托共享层 `TimeModeContent`（角色 .send），行为完全不变。
+        TimeModeContent(role: .send, draft: $draft, onNext: onNext)
+    }
+}
+
+// MARK: - 共享时间步骤内容（T478）
+
+/// 寄件 / 承运共用的时间步骤内容层：**布局与交互只有这一份实现**，
+/// 角色 `role` 只决定四个文案 key（见 `SendTimeMode.titleKey(for:)`）。
+///
+/// 承运侧在 PR 里有复用调用示例（C1 的 departure/arrival 预留字段可
+/// 直接映射到 `SendTimeDraft` 的 exact/earliest/latest）。
+public struct TimeModeContent: View {
+
+    private let role: TimePickerRole
+    @Binding private var draft: SendTimeDraft
+    @State private var didAttemptSubmit = false
+    private let onNext: (SendTimeDraft) -> Void
+
+    public init(
+        role: TimePickerRole,
+        draft: Binding<SendTimeDraft>,
+        onNext: @escaping (SendTimeDraft) -> Void = { _ in }
+    ) {
+        self.role = role
+        self._draft = draft
+        self.onNext = onNext
+    }
+
     private var blocker: String? {
         didAttemptSubmit ? draft.validate() : nil
     }
-
-    // MARK: - Body
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             AppStepBar(current: 3, total: 4)
 
-            // 模式切换。两段等宽，标签只用名词短语 —— 与首页分段同一种控件。
+            // 模式切换：标签按角色取键（取货/出发），控件同一份。
             AppSegmentedControl(
                 options: SendTimeMode.allCases.map {
-                    .init(id: $0, label: L10n.text($0.titleKey))
+                    .init(id: $0, label: L10n.text($0.titleKey(for: role)))
                 },
                 selection: draft.mode,
                 onSelect: { draft.mode = $0 }
@@ -165,8 +204,6 @@ public struct SendTimeContent: View {
         }
     }
 
-    // MARK: - 精确时刻
-
     private var exactRow: some View {
         AppFormRow(icon: AppIcon.Field.clock, label: SendTimeCopy.dateLabel) {
             DatePicker(
@@ -178,8 +215,6 @@ public struct SendTimeContent: View {
             .accessibilityLabel(SendTimeCopy.dateLabel)
         }
     }
-
-    // MARK: - 时间窗
 
     private var earliestRow: some View {
         AppFormRow(icon: AppIcon.Field.clock, label: SendTimeCopy.earliestLabel) {
@@ -209,8 +244,6 @@ public struct SendTimeContent: View {
         }
     }
 
-    // MARK: - 底部按钮
-
     private var nextButton: some View {
         AppButton(SendTimeCopy.next, style: .primary) {
             didAttemptSubmit = true
@@ -229,7 +262,6 @@ public struct SendTimeContent: View {
         }
     }
 }
-
 // MARK: - 外壳
 
 public struct SendTimeView: View {

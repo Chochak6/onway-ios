@@ -396,6 +396,10 @@
 	<string>该任务已被接单</string>
 	<key>carry.task.window</key>
 	<string>时间窗</string>
+	<key>carry.time.mode.exact</key>
+	<string>出发预约时间</string>
+	<key>carry.time.mode.window</key>
+	<string>出发时间段</string>
 	<key>common.actionUnavailable</key>
 	<string>该操作暂不可用。</string>
 	<key>common.loadFailed</key>
@@ -935,9 +939,9 @@
 	<key>send.time.latest</key>
 	<string>最晚</string>
 	<key>send.time.mode.exact</key>
-	<string>精确时刻</string>
+	<string>取货预约时间</string>
 	<key>send.time.mode.window</key>
-	<string>时间段</string>
+	<string>取货时间段</string>
 	<key>send.time.next</key>
 	<string>继续</string>
 	<key>send.time.subtitle</key>

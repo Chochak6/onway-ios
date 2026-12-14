@@ -3239,6 +3239,40 @@
         }
       }
     },
+    "carry.time.mode.exact": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Departure appointment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出发预约时间"
+          }
+        }
+      }
+    },
+    "carry.time.mode.window": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Departure window"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出发时间段"
+          }
+        }
+      }
+    },
     "common.actionUnavailable": {
       "localizations": {
         "en": {
@@ -7657,13 +7691,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exact time"
+            "value": "Pickup appointment"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "精确时刻"
+            "value": "取货预约时间"
           }
         }
       }
@@ -7673,13 +7707,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time window"
+            "value": "Pickup window"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "时间段"
+            "value": "取货时间段"
           }
         }
       }

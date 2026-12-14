@@ -210,6 +210,8 @@ carry.task.taken.footnote	1	1
 carry.task.taken.message	1	1
 carry.task.taken.title	1	1
 carry.task.window	1	1
+carry.time.mode.exact	1	1
+carry.time.mode.window	1	1
 common.actionUnavailable	1	1
 common.loadFailed	1	1
 common.loading	1	1
