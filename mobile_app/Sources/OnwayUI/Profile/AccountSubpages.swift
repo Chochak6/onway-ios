@@ -35,6 +35,7 @@
 // 视图里只引用枚举成员，改词只改一处。现金说明复用首页口径
 // `home.note.cashOnly`（「全站现金口径只有一句」），不在此另造第二句。
 
+// T453 运行验收证据见 PR 正文（Privacy 真机截图已存 evidence/T453）。
 import SwiftUI
 import OnwayUIKit
 
