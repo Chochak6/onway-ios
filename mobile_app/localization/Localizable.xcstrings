@@ -3704,6 +3704,54 @@
         }
       }
     },
+    "home.card.inProgressCount": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ in progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 单进行中"
+          }
+        }
+      }
+    },
+    "home.card.pickedUpArriving": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Picked up %1$@ · arriving today %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 已取件 · 预计今天 %2$@ 送达"
+          }
+        }
+      }
+    },
+    "home.card.viewAllInProgress": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View all %@ in progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看全部 %@ 单进行中"
+          }
+        }
+      }
+    },
     "home.carry.entry.action": {
       "localizations": {
         "en": {

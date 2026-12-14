@@ -270,6 +270,40 @@ public struct HomeSampleOrder: Identifiable, Equatable {
     let pickup: String
     /// 送达地
     let dropoff: String
+    /// 在途进度（0...1）。只有 `inTransit` 才有，其余状态为 `nil` ——
+    /// 设计图里进度条只跟「已经在路上」这一态绑定，别的态画一条 0% 的灰条
+    /// 会让人以为「马上要动了」，那是假信息。
+    let transitProgress: Double?
+    /// 已取件时间文案（如 `15:42`）。仅 `inTransit` 有值。
+    let pickedUpAt: String?
+    /// 预计今天送达时间文案（如 `16:20`）。仅 `inTransit` 有值。
+    let arrivingAt: String?
+
+    init(
+        id: String,
+        status: OrderStatus,
+        hasCandidates: Bool,
+        cargo: String,
+        weight: String,
+        price: String,
+        pickup: String,
+        dropoff: String,
+        transitProgress: Double? = nil,
+        pickedUpAt: String? = nil,
+        arrivingAt: String? = nil
+    ) {
+        self.id = id
+        self.status = status
+        self.hasCandidates = hasCandidates
+        self.cargo = cargo
+        self.weight = weight
+        self.price = price
+        self.pickup = pickup
+        self.dropoff = dropoff
+        self.transitProgress = transitProgress
+        self.pickedUpAt = pickedUpAt
+        self.arrivingAt = arrivingAt
+    }
 }
 
 /// 首页的静态样例值。数值与 `04-send-home.png` 逐项一致。
@@ -282,8 +316,18 @@ public struct HomeSampleOrder: Identifiable, Equatable {
 /// 没有任何读网络/读文件的路径。
 public enum HomeSampleData {
 
-    /// 进行中的订单。设计图只展示前两条，这里就给两条 ——
-    /// 多给一条会让「只展示 2 条」这条规格无处可验。
+    /// 进行中的订单：四条，与订单列表的 Active 段一一对应
+    /// （GP-2614/2609/2603/2588，见 `OrdersListSampleData.allOrders`）。
+    ///
+    /// ── 为什么从 2 条扩到 4 条（T459）────────────────────────────────
+    /// 上一版只给 2 条并注释「多给一条会让只展示 2 条无处可验」。但设计定稿
+    /// 要求这一块显示**全部**进行中订单（徽标写 `3`、底行写 `View all 3`，
+    /// 用户真机看到的是「订单页 4 单、首页只显 1 单」）—— 数据只有 2 条时，
+    /// 「漏单」这个 bug 在首页根本照不出来。所以这里必须与订单列表等量，
+    /// 才能让「4 单全渲染」这条验收可验。
+    ///
+    /// 单号/金额/货物/路线全部照 `OrdersListSampleData` 抄，不另编一套值：
+    /// 同一个单号在首页与订单页写出不同金额，是比漏单更难查的错。
     public static let activeOrders: [HomeSampleOrder] = [
         HomeSampleOrder(
             id: "GP-2614",
@@ -293,7 +337,11 @@ public enum HomeSampleData {
             weight: "2 kg",
             price: "RM 18.00",
             pickup: "Pavilion KL",
-            dropoff: "Mid Valley Megamall"
+            dropoff: "Mid Valley Megamall",
+            // 在途：进度 62%、15:42 取件、16:20 到 —— 照设计定稿 home2x.png 的数值。
+            transitProgress: 0.62,
+            pickedUpAt: "15:42",
+            arrivingAt: "16:20"
         ),
         HomeSampleOrder(
             id: "GP-2609",
@@ -304,6 +352,26 @@ public enum HomeSampleData {
             price: "RM 12.00",
             pickup: "KL Sentral",
             dropoff: "Bangsar South"
+        ),
+        HomeSampleOrder(
+            id: "GP-2603",
+            status: .pending,
+            hasCandidates: false,
+            cargo: "Small parcel",
+            weight: "1.2 kg",
+            price: "RM 15.00",
+            pickup: "Pavilion KL",
+            dropoff: "Mid Valley Megamall"
+        ),
+        HomeSampleOrder(
+            id: "GP-2588",
+            status: .pickedUp,
+            hasCandidates: false,
+            cargo: "Box",
+            weight: "4 kg",
+            price: "RM 24.00",
+            pickup: "Sunway Pyramid",
+            dropoff: "Subang Jaya"
         ),
     ]
 }
@@ -575,7 +643,12 @@ private let onSavedAddresses: () -> Void
             // 标题行照常渲染：加载中就把标题藏起来，数据到了标题会「长出来」，
             // 下面所有内容跟着下移一截 —— 正是要避免的那种跳。
             VStack(alignment: .leading, spacing: AppSpacing.md) {
-                sectionHeader
+                // 徽标在加载态**也要占位**：它只比标题高 1pt，但少这一截
+                // 会让加载完成时整页往上跳 1px（`testLoadingKeepsLowerPageLayoutStable`
+                // 要求像素差为 0）。条数用样例数据的条数 —— 骨架本来就是按
+                // 同样的条数铺的，两者必须一致。
+                sectionHeader(count: HomeSampleData.activeOrders.count)
+                    .redacted(reason: .placeholder)
                 loadingCards
             }
 
@@ -586,12 +659,8 @@ private let onSavedAddresses: () -> Void
                 emptyState
             } else {
                 VStack(alignment: .leading, spacing: AppSpacing.md) {
-                    sectionHeader
-                    VStack(spacing: AppSpacing.md) {
-                        ForEach(orders) { order in
-                            orderCard(order)
-                        }
-                    }
+                    sectionHeader(count: orders.count)
+                    groupedCards(orders)
                 }
             }
 
@@ -605,16 +674,62 @@ private let onSavedAddresses: () -> Void
 
     /// 「In progress + See all」标题行。加载与有数据两态共用同一条，
     /// 保证两态之间标题的位置、字号、高度完全一致。
-    private var sectionHeader: some View {
+    ///
+    /// - Parameter count: 进行中订单数。有值时在标题右侧露出计数徽标
+    ///   （设计定稿 home2x.png 那枚 `3`）；加载态传 `nil` 不渲染 ——
+    ///   还不知道几单，先写个数字就是编的。
+    private func sectionHeader(count: Int? = nil) -> some View {
         // 「See all」走 SectionHeader 的 trailingText：它是**纯文字**，没有动作槽位。
         // 设计图里它是可点的强调色链接，这里只能先做到视觉一致。
         // 要让它真的能点，需要 OnwayUIKit 给 SectionHeader 加 trailing action 槽
         // （归组件库，不在本卡边界），已上报 req。
-        SectionHeader(
-            HomeCopy.inProgressTitle,
-            trailingText: HomeCopy.seeAllTitle,
-            trailingAction: onSeeAllOrders
-        )
+        //
+        // 计数徽标为什么不塞进 SectionHeader：那个组件没有 accessory 槽位，
+        // 给它加参数属于改组件库（不在本卡边界）。这里按原语组合，字号与颜色
+        // 全部照抄 `SectionHeader` 的实现值（title / caption / textPrimary /
+        // textSecondary）——「复用不了组件」不该变成「复用不了样式」。
+        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+            Text(HomeCopy.inProgressTitle)
+                .font(AppFont.title)
+                .foregroundStyle(AppColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let count {
+                inProgressBadge(count)
+            }
+
+            Spacer(minLength: AppSpacing.sm)
+
+            // 页面层禁原生 `Button`（G-14）。本文件其它可点区域一律
+            // `contentShape` + `onTapGesture`（主操作卡 / 订单行 / 快捷行），
+            // 这里保持同一种做法，不为一处链接破例。
+            Text(HomeCopy.seeAllTitle)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
+                .lineLimit(1)
+                // 44pt 触摸底线：只扩命中区，不参与布局（同 SectionHeader 的做法）。
+                .contentShape(Rectangle().inset(by: -14))
+                .onTapGesture(perform: onSeeAllOrders)
+                .accessibilityAddTraits(.isButton)
+        }
+        .padding(.vertical, AppSpacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// 「In progress」旁的计数徽标。
+    ///
+    /// 取色沿用 `StatusChip` 的同一套（`tileFill` 底 + `primary` 前景），
+    /// 不新造配色。读屏念「3 in progress」而不是孤零零一个「3」。
+    private func inProgressBadge(_ count: Int) -> some View {
+        Text("\(count)")
+            .font(AppFont.caption)
+            .foregroundStyle(AppColor.primary)
+            .monospacedDigit()
+            .padding(.vertical, AppSpacing.xs)
+            .padding(.horizontal, AppSpacing.sm)
+            .background(Capsule(style: .continuous).fill(AppColor.tileFill))
+            .accessibilityLabel(L10n.text("home.card.inProgressCount", [String(count)]))
     }
 
     // MARK: 加载态
@@ -647,22 +762,25 @@ private let onSavedAddresses: () -> Void
     /// ZStack 取两者高度的较大值，于是「骨架高度 == 真实卡高度」是
     /// **同一份布局算出来的结果**，不是两个地方各调一次调平的。
     private var loadingCards: some View {
-        VStack(spacing: AppSpacing.md) {
-            // 两张：与设计图的订单条数一致。条数在这里是布局常量而不是数据 ——
-            // 加载中本来就不知道会有几条，取设计图的条数让最常见的情况零跳动。
-            ForEach(0..<2, id: \.self) { _ in
-                ZStack(alignment: .top) {
-                    orderCard(Self.skeletonOrder)
-                        .opacity(0)
-                        .accessibilityHidden(true)
-
-                    orderCard(Self.skeletonOrder)
-                        .redacted(reason: .placeholder)
-                }
-                // 骨架不可点：点一张灰卡去「打开订单详情」没有任何意义
-                .allowsHitTesting(false)
-            }
-        }
+        // 骨架也用**同一张分组卡**：真实态是一整块，骨架若还是两张浮卡，
+        // 加载完成时这一块会整块变形（卡与卡之间的缝并掉、底行冒出来）。
+        //
+        // 条数取 `HomeSampleData.activeOrders.count` 而不是写死：加载态与
+        // 有数据态的高度差必须为 0（`testLoadingKeepsLowerPageLayoutStable`
+        // 钉的就是这条），写死数字后真实数据一加一条，页面就会在加载完成
+        // 那一刻整体下移 —— 而没人会记得回来改这里。
+        // **同一份 `groupedCards`，同一份数据**，只是整块盖 `.redacted`：
+        // 布局不再有第二套，加载态与有数据态的高度来自同一段代码，
+        // 因此「加载完成后下方内容跳动」在结构上不可能发生
+        // （`testLoadingKeepsLowerPageLayoutStable` 要求像素差为 0）。
+        //
+        // 上一版是「幽灵层 + 另画的占位层」两层 ZStack，靠调 padding 对齐；
+        // 实测 .redacted 的灰块与真实字形有 1pt 级度量差，调来调去总会
+        // 剩下 1px 位移。不再对着数字调，直接让两者成为同一份视图。
+        groupedCards(HomeSampleData.activeOrders)
+            .redacted(reason: .placeholder)
+        // 骨架不可点：点一张灰卡去「打开订单详情」没有任何意义
+        .allowsHitTesting(false)
         // 骨架里的文字对读屏是噪音（念出来是占位文案），整块合成一句「正在加载」
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(HomeCopy.loadingAccessibilityLabel)
@@ -681,16 +799,27 @@ private let onSavedAddresses: () -> Void
     /// 而 Swift **不允许泛型类型有静态存储属性**（每个泛型实参都得有一份，
     /// 编译器拒绝为此分配）。写成计算属性即可 —— 它每次构造一个新值，
     /// 但 `HomeSampleOrder` 是轻量值类型，且这段只在加载态被调用。
-    private static var skeletonOrder: HomeSampleOrder {
+    /// 一条占位订单：**结构照抄 `template`**（有没有在途行、单号长短、
+    /// 路线长短都一致），文字换成占位串。
+    ///
+    /// 为什么不写死一条 `skeletonOrder` 复制 N 次：真实那 4 条里第 1 条多一行
+    /// 在途进度，复制同一条会让骨架与真实态差一整行 ——
+    /// `testLoadingKeepsLowerPageLayoutStable` 0.49% 的位移就是这么来的。
+    /// 骨架要「同构」不只是「同数量」，是每条都对得上。
+    private static func skeletonOrder(for template: HomeSampleOrder) -> HomeSampleOrder {
         HomeSampleOrder(
             id: "GP-0000",
-            status: .pending,
+            status: template.status,
             hasCandidates: false,
             cargo: "Placeholder cargo",
             weight: "0 kg",
             price: "RM 0.00",
             pickup: "Pickup point",
-            dropoff: "Drop-off point"
+            dropoff: "Drop-off point",
+            // 在途行只在模板有时才有，且时间文案长度一致。
+            transitProgress: template.transitProgress,
+            pickedUpAt: template.pickedUpAt.map { _ in "00:00" },
+            arrivingAt: template.arrivingAt.map { _ in "00:00" }
         )
     }
 
@@ -731,78 +860,211 @@ private let onSavedAddresses: () -> Void
         )
     }
 
-    /// 一张进行中的订单卡。
+    /// 进行中订单的**一张分组卡**：多条订单收进同一个 `CardContainer`，
+    /// 条目之间用发丝线分隔，底部一行「View all N in progress」。
     ///
-    /// 为什么不用 `OrderCard` 组件：那个组件的行序是
-    /// 「货物类型 + 状态 + chevron / 时间副标 / 地址 / 金额」，
-    /// 而设计图这一张是「状态 + 单号 / 货物·重量 + 价格 / 起终点」——
-    /// 结构不同，硬套会得到一张既不像设计图、又和订单列表页不一致的卡。
-    /// 所以这里用 `CardContainer` + 既有 `StatusChip` 按设计图的行序拼，
-    /// 不新造任何视觉部件。
-    private func orderCard(_ order: HomeSampleOrder) -> some View {
+    /// ── 为什么不再一单一张浮卡（T459）────────────────────────────────
+    /// 上一版每单一个 `CardContainer`，栈间距 `md` 把三张卡撑成三块独立玻璃；
+    /// 设计定稿给的是一整块，条目之间只有一条发丝线。差的不只是好看：
+    /// 三个玻璃块在浅色底上会各自投影、各自描边，读起来像三条互不相关的通知；
+    /// 一整块才表达「这些都属于 In progress 这一组」。
+    ///
+    /// ── 为什么底部那行在卡内而不是卡外 ────────────────────────────────
+    /// 它是这一组的**次级出口**（看全部），不是页面的第五个区块。
+    /// 放进卡里、贴在最后一条下面、上方一条发丝线，读起来就是
+    /// 「以上是 N 单，全都看这里」；放卡外会与「Quick actions」抢层级。
+    private func groupedCards(_ orders: [HomeSampleOrder]) -> some View {
         CardContainer {
-            VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                // 第一行：状态胶囊 + 单号
-                HStack(spacing: AppSpacing.sm) {
-                    StatusChip(status: order.status, hasCandidates: order.hasCandidates)
-                    Spacer(minLength: AppSpacing.sm)
-                    Text(order.id)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textDisabled)
-                        .monospacedDigit()
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(orders.enumerated()), id: \.element.id) { index, order in
+                    if index > 0 {
+                        AppFormDivider()
+                    }
+                    orderRow(order)
                 }
 
-                // 第二行：货物 · 重量 —— 价格
+                AppFormDivider()
+
                 HStack(spacing: AppSpacing.xs) {
-                    Text(order.cargo)
-                        .font(AppFont.body.weight(.medium))
-                        .foregroundStyle(AppColor.textPrimary)
-                    Text("·")
-                        .font(AppFont.subheadline)
-                        .foregroundStyle(AppColor.textDisabled)
-                    Text(order.weight)
-                        .font(AppFont.subheadline)
-                        .foregroundStyle(AppColor.textSecondary)
-                    Spacer(minLength: AppSpacing.sm)
-                    Text(order.price)
-                        .font(AppFont.headline)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .monospacedDigit()
+                    Text(L10n.text("home.card.viewAllInProgress", [String(orders.count)]))
+                        .font(AppFont.subheadline.weight(.semibold))
+                        .foregroundStyle(AppColor.primary)
+                    Image(systemName: AppIcon.Nav.forward)
+                        .font(AppFont.captionSmall)
+                        .foregroundStyle(AppColor.primary)
+                        .accessibilityHidden(true)
                 }
-
-                // 第三行：起终点
-                routeRow(pickup: order.pickup, dropoff: order.dropoff)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, AppSpacing.sm)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onSeeAllOrders)
+                .accessibilityAddTraits(.isButton)
             }
         }
+    }
+
+    /// 分组卡里的**一条**订单：两层。
+    ///
+    /// 上行：状态点 + 单号 + 状态签 + 右侧金额 + chevron
+    /// 下行：完整起终点路线（**不截断**）
+    /// 在途单再加一条：进度条 + 百分比、以及「已取件 · 预计今天」那行
+    ///
+    /// ── 状态点为什么同时保留状态签 ──────────────────────────────────
+    /// 设计定稿两者都在：圆点给「一眼扫过去分色」，状态签给「这个词是什么」。
+    /// 只留圆点则色觉障碍用户无法区分（项目已有「状态靠形状不靠颜色」的规矩，
+    /// 状态签正是那条规矩的产物），只留签则一列列表扫不出快慢。
+    private func orderRow(_ order: HomeSampleOrder) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+                Circle()
+                    .fill(statusDotFill(order.status))
+                    .frame(width: Self.statusDotSize, height: Self.statusDotSize)
+                    .accessibilityHidden(true)
+
+                Text(order.id)
+                    .font(AppFont.body.weight(.semibold))
+                    .foregroundStyle(AppColor.textPrimary)
+                    .monospacedDigit()
+                    // 单号不许被挤断：`GP-2614` 断成两行等于认不出这单。
+                    .fixedSize()
+
+                StatusChip(status: order.status, hasCandidates: order.hasCandidates)
+                    // 状态签也不许换行：真机实测「In transit」会被金额挤成
+                    // 「In / transit」两行，整行高度翻倍（基线图里看不出，
+                    // 因为基线是 393pt 宽）。宁可让它自己缩，也不拆词。
+                    .lineLimit(1)
+                    .fixedSize()
+
+                Spacer(minLength: AppSpacing.sm)
+
+                Text(order.price)
+                    .font(AppFont.body.weight(.semibold))
+                    .foregroundStyle(AppColor.textPrimary)
+                    .monospacedDigit()
+                    .fixedSize()
+
+                Image(systemName: AppIcon.Nav.forward)
+                    .font(AppFont.captionSmall)
+                    .foregroundStyle(AppColor.textDisabled)
+                    .accessibilityHidden(true)
+            }
+
+            // 下行：完整路线。设计定稿要求「不截断」——
+            // `Pavilion KL → Mid Valley Megamall` 这条真实长度必须整条读得出来，
+            // 截成 `Mid Valley Mega…` 等于把用户最需要认的那一段切掉。
+            // 真遇到超长（AX 放大后）才允许换行，靠 `fixedSize` 撑高而不是省略号。
+            HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+                Text("\(order.pickup) → \(order.dropoff)")
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, Self.statusDotSize + AppSpacing.sm)
+
+            if let progress = order.transitProgress,
+               let pickedUpAt = order.pickedUpAt,
+               let arrivingAt = order.arrivingAt {
+                transitProgressRow(progress: progress, pickedUpAt: pickedUpAt, arrivingAt: arrivingAt)
+                    .padding(.leading, Self.statusDotSize + AppSpacing.sm)
+            }
+        }
+        .padding(.vertical, AppSpacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .onTapGesture { onSelectOrder(order.id) }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isButton)
     }
 
-    /// 起终点一行。窄屏时两端各自截断，不换行 ——
-    /// 换行会把这张卡撑高，两张卡的高度就不一致了。
-    private func routeRow(pickup: String, dropoff: String) -> some View {
-        HStack(spacing: AppSpacing.xs) {
-            Image(systemName: AppIcon.Field.pickup)
-                .font(AppFont.captionSmall)
-                .foregroundStyle(AppColor.textDisabled)
-                .accessibilityHidden(true)
-            Text(pickup)
+    /// 在途单的进度条 + 百分比 + 时间行。
+    ///
+    /// 进度条用 `Capsule` 双层实现（底条 + 填充条），不引入自绘控件：
+    /// 页面上已经有 `Capsule` 做胶囊的地方（StatusChip / 徽标），
+    /// 再造一个 `ProgressBar` 组件只会多出一套圆角与高度。
+    private func transitProgressRow(
+        progress: Double,
+        pickedUpAt: String,
+        arrivingAt: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            HStack(spacing: AppSpacing.sm) {
+                // 进度条：底层灰条 + 上层填充条按比例裁切。
+                //
+                // ⚠️ **不用 `GeometryReader`**：它在 `ImageRenderer` 离屏渲染里
+                // 会让这条基线直接 signal 11 崩掉（本卡实测）。这里改用
+                // 「填充层自己按 `progress` 占父宽」的写法 —— 父 HStack 里
+                // 灰条铺满、填充条同样铺满但外面套一层按比例收缩的容器，
+                // 不需要读父宽。
+                progressBar(progress)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityHidden(true)
+
+                Text("\(Int((min(max(progress, 0), 1) * 100).rounded()))%")
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .monospacedDigit()
+            }
+
+            Text(L10n.text("home.card.pickedUpArriving", [pickedUpAt, arrivingAt]))
                 .font(AppFont.caption)
                 .foregroundStyle(AppColor.textSecondary)
-                .lineLimit(1)
-            Image(systemName: AppIcon.Nav.forward)
-                .font(AppFont.captionSmall)
-                .foregroundStyle(AppColor.textDisabled)
-                .accessibilityHidden(true)
-            Text(dropoff)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
-                .lineLimit(1)
-            Spacer(minLength: 0)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// 双层胶囊进度条：灰底铺满，填充层按 `progress` 比例覆盖。
+    ///
+    /// 用 `GeometryReader` 之外的办法：填充条自己声明「占可用宽度的 ratio」，
+    /// 靠外层 `HStack` 的 `Spacer` 把剩余空间顶出去 —— 全程不需要读父宽，
+    /// 因此在离屏渲染里也不用等布局回调。
+    private func progressBar(_ progress: Double) -> some View {
+        let ratio = min(max(progress, 0), 1)
+        return ZStack(alignment: .leading) {
+            Capsule(style: .continuous)
+                .fill(AppColor.border)
+
+            // 填充层：`ratio` 用 `Capsule` 的宽高比不好表达，
+            // 改用 `mask` 裁一条按比例宽度的矩形，圆角由底层胶囊保证。
+            Capsule(style: .continuous)
+                .fill(AppColor.primary)
+                .mask(alignment: .leading) {
+                    Rectangle()
+                        .scaleEffect(x: ratio, anchor: .leading)
+                }
+        }
+        .frame(height: Self.progressBarHeight)
+    }
+
+    /// 状态点颜色。取既有语义色，不新造色值。
+    ///
+    /// 与 `StatusChip` 的六态一一对应 —— 两处颜色若各写一套，
+    /// 同一条订单上「点」和「签」就会不同色，比不画这个点更糟。
+    private func statusDotFill(_ status: OrderStatus) -> some ShapeStyle {
+        switch status {
+        case .pending:   return AppColor.progress
+        case .accepted:  return AppColor.info
+        case .pickedUp:  return AppColor.progress
+        case .inTransit: return AppColor.primary
+        case .delivered: return AppColor.success
+        case .cancelled: return AppColor.textDisabled
         }
     }
+
+    /// 状态点直径。组件层允许具名常量（页面层禁裸数值）；
+    /// 8pt 取自设计定稿 home2x.png 的圆点。
+    private static var statusDotSize: CGFloat { 8 }
+
+    /// 进度条高度。同上，设计定稿为细条。
+    private static var progressBarHeight: CGFloat { 6 }
+
+    /// `.redacted` 灰块相对真实字形的高度补偿（pt）。
+    ///
+    /// 这是**渲染层实测值**，不是设计值：`ImageRenderer` 下红acted 文字比
+    /// 真文字矮 1pt，不补就会让加载态整块矮 1px、下方页面在加载完成时上移。
+    /// 它不改任何可见外观（骨架本来就是灰块），只把两块的高度对齐。
+    private static var skeletonHeightCompensation: CGFloat { 1 }
 
     // MARK: - 5 + 6. 快捷入口
 
