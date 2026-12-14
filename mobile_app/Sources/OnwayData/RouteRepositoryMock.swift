@@ -120,7 +120,11 @@ public final class RouteRepositoryMock: RouteRepository, @unchecked Sendable {
     }
 
     /// DEBUG 种子：两条我的路线（在架）。
-    public static func seeded(currentUserId: String = "U-a1b2c3d4") -> RouteRepositoryMock {
+    ///
+    /// `now` 默认取运行时刻（产品行为不变，app 里两条路线是「1 小时后 / 明天」出发）。
+    /// 快照测试传固定值：样例时间随运行时刻走会让基线每天漂移（T514 实测：
+    /// 基线录于 12-14，12-15 零点后日期行变了就红）。
+    public static func seeded(currentUserId: String = "U-a1b2c3d4", now: Date = Date()) -> RouteRepositoryMock {
         func pt(_ lat: Double, _ lon: Double) -> GeoPoint {
             guard let point = GeoPoint(latitude: lat, longitude: lon) else {
                 // 种子坐标皆为合法吉隆坡范围，走到这里说明常量写错，必须暴露而非静默造假点。
@@ -128,7 +132,6 @@ public final class RouteRepositoryMock: RouteRepository, @unchecked Sendable {
             }
             return point
         }
-        let now = Date()
         let cap: (Int) -> PositiveInt = { value in
             guard let positive = PositiveInt(value) else { fatalError("seed capacity must be positive") }
             return positive
