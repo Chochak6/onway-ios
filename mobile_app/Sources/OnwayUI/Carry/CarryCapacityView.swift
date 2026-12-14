@@ -236,24 +236,34 @@ public struct CarryCapacityContent: View {
     @Binding private var draft: CarryCapacityDraft
     @State private var didAttemptSubmit = false
     private let onRepeatPastRequest: () -> Void
+    /// 三行入口透传（T516）：已保存路线/历史。nil 时该行保持 Coming soon 只读行，
+    /// 由 HomeQuickEntries 的既有双态处理，本文件不感知路由。
+    private let onSavedRoutes: (() -> Void)?
+    private let onHistory: (() -> Void)?
     private let onNext: (CarryCapacityDraft) -> Void
 
     public init(
         draft: Binding<CarryCapacityDraft>,
         onRepeatPastRequest: @escaping () -> Void = {},
+        onSavedRoutes: (() -> Void)? = nil,
+        onHistory: (() -> Void)? = nil,
         onNext: @escaping (CarryCapacityDraft) -> Void = { _ in }
     ) {
         self._draft = draft
         self.onRepeatPastRequest = onRepeatPastRequest
+        self.onSavedRoutes = onSavedRoutes
+        self.onHistory = onHistory
         self.onNext = onNext
     }
 
     public init(
         initial: CarryCapacityDraft = CarryCapacityDraft(),
         onRepeatPastRequest: @escaping () -> Void = {},
+        onSavedRoutes: (() -> Void)? = nil,
+        onHistory: (() -> Void)? = nil,
         onNext: @escaping (CarryCapacityDraft) -> Void = { _ in }
     ) {
-        self.init(draft: .constant(initial), onRepeatPastRequest: onRepeatPastRequest, onNext: onNext)
+        self.init(draft: .constant(initial), onRepeatPastRequest: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory, onNext: onNext)
     }
 
     private var blocker: String? {
@@ -274,7 +284,7 @@ public struct CarryCapacityContent: View {
             dimensionsCard
 
             // T481：三行入口搬到第一步底部（与寄件第 1 步同一份复用件）。
-            HomeQuickEntries(onRepeat: onRepeatPastRequest)
+            HomeQuickEntries(onRepeat: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory)
 
             nextButton
             blockerHint
@@ -396,21 +406,27 @@ public struct CarryCapacityView: View {
 
     @State private var draft: CarryCapacityDraft
     private let onRepeatPastRequest: () -> Void
+    private let onSavedRoutes: (() -> Void)?
+    private let onHistory: (() -> Void)?
     private let onNext: (CarryCapacityDraft) -> Void
 
     public init(
         initial: CarryCapacityDraft = CarryCapacityDraft(),
         onRepeatPastRequest: @escaping () -> Void = {},
+        onSavedRoutes: (() -> Void)? = nil,
+        onHistory: (() -> Void)? = nil,
         onNext: @escaping (CarryCapacityDraft) -> Void = { _ in }
     ) {
         self._draft = State(initialValue: initial)
         self.onRepeatPastRequest = onRepeatPastRequest
+        self.onSavedRoutes = onSavedRoutes
+        self.onHistory = onHistory
         self.onNext = onNext
     }
 
     public var body: some View {
         AppScreen(title: CarryCapacityCopy.title) {
-            CarryCapacityContent(draft: $draft, onRepeatPastRequest: onRepeatPastRequest, onNext: onNext)
+            CarryCapacityContent(draft: $draft, onRepeatPastRequest: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory, onNext: onNext)
         }
     }
 }

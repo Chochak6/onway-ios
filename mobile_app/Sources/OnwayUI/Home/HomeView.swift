@@ -638,6 +638,10 @@ public struct HomeView: View {
                 onSavedRoutes: {
                     path.append(.savedRoutes)
                 },
+                // 「历史」（T480 页，T516 接线）：push 到本 Tab 的历史页。
+                onHistory: {
+                    path.append(.history)
+                },
                 onRepeatPastRequest: {
                     path.append(.sendParcel)
                 },
@@ -723,7 +727,11 @@ public struct HomeView: View {
         switch route {
         // ── 寄件流程 B1 → B2 → B3 → B4 ──
         case .sendParcel:
-            SendParcelView(onRepeatPastRequest: { path.append(.sendParcel) }, onNext: { draft in
+            SendParcelView(
+                onRepeatPastRequest: { path.append(.sendParcel) },
+                onSavedRoutes: { path.append(.savedRoutes) },
+                onHistory: { path.append(.history) },
+                onNext: { draft in
                 sendParcel = draft
                 path.append(.sendPlace)
             })
@@ -819,7 +827,12 @@ public struct HomeView: View {
             .id(seedDraft?.origin ?? "__new__")
         case .carryCapacity:
             // T481 四步链第 1 步（运力）：选完车进地址步。
-            CarryCapacityView(initial: carryCapacity, onRepeatPastRequest: { path.append(.sendParcel) }) { draft in
+            CarryCapacityView(
+                initial: carryCapacity,
+                onRepeatPastRequest: { path.append(.sendParcel) },
+                onSavedRoutes: { path.append(.savedRoutes) },
+                onHistory: { path.append(.history) }
+            ) { draft in
                 carryCapacity = draft
                 path.append(.carryRoute(carryRoute))
             }
@@ -990,6 +1003,10 @@ public struct HomeView: View {
             // 数据在页面 .task 里走 routes.fetchMyRoutes() 取（GET /routes/mine 口径），
             // 不在 destination 里预取——预取会让 push 的那一帧先渲染空态再跳变。
             SavedRoutesLoader(repository: routes)
+        case .history:
+            // 历史（T480 页，T516 接线）：只看已完成订单，与订单页 Completed 段同一份样例数据。
+            // HistoryView 自持 AppScreen（默认 showsBack:false 靠本栈返回键），不另套 NavigationStack。
+            HistoryView(orders: OrdersListSampleData.orders(in: .completed))
         }
     }
 
