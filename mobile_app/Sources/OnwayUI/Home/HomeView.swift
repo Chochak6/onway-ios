@@ -61,7 +61,7 @@ import OnwayUIKit
 /// （`HomeView()`），G-23 靠「独占一行的零参构造」识别 Tab 上挂了谁。
 /// 改成 `HomeView(locationProvider:)` 会让那条门禁认不出任何 Tab 内容 —— 实测踩到过。
 ///
-/// 默认值是 `PreviewLocationProvider`，所以 `#Preview` 与既有测试不用改。
+/// 默认值是 `PreviewLocationProvider`，所以 Preview 与既有测试不用改。
 private struct LocationProviderKey: EnvironmentKey {
     static let defaultValue: LocationProviding = PreviewLocationProvider()
 }
@@ -627,6 +627,10 @@ public struct HomeView: View {
                 // 本期没有「历史 → 选一条重发」的页面，所以它的语义只能落到
                 // 「照旧下单（B1）」：把用户送进下单链，让他在链路里填这一次的内容。
                 // 不读样例数据、不预填上一单 —— 那会是假数据（样例不等于用户的上一单）。
+                // 「已保存路线」（T479）：push 到本 Tab 的已保存路线页。
+                onSavedRoutes: {
+                    path.append(.savedRoutes)
+                },
                 onRepeatPastRequest: {
                     path.append(.sendParcel)
                 },
@@ -959,6 +963,12 @@ public struct HomeView: View {
             //   · `showsBack: false` 也重要：`AppScreen` 在 `true` 时会在
             //     `.topBarLeading` 自绘一个返回键，叠上系统那个又是两个
             allOrdersView
+        case .savedRoutes:
+            // 已保存路线（T479）：内容层 `SavedRoutesView` 自持 AppScreen
+            // （默认 showsBack:false，靠本栈系统返回键，不叠自绘键）。
+            // 数据在页面 .task 里走 routes.fetchMyRoutes() 取（GET /routes/mine 口径），
+            // 不在 destination 里预取——预取会让 push 的那一帧先渲染空态再跳变。
+            SavedRoutesLoader(repository: routes)
         }
     }
 
@@ -1137,3 +1147,35 @@ public struct HomeView: View {
 #Preview("Home · Send") {
     HomeView()
 }
+
+/// 已保存路线页的取数外壳（T479）。
+///
+/// ⚠️ 本地化的临时取数：`RouteRepository` 协议还没有 list 方法
+/// （只有 publishRoute/matchCandidates），Mock 具体类的 `fetchMyRoutes()`
+/// 在协议外。HomeView 持有的 `routes` 是 `any RouteRepository`，
+/// UI 层只能向下转到具体 Mock 才能取到「我的路线」。
+/// 协议补上 `fetchMyRoutes()`（见 R-20261214-1846）后，这里删掉向下转型、
+/// 直接 `try await repository.fetchMyRoutes()`，页面不用动。
+private struct SavedRoutesLoader: View {
+    let repository: any RouteRepository
+
+    @State private var routes: [RouteSummary] = []
+    @State private var loaded = false
+
+    var body: some View {
+        Group {
+            if loaded {
+                SavedRoutesView(routes: routes)
+            } else {
+                ProgressView()
+            }
+        }
+        .task {
+            if let mock = repository as? RouteRepositoryMock {
+                routes = (try? await mock.fetchMyRoutes()) ?? []
+            }
+            loaded = true
+        }
+    }
+}
+

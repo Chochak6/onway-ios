@@ -472,6 +472,8 @@ public struct HomeContent<CarryContent: View>: View {
     /// 点进行中的订单卡 → 订单详情（本期无详情页，见下）
     private let onSelectOrder: (String) -> Void
     /// 点「Repeat a past request」
+    private let onSavedRoutes: () -> Void
+
     private let onRepeatPastRequest: () -> Void
     /// 点「Saved addresses」
 private let onSavedAddresses: () -> Void
@@ -501,6 +503,7 @@ private let onSavedAddresses: () -> Void
         @ViewBuilder carryContent: () -> CarryContent,
         onSendEntry: @escaping () -> Void = {},
         onSelectOrder: @escaping (String) -> Void = { _ in },
+        onSavedRoutes: @escaping () -> Void = {},
         onRepeatPastRequest: @escaping () -> Void = {},
         onSavedAddresses: @escaping () -> Void = {},
         onSeeAllOrders: @escaping () -> Void = {},
@@ -512,6 +515,7 @@ private let onSavedAddresses: () -> Void
         self.carryContent = carryContent()
         self.onSendEntry = onSendEntry
         self.onSelectOrder = onSelectOrder
+        self.onSavedRoutes = onSavedRoutes
         self.onRepeatPastRequest = onRepeatPastRequest
         self.onSavedAddresses = onSavedAddresses
         self.onSeeAllOrders = onSeeAllOrders
@@ -679,7 +683,7 @@ private let onSavedAddresses: () -> Void
     ///
     /// 三条入口的本期落地情况：
     ///   · 重复上一单 → **已接**：走 `onRepeatPastRequest`（HomeView 接到 `.sendParcel`）
-    ///   · 已保存路线 → 未接：无路由无页面，右侧标「即将上线」+ `announcesAsButton: false`
+    ///   · 已保存路线 → **已接**：走 `onSavedRoutes`（HomeView 接到 `.savedRoutes`，T479）
     ///   · 历史       → 未接：同上
     /// 未接的两行不画 chevron（画了就是承诺能点），与 `ProfileView` 的处理一致。
     private var entryRows: some View {
@@ -699,10 +703,11 @@ private let onSavedAddresses: () -> Void
             AppListRow(
                 symbol: AppIcon.Field.saved,
                 title: HomeCopy.savedRoutesTitle,
-                value: HomeCopy.comingSoon,
-                announcesAsButton: false
+                showsChevron: true
             )
             .padding(.vertical, AppSpacing.sm)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onSavedRoutes)
 
             AppFormDivider()
 
@@ -1197,6 +1202,7 @@ extension HomeContent where CarryContent == EmptyView {
         phase: HomePhase = .loaded(HomeSampleData.activeOrders),
         onSendEntry: @escaping () -> Void = {},
         onSelectOrder: @escaping (String) -> Void = { _ in },
+        onSavedRoutes: @escaping () -> Void = {},
         onRepeatPastRequest: @escaping () -> Void = {},
         onSavedAddresses: @escaping () -> Void = {},
         onRetry: @escaping () -> Void = {}
@@ -1208,6 +1214,7 @@ extension HomeContent where CarryContent == EmptyView {
             carryContent: { EmptyView() },
             onSendEntry: onSendEntry,
             onSelectOrder: onSelectOrder,
+            onSavedRoutes: onSavedRoutes,
             onRepeatPastRequest: onRepeatPastRequest,
             onSavedAddresses: onSavedAddresses,
             onRetry: onRetry

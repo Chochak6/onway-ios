@@ -820,6 +820,12 @@
 	<string>登录后账号信息将显示在此处。</string>
 	<key>placeholder.me.title</key>
 	<string>尚未登录</string>
+	<key>savedRoutes.empty.body</key>
+	<string>发布过的路线将显示在此处。</string>
+	<key>savedRoutes.empty.title</key>
+	<string>暂无已保存路线</string>
+	<key>savedRoutes.title</key>
+	<string>已保存路线</string>
 	<key>send.parcel.blocker.dimensions</key>
 	<string>请填写完整的长宽高后继续。</string>
 	<key>send.parcel.blocker.otherName</key>
