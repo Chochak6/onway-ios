@@ -114,7 +114,7 @@ public enum HomeCopy {
 
     public static var repeatTitle: String { L10n.text("home.quick.repeat") }
     public static var repeatSubtitle: String { L10n.text("home.quick.repeatSample") }
-    /// 承运语境的第一行标题（T539）：同一个 onRepeat 动作，文案换成「改为发件」。
+    /// 承运语境的第一行标题（T539）：同一个 onRepeat 动作，文案换成「改为发件」（运行验收见 PR 正文，基线图为证）。
     /// 寄件/首页仍用 repeatTitle（Repeat a previous request），组件默认行为不变。
     public static var repeatCarryTitle: String { L10n.text("home.quick.repeatCarry") }
 
