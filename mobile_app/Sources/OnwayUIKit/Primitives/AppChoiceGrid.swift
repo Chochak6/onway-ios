@@ -56,15 +56,23 @@ public struct AppChoiceTile<Value: Hashable>: Identifiable, Equatable {
     public let value: Value
     /// SF Symbol 名。**必须来自 `AppIcon`**（裸字符串写错不报错，运行时渲染成空白）。
     public let symbol: String
+    /// 模板图资源名（T504）：`AppIcon.CargoCustom` 的登记值。非 nil 时**优先**于
+    /// `symbol` 渲染自定义图标（二选一、不可同时给），仍走同一个图标槽高度。
+    ///
+    /// 为什么加这个字段而不是替换 `symbol` 的类型：`symbol` 的既有调用方
+    /// （状态、导航、C2 体量芯片）全部走 SF Symbols，改类型会让它们全部被迫
+    /// 改签名。加一个可选字段是最小改动 —— 不传（nil）时渲染与旧版逐像素一致。
+    public let templateImageName: String?
     /// 已本地化的文案（调用方取好传进来，组件不认识 L10n key）。
     public let label: String
 
     public var id: Value { value }
 
-    public init(value: Value, symbol: String, label: String) {
+    public init(value: Value, symbol: String, label: String, templateImageName: String? = nil) {
         self.value = value
         self.symbol = symbol
         self.label = label
+        self.templateImageName = templateImageName
     }
 }
 
@@ -137,10 +145,21 @@ public struct AppChoiceGrid<Value: Hashable>: View {
                 // 图标高度写死 24 是为了让四格的图标基线对齐：
                 // `doc.text` 与 `shippingbox` 的自然高度不同，不统一会看起来
                 // 「文件那一格图标偏小」。
-                Image(systemName: tile.symbol)
-                    .font(AppFont.titleLarge)
-                    .frame(height: AppChoiceGrid.iconSlotHeight)
-                    .accessibilityHidden(true)
+                //
+                // 模板图优先（T504）：传了 `templateImageName` 就渲染 Bundle 里的
+                // 自定义图标（`alwaysTemplate` 渲染，由整格的 `foregroundStyle`
+                // 给色，选中/未选中与 SF Symbol 路径完全同色逻辑）；
+                // 没传就走原来的 SF Symbol 路径。两者同槽高、同隐藏方式。
+                if let templateImageName = tile.templateImageName {
+                    AppIcon.templateImage(named: templateImageName)
+                        .frame(height: AppChoiceGrid.iconSlotHeight)
+                        .accessibilityHidden(true)
+                } else {
+                    Image(systemName: tile.symbol)
+                        .font(AppFont.titleLarge)
+                        .frame(height: AppChoiceGrid.iconSlotHeight)
+                        .accessibilityHidden(true)
+                }
 
                 Text(tile.label)
                     .font(AppFont.caption)

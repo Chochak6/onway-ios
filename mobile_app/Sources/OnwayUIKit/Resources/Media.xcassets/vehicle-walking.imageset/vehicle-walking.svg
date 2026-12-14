@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="title desc">
+  <title id="title">Walking courier</title>
+  <desc id="desc">Walking person carrying a parcel box in front.</desc>
+  <circle cx="15" cy="4.6" r="1.8"/>
+  <path d="M14 6.5 12.8 11M13.5 8.4 10.9 11.3M13.7 8.7l2.1 2.2M12.8 11l1.9 3.2.7 4M12.8 11l-2 3.2-2.8 2.5"/>
+  <path d="M3.9 10.4h5.2v4.8H3.9zM3.9 12.3l2.6 1.6 2.6-1.6"/>
+</svg>

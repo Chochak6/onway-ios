@@ -256,7 +256,11 @@ public struct VehicleSpecCard: View {
             }
 
             VStack(spacing: AppSpacing.xs) {
-                Image(systemName: "truck.box")
+                // 车辆示意（T504）：原 `truck.box` 是 SF Symbol，换成统一风格的
+                // `vehicle-van` 模板图（深色跟随 `textSecondary`，与页面同色系）。
+                // 用 `AppIcon.templateImage` 而不是裸 `Image("vehicle-van")`：
+                // 资源名只登记在 AppIcon 一处，写错在开发期直接炸（见 AppIcon 头注释）。
+                AppIcon.templateImage(named: AppIcon.VehicleCustom.van)
                     .font(AppFont.display)
                     .foregroundStyle(AppColor.textSecondary)
                     .accessibilityHidden(true)
