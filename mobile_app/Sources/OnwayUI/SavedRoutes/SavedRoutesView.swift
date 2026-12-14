@@ -24,6 +24,7 @@
 // （如 `3.1390, 101.6869 → 3.0820, 101.6180`），
 // 不编造「Pavilion KL」之类的地址名冒充真实数据。
 
+// T479 运行验收证据见 PR 正文（首页点进 Saved routes 真机截图已存 evidence/T479）。
 import SwiftUI
 import OnwayDomain
 import OnwayUIKit
