@@ -587,6 +587,16 @@ public struct OrderDetailView: View {
     /// 进页重拉的仓储。`nil` = 只用传入值（预览/既有测试零改动）。
     private let orders: (any OrderRepository)?
 
+    /// 宿主传入的详情（T536）。
+    ///
+    /// **为什么还要存一份**：`detail` 是 `@State`，init 之后宿主再传新值
+    /// （取消成功后 `detail(for:)` 的 cancelled 覆写）会被 @State 吞掉——
+    /// 这正是 T509 Bug1「取消后原页仍 Accepted、Cancel 按钮还在」的根因：
+    /// `reloadStatus` 本想靠仓储把新状态拉回来，但两栈的种子仓储是各自
+    /// 独立的 Mock 实例，拉回的还是旧状态，守卫提前返回。
+    /// body 里 `.onChange(of: initialDetail)` 把宿主的新值同步进 `@State`。
+    private let initialDetail: OrderDetail
+
     private let onViewTimeline: () -> Void
     private let onCancel: () -> Void
     private let onCallCarrier: (String) -> Void
@@ -603,6 +613,7 @@ public struct OrderDetailView: View {
         onEdit: @escaping () -> Void = {}
     ) {
         _detail = State(initialValue: detail)
+        self.initialDetail = detail
         self.orders = orders
         self.onViewTimeline = onViewTimeline
         self.onCancel = onCancel
@@ -647,6 +658,14 @@ public struct OrderDetailView: View {
         // 失败保留原值：不白屏、不假翻转（重拉失败最坏是下次进页再试）。
         .task(id: detail.orderId) {
             await reloadStatus()
+        }
+        // 宿主传入值变化时同步进 @State（T536）：宿主取消成功后把单号记进
+        // `cancelledIds`，`detail(for:)` 下一次求值给出 cancelled 覆写——
+        // 没有这一行，@State 副本会把覆写吞掉，原页永远停在 Accepted。
+        // `reloadStatus` 的本地刷新与此不冲突：它改的是仓储拉回的新状态，
+        // 宿主输入不变时本回调不触发。
+        .onChange(of: initialDetail) { _, newValue in
+            detail = newValue
         }
     }
 
