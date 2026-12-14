@@ -151,6 +151,46 @@ public struct CarryRestrictionsDraft: Equatable, Sendable {
     }
 }
 
+// MARK: - 复核摘要（T558）
+
+/// 第 4 步复核区展示的关键信息：**只读**，由装配层从路线草稿传进来。
+///
+/// 为什么在这里定义而不是复用 `CarryRouteDraft`：
+/// 复核区只需要「展示用的几行字」，不需要草稿的编辑能力与校验逻辑。
+/// 传一个窄类型进来，视图就不会误以为它能改路线 —— 这也让快照测试
+/// 可以只构造这几行字，不用凑一份完整草稿。
+///
+/// 各字段为 `nil` 表示该步还没填（例如用户直接从流程里跳过）：
+/// 那时**整行不渲染**，不显示占位符冒充「已填」。
+public struct CarryPublishSummary: Equatable, Sendable {
+
+    public let origin: String?
+    public let destination: String?
+    public let departure: String?
+    public let arrival: String?
+    public let capacity: String?
+
+    public init(
+        origin: String? = nil,
+        destination: String? = nil,
+        departure: String? = nil,
+        arrival: String? = nil,
+        capacity: String? = nil
+    ) {
+        self.origin = origin
+        self.destination = destination
+        self.departure = departure
+        self.arrival = arrival
+        self.capacity = capacity
+    }
+
+    /// 五条全空 = 没有可复核的内容，整块不渲染。
+    var isEmpty: Bool {
+        [origin, destination, departure, arrival, capacity]
+            .allSatisfy { $0?.isEmpty ?? true }
+    }
+}
+
 // MARK: - 文案（唯一来源）
 
 public enum CarryRestrictionsCopy {
@@ -177,6 +217,21 @@ public enum CarryRestrictionsCopy {
 
     public static var publish: String { L10n.text("carry.restrictions.publish") }
     public static var publishing: String { L10n.text("carry.restrictions.publishing") }
+
+    // MARK: 复核区与成功反馈（T558）
+
+    /// 复核区标题：复用承运首页的「发布路线」标题（同一件事的同一个说法）。
+    public static var reviewTitle: String { L10n.text("carry.home.publishRouteTitle") }
+
+    /// 各行的标签一律复用路线页已定稿的键，不新造同义词。
+    public static var originLabel: String { L10n.text("carry.route.origin.label") }
+    public static var destinationLabel: String { L10n.text("carry.route.destination.label") }
+    public static var departureLabel: String { L10n.text("carry.route.departure.label") }
+    public static var arrivalLabel: String { L10n.text("carry.route.arrival.label") }
+
+    /// 「已发布」成功反馈：复用订单时间线里同语义的既有键（Published / 已发布），
+    /// 不新增 key —— 同一状态全站只应该有一个说法。
+    public static var published: String { L10n.text("order.detail.milestone.published") }
 }
 
 // MARK: - 内容层
@@ -186,24 +241,69 @@ public struct CarryRestrictionsContent: View {
 
     @Binding private var draft: CarryRestrictionsDraft
     private let isPublishing: Bool
+    private let summary: CarryPublishSummary?
     private let onPublish: (CarryRestrictionsDraft) -> Void
+
+    /// 本页是否已经成功发布过（T558）。
+    ///
+    /// 与 `isPublishing` 分工不同：
+    /// - `isPublishing` 由**装配层**控制（请求在飞），它 disable 按钮；
+    /// - `publishSucceeded` 是**本页自己的**结果态，用来把「发布成功」这件事
+    ///   显示出来，而不是闪回上一页当作什么都没发生。
+    ///
+    /// 一旦成功就**不再接受点击**（按钮换成禁用态 + 横幅），
+    /// 这是连点防护的第二道闸：即使装配层没来得及把 `isPublishing` 置真，
+    /// 这里也已经拦住第二次。
+    /// 成功态的外部绑定（可选）。
+    ///
+    /// 默认 `nil` → 用本页自己的 `@State`。允许外部注入有两个真实用途：
+    /// · 快照/预览要拍「已发布」这一态，必须能直接构造；
+    /// · 装配层若将来在返回重进时想恢复「刚发布过」的提示，也有地方接。
+    private let externalSucceeded: Binding<Bool>?
+
+    @State private var internalSucceeded = false
+
+    /// 当前是否已发布成功：优先外部绑定，否则用内部状态。
+    private var publishSucceeded: Bool {
+        externalSucceeded?.wrappedValue ?? internalSucceeded
+    }
+
+    private func markSucceeded() {
+        if let externalSucceeded {
+            externalSucceeded.wrappedValue = true
+        } else {
+            internalSucceeded = true
+        }
+    }
 
     public init(
         draft: Binding<CarryRestrictionsDraft>,
         isPublishing: Bool = false,
+        summary: CarryPublishSummary? = nil,
+        publishSucceeded: Binding<Bool>? = nil,
         onPublish: @escaping (CarryRestrictionsDraft) -> Void = { _ in }
     ) {
         self._draft = draft
         self.isPublishing = isPublishing
+        self.summary = summary
+        self.externalSucceeded = publishSucceeded
         self.onPublish = onPublish
     }
 
     public init(
         initial: CarryRestrictionsDraft = CarryRestrictionsDraft(),
         isPublishing: Bool = false,
+        summary: CarryPublishSummary? = nil,
+        publishSucceeded: Binding<Bool>? = nil,
         onPublish: @escaping (CarryRestrictionsDraft) -> Void = { _ in }
     ) {
-        self.init(draft: .constant(initial), isPublishing: isPublishing, onPublish: onPublish)
+        self.init(
+            draft: .constant(initial),
+            isPublishing: isPublishing,
+            summary: summary,
+            publishSucceeded: publishSucceeded,
+            onPublish: onPublish
+        )
     }
 
     // MARK: - Body
@@ -213,11 +313,96 @@ public struct CarryRestrictionsContent: View {
             // T481 四步化：第 4 步复核（限制+发布）。
             AppStepBar(current: 4, total: 4)
 
+            reviewSection
             restrictionsList
             countLine
             sharedDeliveryToggle
             capacityLine
+            successBanner
             publishButton
+        }
+    }
+
+    // MARK: - 复核区（T558）
+
+    /// 发布前能看清「我要发的是什么」：起终点、时间窗、容量。
+    ///
+    /// 只用 `AppListRow` 展示，**不加任何输入控件** —— 这一步是复核，
+    /// 不是编辑；要改就回上一步。`summary` 为 nil 或五条全空时整块不渲染，
+    /// 不铺一堆「—」占位冒充有数据。
+    @ViewBuilder
+    private var reviewSection: some View {
+        if let summary, !summary.isEmpty {
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                SectionHeader(CarryRestrictionsCopy.reviewTitle)
+
+                CardContainer {
+                    VStack(alignment: .leading, spacing: 0) {
+                        reviewRow(
+                            symbol: AppIcon.Field.saved,
+                            label: CarryRestrictionsCopy.originLabel,
+                            value: summary.origin
+                        )
+                        AppFormDivider()
+                        reviewRow(
+                            symbol: AppIcon.Field.saved,
+                            label: CarryRestrictionsCopy.destinationLabel,
+                            value: summary.destination
+                        )
+                        AppFormDivider()
+                        reviewRow(
+                            symbol: AppIcon.Field.timeline,
+                            label: CarryRestrictionsCopy.departureLabel,
+                            value: summary.departure
+                        )
+                        AppFormDivider()
+                        reviewRow(
+                            symbol: AppIcon.Field.timeline,
+                            label: CarryRestrictionsCopy.arrivalLabel,
+                            value: summary.arrival
+                        )
+                        AppFormDivider()
+                        reviewRow(
+                            symbol: AppIcon.Field.money,
+                            label: CarryRestrictionsCopy.capacitySummary,
+                            value: summary.capacity
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /// 一行复核信息。`value` 为空时**该行不渲染**：宁可少一行，
+    /// 也不显示空值让用户以为「这里本来就是空的」。
+    @ViewBuilder
+    private func reviewRow(symbol: String, label: String, value: String?) -> some View {
+        if let value, !value.isEmpty {
+            AppListRow(symbol: symbol, title: label, value: value)
+                .padding(.vertical, AppSpacing.sm)
+        }
+    }
+
+    // MARK: - 成功反馈（T558）
+
+    /// 发布成功后的可见横幅。
+    ///
+    /// 这一块是本卡的核心：「点了 Publish 页面闪回」是用户以为没成功、
+    /// 于是反复点的根因。成功之后必须**有东西留在屏幕上**说成功。
+    @ViewBuilder
+    private var successBanner: some View {
+        if publishSucceeded {
+            HStack(spacing: AppSpacing.xs) {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(AppColor.success)
+                Text(CarryRestrictionsCopy.published)
+                    .font(AppFont.callout)
+                    .foregroundStyle(AppColor.textPrimary)
+                Spacer()
+            }
+            .padding(AppSpacing.md)
+            .background(AppColor.successBg, in: RoundedRectangle(cornerRadius: AppRadius.card))
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -333,9 +518,14 @@ public struct CarryRestrictionsContent: View {
             style: .primary,
             isLoading: isPublishing
         ) {
+            // 连点防护（T558 第二道闸）：已经成功过就不再触发。
+            // 第一道闸是下面的 .disabled —— 但 `isPublishing` 由装配层异步置真，
+            // 两次点击可能都落在它变真之前，所以这里必须再挡一次。
+            guard !publishSucceeded, !isPublishing else { return }
+            markSucceeded()
             onPublish(draft)
         }
-        .disabled(isPublishing || draft.validate() != nil)
+        .disabled(publishSucceeded || isPublishing || draft.validate() != nil)
     }
 }
 
@@ -345,15 +535,18 @@ public struct CarryRestrictionsView: View {
 
     @State private var draft: CarryRestrictionsDraft
     private let isPublishing: Bool
+    private let summary: CarryPublishSummary?
     private let onPublish: (CarryRestrictionsDraft) -> Void
 
     public init(
         initial: CarryRestrictionsDraft = CarryRestrictionsDraft(),
         isPublishing: Bool = false,
+        summary: CarryPublishSummary? = nil,
         onPublish: @escaping (CarryRestrictionsDraft) -> Void = { _ in }
     ) {
         self._draft = State(initialValue: initial)
         self.isPublishing = isPublishing
+        self.summary = summary
         self.onPublish = onPublish
     }
 
@@ -365,6 +558,7 @@ public struct CarryRestrictionsView: View {
             CarryRestrictionsContent(
                 draft: $draft,
                 isPublishing: isPublishing,
+                summary: summary,
                 onPublish: onPublish
             )
         }
