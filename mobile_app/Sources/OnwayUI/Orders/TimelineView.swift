@@ -517,16 +517,30 @@ public enum TimelineDemoHistory {
     /// | `.pickedUp` | 已发布 → 已接单 → 已取件 |
     /// | `.inTransit` | 已发布 → 已接单 → 已取件 → 运送中 |
     /// | `.delivered` | 上列 + 已送达 |
-    /// | `.cancelled` | 已发布 → 已取消（带原因） |
+    /// | `.cancelled` | 按入口生成（见下） |
     ///
-    /// 取消分支**不**假装中间发生过接单/取件：样例里那单是发布后被取消的，
-    /// 编出「先接单再取消」会让用户以为自己错过了一段真实流转。
+    /// 取消分支（T538）：链条按**入口状态**生成，不再写死两条——
+    /// 从 `.pending` 取消：已发布 → 已取消（原因）；
+    /// 从 `.accepted` 取消：已发布 → 已接单 → 已取消（原因）。
+    /// 参数缺省时（样例里本来就 cancelled 的单，如 GP-2540）保持旧行为：
+    /// pending 入口 + `.planChanged`，两条链。**绝不**编 pickedUp/inTransit
+    /// 等入口之后的站点——取件后不可取消（Domain `canCancel`），链到
+    /// accepted 为止是状态机允许的上限，不假装没发生过的流转。
+    ///
+    /// - Parameters:
+    ///   - cancelledFrom: 取消发生时的状态（仅 `.pending` / `.accepted`
+    ///     合法；其余值按 `.pending` 处理，见 `specs`）
+    ///   - cancelReason: 用户所选原因（仅 cancelled 分支用）；
+    ///     与状态同理给**所选枚举**而不是译文串：备注要在生成时按 key
+    ///     落成本地化文本，与其它事件同一路径。
     public static func events(
         for status: OrderStatus,
-        orderId: String
+        orderId: String,
+        cancelledFrom: OrderStatus = .pending,
+        cancelReason: CancelOrderReason = .planChanged
     ) -> [StatusHistoryEvent] {
         let reference = TimelineSample.reference
-        return specs(for: status).map { spec in
+        return specs(for: status, cancelledFrom: cancelledFrom, cancelReason: cancelReason).map { spec in
             StatusHistoryEvent(
                 orderId: orderId,
                 fromStatus: spec.from,
@@ -542,7 +556,16 @@ public enum TimelineDemoHistory {
 
     /// 各状态对应的事件规格。分钟数是「距 `reference` 多少分钟之前」，
     /// 步长取 20~30 分钟，读起来像真实流转节奏。
-    private static func specs(for status: OrderStatus) -> [Spec] {
+    ///
+    /// `cancelledFrom` / `cancelReason` 只影响 `.cancelled` 分支（T538）；
+    /// 其余状态传入的值被忽略。cancelled 分支按入口生成：
+    /// `.accepted` 入口补「已接单」站并从 accepted 流转到 cancelled，
+    /// 其余（含非法入口值）回落 pending 入口的两条链。
+    private static func specs(
+        for status: OrderStatus,
+        cancelledFrom: OrderStatus,
+        cancelReason: CancelOrderReason
+    ) -> [Spec] {
         // 订单被发布：起点用 pending → pending 表达「创建」，与 TimelineSample 一致
         // （`StatusHistoryEvent` 的契约里 fromStatus 由服务端给，样例不编造别的值）。
         let published: Spec = (180, .pending, .pending, nil)
@@ -563,9 +586,21 @@ public enum TimelineDemoHistory {
             let delivered: Spec = (0, .inTransit, .delivered, nil)
             return [published, accepted, pickedUp, departed, delivered]
         case .cancelled:
-            // 取消原因用既有键：样例这一单是「改变主意了」。
-            let cancelled: Spec = (90, .pending, .cancelled, "order.cancel.reason.planChanged")
-            return [published, cancelled]
+            // T538：按入口生成。原因用既有键映射——`CancelOrderReason.titleKey`
+            // 是唯一来源，这里不另拼字符串（拼错了界面直接显示 key）。
+            // 合法入口只有 pending/accepted（Domain canCancel）；pickedUp
+            // 之后不可取消，传进来的非法入口回落 pending 链，不编造站点。
+            let noteKey = cancelReason.titleKey
+            switch cancelledFrom {
+            case .accepted:
+                // 已发布 → 已接单 → 已取消（所选原因）。分钟数比 pending
+                // 链晚 30 分钟（取消发生在接单之后），仍保持升序间距。
+                let cancelled: Spec = (60, .accepted, .cancelled, noteKey)
+                return [published, accepted, cancelled]
+            default:
+                let cancelled: Spec = (90, .pending, .cancelled, noteKey)
+                return [published, cancelled]
+            }
         }
     }
 

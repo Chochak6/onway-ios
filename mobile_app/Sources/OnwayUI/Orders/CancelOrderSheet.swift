@@ -123,7 +123,9 @@ public struct CancelOrderContent: View {
     /// `selection: Binding<Value>`，再包一层回调等于替组件改壳。
     /// 无状态性不受影响 —— 值由外壳持有，快照传 `.constant(...)` 即可。
     @Binding private var reason: CancelOrderReason
-    private let onConfirm: () -> Void
+    /// 确认回调带**用户所选原因**（T538，见下方 init 注释）：宿主只应消费
+    /// 这一份；内容层自己的 `$reason` 是选中态的真源，不许宿主再持一份平行的。
+    private let onConfirm: (CancelOrderReason) -> Void
     private let onKeep: () -> Void
 
     /// - Parameters:
@@ -131,14 +133,18 @@ public struct CancelOrderContent: View {
     ///   - cargoName: 货物摘要
     ///   - status: **只用来决定说哪句后果说明**（已接单时多一句），不参与能否取消的判定
     ///   - reason: 当前选中的原因（由外壳持有）
-    ///   - onConfirm: 「Cancel order」——真正的取消动作
+    ///   - onConfirm: 「Cancel order」——真正的取消动作。参数是**抽屉内所选
+    ///     原因**（T538）：此前是 `() -> Void`，所选理由传不出来，宿主只能
+    ///     用自己另一份 `$cancelReason` 发请求——两份可能不一致，这正是
+    ///     T509「选了 Incorrect details、时间线却显示 Plans have changed」
+    ///     的结构性来源。现在所选值随确认一起交回，宿主只用这一份。
     ///   - onKeep: 「Keep order」——关闭抽屉，什么都不做
     public init(
         orderId: String,
         cargoName: String,
         status: OrderStatus,
         reason: Binding<CancelOrderReason>,
-        onConfirm: @escaping () -> Void = {},
+        onConfirm: @escaping (CancelOrderReason) -> Void = { _ in },
         onKeep: @escaping () -> Void = {}
     ) {
         self.orderId = orderId
@@ -232,7 +238,10 @@ public struct CancelOrderContent: View {
             // 用 `.danger` 而不是 `.secondary`，是因为 `AppButton.Style` 的注释里
             // 明确定义 `.danger` = 「立即执行且不可撤销的主操作（取消订单）」。
             AppButton(CancelOrderCopy.confirm, style: .danger) {
-                onConfirm()
+                // 所选原因随确认一起交回（T538）：宿主只用这一个值发请求，
+                // 不再另持 `$cancelReason` 平行状态——两份状态就是 T509
+                // 「界面选了 Incorrect details、仓储/时间线却是另一条」的来源。
+                onConfirm(reason)
             }
 
             // 退出路径必须显眼且是文字形态：用户改主意时不该再面对一个红块。
@@ -279,7 +288,9 @@ private struct CancelOrderSheetModifier: ViewModifier {
     let orderId: String
     let cargoName: String
     let status: OrderStatus
-    let onConfirm: () -> Void
+    /// 带所选原因（T538）：修饰器把内部 `@State reason` 的当前值传出，
+    /// 宿主据此发请求并记时间线——全链只有这一份原因取值。
+    let onConfirm: (CancelOrderReason) -> Void
     let onKeep: () -> Void
 
     /// 选中项由修饰器持有，**每次重新打开都回到默认值** ——
@@ -305,8 +316,9 @@ private struct CancelOrderSheetModifier: ViewModifier {
                 cargoName: cargoName,
                 status: status,
                 reason: $reason,
-                onConfirm: {
-                    onConfirm()
+                onConfirm: { selected in
+                    // selected 就是上面的 $reason 当前值（同一份绑定），原样透传。
+                    onConfirm(selected)
                     isPresented = false
                 },
                 onKeep: {
@@ -327,14 +339,16 @@ extension View {
     ///     「能不能取消」不在这个文件里判（唯一真源是 `OrderDetail.canCancel`）
     ///   - orderId / cargoName: 摘要行 `GP-2614 · Small parcel`
     ///   - status: **只用来决定说哪句后果说明**（已接单多一句），不参与能否取消的判定
-    ///   - onConfirm: 用户点了「Cancel order」。真正的取消请求由调用方发
+    ///   - onConfirm: 用户点了「Cancel order」，参数是抽屉内所选原因
+    ///     （T538）。真正的取消请求由调用方发，且只能用这一个值——调用方
+    ///     不要再持一份平行的 `cancelReason` 状态（两份可能不一致）。
     ///   - onKeep: 用户点了「Keep order」或下拉关掉抽屉
     public func cancelOrderSheet(
         isPresented: Binding<Bool>,
         orderId: String,
         cargoName: String,
         status: OrderStatus,
-        onConfirm: @escaping () -> Void = {},
+        onConfirm: @escaping (CancelOrderReason) -> Void = { _ in },
         onKeep: @escaping () -> Void = {}
     ) -> some View {
         modifier(
