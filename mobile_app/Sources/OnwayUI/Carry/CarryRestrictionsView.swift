@@ -210,6 +210,9 @@ public struct CarryRestrictionsContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            // T481 四步化：第 4 步复核（限制+发布）。
+            AppStepBar(current: 4, total: 4)
+
             restrictionsList
             countLine
             sharedDeliveryToggle

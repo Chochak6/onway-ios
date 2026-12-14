@@ -613,11 +613,9 @@ private let onSavedAddresses: () -> Void
                     .onTapGesture(perform: onSendEntry)
                     .accessibilityAddTraits(.isButton)
 
-                // 分隔：路口与入口行是两类东西，用发丝线断开。
-                // `AppFormDivider` 的左缩进 28pt 正好对齐 `AppListRow` 的图标底托。
-                AppFormDivider()
-
-                entryRows
+                // T481：三行入口（重复上次/已保存路线/历史）已移出首页入口卡，
+                // 改由寄件第 1 步、承运第 1 步底部的 `HomeQuickEntries` 承载。
+                // 首页入口卡只负责「点进去下单」这一件事。
             }
         }
     }
@@ -676,7 +674,7 @@ private let onSavedAddresses: () -> Void
         }
     }
 
-    /// 卡内入口三行（T467）。
+    /// 卡内入口三行（T467 → T481 搬出首页）。
     ///
     /// 每行自己带 `onTapGesture`，与外层路口互不干扰（外层手势只挂在
     /// `sendEntryHeader` 上，不挂整张卡）—— 这正是「行独立可点、不冒泡到整卡」。
@@ -684,41 +682,15 @@ private let onSavedAddresses: () -> Void
     /// 三条入口的本期落地情况：
     ///   · 重复上一单 → **已接**：走 `onRepeatPastRequest`（HomeView 接到 `.sendParcel`）
     ///   · 已保存路线 → **已接**：走 `onSavedRoutes`（HomeView 接到 `.savedRoutes`，T479）
-    ///   · 历史       → 未接：同上
-    /// 未接的两行不画 chevron（画了就是承诺能点），与 `ProfileView` 的处理一致。
+    ///   · 历史       → 未接：见 T480（页面已建，入口接线待补）
+    ///
+    /// T481：布局与手势不再写在这里，三行收进复用组件 `HomeQuickEntries`。
+    /// 本属性只为兼容既有调用点保留，转交回调，不复制布局。
     private var entryRows: some View {
-        VStack(spacing: 0) {
-            AppListRow(
-                symbol: AppIcon.Field.retry,
-                title: HomeCopy.repeatTitle,
-                subtitle: HomeCopy.repeatSubtitle,
-                showsChevron: true
-            )
-            .padding(.vertical, AppSpacing.sm)
-            .contentShape(Rectangle())
-            .onTapGesture(perform: onRepeatPastRequest)
-
-            AppFormDivider()
-
-            AppListRow(
-                symbol: AppIcon.Field.saved,
-                title: HomeCopy.savedRoutesTitle,
-                showsChevron: true
-            )
-            .padding(.vertical, AppSpacing.sm)
-            .contentShape(Rectangle())
-            .onTapGesture(perform: onSavedRoutes)
-
-            AppFormDivider()
-
-            AppListRow(
-                symbol: AppIcon.Field.timeline,
-                title: HomeCopy.historyTitle,
-                value: HomeCopy.comingSoon,
-                announcesAsButton: false
-            )
-            .padding(.vertical, AppSpacing.sm)
-        }
+        HomeQuickEntries(
+            onRepeat: onRepeatPastRequest,
+            onSavedRoutes: onSavedRoutes
+        )
     }
 
     // MARK: - 3 + 4. 进行中（四态在这里分发）
@@ -1219,6 +1191,73 @@ extension HomeContent where CarryContent == EmptyView {
             onSavedAddresses: onSavedAddresses,
             onRetry: onRetry
         )
+    }
+}
+
+/// 三行入口复用组件（T481）：重复上次 / 已保存路线 / 历史。
+///
+/// 寄件第 1 步（SendParcelContent）与承运第 1 步（CarryCapacityContent）
+/// 底部各调一份，布局与手势只有这一份实现。
+/// 已保存路线/历史在对应页面（#175 / T480）合入主干前保持 Coming soon
+/// （无 chevron、`announcesAsButton: false`），不以空闭包冒充可用。
+public struct HomeQuickEntries: View {
+
+    private let onRepeat: () -> Void
+    /// 已保存路线：T479 已合入主干。nil 表示调用方尚未接线，
+    /// 此时该行保持 Coming soon（不画 chevron、不挂空闭包）。
+    private let onSavedRoutes: (() -> Void)?
+
+    public init(
+        onRepeat: @escaping () -> Void = {},
+        onSavedRoutes: (() -> Void)? = nil
+    ) {
+        self.onRepeat = onRepeat
+        self.onSavedRoutes = onSavedRoutes
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            AppListRow(
+                symbol: AppIcon.Field.retry,
+                title: HomeCopy.repeatTitle,
+                subtitle: HomeCopy.repeatSubtitle,
+                showsChevron: true
+            )
+            .padding(.vertical, AppSpacing.sm)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onRepeat)
+
+            AppFormDivider()
+
+            if let onSavedRoutes {
+                AppListRow(
+                    symbol: AppIcon.Field.saved,
+                    title: HomeCopy.savedRoutesTitle,
+                    showsChevron: true
+                )
+                .padding(.vertical, AppSpacing.sm)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onSavedRoutes)
+            } else {
+                AppListRow(
+                    symbol: AppIcon.Field.saved,
+                    title: HomeCopy.savedRoutesTitle,
+                    value: HomeCopy.comingSoon,
+                    announcesAsButton: false
+                )
+                .padding(.vertical, AppSpacing.sm)
+            }
+
+            AppFormDivider()
+
+            AppListRow(
+                symbol: AppIcon.Field.timeline,
+                title: HomeCopy.historyTitle,
+                value: HomeCopy.comingSoon,
+                announcesAsButton: false
+            )
+            .padding(.vertical, AppSpacing.sm)
+        }
     }
 }
 

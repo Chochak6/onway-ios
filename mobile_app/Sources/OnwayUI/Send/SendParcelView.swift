@@ -511,6 +511,7 @@ public struct SendParcelContent: View {
 
     /// 带回 B1 草稿（T423）：HomeView 存一份并在复核页回显品名。
     /// 默认值保持旧无参闭包的调用点可编译（预览/测试不传也能走通）。
+    private let onRepeatPastRequest: () -> Void
     private let onNext: (SendParcelDraft) -> Void
 
     /// - Parameter initial: 编辑回填种子（T425）。默认空草稿 = 新建寄件的原行为。
@@ -522,8 +523,10 @@ public struct SendParcelContent: View {
     /// 见 `OrdersListView` / `HomeView` 的 `.editParcel` 装配）。
     public init(
         initial: SendParcelDraft = SendParcelDraft(),
+        onRepeatPastRequest: @escaping () -> Void = {},
         onNext: @escaping (SendParcelDraft) -> Void = { _ in }
     ) {
+        self.onRepeatPastRequest = onRepeatPastRequest
         self._kind = State(initialValue: initial.kind)
         self._otherName = State(initialValue: initial.effectiveParcelName)
         self._vehicleClass = State(initialValue: initial.vehicleClass)
@@ -568,6 +571,9 @@ public struct SendParcelContent: View {
 
             nextButton
             blockerHint
+
+            // T481：三行入口搬到寄件第 1 步底部（与承运第 1 步同一份复用件）。
+            HomeQuickEntries(onRepeat: onRepeatPastRequest)
         }
     }
 
@@ -958,13 +964,16 @@ public struct SendParcelContent: View {
 public struct SendParcelView: View {
 
     private let onNext: (SendParcelDraft) -> Void
+    private let onRepeatPastRequest: () -> Void
 
     /// - Parameter initial: 编辑回填种子（T425），透传给内容层。默认空草稿不改变既有调用。
     public init(
         initial: SendParcelDraft = SendParcelDraft(),
+        onRepeatPastRequest: @escaping () -> Void = {},
         onNext: @escaping (SendParcelDraft) -> Void = { _ in }
     ) {
         self.onNext = onNext
+        self.onRepeatPastRequest = onRepeatPastRequest
         self.initial = initial
     }
 
@@ -975,7 +984,7 @@ public struct SendParcelView: View {
             title: SendParcelCopy.title,
             subtitle: SendParcelCopy.subtitle
         ) {
-            SendParcelContent(initial: initial, onNext: onNext)
+            SendParcelContent(initial: initial, onRepeatPastRequest: onRepeatPastRequest, onNext: onNext)
         }
     }
 }

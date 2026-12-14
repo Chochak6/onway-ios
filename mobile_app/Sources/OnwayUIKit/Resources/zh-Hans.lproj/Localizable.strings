@@ -339,7 +339,7 @@
 	<key>carry.route.pickOnMap</key>
 	<string>在地图上选点</string>
 	<key>carry.route.subtitle</key>
-	<string>第 1 步，共 3 步</string>
+	<string>第 2 步，共 4 步</string>
 	<key>carry.route.time.cancel</key>
 	<string>取消</string>
 	<key>carry.route.title</key>
@@ -400,6 +400,8 @@
 	<string>出发预约时间</string>
 	<key>carry.time.mode.window</key>
 	<string>出发时间段</string>
+	<key>carry.time.subtitle</key>
+	<string>第 3 步，共 4 步</string>
 	<key>common.actionUnavailable</key>
 	<string>该操作暂不可用。</string>
 	<key>common.loadFailed</key>
