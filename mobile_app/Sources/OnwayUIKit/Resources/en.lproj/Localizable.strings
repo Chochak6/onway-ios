@@ -456,6 +456,12 @@
 	<string>Email</string>
 	<key>field.password</key>
 	<string>Password</string>
+	<key>history.empty.body</key>
+	<string>Delivered and cancelled orders will appear here.</string>
+	<key>history.empty.title</key>
+	<string>No completed orders yet</string>
+	<key>history.title</key>
+	<string>History</string>
 	<key>home.active.searching</key>
 	<string>Searching for someone to take it…</string>
 	<key>home.card.inProgressCount</key>

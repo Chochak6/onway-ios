@@ -1,0 +1,114 @@
+import XCTest
+import SwiftUI
+import OnwayUI
+import OnwayUIKit
+import OnwayDomain
+import OnwaySnapshotSupport
+
+/// 历史页（T480）的像素基线、复用证据与文案清单。
+///
+/// 拍 `HistoryContent`（纯内容层）而不是 `HistoryView`：
+/// 外壳里是 `AppScreen`（ScrollView 家族），`ImageRenderer` 没有滚动宿主，
+/// 整页渲染出来只剩背景 —— 与 SavedRoutesSnapshotTests 同一约定。
+///
+/// 两态基线守的不是样例文案本身，是：
+/// - 有数据态：直接复用订单页 `OrdersListContent` 的分段控件 + 订单卡
+///   （Completed 段两张卡：delivered / cancelled），证明「没有复制一份列表」
+/// - 空态：`EmptyStateView(.noData)` 插图 + 本页 `history.empty.*` 文案的居中排布
+/// - 深色 token（`AppColor.background` / `surface`）
+///
+/// 尺寸：宽 393 与 OrdersListSnapshotTests 同画布（iPhone 393pt 宽）；
+/// completed 段高度沿用其 `shortCanvas`（440），空态同高。
+final class HistorySnapshotTests: XCTestCase {
+
+    private let canvas = CGSize(width: 393, height: 440)
+
+    /// 有数据态样例：与订单页 Completed 段同一入口（`OrdersListSampleData`）。
+    private var completedOrders: [OrdersListOrder] {
+        OrdersListSampleData.orders(in: .completed)
+    }
+
+    // MARK: - 脚手架
+
+    private func stage<V: View>(_ view: V) -> some View {
+        view
+            .padding(.horizontal, AppSpacing.pageHorizontal)
+            .padding(.top, AppSpacing.lg)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(AppColor.background)
+    }
+
+    // MARK: - 有数据态
+
+    @MainActor
+    func testHistoryContentDefault() throws {
+        try SnapshotHarness.assert(
+            stage(HistoryContent(orders: completedOrders)),
+            name: "HistoryContent_default",
+            size: canvas,
+            tolerance: 0.02
+        )
+    }
+
+    @MainActor
+    func testHistoryContentDark() throws {
+        try SnapshotHarness.assert(
+            stage(HistoryContent(orders: completedOrders)),
+            name: "HistoryContent_default_dark",
+            size: canvas,
+            scheme: .dark,
+            tolerance: 0.02
+        )
+    }
+
+    // MARK: - 空态
+
+    @MainActor
+    func testHistoryContentEmpty() throws {
+        try SnapshotHarness.assert(
+            stage(HistoryContent(orders: [])),
+            name: "HistoryContent_empty",
+            size: canvas,
+            tolerance: 0.02
+        )
+    }
+
+    @MainActor
+    func testHistoryContentEmptyDark() throws {
+        try SnapshotHarness.assert(
+            stage(HistoryContent(orders: [])),
+            name: "HistoryContent_empty_dark",
+            size: canvas,
+            scheme: .dark,
+            tolerance: 0.02
+        )
+    }
+
+    // MARK: - 复用证据（纯逻辑）
+
+    /// 有数据态的数据必须是已完成段的非空集合，且与订单页同源：
+    /// 同一份 `OrdersListSampleData.orders(in: .completed)`，
+    /// 只含终态（delivered / cancelled），不含进行中状态。
+    func testCompletedOrdersAreTerminalOnlyAndNonEmpty() {
+        XCTAssertFalse(completedOrders.isEmpty)
+        for order in completedOrders {
+            XCTAssertTrue(
+                order.status == .delivered || order.status == .cancelled,
+                "历史页混入了非终态订单 \(order.id)（\(order.status)）"
+            )
+        }
+        // 与订单页 Completed 段是同一份数据（同一入口取数，不另抄一份）。
+        XCTAssertEqual(completedOrders, OrdersListSampleData.orders(in: .completed))
+    }
+
+    // MARK: - 文案清单
+
+    /// 三条 `history.*` 必须真的能取到译文（不是 key 原文）。
+    func testHistoryCopyKeysResolveToTranslations() {
+        for key in ["history.title", "history.empty.title", "history.empty.body"] {
+            let text = L10n.text(key)
+            XCTAssertFalse(text.isEmpty, "history 文案取到了空串：\(key)")
+            XCTAssertNotEqual(text, key, "history.* 文案没有译文，界面会显示生 key：\(key)")
+        }
+    }
+}

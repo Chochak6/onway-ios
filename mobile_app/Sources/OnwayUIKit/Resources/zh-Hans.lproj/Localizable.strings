@@ -456,6 +456,12 @@
 	<string>邮箱</string>
 	<key>field.password</key>
 	<string>密码</string>
+	<key>history.empty.body</key>
+	<string>已送达和已取消的订单将显示在此处。</string>
+	<key>history.empty.title</key>
+	<string>暂无已完成订单</string>
+	<key>history.title</key>
+	<string>历史</string>
 	<key>home.active.searching</key>
 	<string>正在寻找接单人…</string>
 	<key>home.card.inProgressCount</key>
