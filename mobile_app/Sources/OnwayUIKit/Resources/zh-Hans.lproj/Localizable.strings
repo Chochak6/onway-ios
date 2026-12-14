@@ -504,6 +504,8 @@
 	<string>历史</string>
 	<key>home.quick.repeat</key>
 	<string>重复上次寄件</string>
+	<key>home.quick.repeatCarry</key>
+	<string>改为发件</string>
 	<key>home.quick.repeatSample</key>
 	<string>Pavilion KL → Mid Valley</string>
 	<key>home.quick.savedAddresses</key>
