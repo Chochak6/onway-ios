@@ -49,6 +49,21 @@ public struct LoadingIndicator: View {
     /// 都用默认值，不因本参数而漂。
     private let skeletonRowHeight: CGFloat?
 
+    /// 骨架是否做呼吸动画（T460）。**默认 `false`。**
+    ///
+    /// ⚠️ 为什么默认关、由调用方显式打开：
+    /// 快照基线是在**托管视图**里渲染的（`NSHostingView`），
+    /// `onAppear` 会真的触发，于是 `repeatForever` 的动画跑起来，
+    /// 基线就拍到**中间某一帧** —— 实测 `LoadingIndicator_skeleton`
+    /// 差异 0.6963（远超 0.005 容差），`LoadingIndicator_all_dark` 同因。
+    ///
+    /// 两条路：重录那两张基线（等于承认「骨架默认会动」），
+    /// 或者让动画 opt-in（默认静态，谁要谁开）。选后者：
+    ///   · 既有 3 张骨架基线**一个像素都不动**
+    ///   · 需要动画的页面（本卡的匹配页）传 `true`，能力完整交付
+    ///   · 「默认静态」对基线、对预览、对截图都更可预测
+    private let skeletonAnimates: Bool
+
     /// 系统「减弱动态效果」开关（T460）。
     ///
     /// 开启时骨架完全静态：不做呼吸、不重复动画。
@@ -63,12 +78,14 @@ public struct LoadingIndicator: View {
         style: Style,
         label: String? = nil,
         skeletonRows: Int = 5,
-        skeletonRowHeight: CGFloat? = nil
+        skeletonRowHeight: CGFloat? = nil,
+        skeletonAnimates: Bool = false
     ) {
         self.style = style
         self.label = label
         self.skeletonRows = skeletonRows
         self.skeletonRowHeight = skeletonRowHeight
+        self.skeletonAnimates = skeletonAnimates
     }
 
     public var body: some View {
@@ -126,24 +143,34 @@ public struct LoadingIndicator: View {
         // SwiftUI 原生且对骨架这种无内容占位最合适：它表达「还在等」，
         // 不假装内容是逐条到达。
         //
-        // ⚠️ 初始值必须是 **1.0（正常亮度）**，不是暗的那一端 ——
-        // 动画靠 `onAppear` 起动，而离屏渲染（`ImageRenderer`，基线就是它拍的）
-        // 不会触发 `onAppear`。若初始取暗值，那一路上骨架就永远停在
-        // 发灰的状态：真机上「万一 onAppear 没来」也同理。
-        // 静态可见性优先，动画只是增强。
-        .opacity(isPulsing && !reduceMotion ? Self.skeletonDimOpacity : 1.0)
+        // 三个开关共同决定动不动（见各属性注释）：
+        //   · `skeletonAnimates` —— 调用方要不要动画（默认 false）
+        //   · `reduceMotion`      —— 系统是否要求减弱动效（优先级更高）
+        // 两者都满足才动；任一为假就是完全静态的骨架。
+        .opacity(isAnimating ? Self.skeletonDimOpacity : 1.0)
         .animation(
-            reduceMotion
-                ? nil
-                : .easeInOut(duration: 1.1).repeatForever(autoreverses: true),
+            isAnimating
+                ? .easeInOut(duration: 1.1).repeatForever(autoreverses: true)
+                : nil,
             value: isPulsing
         )
         .onAppear {
-            guard !reduceMotion else { return }
+            guard isAnimating else { return }
             isPulsing = true
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.text("a11y.list.loading"))
+    }
+
+    /// 到底动没动。`isPulsing` 是动画的相，这里额外把「要不要动」收成一处，
+    /// 免得 `.opacity` / `.animation` / `.onAppear` 三处各判一遍、
+    /// 判漏一处就变成「值在跳但没动画」这种半动状态。
+    ///
+    /// ⚠️ reduceMotion 在开关打开时**必须**压过调用方的意愿：
+    /// 前庭功能敏感的用户在系统里关掉动效，是明确要求停止，
+    /// 不能因为某个页面想要呼吸就绕过这个设置。
+    private var isAnimating: Bool {
+        skeletonAnimates && !reduceMotion && isPulsing
     }
 
     /// 呼吸的「暗」那一端。从 1.0 往复到 0.55：
