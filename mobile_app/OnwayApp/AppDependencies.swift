@@ -49,6 +49,15 @@ final class AppDependencies {
     let routes: any RouteRepository
     let carry: any CarryRepository
 
+    /// 认证 token 的存储。**全 App 唯一一份。**
+    ///
+    /// T557：此前 mock 分支没有 tokenStore，认证流程在 `AuthFlowRoot` 里
+    /// 自建了一份（G-31 的既有豁免），于是「登录写入的那份」与「仓储读取的
+    /// 那份」是两个实例。mock 下没人读所以没出过事，但这正是 G-31 要防的
+    /// 登录态分裂。现在收进容器：mock 一份内存实现，live/mixed 复用
+    /// `LiveStack` 里那份，认证流程与冷启动恢复共用同一实例。
+    let tokenStore: any AuthTokenStore
+
     /// 定位能力（M-03-02：定位是地图选点的主功能）。
     ///
     /// 单独一项而不是塞进某个仓储：它不是「业务数据读写」，
@@ -85,6 +94,8 @@ final class AppDependencies {
             self.requests = RequestRepositoryMock.seeded()
             self.routes = RouteRepositoryMock.seeded()
             self.carry = CarryRepositoryMock.seeded()
+            // mock 没有真后端，token 只在本进程内存里，进程重启即失（与 LiveStack 注释同一取舍）。
+            self.tokenStore = InMemoryAuthTokenStore()
             // 定位**不跟 mode 走**，见 `location` 属性注释。
             self.location = LocationServiceLive()
 
@@ -97,6 +108,9 @@ final class AppDependencies {
             self.requests = stack.makeRequests()
             self.routes = stack.makeRoutes()
             self.carry = stack.makeCarry()
+            // 四仓读的就是这一份 tokenStore，认证流程也必须用同一份，
+            // 否则登录写入与仓储读取分裂（G-31 的核心原因）。
+            self.tokenStore = stack.tokenStore
             self.location = LocationServiceLive()
 
         case .mixed(let mixed):
@@ -110,6 +124,7 @@ final class AppDependencies {
             self.requests = stack.makeRequests(mixed.requests)
             self.routes = stack.makeRoutes(mixed.routes)
             self.carry = stack.makeCarry(mixed.carry)
+            self.tokenStore = stack.tokenStore
             // 定位**不跟 mode 走**，见 `location` 属性注释。
             self.location = LocationServiceLive()
         }
@@ -240,3 +255,95 @@ final class AppDependencies {
     }
 
 }
+
+// MARK: - UI 自动化测试的自动登录（T557）
+
+#if DEBUG
+/// 启动时若带 `-uitest-autologin 1`，跳过登录页直接进入已认证态。
+///
+/// ## 为什么需要它
+///
+/// 模拟器的自动化文本输入会**重复投递**：8 位密码变成 24 个圆点（8×3）、
+/// 邮箱变成 `dev@onway.localdev@onway.local`。登录走严格等值比对，重复输入
+/// 必然 401。这不是 App 的缺陷，是自动化通道的缺陷，但它把**所有需要登录
+/// 才能进的页面**的验证全堵死了（T503/T523/T539/T549/T551/T552 六张卡）。
+///
+/// ## 为什么不直接 `isAuthenticated = true`
+///
+/// 那会让自动化看到的状态与真实用户看到的状态不是同一条路径 ——
+/// 真正的门禁（`restoreSession()` 里对 token 的 `exp`/`sub` 判定）
+/// 就再也不会被任何验证覆盖到。这里走的是**真实的冷启动恢复链路**：
+/// 写一枚结构合法的 JWT 进 tokenStore → `AuthViewModel.restoreSession()`
+/// 按 `exp`/`sub` 判定 → 只有判定通过才进入已认证态。
+/// 与用户关掉 App 再打开时的恢复走的是同一个方法、同一份 tokenStore。
+///
+/// ## 边界
+///
+/// - 只在 `#if DEBUG` 编译：Release 包里这段代码不存在，参数无效。
+/// - 不带参数完全不做任何事：常量求值一次 `ProcessInfo.arguments`，无副作用。
+/// - 不改产品运行时行为：登录页、注册页、真实登录全都不受影响。
+enum UITestAutoLogin {
+
+    /// 启动参数名。用法：`simctl launch <udid> <bundle> -uitest-autologin 1`
+    static let argument = "-uitest-autologin"
+
+    /// 环境变量名，作为启动参数的等价入口
+    /// （`simctl launch` 不方便传参时可用 `SIMCTL_CHILD_ONWAY_UITEST_AUTOLOGIN=1`）。
+    static let environmentKey = "ONWAY_UITEST_AUTOLOGIN"
+
+    /// 本次启动是否要求自动登录。
+    ///
+    /// 接受三种写法，任一成立即可：
+    /// - `-uitest-autologin 1`
+    /// - `-uitest-autologin`（无值视为开）
+    /// - 环境变量 `ONWAY_UITEST_AUTOLOGIN=1`
+    ///
+    /// 显式传 `0` / `false` 视为**关闭**，方便排查时确认「不带参数的行为」。
+    static var isRequested: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        if let raw = environment[environmentKey], isEnabled(raw) {
+            return true
+        }
+
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: argument) else { return false }
+        let valueIndex = arguments.index(after: index)
+        guard valueIndex < arguments.endIndex else {
+            // 只写了参数名、后面没有值：视为开。
+            return true
+        }
+        return isEnabled(arguments[valueIndex])
+    }
+
+    private static func isEnabled(_ raw: String) -> Bool {
+        switch raw.lowercased() {
+        case "0", "false", "no", "off": return false
+        default: return true
+        }
+    }
+
+    /// 构造一枚**结构合法**的测试 JWT。
+    ///
+    /// 只求 `JWTPayloadReader` 能解出 `exp` 与 `sub`：客户端从不校验签名
+    /// （`AuthViewModel.restoreSession` 的注释写明了原因——App 里放签名密钥
+    /// 等于公开它）。所以第三段是占位串，不是伪造的凭证：
+    /// 真后端收到它只会回 401，而 mock 模式根本不验。
+    ///
+    /// 有效期给 1 小时：足够跑完一轮 UI 自动化，短到不会在开发机上长期留着
+    /// 一个「已登录」状态骗人。
+    static func sessionToken(userId: String = "U-DEV", now: Date = Date()) -> String {
+        let header = #"{"alg":"none","typ":"JWT"}"#
+        let expiration = Int(now.addingTimeInterval(3600).timeIntervalSince1970)
+        let payload = #"{"sub":"\#(userId)","exp":\#(expiration)}"#
+        return "\(base64URL(header)).\(base64URL(payload)).uitest-autologin"
+    }
+
+    /// 标准 base64 → base64url（JWT 用 `-` `_`，不带 `=` 填充）。
+    private static func base64URL(_ text: String) -> String {
+        Data(text.utf8).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+}
+#endif
