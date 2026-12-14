@@ -436,6 +436,13 @@ public struct HomeView: View {
                 cancelledFrom[orderId] = fromStatus
                 cancelReasons[orderId] = selected
                 cancelledIds.insert(orderId)
+                // T556：首页「In progress」卡列表的数据也住在本视图（homePhase），
+                // 取消成功必须同步摘掉该单——否则返回首页仍看到它的 Accepted 卡，
+                // 与详情 Cancelled、Orders 页已移出三处互相打架。
+                // 只动 `.loaded` 分支（loading/empty/failed 没有列表可筛）。
+                if case .loaded(let active) = homePhase {
+                    homePhase = .loaded(active.filter { $0.id != orderId })
+                }
                 cancellingOrderId = nil
             } catch {
                 cancelError = L10n.text("order.cancel.failed")
