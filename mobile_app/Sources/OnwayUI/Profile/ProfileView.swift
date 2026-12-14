@@ -278,39 +278,33 @@ public struct ProfileContent: View {
 
     private var accountSection: some View {
         settingsSection(title: MeCopy.sectionAccount) {
-            settingsRow(
-                symbol: AppIcon.Field.timeline,
-                title: MeCopy.rowOrderHistory
-            )
+            settingsLink(symbol: AppIcon.Field.timeline, title: MeCopy.rowOrderHistory) {
+                OrderHistoryPage()
+            }
             AppFormDivider()
-            settingsRow(
-                symbol: AppIcon.Field.money,
-                title: MeCopy.rowPaymentMethod
-            )
+            settingsLink(symbol: AppIcon.Field.money, title: MeCopy.rowPaymentMethod) {
+                PaymentMethodPage()
+            }
             AppFormDivider()
-            settingsRow(
-                symbol: AppIcon.Field.notify,
-                title: MeCopy.rowNotifications
-            )
+            settingsLink(symbol: AppIcon.Field.notify, title: MeCopy.rowNotifications) {
+                NotificationsPage()
+            }
         }
     }
 
     private var supportSection: some View {
         settingsSection(title: MeCopy.sectionSupport) {
-            settingsRow(
-                symbol: AppIcon.Field.settings,
-                title: MeCopy.rowHelp
-            )
+            settingsLink(symbol: AppIcon.Field.settings, title: MeCopy.rowHelp) {
+                HelpPage()
+            }
             AppFormDivider()
-            settingsRow(
-                symbol: AppIcon.Field.lock,
-                title: MeCopy.rowPrivacy
-            )
+            settingsLink(symbol: AppIcon.Field.lock, title: MeCopy.rowPrivacy) {
+                PrivacyPage()
+            }
             AppFormDivider()
-            settingsRow(
-                symbol: AppIcon.Field.info,
-                title: MeCopy.rowAbout
-            )
+            settingsLink(symbol: AppIcon.Field.info, title: MeCopy.rowAbout) {
+                AboutPage()
+            }
         }
     }
 
@@ -333,34 +327,30 @@ public struct ProfileContent: View {
         }
     }
 
-    /// 设置项一行。
+    /// 设置项一行（真链接）。
     ///
-    /// **本期不可点**：六个目标页（订单历史 / 支付方式 / 通知 / 帮助 / 隐私 / 关于）
-    /// 都还没有落地页，给一个空 action 只会变成一个「点了没反应」的按钮 ——
-    /// 那比现在这样更糟。箭头保留是因为卡面要求「右侧箭头」，
-    /// 等目标页的那几张卡落地后，在这里补 NavigationLink 即可。
+    /// 六个目标页都已落地（`AccountSubpages.swift`），这里换成真 `NavigationLink`：
+    ///   · 删掉右侧「即将上线」标记（`value`）—— 现在点得动，标记就是错的
+    ///   · 不再传 `announcesAsButton: false` —— 它现在真的是按钮，
+    ///     读屏要正常念成按钮；继续压制会让读屏用户以为这里不可点
     ///
-    /// **但「不可点」必须让人看得出来**（审查 H5 + 用户裁决「保持箭头 + 加即将上线」）：
-    ///   · 看得见的人：右侧 `即将上线` 标注，说明箭头指的不是现在
-    ///   · 读屏的人：`announcesAsButton: false`，不再念成按钮 ——
-    ///     念成按钮却双击无反应，会让读屏用户以为是 App 坏了
-    ///
-    /// 目标页落地时，删掉 `value` 与 `announcesAsButton` 两行、换成 NavigationLink 即可。
-    ///
-    /// 内部用 `AppListRow` 而不是自己拼 HStack：图标底托、行高、箭头字号
-    /// 全靠它统一（门禁 G-13 的立意，也是全站 25 个页面的共同约定）。
-    private func settingsRow(symbol: String, title: String) -> some View {
-        AppListRow(
-            symbol: symbol,
-            title: title,
-            value: MeCopy.settingsComingSoon,
-            showsChevron: true,
-            // **箭头保留、但读屏不再声明「这是按钮」**（审查 H5）。
-            // 箭头是设计稿要求（`23-profile.png` 画了），它表达「以后这里能进去」；
-            // 而现在点不动 —— 这两件事不矛盾，只要别让读屏也承诺可点。
-            // 传 `false` 而不是删掉 `showsChevron`：视觉不变，语义才变。
-            announcesAsButton: false
-        )
+    /// 整行用 `NavigationLink` 包 `AppListRow`，命中区 = 整行（与系统设置页一致）；
+    /// `AppListRow` 内部的箭头保留，视觉与之前不变。
+    private func settingsLink<Destination: View>(
+        symbol: String,
+        title: String,
+        @ViewBuilder destination: () -> Destination
+    ) -> some View {
+        NavigationLink {
+            destination()
+        } label: {
+            AppListRow(
+                symbol: symbol,
+                title: title,
+                showsChevron: true
+            )
+        }
+        .buttonStyle(.plain)
         .padding(.vertical, AppSpacing.sm)
     }
 

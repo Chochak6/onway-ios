@@ -610,6 +610,56 @@
 	<string>Sign out</string>
 	<key>me.note.cashOnly</key>
 	<string>Cash payment only in this version</string>
+	<key>me.page.about.email</key>
+	<string>Email</string>
+	<key>me.page.about.name</key>
+	<string>Name</string>
+	<key>me.page.about.phone</key>
+	<string>Phone number</string>
+	<key>me.page.about.title</key>
+	<string>About Onway</string>
+	<key>me.page.help.faq1.a</key>
+	<string>Create a send request, enter the pickup and drop-off addresses and the time window, then submit it for matching.</string>
+	<key>me.page.help.faq1.q</key>
+	<string>How do I send a parcel?</string>
+	<key>me.page.help.faq2.a</key>
+	<string>Publish a route first, then accept a matching request under Available jobs.</string>
+	<key>me.page.help.faq2.q</key>
+	<string>How do I accept a job?</string>
+	<key>me.page.help.faq3.a</key>
+	<string>All payments are settled in cash on delivery. Onway does not process payments.</string>
+	<key>me.page.help.faq3.q</key>
+	<string>How is payment settled?</string>
+	<key>me.page.help.faq4.a</key>
+	<string>Open the order details and choose Cancel order. Cancellation is not permitted after acceptance.</string>
+	<key>me.page.help.faq4.q</key>
+	<string>How do I cancel an order?</string>
+	<key>me.page.help.title</key>
+	<string>Help and support</string>
+	<key>me.page.notifications.intro</key>
+	<string>Push notifications are not available in this version. Preferences are saved on this device only.</string>
+	<key>me.page.notifications.matchResults</key>
+	<string>Match results</string>
+	<key>me.page.notifications.orderUpdates</key>
+	<string>Order updates</string>
+	<key>me.page.notifications.systemNotices</key>
+	<string>System notices</string>
+	<key>me.page.notifications.title</key>
+	<string>Notifications</string>
+	<key>me.page.payment.noCard</key>
+	<string>No cards or wallets are accepted in this version.</string>
+	<key>me.page.payment.title</key>
+	<string>Payment method</string>
+	<key>me.page.privacy.collected.body</key>
+	<string>Name, phone number and email for account identification; order details and the pickup and drop-off addresses needed to complete deliveries.</string>
+	<key>me.page.privacy.collected.title</key>
+	<string>What Onway collects</string>
+	<key>me.page.privacy.notCollected.body</key>
+	<string>Card or wallet details, since all payments are settled in cash offline. Real-time vehicle location is not tracked.</string>
+	<key>me.page.privacy.notCollected.title</key>
+	<string>What Onway does not collect</string>
+	<key>me.page.privacy.title</key>
+	<string>Privacy</string>
 	<key>me.row.about</key>
 	<string>About Onway</string>
 	<key>me.row.help</key>

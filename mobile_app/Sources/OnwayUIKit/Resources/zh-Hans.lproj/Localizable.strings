@@ -610,6 +610,56 @@
 	<string>退出登录</string>
 	<key>me.note.cashOnly</key>
 	<string>本版本仅支持现金支付</string>
+	<key>me.page.about.email</key>
+	<string>邮箱</string>
+	<key>me.page.about.name</key>
+	<string>姓名</string>
+	<key>me.page.about.phone</key>
+	<string>电话号码</string>
+	<key>me.page.about.title</key>
+	<string>关于 Onway</string>
+	<key>me.page.help.faq1.a</key>
+	<string>创建寄件请求，填写取件与送达地址及时间窗后提交，即可等待匹配。</string>
+	<key>me.page.help.faq1.q</key>
+	<string>如何寄件？</string>
+	<key>me.page.help.faq2.a</key>
+	<string>先发布路线，再在「可接任务」中接受匹配的请求。</string>
+	<key>me.page.help.faq2.q</key>
+	<string>如何接单？</string>
+	<key>me.page.help.faq3.a</key>
+	<string>全部款项于送达时以现金结算，Onway 不经手支付。</string>
+	<key>me.page.help.faq3.q</key>
+	<string>如何付款？</string>
+	<key>me.page.help.faq4.a</key>
+	<string>打开订单详情并选择「取消订单」，接单后不可取消。</string>
+	<key>me.page.help.faq4.q</key>
+	<string>如何取消订单？</string>
+	<key>me.page.help.title</key>
+	<string>帮助与支持</string>
+	<key>me.page.notifications.intro</key>
+	<string>本版本暂不支持推送通知，以下开关仅保存在本设备。</string>
+	<key>me.page.notifications.matchResults</key>
+	<string>匹配结果</string>
+	<key>me.page.notifications.orderUpdates</key>
+	<string>订单动态</string>
+	<key>me.page.notifications.systemNotices</key>
+	<string>系统通知</string>
+	<key>me.page.notifications.title</key>
+	<string>通知</string>
+	<key>me.page.payment.noCard</key>
+	<string>本版本不支持银行卡或钱包支付。</string>
+	<key>me.page.payment.title</key>
+	<string>支付方式</string>
+	<key>me.page.privacy.collected.body</key>
+	<string>姓名、电话号码与邮箱，用于账号识别；完成配送所需的订单详情与取送地址信息。</string>
+	<key>me.page.privacy.collected.title</key>
+	<string>Onway 收集的信息</string>
+	<key>me.page.privacy.notCollected.body</key>
+	<string>银行卡或钱包信息，因为全部款项均线下现金结算；不进行车辆实时位置追踪。</string>
+	<key>me.page.privacy.notCollected.title</key>
+	<string>Onway 不收集的信息</string>
+	<key>me.page.privacy.title</key>
+	<string>隐私</string>
 	<key>me.row.about</key>
 	<string>关于 Onway</string>
 	<key>me.row.help</key>
