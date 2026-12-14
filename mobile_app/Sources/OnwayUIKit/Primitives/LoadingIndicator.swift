@@ -36,10 +36,39 @@ public struct LoadingIndicator: View {
     /// 骨架屏条数。规格 §2.7.4：5 条卡片轮廓。
     private let skeletonRows: Int
 
-    public init(style: Style, label: String? = nil, skeletonRows: Int = 5) {
+    /// 单条骨架的最小高度（T460）。`nil` = 用组件自身的自然高度。
+    ///
+    /// 为什么需要这个参数：骨架要「与真实卡片同高」，否则加载完成的那一刻
+    /// 列表整体拔高，用户看到的是内容往下跳 —— 那正是本卡要避免的。
+    /// 但「真实卡片多高」是**调用方**才知道的事（这一页的候选卡 vs
+    /// 首页的订单卡高度完全不同），组件自己猜不出来。
+    /// 所以由调用方给出目标高度，组件负责把每条撑到那么高。
+    ///
+    /// 默认 `nil` 保持既有形态不变：`HomeContent_loading`、
+    /// `VehicleSpecCard_loading`、`CandidateCard_loading` 三张既有基线
+    /// 都用默认值，不因本参数而漂。
+    private let skeletonRowHeight: CGFloat?
+
+    /// 系统「减弱动态效果」开关（T460）。
+    ///
+    /// 开启时骨架完全静态：不做呼吸、不重复动画。
+    /// 读环境而不是加参数 —— 这是系统级偏好，不该逐页传。
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 呼吸动画的驱动位（T460）。`onAppear` 置 true 触发第一轮，
+    /// 之后 `repeatForever` 自持。reduceMotion 开启时永不置位。
+    @State private var isPulsing = false
+
+    public init(
+        style: Style,
+        label: String? = nil,
+        skeletonRows: Int = 5,
+        skeletonRowHeight: CGFloat? = nil
+    ) {
         self.style = style
         self.label = label
         self.skeletonRows = skeletonRows
+        self.skeletonRowHeight = skeletonRowHeight
     }
 
     public var body: some View {
@@ -90,9 +119,36 @@ public struct LoadingIndicator: View {
                 skeletonRow
             }
         }
+        // 微光/呼吸动画（T460）：只调 opacity，不动布局、不重绘形状。
+        //
+        // 为什么是 opacity 而不是自绘渐变扫光：扫光要 Canvas 或
+        // mask + 位移，属「自绘组件」，用户明确否掉。opacity 呼吸是
+        // SwiftUI 原生且对骨架这种无内容占位最合适：它表达「还在等」，
+        // 不假装内容是逐条到达。
+        //
+        // ⚠️ 初始值必须是 **1.0（正常亮度）**，不是暗的那一端 ——
+        // 动画靠 `onAppear` 起动，而离屏渲染（`ImageRenderer`，基线就是它拍的）
+        // 不会触发 `onAppear`。若初始取暗值，那一路上骨架就永远停在
+        // 发灰的状态：真机上「万一 onAppear 没来」也同理。
+        // 静态可见性优先，动画只是增强。
+        .opacity(isPulsing && !reduceMotion ? Self.skeletonDimOpacity : 1.0)
+        .animation(
+            reduceMotion
+                ? nil
+                : .easeInOut(duration: 1.1).repeatForever(autoreverses: true),
+            value: isPulsing
+        )
+        .onAppear {
+            guard !reduceMotion else { return }
+            isPulsing = true
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.text("a11y.list.loading"))
     }
+
+    /// 呼吸的「暗」那一端。从 1.0 往复到 0.55：
+    /// 再暗会让 outline 色块在浅底上几乎看不见，用户会以为骨架没渲染出来。
+    private static let skeletonDimOpacity: Double = 0.55
 
     /// 一条骨架轮廓：模拟「左信息 + 右块」的卡片形状。
     private var skeletonRow: some View {
@@ -114,6 +170,9 @@ public struct LoadingIndicator: View {
         .padding(AppSpacing.cardPadding)
         .background(AppColor.surface)
         .clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+        // 撑到调用方要求的高度（T460）。`minHeight` 而不是固定 `height`：
+        // 大字号下骨架内容本身可能已经超过目标高度，硬设 height 会裁切。
+        .frame(minHeight: skeletonRowHeight)
     }
 
     private var skeletonBarWidth: CGFloat { AppSpacing.xxl * 2.5 }
