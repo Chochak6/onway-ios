@@ -180,6 +180,7 @@ carry.route.origin.label	1	1
 carry.route.origin.placeholder	1	1
 carry.route.pickOnMap	1	1
 carry.route.subtitle	1	1
+carry.route.time.cancel	1	1
 carry.route.title	1	1
 carry.route.unit.kg	1	1
 carry.route.unit.litre	1	1
