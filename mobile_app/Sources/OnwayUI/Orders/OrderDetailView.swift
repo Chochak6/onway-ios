@@ -155,20 +155,62 @@ public struct OrderDetailContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            statusCard
-            routeCard
-            cargoCard
-            carrierCard
-            priceCard
+            infoCard
             actionSection
         }
     }
 
     // MARK: 1. 状态头 + 里程碑
 
-    private var statusCard: some View {
+    /// 信息卡（T457）：把原来的 5 张卡（状态 / 路线 / 货物 / 承运人 / 价格）
+    /// 收进一张卡，段间用发丝线分隔。
+    ///
+    /// 为什么只做「装进一张卡」而不重写各段内容：四段里程碑进度条与货物信息
+    /// （品名 / 重量 / 服务类型签）都要保留（主 Agent 已明确「不删功能」），
+    /// 各段的判定与文案都是既有资产 —— 重写只会把已核对过的语义再赌一遍。
+    /// 合并后页面纵向只剩「信息卡 + 动作区」两块，卡片间隙从 4 处降到 1 处。
+    ///
+    /// 承运人段仍由 `carrierCard` 内部判 `detail.carrier` 是否存在
+    /// （未接单整块不出现，不画「待分配」占位）。
+    private var infoCard: some View {
         CardContainer {
             VStack(alignment: .leading, spacing: AppSpacing.md) {
+                // 状态区（含里程碑进度条）内部已是 CardContainer；
+                // 为了不双层描边，这里直接把它的内容层取出来铺平。
+                statusBlock
+
+                sectionDivider
+                routeBlock
+
+                sectionDivider
+                cargoBlock
+
+                if detail.carrier != nil {
+                    sectionDivider
+                    carrierBlock
+                }
+
+                sectionDivider
+                priceBlock
+            }
+        }
+    }
+
+    /// 卡内发丝线。
+    ///
+    /// 用 `AppStroke.hairline` 而不是 `Divider()`：后者粗细/颜色由系统定，
+    /// 深浅模式下观感不受控（`OrderProgressView` 已踩过同一条）。
+    /// 不用 `AppFormDivider`：它左缩进 28pt 是给 `AppListRow` 的 28pt 图标底托对齐用的，
+    /// 本卡的行是 12pt 小图标 + 6pt 间距，套过来线会从字中间穿过去。
+    private var sectionDivider: some View {
+        Rectangle()
+            .fill(AppColor.border)
+            .frame(height: AppStroke.hairline)
+    }
+
+    /// 状态段内容（不含卡片外壳——外层 `infoCard` 已提供）。
+    private var statusBlock: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.md) {
                 HStack(alignment: .top, spacing: AppSpacing.sm) {
                     Image(systemName: statusSymbol)
                         .font(AppFont.title)
@@ -202,7 +244,6 @@ public struct OrderDetailContent: View {
                 if detail.showsMilestones {
                     milestoneRow
                 }
-            }
         }
     }
 
@@ -286,9 +327,9 @@ public struct OrderDetailContent: View {
 
     // MARK: 2. 路线
 
-    private var routeCard: some View {
-        CardContainer {
-            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+    /// 路线段内容（不含卡片外壳）。
+    private var routeBlock: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 AppKeyValueRow(
                     label: OrderDetailCopy.routePickup,
                     value: detail.pickupLabel,
@@ -317,15 +358,14 @@ public struct OrderDetailContent: View {
                         symbol: AppIcon.Field.clock
                     )
                 }
-            }
         }
     }
 
     // MARK: 3. 货物
 
-    private var cargoCard: some View {
-        CardContainer {
-            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+    /// 货物段内容（不含卡片外壳）。
+    private var cargoBlock: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
                     Text(detail.cargoName)
                         .font(AppFont.body.weight(.medium))
@@ -369,7 +409,6 @@ public struct OrderDetailContent: View {
                         symbol: AppIcon.Field.parcel
                     )
                 }
-            }
         }
     }
 
@@ -381,9 +420,8 @@ public struct OrderDetailContent: View {
     /// 而实际语义是「还没有人选这一单」。两种处境的下一步完全不同 ——
     /// 前者该等，后者该改价或撤回。
     @ViewBuilder
-    private var carrierCard: some View {
+    private var carrierBlock: some View {
         if let carrier = detail.carrier {
-            CardContainer {
                 HStack(alignment: .center, spacing: AppSpacing.sm) {
                     Image(systemName: AppIcon.Field.person)
                         .font(AppFont.title)
@@ -417,15 +455,14 @@ public struct OrderDetailContent: View {
                             .accessibilityAddTraits(.isButton)
                     }
                 }
-            }
         }
     }
 
     // MARK: 5. 价格
 
-    private var priceCard: some View {
-        CardContainer {
-            HStack(alignment: .center, spacing: AppSpacing.sm) {
+    /// 价格段内容（不含卡片外壳）。
+    private var priceBlock: some View {
+        HStack(alignment: .center, spacing: AppSpacing.sm) {
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Text(OrderDetailCopy.priceCash)
                         .font(AppFont.subheadline.weight(.medium))
@@ -445,44 +482,87 @@ public struct OrderDetailContent: View {
                     .foregroundStyle(AppColor.textPrimary)
             }
         }
-    }
 
     // MARK: 6. 操作
 
+    /// 动作区（T457 方案 B v2：主操作 + 等宽描边次按钮 + Cancel 居中单列）。
+    ///
+    /// - PENDING（`canViewMatches`）：`View matches` 全宽实心主按钮是**唯一主操作**；
+    ///   其下一行 `Edit`（仅 `canEdit`，未命中则该元素不存在、非置灰）
+    ///   与 `View timeline` **等宽并排**为描边次按钮。
+    /// - 无匹配（`canViewMatches == false`，即 ACCEPTED 与终态）：
+    ///   `View timeline` 升为全宽实心主按钮；`Edit` 不渲染。
+    /// - `Cancel order`（仅 `canCancel`）：**单独一行、居中、无底红字**，
+    ///   不与其它按钮同排、不同宽 —— 破坏性动作单独成行才不会被误按。
+    ///
+    /// 判定只读 `detail` 的四个计算属性（`canViewMatches` / `canViewTimeline` /
+    /// `canEdit` / `canCancel`）—— 页面不自己判状态，改状态机时只有一处要改。
+    /// 次要按钮走 `.secondary`（描边）、取消走 `.destructive`（无底红字），
+    /// 都是既有六档，不私拼颜色；按钮自带 52pt 最小高度，命中区高于 44pt 下限。
     @ViewBuilder
     private var actionSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            // V9（T422）：PENDING 时 View matches 是唯一实心主按钮（T424 回调保留）；
-            // Timeline 降级描边（不与主按钮同高同宽）；Cancel 用既有 .destructive
-            // 无底红字置底，不私拼颜色。判定只读 detail.canViewMatches/canCancel。
+            // 主操作：有匹配看匹配（PENDING），否则看时间线（ACCEPTED 起）。
+            // 两个分支互斥，任一时刻只有一个实心主按钮。
             if detail.canViewMatches {
-                AppButton(OrderDetailCopy.actionMatches, style: .primary) {
+                AppButton(
+                    OrderDetailCopy.actionMatches,
+                    style: .primary,
+                    symbol: AppIcon.Nav.orders,
+                    height: 56
+                ) {
                     onViewMatches()
                 }
-            }
-
-            if detail.canEdit {
-                AppButton(OrderDetailCopy.actionEdit, style: .secondary) {
-                    onEdit()
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: true, vertical: false)
-            }
-
-            if detail.canViewTimeline {
-                AppButton(OrderDetailCopy.actionTimeline, style: .secondary) {
+            } else if detail.canViewTimeline {
+                AppButton(
+                    OrderDetailCopy.actionTimeline,
+                    style: .primary,
+                    symbol: AppIcon.Field.timeline,
+                    height: 56
+                ) {
                     onViewTimeline()
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: true, vertical: false)
             }
 
+            // 次操作行：仅 PENDING 有（主按钮已是 matches，时间线在这一态降级）。
+            // 两个按钮**等宽并排**：用 `HStack` + 两侧 `frame(maxWidth: .infinity)`
+            // 平分宽度；只有一个时（Edit 不存在）它自己就占满整行。
+            if detail.canViewMatches, detail.canEdit || detail.canViewTimeline {
+                HStack(spacing: AppSpacing.sm) {
+                    if detail.canEdit {
+                        AppButton(
+                            OrderDetailCopy.actionEdit,
+                            style: .secondary,
+                            symbol: AppIcon.Nav.edit,
+                            height: 46,
+                            strokeWidth: 1.5
+                        ) {
+                            onEdit()
+                        }
+                    }
+                    if detail.canViewTimeline {
+                        AppButton(
+                            OrderDetailCopy.actionTimeline,
+                            style: .secondary,
+                            symbol: AppIcon.Field.timeline,
+                            height: 46,
+                            strokeWidth: 1.5
+                        ) {
+                            onViewTimeline()
+                        }
+                    }
+                }
+            }
+
+            // 破坏性动作单独一行、居中、无底红字：与上方按钮不同排也不同宽，
+            // 避免手指从主按钮滑下来误触。`.destructive` 语义正是
+            // 「次要入口里的危险动作」（可逆性高于真正的红块主操作）。
             if detail.canCancel {
                 AppButton(OrderDetailCopy.actionCancel, style: .destructive) {
                     onCancel()
                 }
-                .frame(maxWidth: .infinity, alignment: .center)
                 .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: .infinity, alignment: .center)
             }
         }
     }
