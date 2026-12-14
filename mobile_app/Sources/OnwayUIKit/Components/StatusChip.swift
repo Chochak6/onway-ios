@@ -86,15 +86,16 @@ public struct StatusChip: View {
             Image(systemName: icon)
                 .font(.system(size: 11, weight: AppIcon.weightSmall))
                 .accessibilityHidden(true)
+            // HTML v3：12pt Semibold（caption2 11pt → caption 12pt + semibold）。
             Text(label)
-                .font(AppFont.caption)
+                .font(AppFont.caption.weight(.semibold))
         }
         .foregroundStyle(palette.foreground)
-        // 纵向内边距 4pt，高度由内容撑开。
-        // **禁止 `.frame(height: 24)`**——固定高度会让 AX 大字号把文字裁掉（§6.2）。
+        // HTML v3：`padding: 4×10pt · radius: .capsule`，高度由内容撑开。
+        // **禁止固定高度**——AX 大字号会把文字裁掉（§6.2）。
         .padding(.vertical, AppSpacing.xs)
-        .padding(.horizontal, AppSpacing.sm)
-        .background(Capsule(style: .continuous).fill(AppColor.tileFill))
+        .padding(.horizontal, 10)
+        .background(Capsule(style: .continuous).fill(palette.background))
     }
 
     // MARK: - 候选标记
@@ -191,18 +192,22 @@ public struct StatusChip: View {
     /// 绝大多数状态是中性灰，只有「完成」带绿、「作废」更弱。
     /// 理由见 AppColor 顶部：颜色不承担区分职责，区分交给图标形状。
     private var palette: Palette {
+        // 巡检裁定（PDF 为准）：六态统一中性底 tileFill，靠图标+文字区分，
+        // HTML §20「语义分色」判为文档错误——不按六色胶囊改（T520 此前已试，
+        // 现回退）。前景仍三档：delivered=success，其余 textSecondary，cancelled=textDisabled。
         switch status {
         case .delivered:
-            return Palette(foreground: AppColor.success)
+            return Palette(foreground: AppColor.success, background: AppColor.tileFill)
         case .cancelled:
-            return Palette(foreground: AppColor.textDisabled)
+            return Palette(foreground: AppColor.textDisabled, background: AppColor.tileFill)
         case .pending, .accepted, .pickedUp, .inTransit:
-            return Palette(foreground: AppColor.textSecondary)
+            return Palette(foreground: AppColor.textSecondary, background: AppColor.tileFill)
         }
     }
 
     private struct Palette {
         let foreground: Color
+        let background: Color
     }
 
     /// 六值 → 图标名。与 AppIcon.symbol(for:) 同源，抽一层只是为了可单测。

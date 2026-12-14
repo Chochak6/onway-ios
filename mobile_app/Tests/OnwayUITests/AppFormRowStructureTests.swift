@@ -59,36 +59,35 @@ final class AppFormRowStructureTests: XCTestCase {
     }
 
     /// 颜色必须取 token，不能写死 hex 或 Color.xxx。
+    /// T520：HTML v3 把发丝线单列 hairline（border 注释亦注明「新描边语义见 hairline」），
+    /// 故断言随迁移改为 hairline——钉的是「必须用 token」意图，不是旧值本身。
     func testDividerUsesColorToken() throws {
         let code = codeOnly(try source("AppFormRow.swift"))
         XCTAssertTrue(
-            code.contains(".fill(AppColor.border)"),
-            "AppFormDivider 的颜色必须走 AppColor.border —— "
+            code.contains(".fill(AppColor.hairline)"),
+            "AppFormDivider 的颜色必须走 AppColor.hairline —— "
                 + "写死 hex 会断开深色模式，写 Color.gray 则不受 token 统一。"
         )
     }
 
-    /// 左侧缩进必须 = 图标槽 20 + AppSpacing.sm。
+    /// 左侧缩进必须 = 30pt（HTML v3 `dividerLeading: 30pt`）。
     ///
-    /// 这条是**两者同源**的保证：`AppFormRow` 的图标槽是 `.frame(width: 20)`，
-    /// 间距是 `AppSpacing.sm`。分割线若少缩进，线会从图标底下穿过去，
-    /// 看起来像表格而不是表单 —— 而这种偏差在 0.5pt 的像素图里看不出来，
-    /// 只能靠数值断言。
+    /// T520 前该值是 `20 + AppSpacing.sm`（=28，与图标槽同源表达式）；
+    /// v3 规格定为 30pt 字面量，故断言同步改。仍由数值断言守着，
+    /// 避免后人随手改缩进而无测试报警。
     func testDividerIndentMatchesRowIconSlot() throws {
         let code = codeOnly(try source("AppFormRow.swift"))
 
-        // AppFormRow 的图标槽
+        // AppFormRow 的图标槽仍是 20pt（标签列左边缘不变）
         XCTAssertTrue(
             code.contains(".frame(width: 20, alignment: .leading)"),
             "AppFormRow 的图标槽必须是 20pt 宽。分割线的缩进按它算，改这里要同步改缩进。"
         )
 
-        // 分割线的缩进
+        // 分割线的缩进（HTML v3 定值 30pt）
         XCTAssertTrue(
-            code.contains(".padding(.leading, 20 + AppSpacing.sm)"),
-            "AppFormDivider 的左侧缩进必须写成 `20 + AppSpacing.sm`，"
-                + "与 AppFormRow 的图标槽（20）和间距（AppSpacing.sm）同源。"
-                + "写死 magick number 会让两者在改动时分叉。"
+            code.contains(".padding(.leading, 30)"),
+            "AppFormDivider 的左侧缩进必须是 30pt（HTML v3 dividerLeading）。"
         )
     }
 

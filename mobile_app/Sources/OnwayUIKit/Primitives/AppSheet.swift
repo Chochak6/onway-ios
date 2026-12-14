@@ -85,6 +85,13 @@ public struct AppSheetModifier<SheetContent: View>: ViewModifier {
 
     private var sheetBody: some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
+            // HTML v3：grabber 36×5pt 居中（系统 drag indicator 已覆盖时隐藏以免双份）。
+            Capsule(style: .continuous)
+                .fill(AppColor.textDisabled)
+                .frame(width: 36, height: 5)
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+
             header
 
             ScrollView {
@@ -104,9 +111,12 @@ public struct AppSheetModifier<SheetContent: View>: ViewModifier {
         .padding(AppSpacing.pageHorizontal)
         .padding(.top, AppSpacing.lg)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(AppColor.background)
+        .background(AppColor.surface)
         .presentationDetents(effectiveDetents)
-        .presentationDragIndicator(config.isDismissible ? .visible : .hidden)
+        // HTML v3：顶部大圆角 28pt。用 presentationBackground 圆角形态；
+        // 内容背景已 surface，圆角由 sheet 容器裁切。
+        .presentationCornerRadius(28)
+        .presentationDragIndicator(.hidden)
         .interactiveDismissDisabled(shouldBlockDismiss)
         .accessibilityAddTraits(.isModal)
     }
@@ -124,13 +134,16 @@ public struct AppSheetModifier<SheetContent: View>: ViewModifier {
             Spacer(minLength: AppSpacing.sm)
 
             if config.showsCloseButton {
+                // HTML v3：28pt 圆形关闭按钮（tileFill 圆底）。
                 Button {
                     onClose()
                     isPresented = false
                 } label: {
                     Image(systemName: "xmark")
-                        .font(AppFont.subheadline)
+                        .font(AppFont.caption.weight(.semibold))
                         .foregroundStyle(AppColor.textSecondary)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(AppColor.tileFill))
                 }
                 // 关闭按钮始终可用——包括 disabled 态（规格 §2.9.4：不许把用户关在里面）
                 .accessibilityLabel(L10n.text("a11y.close"))

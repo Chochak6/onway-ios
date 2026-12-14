@@ -151,6 +151,11 @@ public enum AppColor {
     /// 禁用态文字。v3：浅 #AEAEB2 / 深 #636366（Apple systemGray 系）。
     public static let textDisabled = dynamic(light: 0xAEAEB2, dark: 0x636366)
 
+    /// 三级文字（T529 C19）：#8E8E93 明暗同值（Apple systemGray）。
+    /// 只补令牌，本轮改动不批量替换现有 textDisabled 使用点（避免基线整批漂移），
+    /// 后续组件按需引用。
+    public static let textTertiary = dynamic(light: 0x8E8E93, dark: 0x8E8E93)
+
     // MARK: - 图标托底色
     //
     // 列表行左侧的方形图标底、状态胶囊底、选中格底都用它。

@@ -70,7 +70,7 @@ public struct AppButton: View {
     /// 只接受 `AppIcon` 里的符号名 —— 裸字符串写错时编译通过、运行渲染成空白，
     /// 本项目为此踩过两次。默认 `nil` 保证既有 25 个调用点零改动。
     private let symbol: String?
-    /// 按钮最小高度。默认 52 = v2.0 §4 的规格，与加这个参数前**逐字等价**。
+    /// 按钮最小高度。默认 50（HTML v3 规格 `minHeight: 50pt`）。
     private let height: CGFloat
     /// 描边粗细（仅 `.secondary` 生效）。默认 1 = 加这个参数前的行为。
     private let strokeWidth: CGFloat
@@ -85,7 +85,7 @@ public struct AppButton: View {
         isLoading: Bool = false,
         isEnabled: Bool = true,
         symbol: String? = nil,
-        height: CGFloat = 52,
+        height: CGFloat = 50,
         strokeWidth: CGFloat = 1,
         action: @escaping () -> Void
     ) {
@@ -107,25 +107,18 @@ public struct AppButton: View {
     public var body: some View {
         content
             .frame(maxWidth: .infinity)
-            // v2.0 §4：按钮高 48 → 52，配圆角 14（比例 1:3.7，接近参考图）。
-            //
-            // 为什么不改 `AppTouchTarget.standard`（它正好是 48）：
-            // 那个 token 还被 CandidateCard / CandidateDetailView 共用，
-            // 一改会连带改动 4 处非按钮控件 —— 那是本卡边界外的东西。
-            // 按钮高度是**按钮的规格**，不是「触控目标」的规格，所以写在这里。
-            //
-            // T457：高度改为可配（默认 52）。详情页主按钮要 56、次按钮要 46，
-            // 传参即可，不必在页面里手铺 `.frame(height:)`（G-15 会拦裸数值）。
+            // HTML v3 规格：`minHeight: 50pt · radius: .capsule · font: 17pt Semibold`。
+            // 全胶囊（Capsule）而非 14pt 方角；高度默认 50（显式传 height 的调用方不变，如详情页 56/46）。
             .frame(minHeight: height)
             .background(backgroundShape)
             .overlay(overlayShape)
-            .clipShape(RoundedRectangle(cornerRadius: AppRadius.button))
+            .clipShape(Capsule(style: .continuous))
             // 按下反馈：轻微缩放 + 降透明度。系统 Button 的动画自绘要自己做。
             .scaleEffect(isPressed ? 0.97 : 1.0)
             .opacity(isPressed ? 0.85 : 1.0)
             .animation(.easeOut(duration: 0.12), value: isPressed)
             // 触控：用 DragGesture 模拟点按，保留按下视觉
-            .contentShape(RoundedRectangle(cornerRadius: AppRadius.button))
+            .contentShape(Capsule(style: .continuous))
             .simultaneousGesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { _ in
@@ -198,8 +191,8 @@ public struct AppButton: View {
 
     private var backgroundColor: Color {
         guard effectivelyEnabled else {
-            // 禁用态：用边框色做底，文字用 textDisabled，保证不是纯色块
-            return isTextOnlyStyle ? .clear : AppColor.border.opacity(0.6)
+            // 禁用态：用 tileFill 做底（border 旧 token 收敛，T529 C17），文字 textDisabled，不是纯色块。
+            return isTextOnlyStyle ? .clear : AppColor.tileFill
         }
         switch style {
         case .primary:
@@ -244,7 +237,7 @@ public struct AppButton: View {
         if isTextOnlyStyle {
             Color.clear
         } else {
-            RoundedRectangle(cornerRadius: AppRadius.button)
+            Capsule(style: .continuous)
                 .fill(backgroundColor)
         }
     }
@@ -252,9 +245,12 @@ public struct AppButton: View {
     @ViewBuilder
     private var overlayShape: some View {
         if style == .secondary {
-            RoundedRectangle(cornerRadius: AppRadius.button)
+            // border 旧 token 收敛（T529 C17）：禁用描边走 hairline（0.5pt 发丝线同色系）。
+            // 注：禁用描边仍为 strokeWidth（默认 1pt），色改 hairline 后线上alpha 更低，
+            // 与 tileFill 禁用底成套，禁用语义不变。
+            Capsule(style: .continuous)
                 .strokeBorder(
-                    effectivelyEnabled ? AppColor.primary : AppColor.border,
+                    effectivelyEnabled ? AppColor.primary : AppColor.hairline,
                     lineWidth: strokeWidth
                 )
         }

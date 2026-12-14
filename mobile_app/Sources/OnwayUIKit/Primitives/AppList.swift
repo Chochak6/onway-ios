@@ -91,14 +91,15 @@ public struct AppList<Item: Identifiable, Row: View, EmptyContent: View>: View {
     }
 
     private var listBody: some View {
+        // HTML v3：`spacing: 12pt`——行上/下各 6pt（合计 12pt 行距），与既有 xs(4) 不同故显式写 6。
         List {
             ForEach(items) { item in
                 row(item)
                     .listRowInsets(
                         EdgeInsets(
-                            top: AppSpacing.xs,
+                            top: 6,
                             leading: AppSpacing.pageHorizontal,
-                            bottom: AppSpacing.xs,
+                            bottom: 6,
                             trailing: AppSpacing.pageHorizontal
                         )
                     )

@@ -79,8 +79,16 @@ struct RootView: View {
     /// 对运行中的 App 都没有影响。文件已加进工程，现在它真的生效了。
     @State private var dependencies = AppDependencies()
 
+    /// 启动时是否已由「自动登录」判定为已认证。
+    ///
+    /// 只在 DEBUG 且带 `-uitest-autologin` 时才可能为真，其余情况恒为 false
+    /// （默认行为不变：进欢迎页）。判定本身走真实链路，见下方
+    /// `.task` 与 `UITestAutoLogin` 的注释。
+    @State private var didBootstrapUITestSession = false
+
     var body: some View {
-        if isAuthenticated {
+        Group {
+            if isAuthenticated || didBootstrapUITestSession {
             // 已认证：四 Tab 壳。
             //
             // 外面不再套 NavigationStack——每个 Tab 自己的页面（HomeView 等）
@@ -88,18 +96,70 @@ struct RootView: View {
             MainTabView(dependencies: dependencies)
                 // 定位从根注入，Tab 根页面保持零参构造（G-23 依赖这个形状）。
                 .environment(\.locationProvider, dependencies.location)
-        } else {
+            } else {
             // 未认证：认证流程。
             //
             // AppScreen 用 `.navigationTitle` + `.toolbar` 渲染标题与导航栏，
             // 两者都需要 NavigationStack 祖先。没有它，页面能显示但**标题不会出现**
             // （首次截图就是这样：内容正确，顶部空着）。
             NavigationStack {
-                AuthFlowRoot(onAuthenticated: { isAuthenticated = true })
+                AuthFlowRoot(
+                    tokenStore: dependencies.tokenStore,
+                    onAuthenticated: { isAuthenticated = true }
+                )
             }
+            }
+        }
+        .task {
+            // T557：仅在 DEBUG + 带 `-uitest-autologin` 时生效；
+            // 其余情况这里什么都不做（`bootstrapUITestSessionIfRequested` 第一行就返回）。
+            #if DEBUG
+            if !didBootstrapUITestSession {
+                didBootstrapUITestSession = Self.bootstrapUITestSessionIfRequested(
+                    dependencies: dependencies
+                )
+            }
+            #endif
         }
     }
 }
+
+// MARK: - 自动登录引导（T557）
+
+#if DEBUG
+extension RootView {
+
+    /// 若本次启动带了自动登录参数，按**真实冷启动恢复链路**判定会话。
+    ///
+    /// 三步与用户重开 App 时完全一致：
+    /// 1. 把一枚结构合法的 JWT 写进**容器那份** tokenStore
+    /// 2. `AuthViewModel.restoreSession()` 解析它的 `exp` / `sub`
+    /// 3. 只有 `session.isUsable` 为真才进已认证态
+    ///
+    /// 所以它验证的是真门禁，不是绕过门禁。token 过期或结构坏了会照样回到
+    /// 欢迎页——这正好也是「默认行为不变」的自证。
+    ///
+    /// 用 `@MainActor` 是因为 `AuthViewModel` 与 `AppDependencies` 都是主隔离的。
+    @MainActor
+    static func bootstrapUITestSessionIfRequested(dependencies: AppDependencies) -> Bool {
+        guard UITestAutoLogin.isRequested else { return false }
+
+        do {
+            try dependencies.tokenStore.write(UITestAutoLogin.sessionToken())
+        } catch {
+            // 写不进 token（Keychain 被锁等）→ 当未登录处理，绝不崩。
+            return false
+        }
+
+        let viewModel = AuthViewModel(
+            repository: dependencies.auth,
+            tokenStore: dependencies.tokenStore
+        )
+        viewModel.restoreSession()
+        return viewModel.session.isUsable
+    }
+}
+#endif
 
 // MARK: - 四 Tab 壳
 
@@ -307,9 +367,12 @@ struct AuthFlowRoot: View {
     /// 分成两个闭包只会让「有一处忘了接」变成可能。
     private let onAuthenticated: () -> Void
 
-    init(onAuthenticated: @escaping () -> Void = {}) {
-        self.onAuthenticated = onAuthenticated
-    }
+    /// 注入的 token 存储（T557）。
+    ///
+    /// 默认 `nil` = 自建一份，保持 `AuthFlowRoot()` 零参可构造（`#Preview` 与
+    /// 既有调用方不受影响）。`RootView` 会传容器那份，让登录写入与仓储读取
+    /// 落在同一个实例上 —— 这正是 G-31 要防的登录态分裂。
+    private let injectedTokenStore: (any AuthTokenStore)?
 
     // 首屏是**欢迎页**（Owner 2026-12-11 修订，推翻 2026-12-09 的「首屏是登录」）。
     //
@@ -320,10 +383,22 @@ struct AuthFlowRoot: View {
     //
     // 这不再是「注册 vs 登录谁占首屏」的二选一，因为首屏既不是注册也不是登录。
     @State private var step: Step = .welcome
-    @State private var viewModel = AuthViewModel(
-        repository: AuthRoot.makeRepository(),
-        tokenStore: InMemoryAuthTokenStore()
-    )
+    @State private var viewModel: AuthViewModel
+
+    init(
+        tokenStore: (any AuthTokenStore)? = nil,
+        onAuthenticated: @escaping () -> Void = {}
+    ) {
+        self.injectedTokenStore = tokenStore
+        self.onAuthenticated = onAuthenticated
+        // 注入为空时自建一份：`AuthFlowRoot()` 仍可零参构造（#Preview 依赖这点）。
+        self._viewModel = State(
+            initialValue: AuthViewModel(
+                repository: AuthRoot.makeRepository(),
+                tokenStore: tokenStore ?? InMemoryAuthTokenStore()
+            )
+        )
+    }
 
     var body: some View {
         switch step {

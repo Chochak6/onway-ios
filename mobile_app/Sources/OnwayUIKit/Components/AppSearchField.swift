@@ -148,7 +148,7 @@ public struct AppSearchField: View {
                     .clipShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous)
-                            .stroke(AppColor.border, lineWidth: 1)
+                            .stroke(AppColor.outline, lineWidth: 1)
                     }
                     .padding(.top, AppSpacing.xs)
                     // 建议多时自己滚，但最多占屏幕一半 —— 再高就把
@@ -223,7 +223,7 @@ public struct AppSearchField: View {
         ForEach(Array(results.enumerated()), id: \.offset) { index, title in
             row(index: index, title: title, detail: detail(at: index))
             if index < results.count - 1 {
-                Divider().background(AppColor.border)
+                Divider().background(AppColor.hairline)
             }
         }
     }
