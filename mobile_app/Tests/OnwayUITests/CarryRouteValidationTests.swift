@@ -105,35 +105,38 @@ final class CarryRouteValidationTests: XCTestCase {
 
     // MARK: - 时间为空
 
-    /// 出发未选 → 「下一步」禁用，原因是 `departureMissing`。
-    func testDepartureNilDisablesNext() {
+    /// 出发未选 → 地址步（②）不被挡；时间缺失由第 3 步承接（T481）。
+    /// `firstBlocker` 全量版仍报 departureMissing（兼容回填读取）。
+    func testDepartureNilAddressStepStillValid() {
         var draft = validDraft()
         draft.departure = nil
 
-        XCTAssertFalse(
+        XCTAssertTrue(
             CarryRouteValidation.isStepValid(draft),
-            "出发时间未选时「下一步」必须禁用（卡的验收第一条）"
+            "T481：时间移到第 3 步，地址步只查两处地址，departure=nil 不挡地址步"
         )
         XCTAssertEqual(
             CarryRouteValidation.firstBlocker(for: draft),
             .departureMissing,
-            "第一个阻塞项必须是出发未选"
+            "第一个阻塞项必须是出发未选（全量版兼容）"
         )
+        // 映射到第 3 步草稿后 validate 应放行（exact 默认时刻非空，模式可切换）
+        XCTAssertNil(CarryTimeMapping.draft(from: draft).validate())
     }
 
-    /// 到达未选 → 「下一步」禁用，原因是 `arrivalMissing`。
-    func testArrivalNilDisablesNext() {
+    /// 到达未选 → 地址步（②）不被挡；arrivalMissing 由全量版报、由第 3 步承接（T481）。
+    func testArrivalNilAddressStepStillValid() {
         var draft = validDraft()
         draft.arrival = nil
 
-        XCTAssertFalse(
+        XCTAssertTrue(
             CarryRouteValidation.isStepValid(draft),
-            "到达时间未选时「下一步」必须禁用（卡的验收第一条）"
+            "T481：时间移到第 3 步，地址步只查两处地址，arrival=nil 不挡地址步"
         )
         XCTAssertEqual(
             CarryRouteValidation.firstBlocker(for: draft),
             .arrivalMissing,
-            "第一个阻塞项必须是到达未选"
+            "第一个阻塞项必须是到达未选（全量版兼容）"
         )
     }
 
@@ -177,13 +180,42 @@ final class CarryRouteValidationTests: XCTestCase {
 
         XCTAssertTrue(
             CarryRouteValidation.isArrivalBeforeDeparture(draft),
-            "到达早于出发必须被判为顺序错误"
+            "到达早于出发必须被判为顺序错误（全量版兼容断言）"
         )
-        XCTAssertFalse(CarryRouteValidation.isStepValid(draft))
+        // T481：地址步不再因时间顺序拦截（时间在第 3 步由 latest>earliest 接管）
+        XCTAssertTrue(
+            CarryRouteValidation.isStepValid(draft),
+            "T481：时间顺序由第 3 步 SendTimeDraft.validate 接管，地址步可进"
+        )
         XCTAssertEqual(
             CarryRouteValidation.firstBlocker(for: draft),
             .arrivalBeforeDeparture
         )
+    }
+
+    /// T481 校验转移：时间拦截真转到第 3 步。
+    ///
+    /// 地址步只管两处地址；「出发/到达顺序」错由第 3 步的
+    /// `SendTimeDraft.validate()`（window 模式 latest 必须晚于 earliest）接管。
+    /// 这里断言映射后的草稿在非法时间段时确实被拦、合法时放行——
+    /// 证明这道门是**转移**了，不是被删了。
+    func testTimeValidationTransferredToStep3() {
+        // 非法：回填一个 earliest > latest 的窗口（旧 arrival < departure 场景的等价新形态）
+        var illegal = validDraft()
+        illegal.departure = makeDate(day: 12, hour: 16)
+        illegal.arrival = makeDate(day: 12, hour: 9)
+        let windowDraft = SendTimeDraft(
+            mode: .window,
+            exact: illegal.departure ?? Date(),
+            earliest: illegal.departure ?? Date(),
+            latest: illegal.arrival ?? Date()
+        )
+        XCTAssertNotNil(windowDraft.validate(), "第 3 步：latest<=earliest 必须被 validate 拦下")
+        // 映射路径：有序两点回填成 window 后应通过 validate
+        XCTAssertNil(CarryTimeMapping.draft(from: validDraft()).validate(), "有序两点回填为 window 后应放行")
+        // exact 模式恒通过（单时刻）。
+        let exactDraft = SendTimeDraft(mode: .exact)
+        XCTAssertNil(exactDraft.validate())
     }
 
     /// 到达**等于**出发不算错。

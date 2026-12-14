@@ -248,4 +248,51 @@ final class OrderFlowSnapshotTests: XCTestCase {
             scheme: .dark
         )
     }
+
+    // ═══════════════════════════════════════════════════════════════
+    // MARK: - T481 承运时间步 / 三行入口（G-16 新公共组件看守）
+
+    /// 承运时间步（.carry）：文案应为出发预约时间系，与寄件同布局。
+    @MainActor
+    func testCarryTimeDefault() throws {
+        try SnapshotHarness.assert(
+            stage(CarryTimeContent(
+                carryDraft: .constant(CarryRouteDraft(departure: fixedDate(hour: 14), arrival: fixedDate(hour: 16)))
+            )),
+            name: "CarryTimeContent_default",
+            size: CGSize(width: width, height: 400)
+        )
+    }
+
+    @MainActor
+    func testCarryTimeDark() throws {
+        try SnapshotHarness.assert(
+            stage(CarryTimeContent(
+                carryDraft: .constant(CarryRouteDraft(departure: fixedDate(hour: 14), arrival: fixedDate(hour: 16)))
+            )),
+            name: "CarryTimeContent_dark",
+            size: CGSize(width: width, height: 400),
+            scheme: .dark
+        )
+    }
+
+    /// 三行入口复用组件（寄件第 1 步与承运第 1 步共用同一份）。
+    @MainActor
+    func testHomeQuickEntriesDefault() throws {
+        try SnapshotHarness.assert(
+            stage(HomeQuickEntries()),
+            name: "HomeQuickEntries_default",
+            size: CGSize(width: width, height: 300)
+        )
+    }
+
+    @MainActor
+    func testHomeQuickEntriesDark() throws {
+        try SnapshotHarness.assert(
+            stage(HomeQuickEntries()),
+            name: "HomeQuickEntries_dark",
+            size: CGSize(width: width, height: 300),
+            scheme: .dark
+        )
+    }
 }

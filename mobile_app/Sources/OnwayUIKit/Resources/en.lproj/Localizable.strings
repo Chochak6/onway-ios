@@ -339,7 +339,7 @@
 	<key>carry.route.pickOnMap</key>
 	<string>Pick on map</string>
 	<key>carry.route.subtitle</key>
-	<string>Step 1 of 3</string>
+	<string>Step 2 of 4</string>
 	<key>carry.route.time.cancel</key>
 	<string>Cancel</string>
 	<key>carry.route.title</key>
@@ -400,6 +400,8 @@
 	<string>Departure appointment</string>
 	<key>carry.time.mode.window</key>
 	<string>Departure window</string>
+	<key>carry.time.subtitle</key>
+	<string>Step 3 of 4</string>
 	<key>common.actionUnavailable</key>
 	<string>This action is currently unavailable.</string>
 	<key>common.loadFailed</key>

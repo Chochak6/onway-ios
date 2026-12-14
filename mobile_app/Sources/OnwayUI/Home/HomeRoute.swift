@@ -35,9 +35,14 @@ enum HomeRoute: Hashable {
     /// `@State` 的写入对 destination 不可见（T425 在同一栈上实测过），
     /// 路由关联值是求值入参本身，没有这个时序问题。
     case carryRoute(CarryRouteDraft?)
-    /// `/carry/route/capacity` —— C2 运输方式与可用容量
+    /// `/carry/route/capacity` —— 承运① 运力（车类/型号/容量只读）
     case carryCapacity
-    /// `/carry/route/restrictions` —— C3 货物限制与发布
+    /// `/carry/route/time` —— 承运③ 时间（T481，调 T478 TimeModeContent）
+    ///
+    /// 带草稿（T481）：第 2 步地址草稿（含回填的 departure/arrival）从这里传进来，
+    /// 时间页按映射回填（departure→exact、arrival→latest），提交时写回。
+    case carryTime(CarryRouteDraft)
+    /// `/carry/route/restrictions` —— 承运④ 复核（货物限制与发布）
     case carryRestrictions
     /// `/carry/task/<请求号>` —— 16 任务详情（T347）
     ///

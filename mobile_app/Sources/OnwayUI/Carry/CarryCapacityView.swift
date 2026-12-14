@@ -235,21 +235,25 @@ public struct CarryCapacityContent: View {
 
     @Binding private var draft: CarryCapacityDraft
     @State private var didAttemptSubmit = false
+    private let onRepeatPastRequest: () -> Void
     private let onNext: (CarryCapacityDraft) -> Void
 
     public init(
         draft: Binding<CarryCapacityDraft>,
+        onRepeatPastRequest: @escaping () -> Void = {},
         onNext: @escaping (CarryCapacityDraft) -> Void = { _ in }
     ) {
         self._draft = draft
+        self.onRepeatPastRequest = onRepeatPastRequest
         self.onNext = onNext
     }
 
     public init(
         initial: CarryCapacityDraft = CarryCapacityDraft(),
+        onRepeatPastRequest: @escaping () -> Void = {},
         onNext: @escaping (CarryCapacityDraft) -> Void = { _ in }
     ) {
-        self.init(draft: .constant(initial), onNext: onNext)
+        self.init(draft: .constant(initial), onRepeatPastRequest: onRepeatPastRequest, onNext: onNext)
     }
 
     private var blocker: String? {
@@ -260,11 +264,17 @@ public struct CarryCapacityContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            // T481 四步化：第 1 步运力。
+            AppStepBar(current: 1, total: 4)
+
             // 两级选车（M-06-03/04）：第一层大类芯片 → 第二层具体型号下拉。
             // 方式层已删（Car/Bicycle/Walk）：步行/骑行不在 10 大类枚举内，不并入说明、不造假车型。
             vehicleChips
             specificModelPicker
             dimensionsCard
+
+            // T481：三行入口搬到第一步底部（与寄件第 1 步同一份复用件）。
+            HomeQuickEntries(onRepeat: onRepeatPastRequest)
 
             nextButton
             blockerHint
@@ -385,19 +395,22 @@ public struct CarryCapacityContent: View {
 public struct CarryCapacityView: View {
 
     @State private var draft: CarryCapacityDraft
+    private let onRepeatPastRequest: () -> Void
     private let onNext: (CarryCapacityDraft) -> Void
 
     public init(
         initial: CarryCapacityDraft = CarryCapacityDraft(),
+        onRepeatPastRequest: @escaping () -> Void = {},
         onNext: @escaping (CarryCapacityDraft) -> Void = { _ in }
     ) {
         self._draft = State(initialValue: initial)
+        self.onRepeatPastRequest = onRepeatPastRequest
         self.onNext = onNext
     }
 
     public var body: some View {
         AppScreen(title: CarryCapacityCopy.title) {
-            CarryCapacityContent(draft: $draft, onNext: onNext)
+            CarryCapacityContent(draft: $draft, onRepeatPastRequest: onRepeatPastRequest, onNext: onNext)
         }
     }
 }

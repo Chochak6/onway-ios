@@ -127,6 +127,8 @@ public struct HomeView: View {
 
     // MARK: - 承运流程草稿
     @State private var carryCapacity: CarryCapacityDraft = CarryCapacityDraft()
+    /// 地址+时间草稿（T481）：第 2 步地址与第 3 步时间共用一份，时间页提交后写回。
+    @State private var carryRoute: CarryRouteDraft = CarryRouteDraft()
 
 
     // MARK: 初始化
@@ -597,7 +599,9 @@ public struct HomeView: View {
                         // —— 两条路由指向同一个页面，只会让「返回后回哪」变难解释。
                         // 发布新路线：清空待回填草稿，进 C1 是全空草稿。
                         onPublishRoute: {
-                            path.append(.carryRoute(nil))
+                            // T481 四步：发布路线从第 1 步（运力）进入。
+                            carryRoute = CarryRouteDraft()
+                            path.append(.carryCapacity)
                         },
                         // 点路线行：带现有路线草稿进 C1（T456 工单要求）。
                         // 先提交状态、下一 runloop 再压栈：同一事务里「先写 @State 再
@@ -719,7 +723,7 @@ public struct HomeView: View {
         switch route {
         // ── 寄件流程 B1 → B2 → B3 → B4 ──
         case .sendParcel:
-            SendParcelView(onNext: { draft in
+            SendParcelView(onRepeatPastRequest: { path.append(.sendParcel) }, onNext: { draft in
                 sendParcel = draft
                 path.append(.sendPlace)
             })
@@ -803,18 +807,26 @@ public struct HomeView: View {
 
         // ── 承运流程 C1 → C2 → C3 ──
         case .carryRoute(let seedDraft):
+            // T481 四步链第 2 步（地址）：只收地址两项，时间在第 3 步独立页。
             // 草稿从路由关联值取（T456）：入参与 destination 求值同源，无 @State 时序问题。
-            // nil = 发布新路线（空草稿），非 nil = 从路线行进来要回填。
             CarryRouteView(
                 initialDraft: seedDraft ?? CarryRouteDraft(),
                 locationProvider: locationProvider
-            ) { _ in
-                path.append(.carryCapacity)
+            ) { draft in
+                carryRoute = draft
+                path.append(.carryTime(draft))
             }
             .id(seedDraft?.origin ?? "__new__")
         case .carryCapacity:
-            CarryCapacityView(initial: carryCapacity) { draft in
+            // T481 四步链第 1 步（运力）：选完车进地址步。
+            CarryCapacityView(initial: carryCapacity, onRepeatPastRequest: { path.append(.sendParcel) }) { draft in
                 carryCapacity = draft
+                path.append(.carryRoute(carryRoute))
+            }
+        case .carryTime(let draft):
+            // T481 四步链第 3 步（时间）：直接调用 T478 共享组件（role:.carry）。
+            CarryTimeView(initial: draft) { updated in
+                carryRoute = updated
                 path.append(.carryRestrictions)
             }
         // ── 顺路带：任务详情 / 送达确认（T347）──

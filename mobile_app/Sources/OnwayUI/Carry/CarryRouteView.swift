@@ -1,4 +1,8 @@
-// OnwayUI —— C1 路线起终点与出行时间（发布承运路线第一步，`/carry/route/places`）
+// OnwayUI —— 承运② 地址（发布承运路线第二步，`/carry/route/places`）
+//
+// T481 四步化：①运力（车）→ ②地址（本文件，现 CarryRouteContent 只留地址区）
+// → ③时间（同文件 CarryTimeView，调 T478 TimeModeContent role:.carry）→ ④复核。
+// 时间与容量已迁出本页（时间见 CarryTimeView，容量见 CarryCapacityView 只读回显）。
 //
 // 来源：
 // - docs/design/SCREENS.md §C1（430 行起）
@@ -216,14 +220,24 @@ public enum CarryRouteValidation {
         return nil
     }
 
+    /// 地址步是否合法（T481）：只查两处地址是否填了。
+    /// 时间在第 3 步独立校验（`SendTimeDraft.validate()`），容量在第 1 步只读回显。
+    public static func isAddressStepValid(_ draft: CarryRouteDraft) -> Bool {
+        isAddressFilled(draft.origin) && isAddressFilled(draft.destination)
+    }
+
+    /// 地址步的第一个阻塞原因（T481）。
+    public static func firstAddressBlocker(for draft: CarryRouteDraft) -> CarryRouteBlocker? {
+        if !isAddressFilled(draft.origin) { return .originMissing }
+        if !isAddressFilled(draft.destination) { return .destinationMissing }
+        return nil
+    }
+
     /// 当前步是否合法（决定「下一步」按钮是否可用）。
     ///
-    /// 容量**不参与**这个判断。依据是 SCREENS C1 的 S3 落格：
-    /// 「未选点 → `Next` 禁用；到达早于出发 → 行内拦；坐标越界 → 行内」——
-    /// 列举的拦截项里没有容量。容量填了就必须合法（行内即时报错），
-    /// 但空着不挡路：C2 才是容量正式入口，C1 这里只是顺带收一次。
+    /// T481 后等同地址步校验；保留全量版 `firstBlocker` 供复核兼容读取。
     public static func isStepValid(_ draft: CarryRouteDraft) -> Bool {
-        firstBlocker(for: draft) == nil
+        isAddressStepValid(draft)
     }
 }
 
@@ -384,13 +398,7 @@ public struct CarryRouteContent: View {
     /// 校验函数吃的是这个结构，视图与校验共用同一份形状，不会漏字段。
     @State private var draft: CarryRouteDraft
 
-    /// 正在行内展开的时间字段。`nil` = 两个时间行都收着（T413）。
-    @State private var expandedTimeTarget: CarryEditTarget?
 
-    /// 展开区里拨轮的临时值。只有「收起确认」时才落 draft；
-    /// 拨轮中途未确认 = 丢弃。展开时以现值为起点，没值时用当前时刻
-    /// 只作控件起点（并不写 draft，未选态不会被假值污染）。
-    @State private var expandedTimeValue: Date = Date()
 
     /// 是否已经尝试点过「下一步」。
     ///
@@ -409,9 +417,6 @@ public struct CarryRouteContent: View {
     /// 由面板自己露出（与 B2 同契约），不再有无联想的纯输入框抽屉（P0-3）。
     @State private var searchingTarget: CarryEditTarget?
 
-    /// 容量输入焦点（T416）：两格容量各绑自己的焦点（Bool 会互相顶回）。
-    enum CapacityField: Hashable { case weight, space }
-    @FocusState private var capacityFocus: CapacityField?
 
     // MARK: 依赖
 
@@ -438,38 +443,17 @@ public struct CarryRouteContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            AppStepBar(current: 1, total: 3)
+            AppStepBar(current: 2, total: 4)
 
-            // ── 一张卡片装下整张表单 ──────────────────────────────────
-            //
-            // 设计图 C1 是**一块玻璃面板**里放完所有字段（路由两行 + 出发时间 +
-            // Continue），不是「每类字段一张卡」。给容量单开一张卡会把面板拆成两层，
-            // 而且多出一圈卡片内边距 + 一层卡间距 ≈ 48pt —— 这一屏原本就贴着
-            // 测试画布底边，那 48pt 正好把底部那句阻塞提示挤出画面。
-            //
-            // 地址与时间是只读展示 / 行内展开日期控件（`AddressInputRow`），
-            // 容量是真输入（`AppFormRow`）。两种形态同处一张卡是设计图本来的样子；
-            // 容量那两行上方用一条发丝线跟时间区隔开，读起来仍是两组。
-            CardContainer {
-                VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                    addressSection
-                    timeSection
-                    capacitySection
-                }
-            }
+            // T481 四步化后本步只收地址：时间独立在第 3 步（CarryTimeView，
+            // 调用 T478 的 TimeModeContent），容量在第 1 步只读回显。
+            // 本步校验只回答「两处地址都填了没有」，不碰时间与容量。
+            addressSection
 
             nextButton
             blockerHint
         }
-        // 表单页点空白收键盘（T416 口径②）：只挂在表单容器、不挂地图页。
-        // 必须用 simultaneousGesture：卡片/行是子视图，普通 onTapGesture 会被
-        // 子视图的点击（如地址行展开面板）吃掉且互斥——实测点空白不收。
-        // simultaneous 与子视图点击同发：收键盘的同时行点击照常，
-        // 而容量字段自己的 onTapGesture 抢焦点在外层先判——字段误收后
-        // 内层再把焦点抢回（容量字段点击实测仍可聚焦）。
-        .simultaneousGesture(
-            TapGesture().onEnded { capacityFocus = nil }
-        )
+        // T481：本步无真输入框（地址走搜索面板），不再需要点空白收键盘手势。
         .sheet(item: $mapTarget) { target in
             mapSheet(target: target)
         }
@@ -636,271 +620,15 @@ public struct CarryRouteContent: View {
         }
     }
 
-    // MARK: - 出行时间
-
-    private var timeSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            departureField
-            arrivalField
-        }
-    }
-
-    // 时间行与寄件 B3 同款（T451）：`AppFormRow` + 行内紧凑 `DatePicker`
-    // （`labelsHidden`，默认轮子样式，禁 graphical 大日历展开）。
-    // 差别只剩语义：B3 草稿恒有Date 直绑即生效；C1 出发/到达可空，
-    // 故已选显示格式化时间，未选显示灰占位「Select …」不预填——
-    // 不能把紧凑 DatePicker 直塞行内冒充已选（文件头已钉此坑）。
-    // 展开区绑临时值，拨轮不碰 draft；点「确认」落值收起，点「取消」
-    // 只清临时值收起、draft 不变（未选仍未选）；点另一行走同一确认口。
-    // Next 前仍先确认展开行（见 nextButton），不会把拨轮半截值丢页外。
-    private var departureField: some View {
-        timeField(.departure)
-    }
-
-    private var arrivalField: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            timeField(.arrival)
-            if let arrivalErrorMessage {
-                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-                    Image(systemName: AppIcon.Field.warning)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.danger)
-                        .accessibilityHidden(true)
-                    Text(arrivalErrorMessage)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.danger)
-                }
-                .padding(.leading, 20 + AppSpacing.sm)
-            }
-        }
-    }
-
-    /// 出发/到达共用一行：收起显值（或灰占位）、展开显 B3 同款紧凑行。
-    private func timeField(_ target: CarryEditTarget) -> some View {
-        VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            AppValueRow(
-                icon: AppIcon.Field.clock,
-                label: target.fieldLabel,
-                value: currentValue(of: target).map { Self.formattedTime($0) },
-                placeholder: target == .departure
-                    ? CarryRouteCopy.departureSelect
-                    : CarryRouteCopy.arrivalSelect,
-                onTap: { toggleTimeField(target) }
-            )
-            if expandedTimeTarget == target {
-                timePickerRow(for: target)
-            }
-        }
-    }
-
-    /// 行内展开的日期选择器（T451）：与寄件 B3 同款 `AppFormRow` +
-    /// 紧凑 `DatePicker`（`labelsHidden`，不写 `.graphical`），只绑临时值；
-    /// 下方确认/取消两键是 C1 特有语义（B3 直绑草稿无取消）。
-    private func timePickerRow(for target: CarryEditTarget) -> some View {
-        VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            AppFormRow(icon: AppIcon.Field.clock, label: target.fieldLabel) {
-                DatePicker(
-                    "",
-                    selection: $expandedTimeValue,
-                    displayedComponents: [.date, .hourAndMinute]
-                )
-                .labelsHidden()
-                .accessibilityLabel(target.fieldLabel)
-            }
-            HStack(spacing: AppSpacing.sm) {
-                AppButton(CarryRouteCopy.timeCancelTitle, style: .text) {
-                    cancelExpandedTime()
-                }
-                AppButton(CarryRouteCopy.confirmTitle, style: .primary) {
-                    confirmExpandedTime()
-                }
-            }
-            .padding(.leading, 20 + AppSpacing.sm)
-        }
-    }
-
-    /// 点时间行：本行已展开 → 确认落值并收起；另一行展开中 → 先确认那一行，
-    /// 再以本行现值（或当前时刻作起点）展开本行。
-    ///
-    /// 展开前先收键盘（V4）：键盘若留在容量格，选择器下半会被键盘盖住。
-    /// 走 T416 已合入的 `capacityFocus` 失焦口，不写 resign 野路子。
-    private func toggleTimeField(_ target: CarryEditTarget) {
-        capacityFocus = nil
-        if expandedTimeTarget == target {
-            commitExpandedTime()
-            expandedTimeTarget = nil
-            return
-        }
-        if expandedTimeTarget != nil {
-            commitExpandedTime()
-        }
-        expandedTimeValue = currentValue(of: target) ?? Date()
-        expandedTimeTarget = target
-    }
-
-    private func currentValue(of target: CarryEditTarget) -> Date? {
-        switch target {
-        case .departure: return draft.departure
-        case .arrival: return draft.arrival
-        case .origin, .destination: return nil
-        }
-    }
-
-    /// 展开区「确认」：落临时值到 draft 并收起。
-    private func confirmExpandedTime() {
-        commitExpandedTime()
-        expandedTimeTarget = nil
-    }
-
-    /// 展开区「取消」：只清临时值收起，draft 一行不碰——
-    /// 未选仍未选、已选仍是原值，绝不留拨轮半截假值。
-    private func cancelExpandedTime() {
-        guard let target = expandedTimeTarget else { return }
-        expandedTimeValue = currentValue(of: target) ?? Date()
-        expandedTimeTarget = nil
-    }
-
-    /// 收起确认才落 draft。拨轮过程中 draft 不变（验收「拨轮不即提交」）。
-    private func commitExpandedTime() {
-        guard let target = expandedTimeTarget else { return }
-        switch target {
-        case .departure: draft.departure = expandedTimeValue
-        case .arrival: draft.arrival = expandedTimeValue
-        case .origin, .destination: break
-        }
-    }
-
-    /// 与 AppDatePicker 相同的展示格式（dd MMM yyyy, HH:mm / Asia/Kuala_Lumpur），
-    /// 保证行上显示的时间与抽屉里看到的一致。
-    private static func formattedTime(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_MY")
-        formatter.dateFormat = "dd MMM yyyy, HH:mm"
-        formatter.timeZone = TimeZone(identifier: "Asia/Kuala_Lumpur")
-        return formatter.string(from: date)
-    }
-
-    /// 到达早于出发时的行内提示。
-    ///
-    /// 只在**两个**时间都填了之后才可能非 nil —— `isArrivalBeforeDeparture`
-    /// 对缺一个的情况返回 false，所以这里不会出现「还没填就报顺序错」。
-    private var arrivalErrorMessage: String? {
-        CarryRouteValidation.isArrivalBeforeDeparture(draft)
-            ? CarryRouteCopy.arrivalBeforeDeparture
-            : nil
-    }
-
-    // MARK: - 容量
-
-    /// 可载重量 / 可载空间。
-    ///
-    /// ─────────────────────────────────────────────────────────────────
-    /// 2026-12-11：从「两个并排的描边输入框」改成「卡内两行」
-    /// ─────────────────────────────────────────────────────────────────
-    ///
-    /// 旧版是一个 `HStack` 里放两个 `AppTextField`：每个自带 1pt 描边 + 外置标签，
-    /// 落在这张卡片里就成了「卡片里套两个白框」，而登录页 / 注册页 / 寄件页
-    /// 早就是「卡内行式」（`AppFormRow` + `AppFormDivider`）。
-    /// 同一个 app 出现两种输入形态，是 Owner 说过的那句「不协调」的真正来源。
-    ///
-    /// 现在收口到 `AppFormRow`：
-    ///   · 无描边 —— 行的外框就是卡片本身，不再套第二层框
-    ///   · 图标槽统一 20pt（`AppIcon.Field.weight` / `.capacity`）
-    ///   · 标签始终可见（HIG），错误挂在行内而不是框下
-    ///   · 行间用 `AppFormDivider`，它的左缩进与图标槽同源，不会从图标底下穿过
-    ///
-    /// 为什么改成**上下两行**而不是继续并排：行式表单的阅读顺序是纵向下扫，
-    /// 一行一个字段；并排会在窄屏把两个数字压到只剩两位宽。
-    /// 代价是纵向多占一行——这一屏放得下（见 `CarryRouteSnapshotTests` 的基线）。
-    private var capacitySection: some View {
-        VStack(spacing: 0) {
-            // 与上方的时间区分隔：容量这一组是「你真能带走多少」，
-            // 与「什么时候走」不是同一件事。发丝线的左缩进与图标槽同源，
-            // 不会从图标底下穿过（`AppFormDivider` 保证）。
-            AppFormDivider()
-
-            AppFormRow(
-                icon: AppIcon.Field.weight,
-                label: CarryRouteCopy.capacityWeightLabel,
-                errorMessage: capacityErrorText(draft.capacityWeight, isWeight: true)
-            ) {
-                measuredInput(
-                    field: .weight,
-                    text: $draft.capacityWeight,
-                    unit: CarryRouteCopy.kilogramUnit
-                )
-            }
-
-            AppFormDivider()
-
-            AppFormRow(
-                icon: AppIcon.Field.capacity,
-                label: CarryRouteCopy.capacityVolumeLabel,
-                errorMessage: capacityErrorText(draft.capacityVolume, isWeight: false)
-            ) {
-                measuredInput(
-                    field: .space,
-                    text: $draft.capacityVolume,
-                    unit: CarryRouteCopy.litreUnit
-                )
-            }
-        }
-    }
-
-    /// 带单位后缀的数字输入行内控件。
-    ///
-    /// 单位为什么由页面拼而不是给 `bareInput` 加参数：`bareInput` 的契约是
-    /// 「**只产出输入控件本身**」，标签 / 错误 / 单位都属于容器（见它的文档注释）。
-    /// 给共享原语加一个单位参数，等于让「哪种形态有单位」这件事在组件层分叉。
-    ///
-    /// 单位用 `caption` 而不是跟输入同字号：它是注解不是内容，
-    /// 与 `AppTextField` 原来的处理一致（AX3 下那边会挪到下一行，
-    /// 这里行内右侧本来就有空间，不额外分支）。
-    private func measuredInput(field: CapacityField, text: Binding<String>, unit: String) -> some View {
-        HStack(spacing: AppSpacing.sm) {
-            AppTextField.bareInput(
-                kind: .decimal,
-                text: text,
-                isFocused: Binding(
-                    get: { capacityFocus == field },
-                    set: { if $0 { capacityFocus = field } else if capacityFocus == field { capacityFocus = nil } }
-                )
-            )
-            Text(unit)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
-        }
-    }
-
-    /// 容量的行内错误。
-    ///
-    /// 空着不报错（非必填）；填了就必须合法。
-    /// **不受 `hasAttemptedNext` 门控**：容量不是必填项，写错了要立刻说，
-    /// 而不是等用户点「下一步」——点了也过不去，那才是真的卡住。
-    private func capacityErrorText(_ raw: String, isWeight: Bool) -> String? {
-        guard let issue = CarryRouteValidation.capacityIssue(raw, isWeight: isWeight) else {
-            return nil
-        }
-        return L10n.text(issue.messageKey, issue.arguments)
-    }
-
     // MARK: - 底部按钮
 
     private var isNextEnabled: Bool {
-        CarryRouteValidation.isStepValid(draft)
+        CarryRouteValidation.isAddressStepValid(draft)
     }
 
     private var nextButton: some View {
         AppButton(CarryRouteCopy.nextTitle, style: .primary, isEnabled: isNextEnabled) {
-            // 延后一轮再收：字段的 onTapGesture 抢焦点在同轮执行，
-            // 同步置 nil 会被抢回（实测键盘不收）；下一轮写入才稳。
-            DispatchQueue.main.async { capacityFocus = nil }
             hasAttemptedNext = true
-            // 点 Next 时若还有行内展开未确认，先收起落值再校验（「确认后才生效」的收起面）。
-            if expandedTimeTarget != nil {
-                commitExpandedTime()
-                expandedTimeTarget = nil
-            }
             // 双保险：即使有人把按钮的 isEnabled 接错，这里也不会在非法状态下前进。
             guard isNextEnabled else { return }
             onNext(draft)
@@ -915,7 +643,7 @@ public struct CarryRouteContent: View {
     @ViewBuilder
     private var blockerHint: some View {
         if !hasAttemptedNext,
-           let blocker = CarryRouteValidation.firstBlocker(for: draft) {
+           let blocker = CarryRouteValidation.firstAddressBlocker(for: draft) {
             HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
                 Image(systemName: AppIcon.Field.info)
                     .font(AppFont.caption)
@@ -955,6 +683,98 @@ public struct CarryRouteContent: View {
         }
     }
 
+}
+
+// MARK: - 承运时间步（T481 第 3 步）
+
+/// 承运第 3 步的时间草稿映射（T481）。
+///
+/// 共享组件 `TimeModeContent` 吃的是 `SendTimeDraft`（exact / earliest / latest
+/// 三个非可选 Date + mode）。承运历史草稿 `CarryRouteDraft` 是
+/// `departure: Date?` / `arrival: Date?` 两个可空点时间，这是编辑回填的唯一来源：
+/// - `departure` → `exact`（精确时刻模式）
+/// - `arrival` → `latest`（时间段模式的终点；`earliest` 取 departure 或默认 9 点）
+/// 这只是**回填展示**，不谎称旧两点语义（出发+到达）还在；提交时按新模式写回：
+/// exact 模式 → departure=exact、arrival=latest；window 模式 → departure=earliest、arrival=latest。
+public enum CarryTimeMapping {
+
+    public static func draft(from carry: CarryRouteDraft) -> SendTimeDraft {
+        if let departure = carry.departure, let arrival = carry.arrival, arrival > departure {
+            // 两个点都有且有序 → 回填为时间段（earliest=departure, latest=arrival）
+            return SendTimeDraft(mode: .window, exact: departure, earliest: departure, latest: arrival)
+        }
+        if let departure = carry.departure {
+            return SendTimeDraft(mode: .exact, exact: departure, earliest: departure, latest: carry.arrival ?? departure.addingTimeInterval(3600))
+        }
+        return SendTimeDraft()
+    }
+
+    public static func apply(_ time: SendTimeDraft, to carry: inout CarryRouteDraft) {
+        switch time.mode {
+        case .exact:
+            carry.departure = time.exact
+            carry.arrival = time.latest
+        case .window:
+            carry.departure = time.earliest
+            carry.arrival = time.latest
+        }
+    }
+}
+
+/// 承运第 3 步：时间。**直接调用 T478 共享组件** `TimeModeContent(role: .carry)`，
+/// 不复制一份时间 UI。校验走 `SendTimeDraft.validate()`（latest 必须晚于 earliest），
+/// 取代旧两点校验（arrival 必须晚于 departure）——同一语义由新模式接管。
+public struct CarryTimeContent: View {
+
+    @Binding private var carryDraft: CarryRouteDraft
+    @State private var timeDraft: SendTimeDraft
+    private let onNext: (CarryRouteDraft) -> Void
+
+    public init(
+        carryDraft: Binding<CarryRouteDraft>,
+        onNext: @escaping (CarryRouteDraft) -> Void = { _ in }
+    ) {
+        self._carryDraft = carryDraft
+        self._timeDraft = State(initialValue: CarryTimeMapping.draft(from: carryDraft.wrappedValue))
+        self.onNext = onNext
+    }
+
+    public init(
+        initial: CarryRouteDraft = CarryRouteDraft(),
+        onNext: @escaping (CarryRouteDraft) -> Void = { _ in }
+    ) {
+        self.init(carryDraft: .constant(initial), onNext: onNext)
+    }
+
+    public var body: some View {
+        TimeModeContent(role: .carry, draft: $timeDraft) { draft in
+            var updated = carryDraft
+            CarryTimeMapping.apply(draft, to: &updated)
+            carryDraft = updated
+            onNext(updated)
+        }
+    }
+}
+
+/// 承运第 3 步外壳。
+public struct CarryTimeView: View {
+
+    @State private var carryDraft: CarryRouteDraft
+    private let onNext: (CarryRouteDraft) -> Void
+
+    public init(
+        initial: CarryRouteDraft = CarryRouteDraft(),
+        onNext: @escaping (CarryRouteDraft) -> Void = { _ in }
+    ) {
+        self._carryDraft = State(initialValue: initial)
+        self.onNext = onNext
+    }
+
+    public var body: some View {
+        AppScreen(title: CarryRouteCopy.title, subtitle: L10n.text("carry.time.subtitle")) {
+            CarryTimeContent(carryDraft: $carryDraft, onNext: onNext)
+        }
+    }
 }
 
 // MARK: - 外壳
