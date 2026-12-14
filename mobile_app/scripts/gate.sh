@@ -866,7 +866,7 @@ fi
 #   也只有它必须自己套。子页面是否安全由父页面那条规则间接保证
 #   （父有栈 → 所有 push 进去的页面都有祖先）。
 #
-# 为什么从 MainTabView 现场读挂载列表，而不是写死 4 个名字：
+# 为什么从 MainTabView 现场读挂载列表，而不是写死 4 个名字（系统 TabView 与自绘 page(_:) 两种容器都从现场读）：
 #   写死名单就是橡皮图章 —— 新增 Tab 时没人会回来加名字，规则于是静默漏掉新页面，
 #   而新页面正是最该被看守的那一页。这里读 OnwayApp 的 TabView 块，挂了谁就查谁。
 #
@@ -890,24 +890,28 @@ check_g23() {
   local app="" f
   for f in OnwayApp/*.swift; do
     [ -f "$f" ] || continue
-    if grep -qE 'struct MainTabView' "$f" && grep -qE 'TabView\(' "$f"; then
+    if grep -qE 'struct MainTabView' "$f"; then
       app="$f"
       break
     fi
   done
 
   if [ -z "$app" ]; then
-    fail "G-23 无法定位 Tab 壳（OnwayApp/*.swift 里没找到同时含 struct MainTabView 与 TabView( 的文件）" \
+    fail "G-23 无法定位 Tab 壳（OnwayApp/*.swift 里没找到 struct MainTabView）" \
          "门禁不能因为「找不到检查对象」就放行 —— 那会让这条规则在重构后静默失效，而失效的样子和全绿一模一样" \
          "如果 Tab 壳搬去了别处（例如拆成 OnwayApp/MainTabView.swift），把本函数开头这段的搜索范围同步过去，再重新跑一遍"
     return 0
   fi
 
-  # ── TabView 块的起止行：从 TabView( 起按花括号配平 ──
-  local span start end
+  local span start end rows row
+  local -a g23_lns g23_names
+  local container_kind=""
+
+  # ── 形态一：系统 TabView（保持原有解析，不改判据）──
+  # 从 TabView( 起按花括号配平求块区间，再取块内独占一行的零参构造。
   span=$(awk '
     /struct MainTabView/ { inmain = 1 }
-    inmain && !intab && /TabView\(/ { intab = 1; start = NR; depth = 0 }
+    inmain && !intab && /(^|[^A-Za-z0-9_])TabView\(/ { intab = 1; start = NR; depth = 0 }
     intab {
       line = $0
       sub(/\/\/.*/, "", line)
@@ -918,33 +922,84 @@ check_g23() {
     }
   ' "$app")
 
-  if [ -z "$span" ]; then
-    fail "G-23 在 ${app} 的 MainTabView 里找不到 TabView 块" \
-         "找不到块 = 规则没有检查对象。这时候放过等于假绿，而假绿比红更危险：它会让人以为 Tab 根页面的导航已经有人看守" \
-         "确认 Tab 壳仍然是一条 TabView（不是改成了自定义 Tab 容器）。若真的换了容器，改本函数的解析规则；不要直接删检查"
-    return 0
+  if [ -n "$span" ]; then
+    container_kind="TabView"
+    start=${span%%:*}
+    end=${span##*:}
+    rows=$(awk -v s="$start" -v e="$end" '
+      NR >= s && NR <= e {
+        line = $0
+        sub(/\/\/.*/, "", line)
+        sub(/[[:space:]]+$/, "", line)
+        if (line ~ /^[[:space:]]*[A-Z][A-Za-z0-9_]*\(\)$/) {
+          sub(/^[[:space:]]*/, "", line)
+          sub(/\(\)$/, "", line)
+          print NR ":" line
+        }
+      }
+    ' "$app")
+  else
+    # ── 形态二：完全自绘容器（T503/T519）──
+    # 本意不变：从 MainTabView 的 page(_:) 里读 switch 的每个 case 对应哪个根视图，
+    # 再对每个根视图判「body 内有 NavigationStack」。找不到 page/switch/case 里的
+    # 视图名都必须 fail，不能因为解析不到就放行（那会把新 Tab 漏查）。
+    container_kind="自绘 page(_:) switch"
+    rows=$(awk '
+      /struct MainTabView/ { inmain = 1 }
+      inmain && /func page\(/ { inpage = 1 }
+      inmain && inpage && /switch[[:space:]]+tab/ {
+        # 只从 switch 行往后取 case；case 行取第一个大写视图构造名。
+        inswitch = 1
+        next
+      }
+      inmain && inswitch {
+        # switch 块按花括号配平结束；其后 page() 的 opacity 等修饰链不取。
+        # 先剥注释，避免注释里的示例视图名被误取。
+        line = $0
+        sub(/\/\/.*/, "", line)
+        if (line ~ /^[[:space:]]*case[[:space:]]+\./) {
+          # case 行到下一个 case 或块结束之间找第一个 UppercaseView( 构造。
+          pending = NR
+          next
+        }
+        if (pending && line ~ /[[:space:]]*[A-Z][A-Za-z0-9_]*\(/) {
+          match(line, /[[:space:]]*[A-Z][A-Za-z0-9_]*\(/)
+          token = substr(line, RSTART, RLENGTH)
+          sub(/^[[:space:]]*/, "", token)
+          sub(/\($/, "", token)
+          print pending ":" token
+          pending = 0
+        }
+        raw = line
+        o = gsub(/\{/, "", raw)
+        c = gsub(/\}/, "", raw)
+        if (o > 0) opened = 1
+        depth += o - c
+        if (opened && depth <= 0) { exit }
+      }
+    ' "$app")
+    # 自绘窗口起止只用于窗口判据②：取 MainTabView struct 首行到其闭合花括号。
+    span=$(awk '
+      /struct MainTabView/ { inmain = 1; start = NR; depth = 0 }
+      inmain {
+        line = $0
+        sub(/\/\/.*/, "", line)
+        opens = gsub(/\{/, "", line)
+        closes = gsub(/\}/, "", line)
+        depth += opens - closes
+        if (depth <= 0) { print start ":" NR; exit }
+      }
+    ' "$app")
+    if [ -z "$span" ]; then
+      fail "G-23 在 ${app} 的 MainTabView 里找不到 struct 块，无法确定自绘容器窗口" \
+           "找不到窗口就没法判「本页 body 外是否由容器统一套栈」，放行等于假绿" \
+           "确认 MainTabView 仍是 struct 且花括号配平；若容器改到别处，同步本函数的定位范围，不要删除检查"
+      return 0
+    fi
+    start=${span%%:*}
+    end=${span##*:}
   fi
 
-  start=${span%%:*}
-  end=${span##*:}
-
-  # ── Tab 上挂了谁：块内「独占一行的零参构造」，如 `HomeView()` ──
-  # 带参调用（Label(...) / EmptyStateView(...)）不会命中，因为正则要求括号里为空。
-  local rows row
-  rows=$(awk -v s="$start" -v e="$end" '
-    NR >= s && NR <= e {
-      line = $0
-      sub(/\/\/.*/, "", line)
-      sub(/[[:space:]]+$/, "", line)
-      if (line ~ /^[[:space:]]*[A-Z][A-Za-z0-9_]*\(\)$/) {
-        sub(/^[[:space:]]*/, "", line)
-        sub(/\(\)$/, "", line)
-        print NR ":" line
-      }
-    }
-  ' "$app")
-
-  local -a g23_lns g23_names
   for row in $rows; do
     g23_lns[${#g23_lns[@]}]="${row%%:*}"
     g23_names[${#g23_names[@]}]="${row#*:}"
@@ -952,9 +1007,15 @@ check_g23() {
 
   local total=${#g23_lns[@]}
   if [ "$total" -eq 0 ]; then
-    fail "G-23 在 ${app}:${start}-${end} 的 TabView 里没认出任何 Tab 内容" \
-         "认不出 = 没有检查对象。此时全绿是假的 —— 规则看着在跑，实际一个页面都没查" \
-         "Tab 内容若是换成了带参数的构造（例如 HomeView(store: ...)），把本函数里那条「独占一行的零参构造」正则放宽成允许参数；不要直接删检查"
+    if [ "$container_kind" = "TabView" ]; then
+      fail "G-23 在 ${app}:${start}-${end} 的 TabView 里没认出任何 Tab 内容" \
+           "认不出 = 没有检查对象。此时全绿是假的 —— 规则看着在跑，实际一个页面都没查" \
+           "Tab 内容若是换成了带参数的构造（例如 HomeView(store: ...)），把本函数里那条「独占一行的零参构造」正则放宽成允许参数；不要直接删检查"
+    else
+      fail "G-23 在 ${app} 的自绘容器里没认出任何 page(_:) switch 根页面" \
+           "认不出 = 没有检查对象。此时全绿是假的 —— 规则看着在跑，实际一个页面都没查；自绘容器不能因为没有 TabView 就绕过本条规则" \
+           "确认 MainTabView 里仍有 page(_:) 且包含 switch tab，每个 case 后有大写视图构造（如 HomeView(...)）；若形态再变，扩展本函数的自绘解析，不要删除检查"
+    fi
     return 0
   fi
 
@@ -968,7 +1029,7 @@ check_g23() {
     file=$(grep -rlE "struct ${name}[^A-Za-z0-9_]" OnwayApp Sources/OnwayUI 2>/dev/null | head -1)
     if [ -z "$file" ]; then
       bad="${bad}
-    - ${name}（挂载于 ${app}:${mount}，但找不到该 struct 的定义）"
+    - ${name}（挂载于 ${app}:${mount}，但找不到该 struct 的定义；容器形态=${container_kind}）"
       badcount=$((badcount + 1))
       i=$((i + 1))
       continue
@@ -986,14 +1047,11 @@ check_g23() {
         if (app == 0 && line ~ /AppScreen\(/) { app = NR }
         if (line ~ /var body[[:space:]]*:/) { inbody = 1; body_start = NR; opened = 0; depth = 0 }
         if (inbody) {
-          # 用副本数括号：gsub 是破坏性的，直接在 line 上删花括号会让下面那条
-          # NavigationStack[[:space:]]*[({] 永远匹配不到（花括号已被删掉）。
           raw = line
           o = gsub(/\{/, "", raw)
           c = gsub(/\}/, "", raw)
           depth += o - c
           if (o > 0) opened = 1
-          # 必须带 ( 或 {：只认真实构造，避免 NavigationStackStub 这类同名前缀误判
           if (opened && nav == 0 && line ~ /NavigationStack[[:space:]]*[({]/) { nav = NR }
           if (opened && depth <= 0) { body_end = NR; inbody = 0 }
         }
@@ -1014,7 +1072,7 @@ check_g23() {
     if [ "$nav_body" -ne 0 ]; then
       ok=1
     fi
-    # ② Tab 壳统一套：看这一条 Tab 的窗口（上一条挂载之后 ~ 下一条挂载之前）
+    # ② 容器统一套栈：看这一条的自绘窗口 / TabView 窗口。
     if [ "$ok" -eq 0 ]; then
       prev="$start"
       if [ "$i" -gt 0 ]; then prev="${g23_lns[$((i - 1))]}"; fi
@@ -1028,10 +1086,10 @@ check_g23() {
     if [ "$ok" -eq 0 ]; then
       if [ "$body_start" -eq 0 ]; then
         bad="${bad}
-    - ${name}：${file}:${app_line} 用了 AppScreen，但在这个 struct 里找不到 body，无法确认生产路径有导航栈（挂载于 ${app}:${mount}）"
+    - ${name}：${file}:${app_line} 用了 AppScreen，但在这个 struct 里找不到 body，无法确认生产路径有导航栈（挂载于 ${app}:${mount}，容器形态=${container_kind}）"
       else
         bad="${bad}
-    - ${name}：${file}:${app_line} 用了 AppScreen，body（${file}:${body_start}-${body_end}）里没有 NavigationStack（挂载于 ${app}:${mount}）"
+    - ${name}：${file}:${app_line} 用了 AppScreen，body（${file}:${body_start}-${body_end}）里没有 NavigationStack（挂载于 ${app}:${mount}，容器形态=${container_kind}）"
       fi
       badcount=$((badcount + 1))
     fi
@@ -1040,7 +1098,7 @@ check_g23() {
   done
 
   if [ "$badcount" -eq 0 ]; then
-    echo "  ✓ ${total} 个 Tab 根页面的 body 里都有 NavigationStack"
+    echo "  ✓ ${total} 个 Tab 根页面的 body 里都有 NavigationStack（容器形态：${container_kind}）"
   else
     echo "${bad}"
     fail "G-23 页面外壳缺少 NavigationStack（body 内部，共 ${badcount} 处）" \
@@ -1052,7 +1110,7 @@ check_g23() {
                 }
             }
          参照 HomeView.swift:92-104（栈在 body 里，AppScreen 在它包住的 homeScreen 里）。
-         MainTabView 不提供外层栈（OnwayApp.swift:76-78），所以每个 Tab 根页面必须自己套一层；
+         MainTabView 不提供外层栈，所以每个 Tab 根页面必须自己套一层；
          被它 push 的子页面不需要自己套（父有栈即继承），多套一层会出现两个标题"
   fi
 }
