@@ -151,6 +151,8 @@ public struct CancelOrderContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            // 标题区只留一行摘要（单号 · 货物）。标题「Cancel this order?」由抽屉头渲染，
+            // 这里不再堆说明——后果说明收成下方一行弱提示（T452 重做）。
             Text(CancelOrderCopy.summary(orderId: orderId, cargo: cargoName))
                 .font(AppFont.subheadline)
                 .foregroundStyle(AppColor.textSecondary)
@@ -164,46 +166,62 @@ public struct CancelOrderContent: View {
 
     // MARK: 后果说明
 
+    /// 一行弱提示（T452）：不可逆 + 已接单提醒 + 评分警告并成一行 caption 弱色。
+    /// ACCEPTED 时把「承运方已在路上」放在最前（与本单关系最直接），
+    /// 判定仍只看 `status == .accepted`，PENDING 不显那句（假话）。
     private var consequenceSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            // 已接单才说这句。未接单时说「承运方已在路上」是假话，
-            // 会让用户以为有人在等他，反而更容易点取消。
-            if status == .accepted {
-                bullet(CancelOrderCopy.noteAccepted, symbol: AppIcon.Field.info)
-            }
-            bullet(CancelOrderCopy.noteIrreversible, symbol: AppIcon.Field.retry)
-            bullet(CancelOrderCopy.warning, symbol: AppIcon.Field.warning)
-        }
+        Text(consequenceText)
+            .font(AppFont.caption)
+            .foregroundStyle(AppColor.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// 一条说明。图标纯装饰（同一句话已由文字表达），对 VoiceOver 隐藏。
-    private func bullet(_ text: String, symbol: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-            Image(systemName: symbol)
-                .font(AppFont.captionSmall)
-                .foregroundStyle(AppColor.textSecondary)
-                .frame(minWidth: AppSpacing.md, alignment: .leading)
-                .accessibilityHidden(true)
-            Text(text)
-                .font(AppFont.subheadline)
-                .foregroundStyle(AppColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+    private var consequenceText: String {
+        var parts: [String] = []
+        if status == .accepted {
+            parts.append(CancelOrderCopy.noteAccepted)
         }
+        parts.append(CancelOrderCopy.noteIrreversible)
+        parts.append(CancelOrderCopy.warning)
+        return parts.joined(separator: " ")
     }
 
     // MARK: 原因
 
-    /// 原因选择。用 `AppPicker` 而不是自己拼一行 + chevron：
-    /// 那一行本来就是「标签 + 值 + 展开指示」的形态，组件库已经有它。
-    /// 自己拼会让字号、内边距、触控高度逐页漂移（G-13 挡的正是这个）。
+    /// 原因四选一：行内单选列表（T452），默认选中 `.planChanged` 可直接提交。
+    /// 用库内行组件 `AppListRow` 包 Button 渲染：标题 = 原因文案，
+    /// 选中行右侧出 checkmark（`AppIcon.Confirm`），字号/底托/行高全走组件。
+    /// 无「未选」态——默认项就是可提交项，不必再点开 Picker 二次选择。
     private var reasonSection: some View {
-        AppPicker(
-            label: CancelOrderCopy.reasonLabel,
-            selection: $reason,
-            options: CancelOrderReason.allCases.map {
-                AppPicker<CancelOrderReason>.Option($0, label: $0.title)
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            Text(CancelOrderCopy.reasonLabel)
+                .font(AppFont.subheadline)
+                .foregroundStyle(AppColor.textSecondary)
+
+            ForEach(CancelOrderReason.allCases, id: \.self) { option in
+                reasonRow(option)
             }
-        )
+        }
+    }
+
+    private func reasonRow(_ option: CancelOrderReason) -> some View {
+        let isSelected = reason == option
+        return Button {
+            reason = option
+        } label: {
+            AppListRow(
+                // 左槽图标四行统一 info（底托对齐文字列）；选中态由右侧 confirm 对勾
+                // 表达（value 须非 nil 勾才渲染，见 AppListRow 实现），不靠颜色单独编码。
+                symbol: AppIcon.Field.info,
+                title: option.title,
+                value: isSelected ? "" : nil,
+                valueSymbol: isSelected ? AppIcon.Field.confirm : nil,
+                tint: isSelected ? AppColor.primary : AppColor.textSecondary,
+                announcesAsButton: true
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     // MARK: 操作
