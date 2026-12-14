@@ -89,6 +89,21 @@ public struct RouteRepositoryLive: RouteRepository, Sendable {
         )
     }
 
+    // MARK: - 我的路线列表（后端未定稿，B 方案）
+
+    /// 后端尚**没有**路线查询接口（`BACKEND-SPEC.md` 只有 `POST /routes` §7.4；
+    /// `docs/backend/03-routes.md:127` 明说「没有 GET /routes/{id}；承运人首页的
+    /// 路线是固定数据」）。因此这里**不发明** `GET /routes/mine` 之类的接口名——
+    /// 那样接真接口时只会 404 或被后端改名，等于把问题往后推。
+    ///
+    /// 现抛 `dependencyUnavailable(retryable: false)` 明确「依赖未就绪」：
+    /// 编译期协议已强制本方法存在（忘补就红），运行期明确报错走 UI 错误态，
+    /// 绝不假装空数据。后端把路线查询接口定稿后，替换方法体为真 HTTP 即可，
+    /// 协议与调用方都不动。
+    public func fetchMyRoutes() async throws -> [RouteSummary] {
+        throw AppError.dependencyUnavailable(retryable: false)
+    }
+
     // MARK: - 匹配候选（GET /delivery-requests/{id}）
 
     public func matchCandidates(requestId: String) async throws -> MatchResult {

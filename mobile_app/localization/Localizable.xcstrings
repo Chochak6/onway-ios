@@ -6772,6 +6772,54 @@
         }
       }
     },
+    "savedRoutes.empty.body": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Published routes will appear here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布过的路线将显示在此处。"
+          }
+        }
+      }
+    },
+    "savedRoutes.empty.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No saved routes yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无已保存路线"
+          }
+        }
+      }
+    },
+    "savedRoutes.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved routes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存路线"
+          }
+        }
+      }
+    },
     "send.parcel.blocker.dimensions": {
       "localizations": {
         "en": {

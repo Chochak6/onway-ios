@@ -424,6 +424,9 @@ placeholder.carry.message	1	1
 placeholder.carry.title	1	1
 placeholder.me.message	1	1
 placeholder.me.title	1	1
+savedRoutes.empty.body	1	1
+savedRoutes.empty.title	1	1
+savedRoutes.title	1	1
 send.parcel.blocker.dimensions	1	1
 send.parcel.blocker.otherName	1	1
 send.parcel.blocker.weight	1	1

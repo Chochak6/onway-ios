@@ -202,6 +202,17 @@ public protocol RouteRepository: Sendable {
 
     /// 匹配候选。返回值必须是 MatchResult 四态，不得退化成数组。
     func matchCandidates(requestId: String) async throws -> MatchResult
+
+    /// 我的路线列表（已保存路线页，T479/T492）。
+    ///
+    /// 口径说明：取当前登录账号名下**全部**已发布路线（按出发时间倒序，
+    /// 与 Mock 的 `fetchMyRoutes()` 既有语义一致）。
+    ///
+    /// ⚠️ 后端尚**未定稿**本接口：BACKEND-SPEC.md 只有 `POST /routes`（§7.4），
+    /// `docs/backend/03-routes.md:127` 明说没有路线查询接口。
+    /// Live 实现因此抛 `dependencyUnavailable` 明确未就绪（B 方案，见 Lead 裁定），
+    /// 不编造接口名冒充后端已提供。接口定稿后替换 Live 的那一处即可，协议不动。
+    func fetchMyRoutes() async throws -> [RouteSummary]
 }
 
 public protocol AuthRepository: Sendable {

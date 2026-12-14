@@ -84,6 +84,10 @@ enum HomeRoute: Hashable {
     /// 且 Save 退栈要知道回到哪一单的详情。页面本身仍是寄件四步，只是
     /// 草稿由详情回填、B4 走 `.edit` 模式（见 `SendReviewMode`）。
     case editParcel(orderId: String)
+    /// 已保存路线（T479）—— 首页快捷行「已保存路线」的落点。
+    ///
+    /// 只存一个 case 不存参数：内容由 `RouteRepository.fetchMyRoutes()` 按当前账号取。
+    case savedRoutes
     /// `/orders/<单号>/edit/place` —— 编辑寄件单 B2（T425）
     case editPlace(orderId: String)
     /// `/orders/<单号>/edit/time` —— 编辑寄件单 B3（T425）
