@@ -2572,6 +2572,23 @@
         }
       }
     },
+    "carry.route.destination.edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to edit drop-off address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点击修改送达地址"
+          }
+        }
+      }
+    },
     "carry.route.destination.hint": {
       "localizations": {
         "en": {
@@ -2648,6 +2665,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "下一步"
+          }
+        }
+      }
+    },
+    "carry.route.origin.edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to edit pickup address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点击修改取件地址"
           }
         }
       }

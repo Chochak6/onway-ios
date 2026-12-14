@@ -170,11 +170,13 @@ carry.route.capacity.weight.label	1	1
 carry.route.confirm	1	1
 carry.route.departure.label	1	1
 carry.route.departure.select	1	1
+carry.route.destination.edit	1	1
 carry.route.destination.hint	1	1
 carry.route.destination.label	1	1
 carry.route.destination.placeholder	1	1
 carry.route.error.arrivalBeforeDeparture	1	1
 carry.route.next	1	1
+carry.route.origin.edit	1	1
 carry.route.origin.hint	1	1
 carry.route.origin.label	1	1
 carry.route.origin.placeholder	1	1

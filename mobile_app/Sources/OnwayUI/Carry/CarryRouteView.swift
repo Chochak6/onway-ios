@@ -248,12 +248,15 @@ public enum CarryRouteCopy {
     public static var originLabel: String { L10n.text("carry.route.origin.label") }
     public static var originPlaceholder: String { L10n.text("carry.route.origin.placeholder") }
     public static var originHint: String { L10n.text("carry.route.origin.hint") }
+    /// 已填地址时的副标题（T456）：告诉用户这行可点进去改，而不是再喊「请输入」。
+    public static var originEditHint: String { L10n.text("carry.route.origin.edit") }
 
     public static var destinationLabel: String { L10n.text("carry.route.destination.label") }
     public static var destinationPlaceholder: String {
         L10n.text("carry.route.destination.placeholder")
     }
     public static var destinationHint: String { L10n.text("carry.route.destination.hint") }
+    public static var destinationEditHint: String { L10n.text("carry.route.destination.edit") }
 
     public static var addressRequired: String { L10n.text("carry.route.address.required") }
 
@@ -300,8 +303,8 @@ public enum CarryRouteCopy {
     public static var allStrings: [String] {
         [
             title, subtitle,
-            originLabel, originPlaceholder, originHint,
-            destinationLabel, destinationPlaceholder, destinationHint,
+            originLabel, originPlaceholder, originHint, originEditHint,
+            destinationLabel, destinationPlaceholder, destinationHint, destinationEditHint,
             addressRequired, addressSheetTitle, addressSheetPlaceholder, confirmTitle,
             departureLabel, departureSelect, arrivalLabel, arrivalSelect,
             arrivalBeforeDeparture, timeCancelTitle,
@@ -564,9 +567,11 @@ public struct CarryRouteContent: View {
         return AddressInputRow(
             kind: kind,
             title: filled ? text : placeholder(for: target),
+            // 副标题必须看 filled（T456 修 bug）：已填地址却还喊「请输入」，
+            // 用户会以为回填失败。错误态优先级不变（错误 > 编辑态 > 占位提示）。
             subtitle: showsError
                 ? CarryRouteCopy.addressRequired
-                : hint(for: target),
+                : (filled ? editHint(for: target) : hint(for: target)),
             state: showsError ? .error : (filled ? .filled : .placeholder),
             onTap: { searchingTarget = target },
             presentation: .embedded,
@@ -597,6 +602,15 @@ public struct CarryRouteContent: View {
         switch target {
         case .destination: return CarryRouteCopy.destinationPlaceholder
         default:           return CarryRouteCopy.originPlaceholder
+        }
+    }
+
+    /// 已填地址时的副标题：告诉用户这行可以点进去改，而不是再喊一次「请输入」。
+    private func editHint(for target: CarryEditTarget) -> String {
+        switch target {
+        case .destination: return CarryRouteCopy.destinationEditHint
+        case .departure, .arrival: return CarryRouteCopy.routeTitle
+        default:           return CarryRouteCopy.originEditHint
         }
     }
 
