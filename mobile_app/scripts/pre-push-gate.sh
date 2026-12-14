@@ -45,6 +45,110 @@ cd "$ROOT"
 # 自己那份；信号路径清完直接 exit 对应码（130 / 143），见下方 cleanup。
 # 只清自己 mktemp 出来的目录 —— 不去动别人正在用的。
 # ─────────────────────────────────────────────────────────────────────
+# ─────────────────────────────────────────────────────────────────────
+# 启动时回收旧 scratch —— 修 T483（临时目录泄漏吃满磁盘）
+# ─────────────────────────────────────────────────────────────────────
+#
+# 事故：TMPDIR 里积了 22 份 onway-gate.* 共 7.5G，把整机磁盘吃到 100%。
+# 根因：下方 cleanup() 的 trap 只能在进程正常走完时触发，四类路径它够不到：
+#   kill -9 / 上层超时强杀（trap 不执行）、机器重启/崩溃（TMPDIR 残留永久留）、
+#   KEEP_SCRATCH=1 排障保留（设计如此）、并发失败时子进程被 kill trap 未跑完。
+# 没有回收机制时，每次异常退出都给 TMPDIR 留一具 285M~数百 M 的尸体，只增不减。
+#
+# 做法：每次启动、自己 mktemp 之前，先扫一遍 TMPDIR 下的 onway-gate.*，
+# 把「不属于本进程、且目录 mtime 超过阈值」的旧目录清掉，并打印数量与释放量。
+#   - 不属于本进程：本脚本刚 mktemp 出来的目录还没建（扫描在它之前跑），
+#     扫到的必然是别人的/历史的残留，天然避开自己那份，不会误删活动目录；
+#   - mtime 超阈值：目录 mtime 是最后一次写入时间。正在跑的门禁会持续写
+#     日志与构建产物、mtime 不断刷新，6 小时不动的必然不是活动中的构建；
+#   - 阈值 6 小时（ONWAY_GATE_STALE_HOURS）：门禁本身数十秒级、最长测试
+#     也远不到小时级；6 小时是给「挂住的进程 + 排障保留」留的回收窗口，
+#     不是拍脑袋 24h（攒尸速度实测：22 份一天就吃满盘）。
+#   - mktemp 名字唯一（onway-gate.XXXXXX），glob 命中的只有本脚本建过的，
+#     不会碰到 onway-clang-cache 等别的临时目录。
+# 清理方式：与下方 cleanup() 同一套——python shutil.rmtree 直接删，仍不用 rm 命令本身。
+# 这些是构建中间产物、无恢复价值（见下方「不进废纸篓」论证，本回收同样适用）。
+#
+# 自检开关：--self-test-leak 时，本次启动额外造一份假旧目录（mtime 回拨到
+# 阈值之外），再跑一遍同样的扫描，验证它会被回收，并打印前后数量与释放量。
+# 纯验证、不跑 build/test。正常门禁（不带开关）不受影响。
+STALE_HOURS="${ONWAY_GATE_STALE_HOURS:-6}"
+case "$STALE_HOURS" in
+  ''|*[!0-9]*) STALE_HOURS=6 ;;
+esac
+
+cleanup_stale_scratch() {
+  # $1 = 标签（正常启动 / 自检），$2 = 要额外保留的目录（当前进程那份，可空）
+  local label="${1:-启动回收}" keep="${2:-}"
+  local base="${TMPDIR:-/tmp}" now dir mt age_min n=0 freed_kb=0 sz
+  now=$(python3 -c 'import time; print(int(time.time()))' 2>/dev/null || echo 0)
+  [ "$now" -gt 0 ] || { echo "  ! 无法读取当前时间，跳过旧 scratch 回收" >&2; return 0; }
+  echo "▶ ${label}：扫描 ${base}/onway-gate.*（mtime 超 ${STALE_HOURS} 小时的回收）"
+  for dir in "$base"/onway-gate.*; do
+    [ -d "$dir" ] || continue
+    [ -n "$keep" ] && [ "$dir" = "$keep" ] && continue
+    case "$dir" in
+      "$base"/onway-gate.*) ;;
+      *) continue ;;
+    esac
+    mt=$(python3 -c 'import os,sys; print(int(os.path.getmtime(sys.argv[1])))' "$dir" 2>/dev/null || echo 0)
+    [ "$mt" -gt 0 ] || continue
+    age_min=$(( (now - mt) / 60 ))
+    [ "$age_min" -ge $(( STALE_HOURS * 60 )) ] || continue
+    sz=$(du -sk "$dir" 2>/dev/null | cut -f1)
+    case "$sz" in ''|*[!0-9]*) sz=0 ;; esac
+    python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1], ignore_errors=True)" "$dir" 2>/dev/null || true
+    if [ ! -e "$dir" ]; then
+      n=$((n + 1)); freed_kb=$((freed_kb + sz))
+      echo "    回收 ${dir}（已静止 ${age_min} 分钟，待释放 ${sz} KB）"
+    else
+      echo "    ! 回收失败（仍在）：${dir}（已静止 ${age_min} 分钟）"
+    fi
+  done
+  if [ "$n" -gt 0 ]; then
+    echo "  ✓ ${label}完成：清除 ${n} 份，释放约 $(( freed_kb / 1024 )) MiB"
+  else
+    echo "  ✓ ${label}完成：无超阈值残留（0 份）"
+  fi
+  STALE_FREED_KB="$freed_kb"; STALE_COUNT="$n"
+  return 0
+}
+
+# 自检：造一份假旧目录 + 一份假新目录（负对照），验证只回收超阈值的旧目录（不跑 build/test）
+if [ "${1:-}" = "--self-test-leak" ]; then
+  echo "▶ 自检 --self-test-leak：造假旧目录 + 假新目录（负对照），验证启动回收"
+  FAKE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/onway-gate.XXXXXX")" || { echo "✗ 自检失败：无法造假旧目录" >&2; exit 1; }
+  mkdir -p "$FAKE_DIR/pm"
+  # 写入约 2MiB 真实内容，让释放量可读出非零（空目录会打印 0 MiB，证明不了什么）
+  python3 -c "import sys; open(sys.argv[1]+'/pm/blob.bin','wb').write(b'x'* (2*1024*1024))" "$FAKE_DIR" 2>/dev/null || true
+  python3 -c "import os,sys,time; p=sys.argv[1]; t=time.time()-(int(sys.argv[2])*3600+3600); os.utime(p,(t,t))" "$FAKE_DIR" "$STALE_HOURS" 2>/dev/null || true
+  echo "  已造假旧目录 ${FAKE_DIR}（含约 2MiB 内容，mtime 回拨到阈值之外 ${STALE_HOURS}h+1h）"
+  YOUNG_DIR="$(mktemp -d "${TMPDIR:-/tmp}/onway-gate.XXXXXX")" || { echo "✗ 自检失败：无法造假新目录" >&2; exit 1; }
+  mkdir -p "$YOUNG_DIR/pm"
+  python3 -c "import sys; open(sys.argv[1]+'/pm/blob.bin','wb').write(b'y'* (1024*1024))" "$YOUNG_DIR" 2>/dev/null || true
+  echo "  已造假新目录 ${YOUNG_DIR}（负对照：未超阈值，不应被回收）"
+  BEFORE=$(ls -d "${TMPDIR:-/tmp}/onway-gate."* 2>/dev/null | wc -l | tr -d ' ')
+  BEFORESZ=$(du -sch "${TMPDIR:-/tmp}/onway-gate."* 2>/dev/null | tail -1 | cut -f1)
+  echo "  回收前：${BEFORE} 份，占用 ${BEFORESZ:-0}"
+  cleanup_stale_scratch "自检回收" ""
+  AFTER=$(ls -d "${TMPDIR:-/tmp}/onway-gate."* 2>/dev/null | wc -l | tr -d ' ')
+  OK=1
+  if [ -e "$FAKE_DIR" ]; then echo "  ✗ 假旧目录未被回收：${FAKE_DIR}" >&2; OK=0; fi
+  if [ ! -e "$YOUNG_DIR" ]; then echo "  ✗ 负对照被误删：假新目录 ${YOUNG_DIR} 不应被回收" >&2; OK=0; fi
+  # 清掉负对照假新目录（自检的收尾卫生，不算「回收」，是本次自检自己造的）
+  python3 -c "import shutil,sys; shutil.rmtree(sys.argv[1], ignore_errors=True)" "$YOUNG_DIR" 2>/dev/null || true
+  if [ "$OK" -eq 1 ] && [ ! -e "$FAKE_DIR" ] && [ ! -e "$YOUNG_DIR" ]; then
+    echo "  ✓ 自检通过：假旧目录已回收、假新目录未被误删，剩余 ${AFTER} 份（${BEFORE} → ${AFTER}）"
+    exit 0
+  else
+    echo "  ✗ 自检失败" >&2
+    exit 1
+  fi
+fi
+
+# 正常启动回收（在自己 mktemp 之前，所以不会误伤本进程那份）
+cleanup_stale_scratch "启动回收" ""
+
 SCRATCH_DIR="$(mktemp -d "${TMPDIR:-/tmp}/onway-gate.XXXXXX")" || {
   echo "✗ 无法创建临时构建目录，门禁中止" >&2
   exit 1
@@ -219,6 +323,13 @@ else
   echo "  处理建议见 docs/AUTOMATION-STATUS.md"
 fi
 
+echo ""
+echo "── 本次旧 scratch 回收汇总 ──"
+if [ "${STALE_COUNT:-0}" -gt 0 ] 2>/dev/null; then
+  echo "  本次启动清除 ${STALE_COUNT} 份残留，释放约 $(( ${STALE_FREED_KB:-0} / 1024 )) MiB（阈值 ${STALE_HOURS} 小时，见脚本头部）"
+else
+  echo "  本次启动无超阈值残留（阈值 ${STALE_HOURS} 小时）"
+fi
 echo ""
 if [ $FAIL -eq 0 ]; then
   echo "═══════════════════════════════════"
