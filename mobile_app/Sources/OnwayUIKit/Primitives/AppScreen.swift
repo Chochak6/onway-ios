@@ -154,7 +154,7 @@ public struct AppScreen<Content: View, Footer: View>: View {
         // ── 顶部避让：完全交给系统，只避让一次（T522）──────────────────
         //
         // 历史：T477 曾在此加一层 GeometryReader 手算补量
-        // `safeAreaInsets.top - 165`，按主页展开态调的常数。子页面被 push
+        // 顶部安全区减固定常数，按主页展开态调的补量。子页面被 push
         // 进来后 safeAreaInsets.top 达 ~260pt（状态栏 + 大标题展开区 +
         // 导航栏区叠加计入），减 165 仍剩 ~95pt 补量，与系统已在
         // ScrollView 顶部为展开区预留的 106pt 叠加成约 200pt 纯空白
