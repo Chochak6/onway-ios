@@ -473,6 +473,9 @@ public struct HomeContent<CarryContent: View>: View {
     private let onSelectOrder: (String) -> Void
     /// 点「Repeat a past request」
     private let onSavedRoutes: () -> Void
+    /// 历史（T516）：推 `.history`。默认空闭包保持旧调用可编译；
+    /// HomeView 装配传真 push，预览/测试不传时该行点击无操作（与 onSavedRoutes 同取舍）。
+    private let onHistory: () -> Void
 
     private let onRepeatPastRequest: () -> Void
     /// 点「Saved addresses」
@@ -504,6 +507,7 @@ private let onSavedAddresses: () -> Void
         onSendEntry: @escaping () -> Void = {},
         onSelectOrder: @escaping (String) -> Void = { _ in },
         onSavedRoutes: @escaping () -> Void = {},
+        onHistory: @escaping () -> Void = {},
         onRepeatPastRequest: @escaping () -> Void = {},
         onSavedAddresses: @escaping () -> Void = {},
         onSeeAllOrders: @escaping () -> Void = {},
@@ -516,6 +520,7 @@ private let onSavedAddresses: () -> Void
         self.onSendEntry = onSendEntry
         self.onSelectOrder = onSelectOrder
         self.onSavedRoutes = onSavedRoutes
+        self.onHistory = onHistory
         self.onRepeatPastRequest = onRepeatPastRequest
         self.onSavedAddresses = onSavedAddresses
         self.onSeeAllOrders = onSeeAllOrders
@@ -689,7 +694,8 @@ private let onSavedAddresses: () -> Void
     private var entryRows: some View {
         HomeQuickEntries(
             onRepeat: onRepeatPastRequest,
-            onSavedRoutes: onSavedRoutes
+            onSavedRoutes: onSavedRoutes,
+            onHistory: onHistory
         )
     }
 
@@ -1175,6 +1181,7 @@ extension HomeContent where CarryContent == EmptyView {
         onSendEntry: @escaping () -> Void = {},
         onSelectOrder: @escaping (String) -> Void = { _ in },
         onSavedRoutes: @escaping () -> Void = {},
+        onHistory: @escaping () -> Void = {},
         onRepeatPastRequest: @escaping () -> Void = {},
         onSavedAddresses: @escaping () -> Void = {},
         onRetry: @escaping () -> Void = {}
@@ -1187,6 +1194,7 @@ extension HomeContent where CarryContent == EmptyView {
             onSendEntry: onSendEntry,
             onSelectOrder: onSelectOrder,
             onSavedRoutes: onSavedRoutes,
+            onHistory: onHistory,
             onRepeatPastRequest: onRepeatPastRequest,
             onSavedAddresses: onSavedAddresses,
             onRetry: onRetry
@@ -1206,13 +1214,18 @@ public struct HomeQuickEntries: View {
     /// 已保存路线：T479 已合入主干。nil 表示调用方尚未接线，
     /// 此时该行保持 Coming soon（不画 chevron、不挂空闭包）。
     private let onSavedRoutes: (() -> Void)?
+    /// 历史：T480 页已落地（T516 接线）。nil 时该行保持 Coming soon
+    ///（不画 chevron、不挂空闭包），与已保存路线行同一处理。
+    private let onHistory: (() -> Void)?
 
     public init(
         onRepeat: @escaping () -> Void = {},
-        onSavedRoutes: (() -> Void)? = nil
+        onSavedRoutes: (() -> Void)? = nil,
+        onHistory: (() -> Void)? = nil
     ) {
         self.onRepeat = onRepeat
         self.onSavedRoutes = onSavedRoutes
+        self.onHistory = onHistory
     }
 
     public var body: some View {
@@ -1250,13 +1263,24 @@ public struct HomeQuickEntries: View {
 
             AppFormDivider()
 
-            AppListRow(
-                symbol: AppIcon.Field.timeline,
-                title: HomeCopy.historyTitle,
-                value: HomeCopy.comingSoon,
-                announcesAsButton: false
-            )
-            .padding(.vertical, AppSpacing.sm)
+            if let onHistory {
+                AppListRow(
+                    symbol: AppIcon.Field.timeline,
+                    title: HomeCopy.historyTitle,
+                    showsChevron: true
+                )
+                .padding(.vertical, AppSpacing.sm)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onHistory)
+            } else {
+                AppListRow(
+                    symbol: AppIcon.Field.timeline,
+                    title: HomeCopy.historyTitle,
+                    value: HomeCopy.comingSoon,
+                    announcesAsButton: false
+                )
+                .padding(.vertical, AppSpacing.sm)
+            }
         }
     }
 }
