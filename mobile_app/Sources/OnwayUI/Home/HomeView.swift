@@ -165,6 +165,18 @@ public struct HomeView: View {
     /// 默认值取与样例单号对齐的种子仓储，预览与既有测试不受影响。
     private let requests: any RequestRepository
 
+    /// 匹配仓储（T464）：匹配页真刷新与进页加载的调用对象。
+    ///
+    /// 为什么必须注入：`matchResult` 之前是写死的样例值
+    /// （`MatchesSample.filled`），下拉刷新拿不到任何新东西 —— 那正是
+    /// 「假接线」。本卡把 `matchCandidates(requestId:)` 接进来，刷新才
+    /// 真的重新问一次，结果才可能变。
+    ///
+    /// 注入方式与 `orders` / `requests` 同口径（T425 / T428）：
+    /// init 默认参数兜底（种子 Mock），`OnwayApp` 的 Tab 壳构造时传
+    /// `AppDependencies.routes`，`HomeView()` 仍可零参构造（G-23 不破）。
+    private let routes: any RouteRepository
+
     /// 任务详情接单状态机（T428）。
     ///
     /// 状态放在栈宿主（HomeView）而不是详情页内容层：内容层要保持
@@ -178,6 +190,42 @@ public struct HomeView: View {
     /// 与 `acceptState` 分开存：状态机只回答「现在什么阶段」，
     /// 不回答「哪一单」——成功后要 push 的是这单一单的详情。
     @State private var acceptingRequestId: String?
+
+    /// 匹配结果（T464）。原来是**写死的样例值**，现在由仓储驱动。
+    ///
+    /// 初值取 `MatchesSample.filled` 而不是空态，有两条理由：
+    ///   1. 首帧不该空着 —— 进页会立刻发查询，但那次查询要等一个
+    ///      网络往返；空态闪一下会让用户以为「这单没人接」。
+    ///   2. 与 T460 的骨架配合：`isLoading` 期间盖住正文，
+    ///      查询回来再替换，用户看不到中间的错值。
+    ///
+    /// 为什么是 `@State` 而不是 `let`：刷新要能替换它。
+    /// 状态住在栈宿主（HomeView）而不是 `MatchesView`，
+    /// 与 `acceptState` 同一取舍 —— 内容层保持无状态才可离屏渲染拍基线。
+    @State private var matchResult: MatchResult = MatchesSample.filled
+
+    /// 匹配结果是否正在加载（T464）。驱动 T460 的骨架分支。
+    ///
+    /// 只在**首次进页**时为 true：刷新已有数据时用户手上有一份能看的列表，
+    /// 用骨架整页盖掉反而像「页面重载了」。下拉刷新有自己的系统指示器
+    /// （`.refreshable`），两者不重复。
+    @State private var isLoadingMatches = false
+
+    /// 匹配结果已加载过（T464）。避免每次重绘都发一次查询。
+    @State private var hasLoadedMatches = false
+
+    /// 当前用于查询匹配的请求号（T464）。
+    ///
+    /// `matchCandidates(requestId:)` 必须带一个能定位「哪一单」的 id。
+    /// 主线（`.matches`）从刚填的寄件草稿推；订单链（`.orderMatches`）
+    /// 用订单号。两者都拿不到时退回 DEBUG 种子 id —— 见 `matchRequestId`。
+    @State private var matchRequestId: String = ""
+
+    /// 匹配刷新失败的一次性轻提示（T464）。
+    ///
+    /// 第 ④ 条口径：失败**保留原结果**、只轻提示。所以这里只置这个 Bool，
+    /// 绝不动 `matchResult` —— 用户手上那份列表原样留着。
+    @State private var showMatchRefreshFailed = false
 
     /// 本会话/本栈已取消成功的单号。详情据此覆写为已取消态
     /// （按钮随状态自然消失）；全部订单页据此把该单从两段都过滤掉——
@@ -194,11 +242,13 @@ public struct HomeView: View {
     public init(
         onSendEntry: @escaping () -> Void = {},
         orders: any OrderRepository = OrderDetailSampleData.seededRepository,
-        requests: any RequestRepository = RequestRepositoryMock.seeded()
+        requests: any RequestRepository = RequestRepositoryMock.seeded(),
+        routes: any RouteRepository = RouteRepositoryMock.seeded()
     ) {
         self.onSendEntry = onSendEntry
         self.orders = orders
         self.requests = requests
+        self.routes = routes
     }
 
     // MARK: - 问候语
@@ -242,6 +292,64 @@ public struct HomeView: View {
                         path.removeAll()
                     }
                 }
+        }
+        // 进匹配页时查一次（T464，卡面「进页与下拉各刷一次」）。
+        //
+        // `task(id:)` 的 id 用**导航栈深度**：从首页 push 进 `.matches`
+        // 时 path 变长，id 变了就重跑；返回时也重跑（那时查询是廉价的，
+        // 且能让返回后看到的列表是最新的）。
+        //
+        // ⚠️ 只在这一页真的在栈上时才查：`path.last` 判一下，
+        // 首页根视图不该在每次重绘时发匹配查询 —— 那会把「匹配」变成
+        // 一个进首页就要付的成本。
+        .task(id: matchTaskKey) {
+            guard isOnMatchesPage else { return }
+            // 进页查询也要按**当前是哪一页**选单号（T464 修正）：
+            //   · `.matches`      → 寄件草稿口径（`effectiveMatchRequestId`）
+            //   · `.orderMatches` → 该订单号
+            // 之前这里一律走草稿口径，订单链于是查了 `REQ-SEED-1`
+            // （「算过了没候选」），进页就显示空态 —— 实机实测抓到的。
+            // 已经加载过就不再盖骨架（返回时重查，用户手上还有列表）。
+            await loadMatches(requestId: pendingMatchRequestId, showSkeleton: !hasLoadedMatches)
+        }
+        // 刷新失败的一次性轻提示（T464）：复用 AppToast，
+        // 与 T460 的 `MatchesView` 里那条同语义 —— 保留旧列表，只说一句。
+        .appToast(
+            isPresented: $showMatchRefreshFailed,
+            message: L10n.text("common.loadFailed"),
+            tone: .info
+        )
+    }
+
+    /// 当前是否停在匹配页（`.matches` 或 `.orderMatches`）。
+    private var isOnMatchesPage: Bool {
+        switch path.last {
+        case .matches, .orderMatches: return true
+        default: return false
+        }
+    }
+
+    /// 进页那一刻该查哪一单（T464）。
+    ///
+    /// `nil` = 交给 `effectiveMatchRequestId`（草稿口径，`.matches` 用）；
+    /// 订单链返回订单号，避免查成另一单。
+    private var pendingMatchRequestId: String? {
+        if case .orderMatches(let orderId) = path.last { return orderId }
+        return nil
+    }
+
+    /// `task(id:)` 的触发键：栈深度 + 当前页身份。
+    ///
+    /// 用「深度 + 是否在匹配页」而不是直接拿 `path`：
+    /// `HomeRoute` 是 `Hashable`，把它整个当 id 也能用，但那样
+    /// 「换个订单号」和「同一个页面重进」都会触发重查 —— 后者是浪费。
+    /// 现在只有「进入了匹配页」或「换了一单」才会真正变。
+    private var matchTaskKey: String {
+        guard let last = path.last else { return "root" }
+        switch last {
+        case .matches: return "matches-\(path.count)"
+        case .orderMatches(let id): return "orderMatches-\(id)-\(path.count)"
+        default: return "idle-\(path.count)"
         }
     }
 
@@ -744,14 +852,19 @@ public struct HomeView: View {
                 // 传 "" 会渲染出一行空白，比不显示更难看。
                 pickupName: nonEmpty(sendPlace.pickup),
                 dropoffName: nonEmpty(sendPlace.dropoff),
+                // T464：首次进页盖骨架，查回来再替换正文。
+                isLoading: isLoadingMatches,
+                // T464 真接线：下拉重新问一次仓储（不是空闭包）。
+                // 返回值给 `MatchesView` 判断要不要弹「刷新失败」——
+                // 失败时不改 `matchResult`，旧列表留着。
+                onRefresh: { await loadMatches(showSkeleton: false) },
                 onRequest: { carrierId in
                     path.append(.candidateDetail(carrierId: carrierId))
                 },
+                // Retry 与下拉走同一个动作：路线服务失败时点重试
+                // 本来就是「再查一次」，不该有第二套语义。
                 onRetry: {
-                    // 本轮没有真实匹配数据源可重查（见 `matchResult` 的说明），
-                    // 所以重试按钮点了不会变出新结果 —— 但它只出现在
-                    // `.routeServiceFailed` 那一态，而本卡给的是 `.noEligibleCandidate`，
-                    // 那一态不出重试按钮。留空实现比留一个假装在查的转圈更诚实。
+                    Task { await loadMatches(showSkeleton: false) }
                 }
             )
         case .orderMatches(let orderId):
@@ -762,10 +875,18 @@ public struct HomeView: View {
                 result: matchResult,
                 pickupName: nonEmpty(detail.pickupLabel),
                 dropoffName: nonEmpty(detail.dropoffLabel),
+                isLoading: isLoadingMatches,
+                // T464：订单链同样是真刷新。查询单号用该订单号 ——
+                // 与上面 `.matches` 的草稿口径分开，互不串单。
+                onRefresh: {
+                    await loadMatches(requestId: orderId, showSkeleton: false)
+                },
                 onRequest: { carrierId in
                     path.append(.candidateDetail(carrierId: carrierId))
                 },
-                onRetry: {}
+                onRetry: {
+                    Task { await loadMatches(requestId: orderId, showSkeleton: false) }
+                }
             )
 
         case .candidateDetail(let carrierId):
@@ -835,35 +956,55 @@ public struct HomeView: View {
         }
     }
 
-    // MARK: - 匹配数据（T346）
+    // MARK: - 匹配数据（T346 / T464 接真数据源）
 
-    /// 当前这一单的匹配结果。
+    /// 本次要查哪一单的匹配。
     ///
-    /// ## ⚠️ 这是样例数据，不是真实匹配
+    /// `matchCandidates(requestId:)` 需要一个能定位「哪一单」的 id。
+    /// 优先级：
+    ///   1. 显式传入的 `matchRequestId`（订单链 `orderMatches` 用订单号）
+    ///   2. 刚填的寄件草稿有没有可辨别的内容 —— 有就走 DEBUG 种子
+    ///      `REQ-SEED-2`（`RouteRepositoryMock` 里对应「三候选 96/88/74」）
+    ///   3. 都没有时退回 `REQ-SEED-1`（「算过了，没有候选」）
     ///
-    /// 仓库里**目前没有任何地方构造 `MatchResult` 的真实数据**：
-    /// `RouteRepositoryLive` 只有一行注释提到它，没有实现。
-    /// 所以这里用 `.noEligibleCandidate` 起步 —— 它代表「算过了，目前没人接单」，
-    /// 是这类产品的**常态**而不是错误（`MatchResult.swift:23` 的原话：
-    /// 「硬过滤后一个都没有。这是**正常业务结果**，不是错误，不可重试」）。
+    /// ⚠️ 为什么用种子 id 而不是真单号：本 App 还没有「建单 → 拿到真实
+    /// requestId」这条链落库（T424 的 `submittedOrderId` 是样例串）。
+    /// 与其伪造一个看起来真实的单号去查，不如显式用 DEBUG 种子并在
+    /// PR 里写明 —— 这样刷新真的是「重新问一次仓储」，只是仓储那头
+    /// 是种子实现。等真实单号落地，把这里换成那串即可，其余一行不用动。
+    private var effectiveMatchRequestId: String {
+        if !matchRequestId.isEmpty { return matchRequestId }
+        let hasDraft = !sendPlace.pickup.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !sendPlace.dropoff.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return hasDraft ? "REQ-SEED-2" : "REQ-SEED-1"
+    }
+
+    /// 查一次匹配（T464）。
     ///
-    /// ## 为什么不用 `MatchesSample.candidates` 凑一个有内容的列表
+    /// - Parameters:
+    ///   - requestId: 查哪一单。`nil` = 用 `effectiveMatchRequestId`（草稿口径）；
+    ///     订单链传订单号，避免复用寄件草稿把两单串在一起。
+    ///   - showSkeleton: 首次进页传 true（盖骨架）；
+    ///     下拉刷新传 false（用系统刷新指示器，不拿骨架盖掉能看的旧数据）。
     ///
-    /// 那会让「匹配功能已接好」变成一句谎话：用户看到 3 个司机、有名字有车牌有报价，
-    /// 会以为真的有人在等他，实际后端一个都没有。**宁可显示空态。**
-    /// 这与 T345 在 `TimelineView` 里传 `events: []` 是同一个判断 ——
-    /// 那里的注释写的是「编几条假事件会让用户以为这单真的经过了这些节点」。
-    ///
-    /// ## 接上真实数据时改这里
-    ///
-    /// 把 `.noEligibleCandidate` 换成 `MatchRepository` 的结果即可，
-    /// 下游两个页面（`MatchesView` / `CandidateDetailView`）不用动。
-    private var matchResult: MatchResult {
-        // 样例数据源，不是终态（T424，Lead 对齐口径）：本卡只做「有候选时
-        // 列表非空且最高在前」；真后端（MatchRepository）另卡。
-        // 空态只在真无候选时出现，不得再写死无条件空态——写死会让
-        // 「点卡进匹配」永远看到空态，小卡链是死的。
-        MatchesSample.filled
+    /// 失败处理（卡面第 ④ 条）：**不动 `matchResult`**，只置轻提示。
+    /// 用户手上那份列表原样留着 —— 刷新失败最坏是「还是刚才那份」，
+    /// 比清空或换成错误页友好得多。
+    @discardableResult
+    private func loadMatches(requestId: String? = nil, showSkeleton: Bool) async -> Bool {
+        if showSkeleton { isLoadingMatches = true }
+        defer { if showSkeleton { isLoadingMatches = false } }
+
+        let targetId = requestId ?? effectiveMatchRequestId
+        do {
+            let result = try await routes.matchCandidates(requestId: targetId)
+            matchResult = result
+            hasLoadedMatches = true
+            return true
+        } catch {
+            showMatchRefreshFailed = true
+            return false
+        }
     }
 
     /// 按 `carrierId` 从当前结果里查回候选。
