@@ -64,6 +64,7 @@ public struct AppListRow: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
+                // HTML v3：title 17pt（body）。
                 Text(title)
                     .font(AppFont.body)
                     .foregroundStyle(AppColor.textPrimary)
@@ -96,6 +97,8 @@ public struct AppListRow: View {
                     .accessibilityHidden(true)
             }
         }
+        // HTML v3：`minHeight: 56pt`（图标托已 28×28 r8，title 17pt 不变）。
+        .frame(minHeight: 56)
         .contentShape(Rectangle())
         // 整行合成一个朗读单元：读屏只念「标题，副标题，值」，不逐个元素念
         .accessibilityElement(children: .ignore)

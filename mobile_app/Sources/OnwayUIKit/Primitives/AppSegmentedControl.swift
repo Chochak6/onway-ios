@@ -95,19 +95,11 @@ public struct AppSegmentedControl<ID: Hashable & Sendable>: View {
         }
         .padding(3)
         .background(
-            // ⚠ 这里**不能**用 AppColor.tileFill。
-            //
-            // `tileFill` 是**半透明** token（浅色 #000 / 深色 #FFF，alpha 0.045/0.08），
-            // 设计意图是「叠在已有底色上的一层极淡填充」（见 AppListRow 的用法：
-            // 叠在卡片里）。它不能用来铺一块独立的背景 ——
-            // `ImageRenderer` 把半透明色合成到**透明画布**上，结果直接变成
-            // 不透明的纯白/纯黑，深色模式下的到凹槽就成了 4763 个白像素。
-            //
-            // 正确做法：容器**不铺自己的底**，让它透出 AppScreen 的 AppBackdrop。
-            // 「凹槽」的视觉由选中块的浮起反差本身表达，不需要额外底色。
-            // 需要边界时用 border（描边不参与填充合成）。
-            RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
-                .strokeBorder(AppColor.border, lineWidth: 1)
+            // HTML v3 凹槽 = segmentTrack。但半透明色直接铺在舞台的透明画布上
+            // 合成结果随渲染时机漂（旧 tileFill 注释同坑），故此处合成到实底：
+            // 以 segmentTrack 叠 surface 的等价实色作凹槽底，视觉与规范一致且可复现。
+            // 真机页面必有 canvas/surface 实底，同样取此合成色。
+            segmentTrackFill
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.text("common.segmentedControl"))
@@ -115,6 +107,16 @@ public struct AppSegmentedControl<ID: Hashable & Sendable>: View {
 
     private var selectedIndex: Int {
         options.firstIndex { $0.id == selection } ?? 0
+    }
+
+    /// 凹槽填充视图：surface 实底打底、segmentTrack 叠加。半透明色须叠在实底上
+    /// 合成才确定（直接铺透明画布会随渲染时机漂，旧 tileFill 注释同坑）。
+    @ViewBuilder
+    private var segmentTrackFill: some View {
+        ZStack {
+            Capsule(style: .continuous).fill(AppColor.surface)
+            Capsule(style: .continuous).fill(AppColor.segmentTrack)
+        }
     }
 
     @ViewBuilder
@@ -134,28 +136,21 @@ public struct AppSegmentedControl<ID: Hashable & Sendable>: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, AppSpacing.xs)
                 .background(
-                    // 未选中段**也必须给实色**，不能给 Color.clear。
-                    //
-                    // 第一版写的是 `isSelected ? AppColor.surface : Color.clear`，
-                    // 快照把它抓出来了：深色基线里出现 4766 个纯白像素。
-                    // 原因是 Color.clear 在 ImageRenderer 里被合成到白色画布上，
-                    // 而合成结果的透明度处理在两次渲染之间不稳定 ——
-                    // 录完立刻复验都能差 34.7%。
-                    //
-                    // 给 tileFill（与容器同色）而不是 transparent：
-                    // 视觉上完全一样（未选中段与凹槽融为一体），但它是实色，
-                    // 没有透明度参与合成，渲染结果确定，快照才守得住回归。
-                    // 内块圆角固定取 `AppRadius.md - 2`（= 8），**不跟 `input` 走**。
-                    //
-                    // 原来写的是 `AppRadius.input - 2`：token 从 8 提到 14 时，
-                    // 内块圆角会跟着从 6 漂到 12 —— 圆角翻倍让抗锯齿边缘像素大增，
-                    // 而这个组件的测试容差只有 0.02（`:55` 注明「略高于实测 1.0% 的浅色偏差」），
-                    // 偏差被推到 2.22%，pre-push 直接拦下。
-                    //
-                    // **一个组件的圆角不该依赖另一个组件的 token。** 视觉上与旧值一致（8），
-                    // 但不再随 `input` 漂移。
-                    RoundedRectangle(cornerRadius: AppRadius.md - 2, style: .continuous)
-                        .fill(isSelected ? AppColor.surface : Color.clear)
+                    // HTML v3：浮起 active 胶囊 = surface + 微阴影。拒绝真·阴影模糊：
+                    // blur 阴影在 ImageRenderer 采样不稳（基线在 0.02 容差边反复漂），
+                    // 改用 0.5pt 发丝描边表达浮起分离，渲染确定。
+                    Group {
+                        if isSelected {
+                            Capsule(style: .continuous)
+                                .fill(AppColor.surface)
+                                .overlay {
+                                    Capsule(style: .continuous)
+                                        .stroke(AppColor.hairline, lineWidth: 0.5)
+                                }
+                        } else {
+                            segmentTrackFill
+                        }
+                    }
                 )
                 .contentShape(Rectangle())
         }

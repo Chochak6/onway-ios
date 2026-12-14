@@ -67,8 +67,9 @@ public struct CardContainer<Content: View>: View {
             // 现在不需要那两条了 —— 实心底不采样背后，纯白底上也不会退化。
             .background(AppColor.surface)
             .overlay {
+                // HTML v3：0.5pt 发丝描边（原 1pt glassHairline 已按规格收细）。
                 RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                    .strokeBorder(AppColor.glassHairline, lineWidth: 1)
+                    .strokeBorder(AppColor.glassHairline, lineWidth: 0.5)
             }
             .clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
             .overlay {

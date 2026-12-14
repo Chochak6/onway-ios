@@ -57,6 +57,7 @@ public struct AppValueRow: View {
             }
 
             VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                // HTML v3：与 AppFormRow 同源，标签 13pt。
                 Text(label)
                     .font(AppFont.caption)
                     .foregroundStyle(AppColor.textSecondary)
@@ -74,7 +75,8 @@ public struct AppValueRow: View {
                 .foregroundStyle(AppColor.textSecondary)
                 .accessibilityHidden(true)
         }
-        // 行上下留白与 AppFormRow 同规：10pt（见 AppFormRow body 注释）。
+        // HTML v3：行高 ≥56pt。与 AppFormRow 同规（上下各 10pt 留白撑起），此处显式 minHeight 钉住。
+        .frame(minHeight: 56)
         .padding(.vertical, 10)
         .contentShape(Rectangle())
         .onTapGesture { onTap() }

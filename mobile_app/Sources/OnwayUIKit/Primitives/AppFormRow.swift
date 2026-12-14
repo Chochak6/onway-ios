@@ -90,9 +90,9 @@ public struct AppFormRow<Field: View>: View {
 
                 Spacer(minLength: 0)
             }
-            // 行上下各 4pt → 10pt（v2.0 §3.1）：目标行高 ≥ 56pt。
-            // 10 不在 4pt 网格上，但它不是间距节奏而是「行内留白」——
-            // 与 AppRadius.md = 10 同源（44pt 触控目标的半圆角），规格 §2/§7 已说明。
+            // HTML v3：行高 ≥56pt。上下各 10pt 留白撑起（label 已 13pt caption），
+            // 与 AppValueRow 同规；10 不是间距节奏而是「行内留白」。
+            .frame(minHeight: 56)
             .padding(.vertical, 10)
 
             if let errorMessage {
@@ -127,11 +127,11 @@ public struct AppFormDivider: View {
     public init() {}
 
     public var body: some View {
+        // HTML v3：0.5pt 发丝线左缩进 30pt（图标槽 20 + 间距 8 取整 30），色走 hairline。
         Rectangle()
-            .fill(AppColor.border)
+            .fill(AppColor.hairline)
             .frame(height: 0.5)
-            // 与 AppFormRow 的图标槽（20）+ 间距（AppSpacing.sm）对齐
-            .padding(.leading, 20 + AppSpacing.sm)
+            .padding(.leading, 30)
     }
 }
 

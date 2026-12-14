@@ -103,9 +103,9 @@ public struct AppPicker<Value: Hashable>: View {
             }
             .padding(AppSpacing.sm)
             .background(effectivelyEnabled ? AppColor.surface : AppColor.background)
-            .clipShape(RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(hasError ? AppColor.danger : AppColor.outline, lineWidth: 1)
             }
 
