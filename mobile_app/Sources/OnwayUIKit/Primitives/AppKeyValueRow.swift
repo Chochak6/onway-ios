@@ -34,6 +34,7 @@ public struct AppKeyValueRow: View {
                         .foregroundStyle(AppColor.textDisabled)
                         .accessibilityHidden(true)
                 }
+                // HTML v3：key 15pt textSecondary（subheadline）。
                 Text(label)
                     .font(AppFont.subheadline)
                     .foregroundStyle(AppColor.textSecondary)
@@ -41,8 +42,9 @@ public struct AppKeyValueRow: View {
 
             Spacer(minLength: AppSpacing.sm)
 
+            // HTML v3：value 17pt monospacedDigit（body）。
             Text(value)
-                .font(AppFont.subheadline.weight(.medium))
+                .font(AppFont.body)
                 .foregroundStyle(valueTint)
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()

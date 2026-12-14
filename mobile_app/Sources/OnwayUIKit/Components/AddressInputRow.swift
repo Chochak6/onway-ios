@@ -230,11 +230,12 @@ public struct AddressInputRow: View {
         // error 不画整行红框，改行内信号：副文案 danger（subtitleColor 已是）+
         // 圆标描边 danger（marker），与 B2 行内红字口径一致；可达性保留。
         .background(presentation == .standalone ? AppColor.surface : Color.clear)
-        .clipShape(RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous))
+        // HTML v3：radius 12pt；error 1.5pt danger（其余描边 1pt outline）。
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
             if presentation == .standalone {
-                RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
-                    .stroke(borderColor, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(borderColor, lineWidth: state == .error ? 1.5 : 1)
             }
         }
         .contentShape(Rectangle())
@@ -260,10 +261,10 @@ public struct AddressInputRow: View {
         ZStack {
             Circle()
                 .fill(markerFill)
-            // 内嵌错误态：圆标加 danger 描边代替整行红框（T422 V3③）。
+            // 内嵌错误态：圆标加 1.5pt danger 描边代替整行红框（HTML v3 error 1.5pt）。
             if presentation == .embedded, state == .error {
                 Circle()
-                    .strokeBorder(AppColor.danger, lineWidth: 1)
+                    .strokeBorder(AppColor.danger, lineWidth: 1.5)
             }
             Text(kind.letter)
                 .font(AppFont.caption)
@@ -275,14 +276,12 @@ public struct AddressInputRow: View {
 
     // MARK: - 取色（§3.6.5）
 
-    /// P 用 `textPrimary`（黑/浅灰），D 用 `progress`（橙/琥珀）。
-    ///
-    /// 深色下 `textPrimary` 反成浅灰、`onPrimary` 变深色字（DESIGN-SYSTEM §1.3），
-    /// 两个色本身都是动态 token，同一份实现自动适配，不写第二套。
+    /// HTML v3：P 反相（textPrimary 黑/近白、深色自动反相），D 品牌青 primary。
+    /// 旧口径 D 用 progress 琥珀已按 v3 改品牌青；marker 24pt 圆（@ScaledMetric）不变。
     private var markerFill: Color {
         switch kind {
         case .pickup:  return AppColor.textPrimary
-        case .dropoff: return AppColor.progress
+        case .dropoff: return AppColor.primary
         }
     }
 

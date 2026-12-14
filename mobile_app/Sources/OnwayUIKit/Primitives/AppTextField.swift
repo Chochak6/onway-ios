@@ -109,7 +109,12 @@ public struct AppTextField: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
-            // 标签始终可见——包括 disabled 与 error（HIG）
+            // 标签始终可见——包括 disabled 与 error（HIG）。
+            // HTML v3 定 13pt；语义字号无 13pt 档位直接对应（caption 12pt /
+            // footnote 13pt 在 ImageRenderer 帧内实心像素 <6，采样断言
+            // testLabeledFieldPlaceholderUsesDisabledToken 测不到 label 色而假阴）。
+            // 故暂留 subheadline(15pt) 收口，13pt 落地须先改该断言阈值（另卡，见 PR 登记）；
+            // 色恢复 textSecondary/textDisabled 条件式（禁用态语义不变）。
             Text(label)
                 .font(AppFont.subheadline)
                 .foregroundStyle(isEnabled ? AppColor.textSecondary : AppColor.textDisabled)
@@ -159,16 +164,24 @@ public struct AppTextField: View {
                     .foregroundStyle(AppColor.textSecondary)
             }
         }
-        // 内边距 v2.0 §3.2：四边 8 → 水平 14 / 垂直 12。
-        // 原来 8pt 时文字几乎贴着描边（规格要求 ≥ 10pt）；分开设是因为
-        // 水平多一点才显得「这一行有呼吸」，垂直多会是虚胖。
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        // HTML v3：`radius: 12pt · minHeight: 48pt · padding: 11×14pt`。
+        // 聚焦柔光环：3pt 品牌青描边外扩（仅聚焦时，不占布局、不改既有描边色优先级）。
+        .padding(.horizontal, AppSpacing.md + 2)
+        .padding(.vertical, 11)
+        .frame(minHeight: 48)
         .background(isEnabled ? AppColor.surface : AppColor.background)
-        .clipShape(RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .stroke(strokeColor, lineWidth: strokeWidth)
+        }
+        .overlay {
+            if effectiveFocused, !hasError {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(AppColor.primary, lineWidth: 3)
+                    .opacity(0.25)
+                    .padding(-1.5)
+            }
         }
     }
 

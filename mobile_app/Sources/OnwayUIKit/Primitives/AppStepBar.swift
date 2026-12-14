@@ -1,8 +1,8 @@
 // OnwayUIKit —— 基础原语：分步进度条
 //
 // 四步流程（包裹 → 地点 → 时间 → 复核）顶部的那条。
-// 刻意做得很轻：3pt 高、无文字、无数字。理由是「第几步」属于辅助信息，
-// 不该和页面标题抢注意力。
+// HTML v3：`height: 4pt · radius: .capsule · gap: 6pt`。无文字、无数字——
+// 「第几步」是辅助信息，不和页面标题抢注意力。
 
 import SwiftUI
 
@@ -20,11 +20,11 @@ public struct AppStepBar: View {
     }
 
     public var body: some View {
-        HStack(spacing: AppSpacing.xs) {
+        HStack(spacing: 6) {
             ForEach(1...total, id: \.self) { index in
                 Capsule()
                     .fill(index <= current ? AppColor.primary : AppColor.tileFill)
-                    .frame(height: 3)
+                    .frame(height: 4)
             }
         }
         .padding(.vertical, AppSpacing.xs)

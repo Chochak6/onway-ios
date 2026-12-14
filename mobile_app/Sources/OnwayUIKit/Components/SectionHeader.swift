@@ -108,10 +108,12 @@ public struct SectionHeader: View {
     }
 
     /// 右侧文字的**唯一**绘制处 —— 可点与纯文字共用，保证两条路径像素一致。
+    /// HTML v3：action `.subheadline` primary（15pt）——有动作走 primary；
+    /// 纯文字（单号等信息）保持 secondary，两条路径靠「有没有动作」区分而非靠字号。
     private func trailingLabel(_ text: String) -> some View {
         Text(text)
-            .font(AppFont.caption)
-            .foregroundStyle(AppColor.textSecondary)
+            .font(AppFont.subheadline)
+            .foregroundStyle(trailingAction != nil ? AppColor.primary : AppColor.textSecondary)
             // 右侧辅助文字属于「允许 lineLimit(1)」的类别（§1.2），
             // 但 AX3 下换行到标题下方后要能完整显示，故只在横排时限制单行。
             .lineLimit(shouldStackTrailing ? nil : 1)

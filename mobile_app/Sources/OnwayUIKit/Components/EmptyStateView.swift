@@ -166,6 +166,7 @@ public struct EmptyStateView: View {
     // MARK: - 插图
 
     private var illustration: some View {
+        // HTML v3：图标圆底 60pt（现 120 插图圆过大，收至规格值；AX3 80 的旧档随之弃）。
         ZStack {
             Circle()
                 .fill(AppColor.primaryContainer)
@@ -173,7 +174,7 @@ public struct EmptyStateView: View {
                 .font(AppFont.titleLarge)
                 .foregroundStyle(AppColor.primary)
         }
-        .frame(width: resolvedIllustrationSize, height: resolvedIllustrationSize)
+        .frame(width: 60, height: 60)
         // 图标与标题同义，对 VoiceOver 是噪音，直接隐藏
         .accessibilityHidden(true)
     }

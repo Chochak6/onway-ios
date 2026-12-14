@@ -66,11 +66,14 @@ public struct AppToast: View {
         }
         .padding(AppSpacing.md)
         .background(AppColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+        // HTML v3：胶囊 + shadow md（duration 默认 2.0s 已符合）。
+        .clipShape(Capsule(style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                .stroke(AppColor.outline, lineWidth: 1)
+            Capsule(style: .continuous)
+                .stroke(AppColor.hairline, lineWidth: 0.5)
         }
+        // border 旧 token 收敛（T529 C17）：阴影色走 AppShadow.mdColor（HTML --shadow-md，明暗两套）。
+        .shadow(color: AppShadow.mdColor, radius: AppShadow.mdRadius, y: AppShadow.mdOffsetY)
         // 合并为一个朗读单元：图标是装饰，只念文案
         .accessibilityElement(children: .combine)
         .accessibilityLabel(message)
