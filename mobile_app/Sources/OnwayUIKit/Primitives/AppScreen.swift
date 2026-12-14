@@ -175,7 +175,15 @@ public struct AppScreen<Content: View, Footer: View>: View {
         //   ——「不可滚」的代价比「会弹一下」大得多。这里保留滚动能力，
         //   只关掉「放得下还弹」这一种。
         .scrollBounceBehavior(.basedOnSize)
-        .background(AppBackdrop())
+        // 背景铺满整屏含底部安全区（T488）：`.background` 默认只延伸到内容的安全区边界，
+        // 底部 34pt 露出 UIKit 的默认底色，在深色下就是一条实心黑带，压在浮动 TabBar 胶囊
+        // 下面，看起来像「加了一块遮板」。给背景视图自己声明忽略安全区后，
+        // 它铺满整屏（含 home indicator 区），TabBar 后面透出的就是页面背景自身。
+        // 不走 TabBar 加底色（禁令 ①）、不加 scrollEdgeEffectStyle(.hard)（禁令 ②，T427 已否）。
+        .background {
+            AppBackdrop()
+                .ignoresSafeArea()
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if hasFooter {
                 footerBar
