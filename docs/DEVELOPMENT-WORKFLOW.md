@@ -30,6 +30,26 @@
 git checkout -b feature/glass-ui
 ```
 
+### 2.1.1 带占位符的文案一律传 String（2026-12-14 事故）
+
+**规矩：`L10n.text(key, [...])` 里凡是 `%@` 占位符，传进去的参数必须是 `String`，不能传 `Int`。**
+
+反例（会崩）：
+
+```swift
+Text(L10n.text("home.card.inProgressCount", [count]))        // count 是 Int → SIGSEGV
+```
+
+正例：
+
+```swift
+Text(L10n.text("home.card.inProgressCount", [String(count)]))
+```
+
+**为什么会崩**：`[CVarArg]` 收到 `Int` 时，`String(format:)` 按 `%@` 把它当**对象指针**去解析，随后调用 `objc_opt_respondsToSelector`——在 `ImageRenderer` 的离屏渲染里直接 SIGSEGV，不是可捕获的异常。单元测试可以全绿，只有跑快照渲染或真机时才炸，所以很容易漏到合入之后。
+
+**怎么发现**：新增带 `%@` 的 key 时，在快照测试或页面渲染路径里覆盖一次；`gate.sh` 与普通单测都拦不住这一类。
+
 ### 2.2 随时自检（不用等到 push）
 
 ```bash
