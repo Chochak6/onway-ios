@@ -65,6 +65,15 @@ public struct AppButton: View {
     private let style: Style
     private let isLoading: Bool
     private let isEnabled: Bool
+    /// 前置图标（SF Symbol 名）。`nil` = 不画图标，纯文字按钮。
+    ///
+    /// 只接受 `AppIcon` 里的符号名 —— 裸字符串写错时编译通过、运行渲染成空白，
+    /// 本项目为此踩过两次。默认 `nil` 保证既有 25 个调用点零改动。
+    private let symbol: String?
+    /// 按钮最小高度。默认 52 = v2.0 §4 的规格，与加这个参数前**逐字等价**。
+    private let height: CGFloat
+    /// 描边粗细（仅 `.secondary` 生效）。默认 1 = 加这个参数前的行为。
+    private let strokeWidth: CGFloat
     private let action: () -> Void
 
     @Environment(\.isEnabled) private var envEnabled
@@ -75,12 +84,18 @@ public struct AppButton: View {
         style: Style = .primary,
         isLoading: Bool = false,
         isEnabled: Bool = true,
+        symbol: String? = nil,
+        height: CGFloat = 52,
+        strokeWidth: CGFloat = 1,
         action: @escaping () -> Void
     ) {
         self.title = title
         self.style = style
         self.isLoading = isLoading
         self.isEnabled = isEnabled
+        self.symbol = symbol
+        self.height = height
+        self.strokeWidth = strokeWidth
         self.action = action
     }
 
@@ -98,7 +113,10 @@ public struct AppButton: View {
             // 那个 token 还被 CandidateCard / CandidateDetailView 共用，
             // 一改会连带改动 4 处非按钮控件 —— 那是本卡边界外的东西。
             // 按钮高度是**按钮的规格**，不是「触控目标」的规格，所以写在这里。
-            .frame(minHeight: 52)
+            //
+            // T457：高度改为可配（默认 52）。详情页主按钮要 56、次按钮要 46，
+            // 传参即可，不必在页面里手铺 `.frame(height:)`（G-15 会拦裸数值）。
+            .frame(minHeight: height)
             .background(backgroundShape)
             .overlay(overlayShape)
             .clipShape(RoundedRectangle(cornerRadius: AppRadius.button))
@@ -143,6 +161,14 @@ public struct AppButton: View {
                 ProgressView()
                     .progressViewStyle(.circular)
                     .tint(foregroundColor)
+            }
+            // 前置图标：纯装饰（标题已表达动作），读屏跳过。
+            // 与文字共用 foregroundColor，禁用态才不会出现「灰字配亮图标」。
+            if !isLoading, let symbol {
+                Image(systemName: symbol)
+                    .font(AppFont.headline)
+                    .foregroundStyle(foregroundColor)
+                    .accessibilityHidden(true)
             }
             if !isLoading {
                 Text(title)
@@ -229,7 +255,7 @@ public struct AppButton: View {
             RoundedRectangle(cornerRadius: AppRadius.button)
                 .strokeBorder(
                     effectivelyEnabled ? AppColor.primary : AppColor.border,
-                    lineWidth: 1
+                    lineWidth: strokeWidth
                 )
         }
     }
