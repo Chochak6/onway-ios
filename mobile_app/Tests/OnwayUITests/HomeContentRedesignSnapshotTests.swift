@@ -121,7 +121,10 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
     /// 像素基线会红，但看 diff 图很难一眼发现少的是哪一行字。
     func testAllSevenLayersArePresent() {
         let strings = HomeCopy.allStrings
-        XCTAssertEqual(strings.count, 15, "文案条数变了：新增或删除层都要同步更新这条断言")
+        // T467：删掉「快捷入口」区块标题 1 条（区块已并入下单主卡）、
+        // 删掉「已保存地址」1 条（屏幕上的那一行换成了「已保存路线」），
+        // 新增「已保存路线」「历史」「即将上线」3 条。15 - 2 + 3 = 16。
+        XCTAssertEqual(strings.count, 16, "文案条数变了：新增或删除层都要同步更新这条断言")
 
         // 2. 主操作卡
         XCTAssertTrue(strings.contains(HomeCopy.sendEntryTitle), "缺主操作卡标题")
@@ -129,11 +132,11 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         // 3. 区块标题
         XCTAssertTrue(strings.contains(HomeCopy.inProgressTitle), "缺 In progress 区块标题")
         XCTAssertTrue(strings.contains(HomeCopy.seeAllTitle), "缺 See all")
-        // 5. 区块标题
-        XCTAssertTrue(strings.contains(HomeCopy.quickActionsTitle), "缺 Quick actions 区块标题")
-        // 6. 快捷入口两行
+        // 5 + 6. 下单主卡内的入口三行（T467：原底部独立快捷入口区块已并入这里）
         XCTAssertTrue(strings.contains(HomeCopy.repeatTitle), "缺 Repeat a past request")
-        XCTAssertTrue(strings.contains(HomeCopy.savedAddressesTitle), "缺 Saved addresses")
+        XCTAssertTrue(strings.contains(HomeCopy.savedRoutesTitle), "缺 Saved routes")
+        XCTAssertTrue(strings.contains(HomeCopy.historyTitle), "缺 History")
+        XCTAssertTrue(strings.contains(HomeCopy.comingSoon), "缺「即将上线」标记")
         // 7. 底部边界说明
         XCTAssertTrue(strings.contains(HomeCopy.paymentNote), "缺货到付款说明")
     }
@@ -417,16 +420,18 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             "loaded 渲染失败"
         )
 
-        // 下半张：Quick actions 标题 + 两行快捷入口 + 底部说明。
+        // 下半张：订单卡之下的底部说明。
         //
-        // 切点比例是**靠人眼看基线图定的**，要求落在「订单卡下方、
-        // Quick actions 上方」那片留白里。T459 把四张浮卡并成一张分组卡后，
-        // 卡片底部（含 View all 行）比原来低了约 70pt，原来的 0.62 已经落在
-        // 卡内的 View all 行上 —— 那一行加载态是灰占位、有数据态是文字，
-        // 必然有像素差，测的就不再是「下半张有没有位移」而是「那一行长得像不像」，
-        // 这正是这个测试本来要避免的误报（见上面「为什么切下半张」）。
-        // 跟着留白下移到 0.72：仍在卡片之下、Quick actions 之上。
-        let bandTopRatio = 0.72
+        // 切点比例是**靠人眼看基线图定的**，必须落在「订单卡下方、底部说明上方」
+        // 那片留白里。历次调整记录：
+        //   · 0.62 → T459 四卡合一后卡片变高，落进了卡内 View all 行（误报）
+        //   · 0.72 → T459 时恰好在卡下留白
+        //   · 0.95 → T467 删掉底部「快捷入口」区块后，订单卡整体上移、
+        //     0.72 落进了卡内 View all 行（那一行加载态是灰条、有数据态是文字，
+        //     必然有像素差 —— 测的就成了「那行长得像不像」，不是「有没有位移」）。
+        //     实测当前基线：订单卡底边 y≈665，卡后留白 676–687，
+        //     底部说明从 y≈700 起。0.95 对应 y=684，正落在这段留白里。
+        let bandTopRatio = 0.95
         let band = CGRect(
             x: 0,
             y: canvasSize.height * bandTopRatio,

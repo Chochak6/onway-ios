@@ -239,6 +239,9 @@ field.displayName	1	1
 field.email	1	1
 field.password	1	1
 home.active.searching	1	1
+home.card.inProgressCount	1	1
+home.card.pickedUpArriving	1	1
+home.card.viewAllInProgress	1	1
 home.carry.entry.action	1	1
 home.carry.entry.body	1	1
 home.carry.entry.title	1	1
@@ -253,9 +256,11 @@ home.greeting.afternoon	1	1
 home.greeting.evening	1	1
 home.greeting.morning	1	1
 home.note.cashOnly	1	1
+home.quick.history	1	1
 home.quick.repeat	1	1
 home.quick.repeatSample	1	1
 home.quick.savedAddresses	1	1
+home.quick.savedRoutes	1	1
 home.section.inProgress	1	1
 home.section.quickActions	1	1
 home.section.seeAll	1	1

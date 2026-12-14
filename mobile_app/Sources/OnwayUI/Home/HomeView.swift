@@ -499,6 +499,14 @@ public struct HomeView: View {
                 onSelectOrder: { id in
                     path.append(.orderDetail(id))
                 },
+                // 「重复上一次请求」（T467）：这行原来没接线，`HomeContent` 拿到的是
+                // 默认空闭包 —— 卡内那行看着可点、点了什么都不发生（死行）。
+                // 本期没有「历史 → 选一条重发」的页面，所以它的语义只能落到
+                // 「照旧下单（B1）」：把用户送进下单链，让他在链路里填这一次的内容。
+                // 不读样例数据、不预填上一单 —— 那会是假数据（样例不等于用户的上一单）。
+                onRepeatPastRequest: {
+                    path.append(.sendParcel)
+                },
                 // 「See all」→ 全部订单（T382）。用户原话：「还有那个『查看全部的
                 // 订单列表』」。用本栈 push 而不是切 Tab：语义上「从首页看全部」
                 // 是往下走一层，返回应回首页；切 Tab 会换掉整个栈。

@@ -488,12 +488,16 @@
 	<string>早上好</string>
 	<key>home.note.cashOnly</key>
 	<string>本期仅支持货到付款，Onway 不经手资金。</string>
+	<key>home.quick.history</key>
+	<string>历史</string>
 	<key>home.quick.repeat</key>
 	<string>重复上次寄件</string>
 	<key>home.quick.repeatSample</key>
 	<string>Pavilion KL → Mid Valley</string>
 	<key>home.quick.savedAddresses</key>
 	<string>已保存地址</string>
+	<key>home.quick.savedRoutes</key>
+	<string>已保存路线</string>
 	<key>home.section.inProgress</key>
 	<string>进行中</string>
 	<key>home.section.quickActions</key>
