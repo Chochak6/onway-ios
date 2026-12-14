@@ -657,11 +657,25 @@ private let onSavedAddresses: () -> Void
                 .accessibilityHidden(true)
         }
         .padding(.vertical, AppSpacing.xs)
-        // accent 淡染：撑到卡片边缘，卡片自己的 clipShape 会裁成同一组圆角。
+        // accent 淡染：只向**上、左、右**撑到卡片边缘，**底边不外扩**。
+        //
+        // 为什么不能四边都用负内边距（T467 修的真实缺陷）：
+        // 下面紧跟着 `AppFormDivider` + `entryRows`，四边负 padding 会让色块
+        // 向下多溢出一段（正好等于一个 cardPadding），把第一行
+        // 「Repeat a previous request」的标题顶部盖住 —— 截图上看就是字被裁了。
+        // 现在底边停在 header 自身底沿，色块与第一行之间有明确边界。
+        //
+        // 圆角：`UnevenRoundedRectangle` 只给上两个角，与卡片顶部圆角对齐；
+        // 下面两个角是直角（那里是分隔线，不该出现圆角缺口）。
         .background {
-            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                .fill(AppColor.primaryContainer.opacity(0.7))
-                .padding(-AppSpacing.cardPadding)
+            UnevenRoundedRectangle(
+                topLeadingRadius: AppRadius.card,
+                topTrailingRadius: AppRadius.card,
+                style: .continuous
+            )
+            .fill(AppColor.primaryContainer.opacity(0.7))
+            .padding(.top, -AppSpacing.cardPadding)
+            .padding(.horizontal, -AppSpacing.cardPadding)
         }
     }
 
