@@ -171,67 +171,78 @@ struct MainTabView: View {
     @State private var selection: MainTab = .home
 
     var body: some View {
-        TabView(selection: $selection) {
-            // 首页用**真实**的 HomeView，不是占位页。
-            HomeView(requests: dependencies.requests, routes: dependencies.routes)
-                .tabItem {
-                    Label(L10n.text(MainTab.home.titleKey), systemImage: MainTab.home.systemImage)
-                }
-                .tag(MainTab.home)
-
-            // 承运没有独立 Tab（T337 撤掉）。
-            //
-            // 原来这里是 `CarryHomeView()` 的第 2 个 Tab，而首页顶上还有
-            // 一个 Send / Carry 分段 —— 同一个功能两个入口，且**路由状态是分开的**：
-            // 从 Tab 进来返回时回承运首页，从分段进来返回时回首页，两条栈互不相干。
-            // 用户裁定「顺路带可以移除了，统一首页切换」，所以只留分段那一个入口。
-            //
-            // 承运段的内容与它下面的 C1→C2→C3 流程仍完整可用：
-            // 内容由 `HomeView` 注入 `CarryHomeContent`，路由走 `HomeView.HomeRoute`
-            // 的 `.carryRoute / .carryCapacity / .carryRestrictions` 三条。
-
-            // 订单用**真实**的订单列表页（T173），不再是占位空态。
-            OrdersListView()
-                .tabItem {
-                    Label(L10n.text(MainTab.orders.titleKey), systemImage: MainTab.orders.systemImage)
-                }
-                .tag(MainTab.orders)
-
-            // 「我的」用**真实**的个人中心页（T177），不再是占位空态。
-            // 四个 Tab 至此全部接上真实页面。
-            ProfileView()
-                .tabItem {
-                    Label(L10n.text(MainTab.me.titleKey), systemImage: MainTab.me.systemImage)
-                }
-                .tag(MainTab.me)
+        // T503 完全自绘容器：弃系统 `TabView` 的栏位本身。
+        //
+        // 实测两轮：iOS 26 浮动胶囊对 `.toolbarBackground` 新旧名、
+        // `.toolbar(.hidden)`、`.toolbarVisibility(.hidden)` 全部忽略，
+        // 自绘栏与系统胶囊叠层（`~/.dsh/evidence/T503/03-*.png`、
+        // `04-*.png` 可见双层图标）。系统口在本版无解，故容器本身自绘：
+        // 三页常驻 `ZStack` 按选中态切换可见性（opacity + hitTesting），
+        // 各页内部导航栈与 `@State` 不销毁，保活语义与系统 TabView 一致；
+        // 系统胶囊物理上不存在，不再有背板。底部自绘栏以 `safeAreaInset`
+        // 占位，内容区避让，最后一行不被压住。
+        ZStack {
+            page(.home)
+            page(.orders)
+            page(.me)
         }
-        // ── TabBar 原生透明（T427，用户拍板回退 T419/T376 硬边）────────────
-        //
-        // ## 之前是什么（T376，2026-12-12）
-        //
-        // 当时用 `toolbarBackground(AppColor.surface)` 实心底 + iOS 26
-        // `scrollEdgeEffectStyle(.hard)` 硬边，把 TabBar 做不透明，修的是
-        // 「内容滚到底栏下直接透出来」：首页 `Saved addresses`、订单第 4 条
-        // `Picked up at 14:05`、我的 `Sign out` 都曾透出。
-        //
-        // ## 为什么本次回退（用户定稿优先于 T419 拍板②）
-        //
-        // 用户拍板要系统原生透明浮动底栏（胶囊形态回归），推翻 T419 的硬边决定。
-        // 不是 T376 实测错了——硬边切断确实有效——而是取舍变了：透字的代价
-        // 改由系统原生材质 + 内容区避让承担（滚动时底栏材质本身就会弱化
-        // 下方内容，静止态不压底栏靠页面 `safeAreaInset`/内边距避让，
-        // 不靠一层自加实心底把内容挡住）。
-        //
-        // 所以这里只留一条：让系统自己画底栏。在 iOS 26 上 `.toolbarBackground`
-        // 本来就被系统忽略、浮动胶囊走系统默认，所以那一版什么都不写；
-        // iOS 17~25 用 `.toolbarBackground(.hidden, for: .tabBar)` 把经典
-        // TabBar 的底色收掉，再 `.visible` 保证栏位不被系统折叠。
-        //
-        // 验收看三页截图（`~/.dsh/evidence/T427/`）：底栏区是系统材质原生样、
-        // 不是自加灰蒙版，胶囊浮动形态回归，`Sign out` 静止态不压底栏。
-        .tabBarBackground()
+        .safeAreaInset(edge: .bottom) {
+            floatingTabBar
+        }
+    }
+
+    @ViewBuilder
+    private func page(_ tab: MainTab) -> some View {
+        Group {
+            switch tab {
+            case .home:
+                HomeView(requests: dependencies.requests, routes: dependencies.routes)
+            case .orders:
+                OrdersListView()
+            case .me:
+                ProfileView()
+            }
+        }
+        .opacity(selection == tab ? 1 : 0)
+        .allowsHitTesting(selection == tab)
+        .accessibilityHidden(selection != tab)
+    }
+
+    /// T503 自绘底部栏：透明底、图标+文字直接浮在页面内容上。
+    ///
+    /// 系统胶囊（iOS 26 Liquid Glass）在真机上被用户反馈成「一整块圆角灰底」——
+    /// `.toolbarBackground(.hidden, for: .tabBar)` 新旧名实测均被运行时忽略
+    /// （见 `~/.dsh/evidence/T503/01-*.png`、`02-*.png`）。故主 Agent 裁决把
+    /// 系统那条彻底藏掉（`TabBarHiddenModifier`），视觉全走本自绘栏：
+    /// 无背景色、无圆角底板、无玻璃材质；选中蓝沿用系统 accent（与现行
+    /// 选中态一致），未选中用次级文字色。高度 49pt（系统 TabBar 标准高）
+    /// + 底部安全区，让内容区避让（`safeAreaInset`），最后一行不被压住。
+    private var floatingTabBar: some View {
+        HStack(spacing: 0) {
+            ForEach(MainTab.allCases, id: \.self) { tab in
+                Button {
+                    selection = tab
+                } label: {
+                    VStack(spacing: 2) {
+                        Image(systemName: tab.systemImage)
+                            .font(.system(size: 22))
+                        Text(L10n.text(tab.titleKey))
+                            .font(.system(size: 10))
+                    }
+                    .foregroundStyle(selection == tab ? Color.accentColor : AppColor.textSecondary)
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.text(tab.titleKey))
+                .accessibilityAddTraits(selection == tab ? [.isSelected] : [])
+            }
+        }
+        .frame(height: 49)
+        .background(Color.clear)
     }
 }
+
 
 // MARK: - TabBar 原生透明
 
@@ -247,8 +258,14 @@ private extension View {
     @ViewBuilder
     func tabBarBackground() -> some View {
         if #available(iOS 26.0, *) {
-            // 系统原生浮动胶囊，什么都不写。
+            // T503：iOS 26 起胶囊默认带 Liquid Glass 材质底，用户真机反馈成
+            // 「一整块圆角灰底」与页面背景割裂。要求图标直接浮在内容上。
+            // `.toolbarBackgroundVisibility(.hidden, for: .tabBar)` 是系统能力
+            // （新名，SDK 27 起旧名 `.toolbarBackground` 弃用），不自绘、不引
+            // UIKit appearance 代理。若 `.hidden` 在本版系统上不收胶囊底，
+            // 模拟器截图会当场暴露，届时再改走其它系统口径，不加整块背板。
             self
+                .toolbarBackground(.hidden, for: .tabBar)
         } else {
             self
                 .toolbarBackground(.hidden, for: .tabBar)
