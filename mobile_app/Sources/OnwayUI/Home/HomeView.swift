@@ -141,7 +141,15 @@ public struct HomeView: View {
     /// 本来就是回调形态（内容层不持有抽屉状态）。两个入口各自持有一份，
     /// 表现完全一致。
     @State private var cancellingOrderId: CancelTarget?
-    /// 取消原因（抽屉里的 4 选 1）。选中态归栈宿主持有，与抽屉的 `Binding` 对齐。
+    /// 取消原因（抽屉里的 4 选 1）。
+    ///
+    /// **只有这一份**（T538）：T425 时代宿主与抽屉内容层各持一份
+    /// `$cancelReason`，两份可能不一致（T509「选 Incorrect details、
+    /// 时间线却是 Plans have changed」）。现在 `CancelOrderContent` 的
+    /// `onConfirm` 把所选原因传出来，本 @State 只是接收口并原样转发给
+    /// 仓储与时间线记账，不再与抽屉内部各选各的。每次打开抽屉时由
+    /// `CancelTarget` 的新单号重置为 `.default`（见 `cancelSheet` 的
+    /// `.onAppear` 归位与 `confirmCancel` 的入参）。
     @State private var cancelReason: CancelOrderReason = .planChanged
 
     /// 本次会话刚提交的寄件单号（T424）。`nil` = 还没发过单，小卡不渲染。
@@ -234,6 +242,16 @@ public struct HomeView: View {
     /// 已取消单若按状态映射会落进 Completed 段，可副文案仍是旧的
     /// （如「2 matches found」），是假话，所以两段都不显示。
     @State private var cancelledIds: Set<String> = []
+
+    /// 每次取消的入口状态与所选原因（T538），供时间线生成连贯链。
+    ///
+    /// `cancelledIds` 只回答「这单取消了」，时间线还需要「从哪个状态取消、
+    /// 因为什么」：Accepted 取消应是 Published→Accepted→Cancelled(原因)，
+    /// 写死的 pending 入口链会把已接单的单画成没接过单（T509 Bug2）。
+    /// 只在本栈取消成功的单上有记录；样例里本来就 cancelled 的单
+    /// （GP-2540）不在表中，走 DemoHistory 的默认入口。
+    @State private var cancelledFrom: [String: OrderStatus] = [:]
+    @State private var cancelReasons: [String: CancelOrderReason] = [:]
 
     /// 取消请求进行中。防重复点「Cancel order」重入。
     @State private var isCancelling = false
@@ -362,6 +380,10 @@ public struct HomeView: View {
     /// 失败留抽屉 + 显示 `cancelError` 可重试，不做本地假翻转。
     /// 抽屉内容层（`CancelOrderContent`）没有错误/loading 参数，所以失败
     /// 提示在外层包一层 `VStack`——抽屉本体不改（一行没动）。
+    ///
+    /// T538：原因只用抽屉传出的所选值（`onConfirm(selected)`）。本文件
+    /// 的 `@State cancelReason` 只是该传出值的接收口；每次打开新单的
+    /// 抽屉先归位 `.default`，与抽屉内部每开必默认一条口径一致。
     private func cancelSheet(for orderId: String) -> some View {
         let detail = OrderDetailSampleData.detail(for: orderId)
         return VStack(alignment: .leading, spacing: AppSpacing.lg) {
@@ -370,7 +392,10 @@ public struct HomeView: View {
                 cargoName: detail.cargoName,
                 status: detail.status,
                 reason: $cancelReason,
-                onConfirm: { confirmCancel(orderId) },
+                onConfirm: { selected in
+                    cancelReason = selected
+                    confirmCancel(orderId, reason: selected)
+                },
                 onKeep: {
                     cancelError = nil
                     cancellingOrderId = nil
@@ -383,20 +408,33 @@ public struct HomeView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .onAppear {
+            // 新单开抽屉：原因归位默认项（与 CancelOrderSheetModifier
+            // 「每次重新打开都回到默认值」同一口径）。失败留抽屉重试时
+            // 不走这里（sheet 没关），所选值保持。
+            if cancelReason != .default {
+                cancelReason = .default
+            }
+        }
     }
 
     /// 确认取消（T425）：真调仓储。
     ///
     /// 成功 → 记进 `cancelledIds` 关抽屉；失败 → 只设 `cancelError`，
     /// 抽屉不动（`cancellingOrderId` 不清空），用户可改原因再点一次。
-    private func confirmCancel(_ orderId: String) {
+    /// 成功时同时记入口状态 + 所选原因（T538），供时间线生成
+    /// Published→Accepted→Cancelled(原因) 的连贯链。
+    private func confirmCancel(_ orderId: String, reason selected: CancelOrderReason) {
         guard !isCancelling else { return }
         isCancelling = true
         cancelError = nil
-        let reason = cancelReason.rawValue
+        let fromStatus = detail(for: orderId).status
+        let reason = selected.rawValue
         Task {
             do {
                 _ = try await orders.cancelOrder(id: orderId, reason: reason)
+                cancelledFrom[orderId] = fromStatus
+                cancelReasons[orderId] = selected
                 cancelledIds.insert(orderId)
                 cancellingOrderId = nil
             } catch {
@@ -506,11 +544,23 @@ public struct HomeView: View {
     /// 按它**取消后的**状态给。状态口径与 `detail(for:)` 一致（`cancelledIds`）。
     ///
     /// 查不到该单 → 返回 `[]` 走空态（真正无事件的场景，不硬塞假事件）。
+    ///
+    /// T538：本栈刚取消的单还要带上入口状态与所选原因，否则已接单取消
+    /// 会被画成「发布→取消」（缺 Accepted 站、原因写死）。没记账的单
+    /// （样例里本来就 cancelled 的 GP-2540）走默认入口生成器。
     private func timelineEvents(for orderId: String) -> [StatusHistoryEvent] {
         guard let order = OrdersListSampleData.allOrders.first(where: { $0.id == orderId }) else {
             return []
         }
         let status: OrderStatus = cancelledIds.contains(orderId) ? .cancelled : order.status
+        if let from = cancelledFrom[orderId], let reason = cancelReasons[orderId] {
+            return TimelineDemoHistory.events(
+                for: status,
+                orderId: orderId,
+                cancelledFrom: from,
+                cancelReason: reason
+            )
+        }
         return TimelineDemoHistory.events(for: status, orderId: orderId)
     }
 
@@ -638,6 +688,10 @@ public struct HomeView: View {
                 onSavedRoutes: {
                     path.append(.savedRoutes)
                 },
+                // 「历史」（T480 页，T516 接线）：push 到本 Tab 的历史页。
+                onHistory: {
+                    path.append(.history)
+                },
                 onRepeatPastRequest: {
                     path.append(.sendParcel)
                 },
@@ -723,7 +777,11 @@ public struct HomeView: View {
         switch route {
         // ── 寄件流程 B1 → B2 → B3 → B4 ──
         case .sendParcel:
-            SendParcelView(onRepeatPastRequest: { path.append(.sendParcel) }, onNext: { draft in
+            SendParcelView(
+                onRepeatPastRequest: { path.append(.sendParcel) },
+                onSavedRoutes: { path.append(.savedRoutes) },
+                onHistory: { path.append(.history) },
+                onNext: { draft in
                 sendParcel = draft
                 path.append(.sendPlace)
             })
@@ -819,7 +877,12 @@ public struct HomeView: View {
             .id(seedDraft?.origin ?? "__new__")
         case .carryCapacity:
             // T481 四步链第 1 步（运力）：选完车进地址步。
-            CarryCapacityView(initial: carryCapacity, onRepeatPastRequest: { path.append(.sendParcel) }) { draft in
+            CarryCapacityView(
+                initial: carryCapacity,
+                onRepeatPastRequest: { path.append(.sendParcel) },
+                onSavedRoutes: { path.append(.savedRoutes) },
+                onHistory: { path.append(.history) }
+            ) { draft in
                 carryCapacity = draft
                 path.append(.carryRoute(carryRoute))
             }
@@ -990,6 +1053,10 @@ public struct HomeView: View {
             // 数据在页面 .task 里走 routes.fetchMyRoutes() 取（GET /routes/mine 口径），
             // 不在 destination 里预取——预取会让 push 的那一帧先渲染空态再跳变。
             SavedRoutesLoader(repository: routes)
+        case .history:
+            // 历史（T480 页，T516 接线）：只看已完成订单，与订单页 Completed 段同一份样例数据。
+            // HistoryView 自持 AppScreen（默认 showsBack:false 靠本栈返回键），不另套 NavigationStack。
+            HistoryView(orders: OrdersListSampleData.orders(in: .completed))
         }
     }
 

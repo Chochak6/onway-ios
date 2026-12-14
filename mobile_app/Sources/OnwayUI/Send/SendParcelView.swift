@@ -512,6 +512,10 @@ public struct SendParcelContent: View {
     /// 带回 B1 草稿（T423）：HomeView 存一份并在复核页回显品名。
     /// 默认值保持旧无参闭包的调用点可编译（预览/测试不传也能走通）。
     private let onRepeatPastRequest: () -> Void
+    /// 三行入口透传（T516）：已保存路线/历史。nil 时该行保持 Coming soon 只读行，
+    /// 由 HomeQuickEntries 的既有双态处理，本文件不感知路由。
+    private let onSavedRoutes: (() -> Void)?
+    private let onHistory: (() -> Void)?
     private let onNext: (SendParcelDraft) -> Void
 
     /// - Parameter initial: 编辑回填种子（T425）。默认空草稿 = 新建寄件的原行为。
@@ -524,9 +528,13 @@ public struct SendParcelContent: View {
     public init(
         initial: SendParcelDraft = SendParcelDraft(),
         onRepeatPastRequest: @escaping () -> Void = {},
+        onSavedRoutes: (() -> Void)? = nil,
+        onHistory: (() -> Void)? = nil,
         onNext: @escaping (SendParcelDraft) -> Void = { _ in }
     ) {
         self.onRepeatPastRequest = onRepeatPastRequest
+        self.onSavedRoutes = onSavedRoutes
+        self.onHistory = onHistory
         self._kind = State(initialValue: initial.kind)
         self._otherName = State(initialValue: initial.effectiveParcelName)
         self._vehicleClass = State(initialValue: initial.vehicleClass)
@@ -573,7 +581,7 @@ public struct SendParcelContent: View {
             blockerHint
 
             // T481：三行入口搬到寄件第 1 步底部（与承运第 1 步同一份复用件）。
-            HomeQuickEntries(onRepeat: onRepeatPastRequest)
+            HomeQuickEntries(onRepeat: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory)
         }
     }
 
@@ -965,15 +973,21 @@ public struct SendParcelView: View {
 
     private let onNext: (SendParcelDraft) -> Void
     private let onRepeatPastRequest: () -> Void
+    private let onSavedRoutes: (() -> Void)?
+    private let onHistory: (() -> Void)?
 
     /// - Parameter initial: 编辑回填种子（T425），透传给内容层。默认空草稿不改变既有调用。
     public init(
         initial: SendParcelDraft = SendParcelDraft(),
         onRepeatPastRequest: @escaping () -> Void = {},
+        onSavedRoutes: (() -> Void)? = nil,
+        onHistory: (() -> Void)? = nil,
         onNext: @escaping (SendParcelDraft) -> Void = { _ in }
     ) {
         self.onNext = onNext
         self.onRepeatPastRequest = onRepeatPastRequest
+        self.onSavedRoutes = onSavedRoutes
+        self.onHistory = onHistory
         self.initial = initial
     }
 
@@ -984,7 +998,7 @@ public struct SendParcelView: View {
             title: SendParcelCopy.title,
             subtitle: SendParcelCopy.subtitle
         ) {
-            SendParcelContent(initial: initial, onRepeatPastRequest: onRepeatPastRequest, onNext: onNext)
+            SendParcelContent(initial: initial, onRepeatPastRequest: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory, onNext: onNext)
         }
     }
 }

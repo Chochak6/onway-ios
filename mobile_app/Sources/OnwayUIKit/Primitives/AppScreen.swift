@@ -151,32 +151,26 @@ public struct AppScreen<Content: View, Footer: View>: View {
     }
 
     public var body: some View {
-        // ── 顶部安全区避让（T477）：内容不得被导航栏切半 ──────────────────
+        // ── 顶部避让：完全交给系统，只避让一次（T522）──────────────────
         //
-        // 现象：静止态大标题「Send」不出现，副文「Good afternoon」、
-        // 「第 3 步 / 共 4 步」被栏底硬切半。首页与寄件第 3 步同样复现。
+        // 历史：T477 曾在此加一层 GeometryReader 手算补量
+        // 顶部安全区减固定常数，按主页展开态调的补量。子页面被 push
+        // 进来后 safeAreaInsets.top 达 ~260pt（状态栏 + 大标题展开区 +
+        // 导航栏区叠加计入），减 165 仍剩 ~95pt 补量，与系统已在
+        // ScrollView 顶部为展开区预留的 106pt 叠加成约 200pt 纯空白
+        // ——用户真机看到的「大空白、返回按钮飘空」即此。
         //
-        // 根因：本页 `ScrollView` 默认忽略安全区，其内容从屏幕顶起算；
-        // 而 `stack` 此前只有横向/底部 padding、没有顶部避让。T471 之前
-        // 导航栏透明，系统的大标题展开区把内容自然推到栏下，所以不显形；
-        // T471 给栏加了不透明底后，展开区被栏底盖住，第一行直接被切。
-        // 之前试过的顶部 16pt padding 与 ScrollView 内部 safeAreaInset 占位
-        // 都无效：前者远小于栏高（约 106pt），后者在忽略安全区的 ScrollView
-        // 内部高度为 0。
-        //
-        // 修法（T477 收紧，只避让一次）：外层 GeometryReader 读
-        // `safeAreaInsets.top`（展开态约 153pt = 状态栏 47 + 大标题区 106）。
-        // 系统已在 ScrollView 顶部留了展开区，全额再加即双倍空白，故取
-        // `-165`：补量只补系统没留的那一段，不把栏高整段再加一遍。
-        // `stack` 不另加顶部 padding，避免叠加。
-        // 滚动时内容滑入栏下仍由 T471 的不透明栏底遮挡——不回到穿透。
-        GeometryReader { geo in
-            ScrollView {
-                stack
-            }
-            .padding(.top, max(0, geo.safeAreaInsets.top - 165))
+        // T522 删掉该补量：ScrollView 默认尊重安全区，大标题展开区由
+        // 系统自然推到栏下；滚动滑入栏下的内容仍由 T502 的栏底
+        // （canvas 挡穿透、顶部透明滚动浮现）遮挡，不回到穿透。
+        // 若某页首行被栏底切半，正确做法是查该页的 titleDisplayMode，
+        // 而不是在此再写死一个常数补量（常数必然在另一类页面上算错）。
+        ScrollView {
+            stack
         }
-        .contentMargins(.top, 0, for: .scrollContent)
+        // T522 修：原 `.contentMargins(.top, 0)` 把系统给大标题展开区
+        // 预留的顶部边距清零，与上面删掉的手算补量叠加后首行被栏底切半。
+        // 现删此行，让系统唯一一次避让（展开区自然推内容到栏下）。
         .scrollIndicators(.hidden)
         // Form / List 的默认底色会盖住背影，必须关掉
         .scrollContentBackground(.hidden)

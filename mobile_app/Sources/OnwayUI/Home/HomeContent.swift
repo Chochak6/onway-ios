@@ -114,6 +114,9 @@ public enum HomeCopy {
 
     public static var repeatTitle: String { L10n.text("home.quick.repeat") }
     public static var repeatSubtitle: String { L10n.text("home.quick.repeatSample") }
+    /// 承运语境的第一行标题（T539）：同一个 onRepeat 动作，文案换成「改为发件」（运行验收见 PR 正文，基线图为证）。
+    /// 寄件/首页仍用 repeatTitle（Repeat a previous request），组件默认行为不变。
+    public static var repeatCarryTitle: String { L10n.text("home.quick.repeatCarry") }
 
     /// 已保存路线（T467 新增）。本期无页面，行内标「即将上线」。
     public static var savedRoutesTitle: String { L10n.text("home.quick.savedRoutes") }
@@ -473,6 +476,9 @@ public struct HomeContent<CarryContent: View>: View {
     private let onSelectOrder: (String) -> Void
     /// 点「Repeat a past request」
     private let onSavedRoutes: () -> Void
+    /// 历史（T516）：推 `.history`。默认空闭包保持旧调用可编译；
+    /// HomeView 装配传真 push，预览/测试不传时该行点击无操作（与 onSavedRoutes 同取舍）。
+    private let onHistory: () -> Void
 
     private let onRepeatPastRequest: () -> Void
     /// 点「Saved addresses」
@@ -504,6 +510,7 @@ private let onSavedAddresses: () -> Void
         onSendEntry: @escaping () -> Void = {},
         onSelectOrder: @escaping (String) -> Void = { _ in },
         onSavedRoutes: @escaping () -> Void = {},
+        onHistory: @escaping () -> Void = {},
         onRepeatPastRequest: @escaping () -> Void = {},
         onSavedAddresses: @escaping () -> Void = {},
         onSeeAllOrders: @escaping () -> Void = {},
@@ -516,6 +523,7 @@ private let onSavedAddresses: () -> Void
         self.onSendEntry = onSendEntry
         self.onSelectOrder = onSelectOrder
         self.onSavedRoutes = onSavedRoutes
+        self.onHistory = onHistory
         self.onRepeatPastRequest = onRepeatPastRequest
         self.onSavedAddresses = onSavedAddresses
         self.onSeeAllOrders = onSeeAllOrders
@@ -652,25 +660,18 @@ private let onSavedAddresses: () -> Void
                 .accessibilityHidden(true)
         }
         .padding(.vertical, AppSpacing.xs)
-        // accent 淡染：只向**上、左、右**撑到卡片边缘，**底边不外扩**。
+        // accent 淡染：四边负内边距撑满整张卡片，与 `CarryHomeView` 同一写法
+        //（圆角靠 CardContainer 自身 clipShape 裁，不另画一套）。
         //
-        // 为什么不能四边都用负内边距（T467 修的真实缺陷）：
-        // 下面紧跟着 `AppFormDivider` + `entryRows`，四边负 padding 会让色块
-        // 向下多溢出一段（正好等于一个 cardPadding），把第一行
-        // 「Repeat a previous request」的标题顶部盖住 —— 截图上看就是字被裁了。
-        // 现在底边停在 header 自身底沿，色块与第一行之间有明确边界。
-        //
-        // 圆角：`UnevenRoundedRectangle` 只给上两个角，与卡片顶部圆角对齐；
-        // 下面两个角是直角（那里是分隔线，不该出现圆角缺口）。
+        // 历史（T467→T505）：原是「只向上/左/右扩、底边不外扩」的变体——
+        // 当时 header 下面紧跟入口三行，底扩会盖住第一行标题。T481 把三行
+        // 搬走后卡里只剩 header，底边便露出卡片 surface 深蓝，成了用户截图
+        // 里的蓝带。改回四边铺满，与承运卡一致；Ungeven 只给上两角的形状
+        // 一并删掉（卡里再无下方内容，整卡一色收口）。
         .background {
-            UnevenRoundedRectangle(
-                topLeadingRadius: AppRadius.card,
-                topTrailingRadius: AppRadius.card,
-                style: .continuous
-            )
-            .fill(AppColor.primaryContainer.opacity(0.7))
-            .padding(.top, -AppSpacing.cardPadding)
-            .padding(.horizontal, -AppSpacing.cardPadding)
+            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                .fill(AppColor.primaryContainer.opacity(0.7))
+                .padding(-AppSpacing.cardPadding)
         }
     }
 
@@ -689,7 +690,8 @@ private let onSavedAddresses: () -> Void
     private var entryRows: some View {
         HomeQuickEntries(
             onRepeat: onRepeatPastRequest,
-            onSavedRoutes: onSavedRoutes
+            onSavedRoutes: onSavedRoutes,
+            onHistory: onHistory
         )
     }
 
@@ -1175,6 +1177,7 @@ extension HomeContent where CarryContent == EmptyView {
         onSendEntry: @escaping () -> Void = {},
         onSelectOrder: @escaping (String) -> Void = { _ in },
         onSavedRoutes: @escaping () -> Void = {},
+        onHistory: @escaping () -> Void = {},
         onRepeatPastRequest: @escaping () -> Void = {},
         onSavedAddresses: @escaping () -> Void = {},
         onRetry: @escaping () -> Void = {}
@@ -1187,6 +1190,7 @@ extension HomeContent where CarryContent == EmptyView {
             onSendEntry: onSendEntry,
             onSelectOrder: onSelectOrder,
             onSavedRoutes: onSavedRoutes,
+            onHistory: onHistory,
             onRepeatPastRequest: onRepeatPastRequest,
             onSavedAddresses: onSavedAddresses,
             onRetry: onRetry
@@ -1206,21 +1210,35 @@ public struct HomeQuickEntries: View {
     /// 已保存路线：T479 已合入主干。nil 表示调用方尚未接线，
     /// 此时该行保持 Coming soon（不画 chevron、不挂空闭包）。
     private let onSavedRoutes: (() -> Void)?
+    /// 历史：T480 页已落地（T516 接线）。nil 时该行保持 Coming soon
+    ///（不画 chevron、不挂空闭包），与已保存路线行同一处理。
+    private let onHistory: (() -> Void)?
+    /// 第一行语境文案（T539）：默认寄件原文案（标题+副标题）；
+    /// 承运调用点传新标题且副标题 nil —— 无副标题不占位（AppListRow 条件渲染），
+    /// 该行高度与另两行一致。动作/路由不变（仍 onRepeat）。
+    private let repeatTitle: String
+    private let repeatSubtitle: String?
 
     public init(
         onRepeat: @escaping () -> Void = {},
-        onSavedRoutes: (() -> Void)? = nil
+        onSavedRoutes: (() -> Void)? = nil,
+        onHistory: (() -> Void)? = nil,
+        repeatTitle: String = HomeCopy.repeatTitle,
+        repeatSubtitle: String? = HomeCopy.repeatSubtitle
     ) {
         self.onRepeat = onRepeat
         self.onSavedRoutes = onSavedRoutes
+        self.onHistory = onHistory
+        self.repeatTitle = repeatTitle
+        self.repeatSubtitle = repeatSubtitle
     }
 
     public var body: some View {
         VStack(spacing: 0) {
             AppListRow(
                 symbol: AppIcon.Field.retry,
-                title: HomeCopy.repeatTitle,
-                subtitle: HomeCopy.repeatSubtitle,
+                title: repeatTitle,
+                subtitle: repeatSubtitle,
                 showsChevron: true
             )
             .padding(.vertical, AppSpacing.sm)
@@ -1250,13 +1268,24 @@ public struct HomeQuickEntries: View {
 
             AppFormDivider()
 
-            AppListRow(
-                symbol: AppIcon.Field.timeline,
-                title: HomeCopy.historyTitle,
-                value: HomeCopy.comingSoon,
-                announcesAsButton: false
-            )
-            .padding(.vertical, AppSpacing.sm)
+            if let onHistory {
+                AppListRow(
+                    symbol: AppIcon.Field.timeline,
+                    title: HomeCopy.historyTitle,
+                    showsChevron: true
+                )
+                .padding(.vertical, AppSpacing.sm)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onHistory)
+            } else {
+                AppListRow(
+                    symbol: AppIcon.Field.timeline,
+                    title: HomeCopy.historyTitle,
+                    value: HomeCopy.comingSoon,
+                    announcesAsButton: false
+                )
+                .padding(.vertical, AppSpacing.sm)
+            }
         }
     }
 }

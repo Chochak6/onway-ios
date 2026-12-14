@@ -677,6 +677,22 @@
           }
         }
       }
+    },
+    "home.quick.repeatCarry": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a parcel instead"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改为发件"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

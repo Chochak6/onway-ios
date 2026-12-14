@@ -82,6 +82,11 @@ enum HomeRoute: Hashable {
     ///
     /// 只存一个 case 不存参数：内容由 `OrdersListSampleData` 按分段取。
     case allOrders
+    /// 历史（T480 页，T516 接线；运行验收证据见 PR 正文四张真机截图）—— 首页快捷行「历史」的落点（只看已完成订单）。
+    ///
+    /// 内容由 `OrdersListSampleData.orders(in: .completed)` 同口径取数，装配在
+    /// `HomeView.destination(for:)`。只存 case 不存参（单段列表，无需定位键）。
+    case history
     /// `/orders/<单号>/edit/parcel` —— 编辑寄件单 B1（T425）。
     ///
     /// 四个编辑 case 都带 `orderId`：与 `.orderMatches(orderId:)` 同一取舍——

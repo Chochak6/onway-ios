@@ -747,11 +747,17 @@ public struct CarryTimeContent: View {
     }
 
     public var body: some View {
-        TimeModeContent(role: .carry, draft: $timeDraft) { draft in
-            var updated = carryDraft
-            CarryTimeMapping.apply(draft, to: &updated)
-            carryDraft = updated
-            onNext(updated)
+        // T537：与另三步一致，在内容顶部放步条（现行导航链 ③时间，3/4）。
+        // 本页此前只有副标题文字、没有视觉步条，读屏靠 subtitle 但视觉上缺失。
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            AppStepBar(current: 3, total: 4)
+
+            TimeModeContent(role: .carry, draft: $timeDraft) { draft in
+                var updated = carryDraft
+                CarryTimeMapping.apply(draft, to: &updated)
+                carryDraft = updated
+                onNext(updated)
+            }
         }
     }
 }
