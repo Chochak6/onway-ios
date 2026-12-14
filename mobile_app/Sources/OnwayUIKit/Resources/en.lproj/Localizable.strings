@@ -504,6 +504,8 @@
 	<string>History</string>
 	<key>home.quick.repeat</key>
 	<string>Repeat a previous request</string>
+	<key>home.quick.repeatCarry</key>
+	<string>Send a parcel instead</string>
 	<key>home.quick.repeatSample</key>
 	<string>Pavilion KL → Mid Valley</string>
 	<key>home.quick.savedAddresses</key>

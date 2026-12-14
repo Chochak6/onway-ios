@@ -114,6 +114,9 @@ public enum HomeCopy {
 
     public static var repeatTitle: String { L10n.text("home.quick.repeat") }
     public static var repeatSubtitle: String { L10n.text("home.quick.repeatSample") }
+    /// 承运语境的第一行标题（T539）：同一个 onRepeat 动作，文案换成「改为发件」。
+    /// 寄件/首页仍用 repeatTitle（Repeat a previous request），组件默认行为不变。
+    public static var repeatCarryTitle: String { L10n.text("home.quick.repeatCarry") }
 
     /// 已保存路线（T467 新增）。本期无页面，行内标「即将上线」。
     public static var savedRoutesTitle: String { L10n.text("home.quick.savedRoutes") }
@@ -1210,23 +1213,32 @@ public struct HomeQuickEntries: View {
     /// 历史：T480 页已落地（T516 接线）。nil 时该行保持 Coming soon
     ///（不画 chevron、不挂空闭包），与已保存路线行同一处理。
     private let onHistory: (() -> Void)?
+    /// 第一行语境文案（T539）：默认寄件原文案（标题+副标题）；
+    /// 承运调用点传新标题且副标题 nil —— 无副标题不占位（AppListRow 条件渲染），
+    /// 该行高度与另两行一致。动作/路由不变（仍 onRepeat）。
+    private let repeatTitle: String
+    private let repeatSubtitle: String?
 
     public init(
         onRepeat: @escaping () -> Void = {},
         onSavedRoutes: (() -> Void)? = nil,
-        onHistory: (() -> Void)? = nil
+        onHistory: (() -> Void)? = nil,
+        repeatTitle: String = HomeCopy.repeatTitle,
+        repeatSubtitle: String? = HomeCopy.repeatSubtitle
     ) {
         self.onRepeat = onRepeat
         self.onSavedRoutes = onSavedRoutes
         self.onHistory = onHistory
+        self.repeatTitle = repeatTitle
+        self.repeatSubtitle = repeatSubtitle
     }
 
     public var body: some View {
         VStack(spacing: 0) {
             AppListRow(
                 symbol: AppIcon.Field.retry,
-                title: HomeCopy.repeatTitle,
-                subtitle: HomeCopy.repeatSubtitle,
+                title: repeatTitle,
+                subtitle: repeatSubtitle,
                 showsChevron: true
             )
             .padding(.vertical, AppSpacing.sm)

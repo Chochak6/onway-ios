@@ -284,7 +284,8 @@ public struct CarryCapacityContent: View {
             dimensionsCard
 
             // T481：三行入口搬到第一步底部（与寄件第 1 步同一份复用件）。
-            HomeQuickEntries(onRepeat: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory)
+            // T539：承运语境第一行换文案（改为发件、无副标题），动作不变仍进寄件 B1。
+            HomeQuickEntries(onRepeat: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory, repeatTitle: HomeCopy.repeatCarryTitle, repeatSubtitle: nil)
 
             nextButton
             blockerHint
