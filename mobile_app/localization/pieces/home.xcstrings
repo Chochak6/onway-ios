@@ -294,6 +294,22 @@
         }
       }
     },
+    "home.quick.history": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "历史"
+          }
+        }
+      }
+    },
     "home.quick.repeat": {
       "localizations": {
         "en": {
@@ -338,6 +354,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "已保存地址"
+          }
+        }
+      }
+    },
+    "home.quick.savedRoutes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved routes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存路线"
           }
         }
       }

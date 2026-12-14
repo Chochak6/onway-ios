@@ -106,13 +106,22 @@ public enum HomeCopy {
 
     public static var inProgressTitle: String { L10n.text("home.section.inProgress") }
     public static var seeAllTitle: String { L10n.text("home.section.seeAll") }
-    public static var quickActionsTitle: String { L10n.text("home.section.quickActions") }
 
-    // MARK: 快捷入口
+    // MARK: 下单路口卡内的入口行（T467）
+    //
+    // 这三行原属底部独立的「快捷入口」区块，T467 收进下单主卡内部。
+    // 用户原话：「像保存路线这种，全部放在下单路口里面」。
 
     public static var repeatTitle: String { L10n.text("home.quick.repeat") }
     public static var repeatSubtitle: String { L10n.text("home.quick.repeatSample") }
-    public static var savedAddressesTitle: String { L10n.text("home.quick.savedAddresses") }
+
+    /// 已保存路线（T467 新增）。本期无页面，行内标「即将上线」。
+    public static var savedRoutesTitle: String { L10n.text("home.quick.savedRoutes") }
+    /// 历史（T467 新增）。本期无页面，行内标「即将上线」。
+    public static var historyTitle: String { L10n.text("home.quick.history") }
+    /// 「即将上线」标记。复用既有 `me.settings.comingSoon`（en/zh 已定稿），
+    /// 不为这一处再造同义键。
+    public static var comingSoon: String { L10n.text("me.settings.comingSoon") }
 
     // MARK: 底部边界说明
 
@@ -169,8 +178,15 @@ public enum HomeCopy {
     public static var allStrings: [String] {
         [
             sendEntryTitle, sendEntryBody,
-            inProgressTitle, seeAllTitle, quickActionsTitle,
-            repeatTitle, repeatSubtitle, savedAddressesTitle,
+            inProgressTitle, seeAllTitle,
+            // T467：入口三行已并进下单主卡，`quickActionsTitle` 随底部区块一起删除
+            // （区块标题不再存在）。三条死键（home.section.quickActions）不再被引用。
+            // `savedAddressesTitle` 也不在屏幕上了：入口三行换成「重复上一单 /
+            // 已保存路线 / 历史」，原来的「已保存地址」行被用户口径里的
+            // 「已保存路线」取代。`allStrings` 是**屏幕可见文案**清单，
+            // 留着它就是清单在说谎。
+            repeatTitle, repeatSubtitle,
+            savedRoutesTitle, historyTitle, comingSoon,
             paymentNote,
             emptyTitle, emptyMessage,
             errorTitle, errorMessage, errorRetry,
@@ -565,12 +581,15 @@ private let onSavedAddresses: () -> Void
         // 区块之间 `xl`（24），区块内标题与内容之间靠 `SectionHeader` 自带的
         // 纵向 `sm` 留白 + 这里 `md` 的栈间距。全部走 token，不写裸数值。
         //
-        // 主操作卡与快捷入口**四态都渲染**：它们不依赖订单列表，
+        // 主操作卡与入口行**四态都渲染**：它们不依赖订单列表，
         // 加载中把它们藏起来反而会造成「加载完了页面突然长出一大截」的跳动。
+        //
+        // T467：原底部独立的快捷入口区块（SectionHeader + 两行 AppListRow）已拆除，
+        // 入口统一收进 `mainActionCard` 内部（用户原话：这类东西
+        // 「全部放在下单那一块，不要全堆在快捷入口区」）。
         VStack(alignment: .leading, spacing: AppSpacing.xl) {
             mainActionCard
             inProgressSection
-            quickActionsSection
             paymentNote
         }
     }
@@ -586,44 +605,122 @@ private let onSavedAddresses: () -> Void
     /// 可点的做法与 `OrderCard` 完全一致：`CardContainer(isInteractive:)`
     /// 负责把内部元素合成一个朗读单元，`contentShape` + `onTapGesture` 负责触控。
     private var mainActionCard: some View {
-        CardContainer(isInteractive: true) {
-            HStack(spacing: AppSpacing.md) {
-                Image(systemName: AppIcon.Cargo.box)
-                    .font(AppFont.titleLarge)
-                    .fontWeight(AppIcon.weightLarge)
-                    .foregroundStyle(AppColor.primary)
-                    .accessibilityHidden(true)
+        CardContainer {
+            VStack(spacing: 0) {
+                // 上半：整块可点的「去下单」路口（只有这一件事）。
+                // 单独包一层 `onTapGesture` 而不是挂在外层卡片上 ——
+                // 卡片现在里面有独立可点的入口行，外层再挂点击会把
+                // 行的点击一起吃掉（点「历史」变成进下单页）。
+                sendEntryHeader
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: onSendEntry)
+                    .accessibilityAddTraits(.isButton)
 
-                VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                    Text(HomeCopy.sendEntryTitle)
-                        .font(AppFont.headline)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+                // 分隔：路口与入口行是两类东西，用发丝线断开。
+                // `AppFormDivider` 的左缩进 28pt 正好对齐 `AppListRow` 的图标底托。
+                AppFormDivider()
 
-                    Text(HomeCopy.sendEntryBody)
-                        .font(AppFont.subheadline)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Spacer(minLength: AppSpacing.sm)
-
-                Image(systemName: AppIcon.Nav.forward)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textDisabled)
-                    .accessibilityHidden(true)
-            }
-            // accent 淡染：撑到卡片边缘（负内边距抵消 CardContainer 的内边距），
-            // 卡片自己的 clipShape 会把它裁成同一组圆角。
-            .background {
-                RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                    .fill(AppColor.primaryContainer.opacity(0.7))
-                    .padding(-AppSpacing.cardPadding)
+                entryRows
             }
         }
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onSendEntry)
-        .accessibilityAddTraits(.isButton)
+    }
+
+    /// 路口上半：图标 + 标题 + 说明 + 箭头。
+    ///
+    /// 为什么**不内嵌 AppButton**：这一块整体就是一个可点区域，
+    /// 里面再放一个按钮会出现两个触控目标重叠，读屏会念两遍。
+    private var sendEntryHeader: some View {
+        HStack(spacing: AppSpacing.md) {
+            Image(systemName: AppIcon.Cargo.box)
+                .font(AppFont.titleLarge)
+                .fontWeight(AppIcon.weightLarge)
+                .foregroundStyle(AppColor.primary)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                Text(HomeCopy.sendEntryTitle)
+                    .font(AppFont.headline)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text(HomeCopy.sendEntryBody)
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: AppSpacing.sm)
+
+            Image(systemName: AppIcon.Nav.forward)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textDisabled)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, AppSpacing.xs)
+        // accent 淡染：只向**上、左、右**撑到卡片边缘，**底边不外扩**。
+        //
+        // 为什么不能四边都用负内边距（T467 修的真实缺陷）：
+        // 下面紧跟着 `AppFormDivider` + `entryRows`，四边负 padding 会让色块
+        // 向下多溢出一段（正好等于一个 cardPadding），把第一行
+        // 「Repeat a previous request」的标题顶部盖住 —— 截图上看就是字被裁了。
+        // 现在底边停在 header 自身底沿，色块与第一行之间有明确边界。
+        //
+        // 圆角：`UnevenRoundedRectangle` 只给上两个角，与卡片顶部圆角对齐；
+        // 下面两个角是直角（那里是分隔线，不该出现圆角缺口）。
+        .background {
+            UnevenRoundedRectangle(
+                topLeadingRadius: AppRadius.card,
+                topTrailingRadius: AppRadius.card,
+                style: .continuous
+            )
+            .fill(AppColor.primaryContainer.opacity(0.7))
+            .padding(.top, -AppSpacing.cardPadding)
+            .padding(.horizontal, -AppSpacing.cardPadding)
+        }
+    }
+
+    /// 卡内入口三行（T467）。
+    ///
+    /// 每行自己带 `onTapGesture`，与外层路口互不干扰（外层手势只挂在
+    /// `sendEntryHeader` 上，不挂整张卡）—— 这正是「行独立可点、不冒泡到整卡」。
+    ///
+    /// 三条入口的本期落地情况：
+    ///   · 重复上一单 → **已接**：走 `onRepeatPastRequest`（HomeView 接到 `.sendParcel`）
+    ///   · 已保存路线 → 未接：无路由无页面，右侧标「即将上线」+ `announcesAsButton: false`
+    ///   · 历史       → 未接：同上
+    /// 未接的两行不画 chevron（画了就是承诺能点），与 `ProfileView` 的处理一致。
+    private var entryRows: some View {
+        VStack(spacing: 0) {
+            AppListRow(
+                symbol: AppIcon.Field.retry,
+                title: HomeCopy.repeatTitle,
+                subtitle: HomeCopy.repeatSubtitle,
+                showsChevron: true
+            )
+            .padding(.vertical, AppSpacing.sm)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onRepeatPastRequest)
+
+            AppFormDivider()
+
+            AppListRow(
+                symbol: AppIcon.Field.saved,
+                title: HomeCopy.savedRoutesTitle,
+                value: HomeCopy.comingSoon,
+                announcesAsButton: false
+            )
+            .padding(.vertical, AppSpacing.sm)
+
+            AppFormDivider()
+
+            AppListRow(
+                symbol: AppIcon.Field.timeline,
+                title: HomeCopy.historyTitle,
+                value: HomeCopy.comingSoon,
+                announcesAsButton: false
+            )
+            .padding(.vertical, AppSpacing.sm)
+        }
     }
 
     // MARK: - 3 + 4. 进行中（四态在这里分发）
@@ -1065,43 +1162,6 @@ private let onSavedAddresses: () -> Void
     /// 真文字矮 1pt，不补就会让加载态整块矮 1px、下方页面在加载完成时上移。
     /// 它不改任何可见外观（骨架本来就是灰块），只把两块的高度对齐。
     private static var skeletonHeightCompensation: CGFloat { 1 }
-
-    // MARK: - 5 + 6. 快捷入口
-
-    private var quickActionsSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.md) {
-            SectionHeader(HomeCopy.quickActionsTitle)
-
-            // 紧凑内边距：两行贴在一起看成一整块，与设计图一致。
-            CardContainer(padding: .compact) {
-                VStack(spacing: 0) {
-                    AppListRow(
-                        symbol: AppIcon.Field.retry,
-                        title: HomeCopy.repeatTitle,
-                        subtitle: HomeCopy.repeatSubtitle,
-                        showsChevron: true
-                    )
-                    .padding(.vertical, AppSpacing.sm)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: onRepeatPastRequest)
-
-                    // 行间发丝线。`AppFormDivider` 的左缩进是 20 + sm = 28，
-                    // 恰好等于 `AppListRow` 图标底托的 `AppTile.size`（28），
-                    // 线条正好从文字列起头，不会从图标底下穿过。
-                    AppFormDivider()
-
-                    AppListRow(
-                        symbol: AppIcon.Field.saved,
-                        title: HomeCopy.savedAddressesTitle,
-                        showsChevron: true
-                    )
-                    .padding(.vertical, AppSpacing.sm)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: onSavedAddresses)
-                }
-            }
-        }
-    }
 
     // MARK: - 7. 底部边界说明
 
