@@ -622,20 +622,30 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         // 为什么不是「从底部往上第一段空行」：那样会被边缘抗锯齿的 1 行差异带偏
         // （实测两态会差 1 行，导致断言在「起点相等」上误红）。
         // 最长段是稳定的：它是同一块留白，边缘那一行的归属不影响它的范围。
-        var best: (start: Int, end: Int)? = nil
+        // 收集所有连续空行段，**先剔除贴到页面底边的那一段**（T481）。
+        //
+        // 为什么必须剔除：首页把入口卡的三行搬走后，卡片与底部说明之间几乎贴住，
+        // 最长的空行段变成了「说明文字以下的页尾空白」（实测 y=687..719 到底）。
+        // 若仍按「最长段」选，就会选到页尾那段，随后被下面
+        // `whitespaceEnd + 1 < image.height` 的守卫判成 nil ——
+        // 于是这条测试在结构变化后报「找不到留白带」，而真正的留白一直存在。
+        // 剔除页尾段之后选最长，仍然满足原意：找的是「卡底与说明之间」那块。
+        var runs: [(start: Int, end: Int)] = []
         var runStart: Int? = nil
         var y = lowerBound
         while y < image.height {
             if isBlankRow(y) {
                 if runStart == nil { runStart = y }
             } else if let s0 = runStart {
-                if best == nil || (y - 1 - s0) > (best!.end - best!.start) { best = (s0, y - 1) }
+                runs.append((s0, y - 1))
                 runStart = nil
             }
             y += 1
         }
-        if let s0 = runStart, best == nil || (image.height - 1 - s0) > (best!.end - best!.start) {
-            best = (s0, image.height - 1)
+        // 末尾没有闭合的段 → 它一直延伸到页面底边，属于页尾空白，不收录。
+        var best: (start: Int, end: Int)? = nil
+        for r in runs where r.end + 1 < image.height {
+            if best == nil || (r.end - r.start) > (best!.end - best!.start) { best = r }
         }
         guard let whitespace = best else { return nil }
         let whitespaceStart = whitespace.start
