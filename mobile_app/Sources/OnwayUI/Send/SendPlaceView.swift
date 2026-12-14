@@ -245,12 +245,6 @@ public struct SendPlaceContent: View {
 
     @Binding private var draft: SendPlaceDraft
 
-    /// 提交过一次之后才显示行内错误。
-    ///
-    /// 为什么不一进来就报红：用户还没填就看到「必填」，是在指责他。
-    /// SCREENS B2 的 S3 落格写的是「未填时红框高亮」，那个时刻是**尝试提交后**。
-    @State private var didAttemptSubmit = false
-
     /// 两个位置各自的「已选地点」（卡面第二行用）。
     ///
     /// 为什么不放进 `SendPlaceDraft`：草稿是给下游的契约，只该有地名；
@@ -297,17 +291,37 @@ public struct SendPlaceContent: View {
 
     // MARK: 派生
 
+    /// 校验未通过时的总述文案（按钮上方那一条）。
+    ///
+    /// T559：从「点过才返回」改成「不合法就返回」——按钮现在是禁用态
+    /// （见 `nextButton`），禁用却不说原因等于让用户猜。
+    /// 原实现的「点过才提示」开关（`didAttemptSubmit`）已随禁用态一并删除 ——
+    /// 按钮点不动了，那个开关永远为假，留着就是死状态。
     private var blocker: String? {
-        didAttemptSubmit ? draft.validate() : nil
+        draft.validate()
     }
 
-    /// 某个位置的行内错误。
+    /// 某个位置的行内错误。**全页最多一条**（T559）。
     ///
-    /// 判「该位置为空」而不是直接返回 blocker：两个都空时只标第一次需要的那个，
-    /// 与旧版行为一致（旧版也是分别判空）。
+    /// 三处改动合成现在的形态：
+    ///   · 文案按字段分开：原来两个字段共用 `send.place.error.required`
+    ///     那句 "Both pickup and drop-off addresses are required."，
+    ///     同一句话在 Pick up / Deliver / 按钮下各出现一次（实测 3 条）；
+    ///   · 删掉按钮下那条总述（它只会说「两边都要」，不如字段级精确）；
+    ///   · 只报**第一个**缺的字段，与 Step1 的 `ParcelStepBlocker.first`
+    ///     同一口径：一次只说一个待办，两个字段一起报红等于给用户一张错误清单。
+    ///
+    /// 返回顺序按视觉顺序（Pick up 在上）取第一个空的那格。
     private func error(for field: SendPlaceField) -> String? {
         guard blocker != nil else { return nil }
-        return text(for: field).trimmingCharacters(in: .whitespaces).isEmpty ? blocker : nil
+        let firstEmpty: SendPlaceField? = SendPlaceField.allCases.first {
+            text(for: $0).trimmingCharacters(in: .whitespaces).isEmpty
+        }
+        guard firstEmpty == field else { return nil }
+        switch field {
+        case .pickup:  return L10n.text("send.place.error.pickup.required")
+        case .dropoff: return L10n.text("send.place.error.dropoff.required")
+        }
     }
 
     private func text(for field: SendPlaceField) -> String {
@@ -341,7 +355,6 @@ public struct SendPlaceContent: View {
             }
 
             nextButton
-            blockerHint
         }
         // 搜索面板。用 `item:` 而不是 `isPresented:` ——
         // 面板的内容依赖「在为哪个位置搜索」，用 Bool 就需要再存一份字段值，
@@ -584,9 +597,26 @@ public struct SendPlaceContent: View {
 
     // MARK: - 底部按钮
 
+    /// 底部按钮。
+    ///
+    /// 与 Step1（`SendParcelContent.nextButton`）同构：校验不过就禁用，
+    /// 而不是允许点、点完再报错（T559）。两步同一形态，用户不用重新学一次。
+    ///
+    /// 为什么选「禁用」而不是「点了才提示」：
+    ///   · Step1 已经是「禁用 + 一条 blocker 提示」的口径，两步不一致本身
+    ///     就是这次被报的问题之一；
+    ///   · 允许点会让空表单走「点后校验」路径，那条路径会把
+    ///     同一句校验错误同时挂到 Pick up、Deliver、按钮下三处（实测 3 条）；
+    ///   · 禁用后不再走「点后校验」路径，字段级错误是唯一提示来源
+    ///     （每格一条、各说各缺的那一格），不会再出现同一句话三次。
+    /// 产品若日后要改成「点了才提示」，只需把 `isEnabled` 去掉，并同时把
+    /// 恢复成「点过才提示」，并重新安排字段级与总述的分工。
     private var nextButton: some View {
-        AppButton(SendPlaceCopy.next, style: .primary) {
-            didAttemptSubmit = true
+        AppButton(
+            SendPlaceCopy.next,
+            style: .primary,
+            isEnabled: draft.validate() == nil
+        ) {
             guard draft.validate() == nil else { return }
             onNext(draft)
         }
@@ -594,15 +624,15 @@ public struct SendPlaceContent: View {
 
     // MARK: - 行内拦截
 
-    @ViewBuilder
-    private var blockerHint: some View {
-        if let blocker {
-            Text(blocker)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.danger)
-                .accessibilityLabel(blocker)
-        }
-    }
+    // T559：这里原来还有一条 `blockerHint`（按钮上方总述）。
+    //
+    // 实测装配后「Pick up 下 + Deliver 下 + 按钮下」仍有 3 行红字 —— 即使三句
+    // 文字已各不相同，用户看到的仍是三条报错，与修复前观感一致。
+    // 按卡面「同一处校验只在一个位置呈现」，选择保留**字段级**（它能精确指出
+    // 是哪一格没选，总述只能说「两边都要」），删掉按钮下这条总述。
+    //
+    // 为什么敢删：非颜色提示的要求由字段级红字满足（每格一条、带图标位），
+    // 按钮禁用只是状态，不需要再复述一遍原因。
 }
 
 // MARK: - 让 sheet(item:) 可用
