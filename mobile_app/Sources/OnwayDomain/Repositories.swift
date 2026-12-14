@@ -642,21 +642,56 @@ public struct OrderDetail: Equatable, Sendable {
     /// 所以把「画不画」也收进领域层。**取消的订单不画进度条**：
     /// 它没有「走到第几步」这回事，四段进度条会显示成「只发布了」，
     /// 而实际上它永远不会被发布了。
-    public var showsMilestones: Bool { status != .cancelled }
+    public var showsMilestones: Bool { status.showsMilestones }
 
     /// 时间线的四个里程碑当前走到第几个（0-based，已完成的最后一个）。
     ///
     /// Published → Accepted → Picked up → Delivered。
     ///
     /// 取消时返回 0，但那个值永远不会被用到 —— `showsMilestones` 为 false。
-    public var milestoneIndex: Int {
-        switch status {
-        case .pending:                    return 0
-        case .accepted:                   return 1
-        case .pickedUp:                   return 2
-        case .inTransit:                  return 2
-        case .delivered:                  return 3
-        case .cancelled:                  return 0
+    public var milestoneIndex: Int { status.milestoneIndex }
+}
+
+// MARK: - 四段里程碑（唯一真源）
+
+/// 四段里程碑的判定规则挂在 `OrderStatus` 上，而不是只挂在 `OrderDetail` 上。
+///
+/// ## 为什么下沉（T469）
+///
+/// 首页「In progress」卡片也要显示「走到第几步」。如果规则只写在
+/// `OrderDetail` 里，首页要么造一个 `OrderDetail`（为一个进度条拉齐十几个
+/// 无关字段），要么在视图层重写一遍 `switch status` —— 而后者正是
+/// `OrderDetail` 注释里明令禁止的「页面自己判状态」：以后状态机改了，
+/// 首页这一份不会跟着变，且不会有测试红。
+///
+/// 下沉到 `OrderStatus` 之后，「Published → Accepted → Picked up → Delivered」
+/// 这条链**只有这一处定义**，明细页与首页卡片都是调用方。
+public extension OrderStatus {
+
+    /// 是否画四段里程碑。取消态不画：它没有「走到第几步」这回事。
+    var showsMilestones: Bool { self != .cancelled }
+
+    /// 当前走到第几个（0-based）。`inTransit` 与 `pickedUp` 同为 2 ——
+    /// 「已取件」与「在路上」在四段里是同一段，不是两段。
+    var milestoneIndex: Int {
+        switch self {
+        case .pending:   return 0
+        case .accepted:  return 1
+        case .pickedUp:  return 2
+        case .inTransit: return 2
+        case .delivered: return 3
+        case .cancelled: return 0
+        }
+    }
+
+    /// 当前段的文案 key。与 `milestoneIndex` 一一对应，
+    /// 文案沿用明细页既有那四个 key，不新造。
+    var milestoneKey: String {
+        switch milestoneIndex {
+        case 0:  return "order.detail.milestone.published"
+        case 1:  return "order.detail.milestone.accepted"
+        case 2:  return "order.detail.milestone.pickedUp"
+        default: return "order.detail.milestone.delivered"
         }
     }
 }
