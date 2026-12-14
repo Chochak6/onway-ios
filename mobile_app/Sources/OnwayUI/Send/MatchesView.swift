@@ -198,24 +198,41 @@ public struct MatchesContent: View {
     /// 路线服务失败时点重试。
     private let onRetry: () -> Void
 
+    /// 是否正在首次加载（T460）。
+    ///
+    /// 为什么是独立 Bool 而不是给 `MatchResult` 加 `.loading` case：
+    /// `MatchResult` 是 `OnwayDomain` 的共享类型（`MatchResult.swift:20`），
+    /// 它的四态描述的是**服务端结果**；「还没拿到结果」是客户端的
+    /// 请求过程，不是服务端的一种答案。给它加 case 会让
+    /// `isRetryable` / `isError` 这类既有语义分支出一种「既非成功也非失败」，
+    /// 每个消费方都得跟着改 —— 而本卡边界不含 Domain。
+    ///
+    /// 所以 loading 是内容层的一个渲染开关：为 true 时用骨架屏替换正文，
+    /// `result` 本身不动（加载完它自然带着新结果回来）。
+    /// 默认 false，既有调用方与基线与本卡前逐字节一致。
+    private let isLoading: Bool
+
     // MARK: 初始化
 
     /// - Parameters:
     ///   - result: 四态匹配结果（Domain 类型，本页不重定义）
     ///   - pickupName: 取件地，用于顶部摘要行。nil 时那一行不渲染
     ///   - dropoffName: 送达地，同上
+    ///   - isLoading: 首次加载中（T460）。true 时正文换成 3 条骨架卡
     ///   - onRequest: 点某张卡的 Request，参数是承运方 id
     ///   - onRetry: 路线服务失败时点重试
     public init(
         result: MatchResult,
         pickupName: String? = nil,
         dropoffName: String? = nil,
+        isLoading: Bool = false,
         onRequest: @escaping (String) -> Void = { _ in },
         onRetry: @escaping () -> Void = {}
     ) {
         self.result = result
         self.pickupName = pickupName
         self.dropoffName = dropoffName
+        self.isLoading = isLoading
         self.onRequest = onRequest
         self.onRetry = onRetry
     }
@@ -226,35 +243,102 @@ public struct MatchesContent: View {
         // 区块之间 `lg`（16）：这一页内容密度高（若干张候选卡），
         // 用 `xl` 会让「哪几张是一组」变模糊。
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            switch result {
-            case .candidates(let pool):
-                candidateList(pool)
+            if isLoading {
+                // 加载中：3 条骨架卡，条数与真实候选卡的常见数量对齐。
+                //
+                // 为什么是 3 条而不是 `LoadingIndicator` 默认的 5 条：
+                // 用户明确要「3 条、与真实候选卡同构同高」。
+                // 5 条会在加载完成、真实结果只有 1–2 条时产生明显的
+                // 高度塌陷跳动；3 条是这一页实际最常见的候选数量。
+                skeletonLoading
+            } else {
+                switch result {
+                case .candidates(let pool):
+                    candidateList(pool)
 
-            case .noEligibleCandidate:
-                // 正常业务结果：说「没有」，**不给重试**。
-                EmptyStateView(
-                    variant: .noMatch,
-                    title: MatchesCopy.emptyTitle,
-                    message: MatchesCopy.emptyMessage
-                )
-
-            case .routeServiceFailed:
-                // 故障：可重试，且必须给出口。
-                EmptyStateView(
-                    variant: .routeFailure,
-                    title: MatchesCopy.failedTitle,
-                    message: MatchesCopy.failedMessage,
-                    primaryAction: EmptyAction(
-                        title: MatchesCopy.retry,
-                        handler: onRetry
+                case .noEligibleCandidate:
+                    // 正常业务结果：说「没有」，**不给重试**。
+                    EmptyStateView(
+                        variant: .noMatch,
+                        title: MatchesCopy.emptyTitle,
+                        message: MatchesCopy.emptyMessage
                     )
-                )
 
-            case .invalidInput(let errors):
-                invalidInputView(errors)
+                case .routeServiceFailed:
+                    // 故障：可重试，且必须给出口。
+                    EmptyStateView(
+                        variant: .routeFailure,
+                        title: MatchesCopy.failedTitle,
+                        message: MatchesCopy.failedMessage,
+                        primaryAction: EmptyAction(
+                            title: MatchesCopy.retry,
+                            handler: onRetry
+                        )
+                    )
+
+                case .invalidInput(let errors):
+                    invalidInputView(errors)
+                }
             }
         }
     }
+
+    // MARK: - 加载中（T460）
+
+    /// 骨架态：复用 `LoadingIndicator(style: .skeleton)`，只传条数。
+    ///
+    /// **不另造骨架**：`LoadingIndicator` 已经有 outline 色块骨架
+    /// （`LoadingIndicator.swift` 的 `skeletonRow`），T460 给它加了
+    /// 呼吸动画。这里只负责「几条」和把它放进这一页的排版里。
+    ///
+    /// 与真实候选卡同构同高的做法：`skeletonRow` 的骨架本身就模拟
+    /// 「头像圆 + 两条文字 + 右侧块 + 一整行」的卡片形状，正是
+    /// `CandidateCard` 的 header + bottomRow 结构；两者都用
+    /// `AppSpacing.cardPadding` 内边距与 `AppRadius.card` 圆角，
+    /// 所以加载完成时卡片高度基本不跳。
+    private var skeletonLoading: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            // 顶部路线摘要位（T460 实测：有候选态这里有一行
+            // `Pavilion KL › Mid Valley Megamall`，加载态若空着，
+            // 加载完成时整块内容会往下挪一行）。
+            //
+            // 用真摘要行的文字、只是虚化 —— 不用灰条占位：
+            // 地址是**已经知道的事实**（用户自己填的起终点），
+            // 不是「正在加载的内容」。加载中把已知信息也藏起来，
+            // 反而让用户以为连这单是哪一单都还没确定。
+            routeSummary
+                .opacity(Self.skeletonTextOpacity)
+                .accessibilityHidden(true)
+
+            LoadingIndicator(
+                style: .skeleton,
+                skeletonRows: 3,
+                // 与真实候选卡同高（T460 实测）：
+                //   · `CandidateCard` 一卡实测 116pt（393 宽、默认字号）
+                //   · `LoadingIndicator.skeleton` 一条自然高 67pt
+                // 差 49pt。不补齐的话，三张卡加载完成时列表整体拔高约 147pt，
+                // 用户会看到内容往下跳 —— 正是本卡要避免的那种「加载完蹦一下」。
+                //
+                // 直接用实测值 116 而不是「加个大概的 padding」：
+                // 这个数字一旦漂，跳动的感觉会立刻回来，而它可复测
+                // （渲染单卡量高度，见 T460 的探针记录）。
+                skeletonRowHeight: 116,
+                // 动画必须显式打开（T460）：组件默认静态，
+                // 既有的 3 张骨架基线因此一个像素都不动。
+                // 这一页是「加载中」的真实场景，呼吸动画在这里有意义。
+                skeletonAnimates: true
+            )
+            // 骨架自己不带页面级水平内边距，这里补上与候选卡一致的那一份，
+            // 否则加载完成的瞬间整块内容会横向跳一下。
+            .padding(.horizontal, AppSpacing.pageHorizontal)
+        }
+    }
+
+    /// 加载态里「已知信息」的淡出程度。
+    ///
+    /// 0.35 而不是 0.2：再淡会让地址读不清，用户连「这是哪一单的候选」
+    /// 都认不出来；0.35 足够表达「这条还没定论」，同时保证可读。
+    private static let skeletonTextOpacity: Double = 0.35
 
     // MARK: - 有候选
 
@@ -375,24 +459,46 @@ public struct MatchesView: View {
     private let result: MatchResult
     private let content: MatchesContent
 
+    /// 下拉刷新时要做的事（T460）。
+    ///
+    /// `nil` = 这一页不接刷新（既有调用方与基线不受影响）。
+    /// 传了就在 `AppScreen` 自带的 `ScrollView` 上挂原生 `.refreshable`，
+    /// 手感与 `AppList` 一致（系统指示器、跟手下拉、松手加载）。
+    private let onRefresh: (() async -> Bool)?
+
+    /// 刷新失败的轻提示开关（T460）。
+    ///
+    /// 用 `AppToast` 而不是弹窗/红字：刷新失败不是错误状态 —— 用户手上
+    /// 还有一份完好的旧列表，只是这次没拿到新的。第 ④ 条要求
+    /// 「保留原列表、只轻提示一次、不清空」，这条提示正好对应那个语义。
+    /// 自己收起（2 秒），不打断操作。
+    @State private var showRefreshFailed = false
+
     /// - Parameters:
     ///   - result: 四态匹配结果
     ///   - pickupName: 取件地（顶部摘要行）
     ///   - dropoffName: 送达地（顶部摘要行）
+    ///   - isLoading: 首次加载中（T460），true 时正文换成 3 条骨架卡
+    ///   - onRefresh: 下拉刷新动作。返回 `true` 表示刷新成功；`false` 表示
+    ///     失败，此时保留下拉前的内容、只弹一次轻提示。传 `nil` 则不支持下拉刷新
     ///   - onRequest: 点某张卡的 Request，参数是承运方 id
     ///   - onRetry: 路线服务失败时点重试
     public init(
         result: MatchResult,
         pickupName: String? = nil,
         dropoffName: String? = nil,
+        isLoading: Bool = false,
+        onRefresh: (() async -> Bool)? = nil,
         onRequest: @escaping (String) -> Void = { _ in },
         onRetry: @escaping () -> Void = {}
     ) {
         self.result = result
+        self.onRefresh = onRefresh
         self.content = MatchesContent(
             result: result,
             pickupName: pickupName,
             dropoffName: dropoffName,
+            isLoading: isLoading,
             onRequest: onRequest,
             onRetry: onRetry
         )
@@ -433,6 +539,31 @@ public struct MatchesView: View {
         ) {
             content
         }
+        // 下拉刷新（T460）：挂在 `AppScreen` 自带的 `ScrollView` 上。
+        //
+        // `.refreshable` 走 SwiftUI 环境，挂在外层 View 上就能让内部的
+        // `ScrollView` 获得下拉手势 —— 与 `AppList.swift:112` 同一写法
+        // （那边挂在 `List` 上，这里挂在 `AppScreen` 外层）。
+        //
+        // 不用自己造 `GeometryReader` + 拖拽判定：系统已经给了
+        // 「下拉出现指示器、松手触发、完成后收起」的完整手感，
+        // 自造只会丢掉与 `UIRefreshControl` 的联动。
+        //
+        // ⚠️ 必须在 body 里显式判断 `onRefresh != nil`：
+        // `.refreshable` 的闭包要求非 throw 的 async，
+        // 而「不支持刷新」和「刷新了但什么也没做」在用户眼里完全不同 ——
+        // 后者会让人以为下拉坏了。所以不支持时干脆不挂这个修饰符。
+        .modifier(RefreshModifier(onRefresh: onRefresh, showFailure: $showRefreshFailed))
+        // 刷新失败的一次性轻提示（第 ④ 条）。
+        //
+        // 用 `.info` 而不是错误色：刷新失败时用户手上仍有一份完好的旧列表，
+        // 只是这次没拿到新的 —— 这不是错误状态，不该用红。文案也只有
+        // 一句「加载失败」，2 秒自动收起，不阻断任何操作。
+        .appToast(
+            isPresented: $showRefreshFailed,
+            message: L10n.text("common.loadFailed"),
+            tone: .info
+        )
     }
 
     /// 副标题。数量只在「有候选」时出现，且按**能上屏的条数**算
@@ -445,6 +576,38 @@ public struct MatchesView: View {
             }
         }
         return MatchesCopy.subtitle
+    }
+}
+
+// MARK: - 下拉刷新（T460）
+
+/// 把「可选的下拉刷新」做成一个修饰符。
+///
+/// 为什么要单独拆出来，而不是在 body 里写 `if let onRefresh { ... }`：
+/// `.refreshable` 是 `View` 的方法，`if` 分支会产出两种不同的视图类型，
+/// `@ViewBuilder` 会给它们套一个 `_ConditionalContent` —— 页面在
+/// 「支持刷新」与「不支持」之间切换时整块重建，滚动手感会断。
+/// 修饰符的形式让 `body` 的视图类型恒定，只在内部决定挂不挂。
+///
+/// 失败时只置 `showFailure = true`：调用方（`MatchesView`）自己
+/// **不清空、不回退 `result`**，所以用户看到的仍是下拉前那份列表 ——
+/// 这正是第 ④ 条「保留原列表、轻提示一次、不清空」的实现方式。
+private struct RefreshModifier: ViewModifier {
+
+    let onRefresh: (() async -> Bool)?
+    @Binding var showFailure: Bool
+
+    func body(content: Content) -> some View {
+        if let onRefresh {
+            content.refreshable {
+                let succeeded = await onRefresh()
+                if !succeeded {
+                    showFailure = true
+                }
+            }
+        } else {
+            content
+        }
     }
 }
 
