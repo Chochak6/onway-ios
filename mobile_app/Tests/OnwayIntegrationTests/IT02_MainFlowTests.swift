@@ -228,6 +228,11 @@ private struct StubRouteRepository: RouteRepository {
         throw AppError.unexpected
     }
 
+    func fetchMyRoutes() async throws -> [RouteSummary] {
+        // 本场景（IT02 主流程）不走我的路线列表，给空 Stub 满足协议即可。
+        []
+    }
+
     func matchCandidates(requestId: String) async throws -> MatchResult {
         switch behavior {
         case .noEligibleCandidate:

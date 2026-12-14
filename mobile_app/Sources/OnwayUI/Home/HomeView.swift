@@ -1148,33 +1148,51 @@ public struct HomeView: View {
     HomeView()
 }
 
-/// 已保存路线页的取数外壳（T479）。
+/// 已保存路线页的取数外壳（T479/T492）。
 ///
-/// ⚠️ 本地化的临时取数：`RouteRepository` 协议还没有 list 方法
-/// （只有 publishRoute/matchCandidates），Mock 具体类的 `fetchMyRoutes()`
-/// 在协议外。HomeView 持有的 `routes` 是 `any RouteRepository`，
-/// UI 层只能向下转到具体 Mock 才能取到「我的路线」。
-/// 协议补上 `fetchMyRoutes()`（见 R-20261214-1846）后，这里删掉向下转型、
-/// 直接 `try await repository.fetchMyRoutes()`，页面不用动。
+/// 走协议 `fetchMyRoutes()` 取数（T492 已补进协议，Mock 与 Live 都实现）：
+/// - 成功 → `SavedRoutesView`（含真空态，那是「确实没有路线」）
+/// - 失败 → `.routeFailure` 错误态 + 可重试按钮。**失败绝不进空态**：
+///   Live 在后端接口未就绪时抛 `dependencyUnavailable`，画空态等于假装没数据。
+/// - 加载中 → ProgressView（不抢先画空态，与首页 skeleton 同一纪律）
 private struct SavedRoutesLoader: View {
     let repository: any RouteRepository
 
-    @State private var routes: [RouteSummary] = []
-    @State private var loaded = false
+    private enum State {
+        case loading
+        case loaded([RouteSummary])
+        case failed
+    }
+
+    @State private var state: State = .loading
+    /// task 触发计数：重试按钮每次递增，驱动重新取数。
+    @State private var attempt = 0
 
     var body: some View {
         Group {
-            if loaded {
-                SavedRoutesView(routes: routes)
-            } else {
+            switch state {
+            case .loading:
                 ProgressView()
+            case .loaded(let routes):
+                SavedRoutesView(routes: routes)
+            case .failed:
+                EmptyStateView(
+                    variant: .routeFailure,
+                    title: HomeCopy.errorTitle,
+                    message: HomeCopy.errorMessage,
+                    primaryAction: EmptyAction(
+                        title: HomeCopy.errorRetry,
+                        handler: { attempt += 1 }
+                    )
+                )
             }
         }
-        .task {
-            if let mock = repository as? RouteRepositoryMock {
-                routes = (try? await mock.fetchMyRoutes()) ?? []
+        .task(id: attempt) {
+            do {
+                state = .loaded(try await repository.fetchMyRoutes())
+            } catch {
+                state = .failed
             }
-            loaded = true
         }
     }
 }
