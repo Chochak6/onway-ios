@@ -272,6 +272,9 @@ public enum CarryRouteCopy {
         L10n.text("carry.route.error.arrivalBeforeDeparture")
     }
 
+    /// 时间展开区的取消（T451）：清临时值回未选，与确认并排。
+    public static var timeCancelTitle: String { L10n.text("carry.route.time.cancel") }
+
     // MARK: 容量
 
     public static var capacityWeightLabel: String {
@@ -298,7 +301,7 @@ public enum CarryRouteCopy {
             destinationLabel, destinationPlaceholder, destinationHint,
             addressRequired, addressSheetTitle, addressSheetPlaceholder, confirmTitle,
             departureLabel, departureSelect, arrivalLabel, arrivalSelect,
-            arrivalBeforeDeparture,
+            arrivalBeforeDeparture, timeCancelTitle,
             capacityWeightLabel, capacityVolumeLabel, kilogramUnit, litreUnit,
             nextTitle,
         ]
@@ -625,44 +628,21 @@ public struct CarryRouteContent: View {
         }
     }
 
-    // 时间行始终是可点的一行（T390 ①）。未选灰字「Select …」不预填；
-    // 点行在行下展开 DatePicker（与寄件 B3 行内选同款：行内 DatePicker 绑值），
-    // 但拨轮只改临时值、收起才落 draft——对比 B3 的差别写明：
-    // B3 直接绑 draft（拨轮即生效，SendTimeView 无「取消」语义）；
-    // C1 原来拨轮即 commitTime + 给下一整点代选（审计 C 组）。
-    // 这里采用「行内展开 + 临时值 + 收起确认」：形态与 B3 一致（行内选），
-    // 语义上满足「不确认不留假值」验收；取消 = 点到别行/再点本行收起但不落值？
-    // 见 toggleTimeField：再点本行 = 确认落值；点另一行 = 先确认本行再开另一行。
-    // 真正的「取消不留」靠：展开后还没收起就点 Next 之外区域不落 draft，
-    // 且 Next 前会先把未确认的展开收起确认（见 nextButton）。未选行展开拨轮
-    // 不写 draft，收起前 draft 仍为 nil，关页即丢。
+    // 时间行与寄件 B3 同款（T451）：`AppFormRow` + 行内紧凑 `DatePicker`
+    // （`labelsHidden`，默认轮子样式，禁 graphical 大日历展开）。
+    // 差别只剩语义：B3 草稿恒有Date 直绑即生效；C1 出发/到达可空，
+    // 故已选显示格式化时间，未选显示灰占位「Select …」不预填——
+    // 不能把紧凑 DatePicker 直塞行内冒充已选（文件头已钉此坑）。
+    // 展开区绑临时值，拨轮不碰 draft；点「确认」落值收起，点「取消」
+    // 只清临时值收起、draft 不变（未选仍未选）；点另一行走同一确认口。
+    // Next 前仍先确认展开行（见 nextButton），不会把拨轮半截值丢页外。
     private var departureField: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            AppValueRow(
-                icon: AppIcon.Field.clock,
-                label: CarryRouteCopy.departureLabel,
-                value: draft.departure.map { Self.formattedTime($0) },
-                placeholder: CarryRouteCopy.departureSelect,
-                onTap: { toggleTimeField(.departure) }
-            )
-            if expandedTimeTarget == .departure {
-                timePickerRow(for: .departure)
-            }
-        }
+        timeField(.departure)
     }
 
     private var arrivalField: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            AppValueRow(
-                icon: AppIcon.Field.clock,
-                label: CarryRouteCopy.arrivalLabel,
-                value: draft.arrival.map { Self.formattedTime($0) },
-                placeholder: CarryRouteCopy.arrivalSelect,
-                onTap: { toggleTimeField(.arrival) }
-            )
-            if expandedTimeTarget == .arrival {
-                timePickerRow(for: .arrival)
-            }
+            timeField(.arrival)
             if let arrivalErrorMessage {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
                     Image(systemName: AppIcon.Field.warning)
@@ -678,26 +658,54 @@ public struct CarryRouteContent: View {
         }
     }
 
-    /// 行内展开的日期选择器：只绑临时值（$expandedTimeValue），拨轮不碰 draft。
-    private func timePickerRow(for target: CarryEditTarget) -> some View {
-        HStack(spacing: AppSpacing.sm) {
-            Spacer(minLength: 0)
-            DatePicker(
-                target.fieldLabel,
-                selection: $expandedTimeValue,
-                displayedComponents: [.date, .hourAndMinute]
+    /// 出发/到达共用一行：收起显值（或灰占位）、展开显 B3 同款紧凑行。
+    private func timeField(_ target: CarryEditTarget) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            AppValueRow(
+                icon: AppIcon.Field.clock,
+                label: target.fieldLabel,
+                value: currentValue(of: target).map { Self.formattedTime($0) },
+                placeholder: target == .departure
+                    ? CarryRouteCopy.departureSelect
+                    : CarryRouteCopy.arrivalSelect,
+                onTap: { toggleTimeField(target) }
             )
-            .datePickerStyle(.graphical)
-            .labelsHidden()
-            Spacer(minLength: 0)
+            if expandedTimeTarget == target {
+                timePickerRow(for: target)
+            }
         }
-        .padding(.leading, 20 + AppSpacing.sm)
     }
 
-    /// 点时间行：本行已展开 → 确认落值并收起；
-    /// 另一行展开中 → 先确认那一行，再展开本行；都没展开 → 以现值（或当前时刻作起点）展开。
+    /// 行内展开的日期选择器（T451）：与寄件 B3 同款 `AppFormRow` +
+    /// 紧凑 `DatePicker`（`labelsHidden`，不写 `.graphical`），只绑临时值；
+    /// 下方确认/取消两键是 C1 特有语义（B3 直绑草稿无取消）。
+    private func timePickerRow(for target: CarryEditTarget) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            AppFormRow(icon: AppIcon.Field.clock, label: target.fieldLabel) {
+                DatePicker(
+                    "",
+                    selection: $expandedTimeValue,
+                    displayedComponents: [.date, .hourAndMinute]
+                )
+                .labelsHidden()
+                .accessibilityLabel(target.fieldLabel)
+            }
+            HStack(spacing: AppSpacing.sm) {
+                AppButton(CarryRouteCopy.timeCancelTitle, style: .text) {
+                    cancelExpandedTime()
+                }
+                AppButton(CarryRouteCopy.confirmTitle, style: .primary) {
+                    confirmExpandedTime()
+                }
+            }
+            .padding(.leading, 20 + AppSpacing.sm)
+        }
+    }
+
+    /// 点时间行：本行已展开 → 确认落值并收起；另一行展开中 → 先确认那一行，
+    /// 再以本行现值（或当前时刻作起点）展开本行。
     ///
-    /// 展开前先收键盘（V4）：键盘若留在容量格，日历下半会被键盘盖住。
+    /// 展开前先收键盘（V4）：键盘若留在容量格，选择器下半会被键盘盖住。
     /// 走 T416 已合入的 `capacityFocus` 失焦口，不写 resign 野路子。
     private func toggleTimeField(_ target: CarryEditTarget) {
         capacityFocus = nil
@@ -719,6 +727,20 @@ public struct CarryRouteContent: View {
         case .arrival: return draft.arrival
         case .origin, .destination: return nil
         }
+    }
+
+    /// 展开区「确认」：落临时值到 draft 并收起。
+    private func confirmExpandedTime() {
+        commitExpandedTime()
+        expandedTimeTarget = nil
+    }
+
+    /// 展开区「取消」：只清临时值收起，draft 一行不碰——
+    /// 未选仍未选、已选仍是原值，绝不留拨轮半截假值。
+    private func cancelExpandedTime() {
+        guard let target = expandedTimeTarget else { return }
+        expandedTimeValue = currentValue(of: target) ?? Date()
+        expandedTimeTarget = nil
     }
 
     /// 收起确认才落 draft。拨轮过程中 draft 不变（验收「拨轮不即提交」）。

@@ -336,6 +336,8 @@
 	<string>Pick on map</string>
 	<key>carry.route.subtitle</key>
 	<string>Step 1 of 3</string>
+	<key>carry.route.time.cancel</key>
+	<string>Cancel</string>
 	<key>carry.route.title</key>
 	<string>Carry route</string>
 	<key>carry.route.unit.kg</key>

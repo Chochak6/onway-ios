@@ -1719,6 +1719,22 @@
         }
       }
     },
+    "carry.route.time.cancel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消"
+          }
+        }
+      }
+    },
     "carry.route.title": {
       "localizations": {
         "en": {
