@@ -467,3 +467,118 @@ enum TimelineSample {
         actorId == "carrier-1" ? "Amir Rahman" : nil
     }
 }
+
+// MARK: - 按订单状态生成的状态历史（样例数据）
+
+/// 按订单**当前状态**反推一条合理的状态历史，给「View timeline」页用。
+///
+/// ═══════════════════════════════════════════════════════════════════════════
+/// 这与本文件头部第 2 条铁律的关系（必须说清，否则下一个人会以为这是违例）
+/// ═══════════════════════════════════════════════════════════════════════════
+///
+/// 头部写的是「**不从 status 推断历史**」，那是针对**生产数据通路**：真数据源
+/// （`order_status_history` 表）12 个接口里还没开放，此刻若由 status 推断，
+/// 用户看到的时间就是编的 —— 这一页的全部价值是「真的发生过」。
+///
+/// 但本期订单本身也是**样例数据**（`OrdersListSampleData`），页面上的金额、
+/// 路线、状态全是硬编码。用户定稿要求「时间线给一些」，所以这里给的是
+/// **与样例数据同级的演示历史**，不是生产数据通路。
+///
+/// 分界线因此很明确，且由调用方守：
+///   · **样例订单**（`OrdersListSampleData` 里查得到的）→ 用本生成器；
+///   · **查不到的订单 / 真实数据** → 仍传 `[]` 走空态（`homeTimelineEvents` /
+///     `ordersTimelineEvents` 在查不到时返回空数组，不硬塞）。
+///
+/// 接真数据那天，删掉本枚举、把调用方换成仓储即可，页面层一行都不用改。
+///
+/// ## 时间为什么不用 `Date()`
+///
+/// 与 `TimelineSample` 同一做法：所有时刻从 `TimelineSample.reference`
+/// （2026-06-27 14:32 +08:00）按固定分钟数偏移。用 `Date()` 会让基线每次运行
+/// 都不一样（快照永远红），也会让「两条事件相隔 30 分钟」这种展示逻辑变得
+/// 不可复现。
+public enum TimelineDemoHistory {
+
+    /// 一条规格：(几分钟前, 从, 到, 备注 key 或 nil)。
+    ///
+    /// note 存的是**文案 key**而不是字面量：本文件不写字面量文案（见
+    /// `TimelineCopy` 头部），取消原因复用既有的 `order.cancel.reason.*`。
+    private typealias Spec = (minutesAgo: Int, from: OrderStatus, to: OrderStatus, noteKey: String?)
+
+    /// 给指定状态的订单生成状态历史。**升序给入**（最早的在前），
+    /// 与 `TimelineSample.events` 一致 —— 排序由内容层负责，这里不替它排。
+    ///
+    /// 状态链（每一步都是「订单流转到了 toStatus」）：
+    ///
+    /// | 当前状态 | 生成的事件（升序） |
+    /// |---|---|
+    /// | `.pending` | 已发布 |
+    /// | `.accepted` | 已发布 → 已接单 |
+    /// | `.pickedUp` | 已发布 → 已接单 → 已取件 |
+    /// | `.inTransit` | 已发布 → 已接单 → 已取件 → 运送中 |
+    /// | `.delivered` | 上列 + 已送达 |
+    /// | `.cancelled` | 已发布 → 已取消（带原因） |
+    ///
+    /// 取消分支**不**假装中间发生过接单/取件：样例里那单是发布后被取消的，
+    /// 编出「先接单再取消」会让用户以为自己错过了一段真实流转。
+    public static func events(
+        for status: OrderStatus,
+        orderId: String
+    ) -> [StatusHistoryEvent] {
+        let reference = TimelineSample.reference
+        return specs(for: status).map { spec in
+            StatusHistoryEvent(
+                orderId: orderId,
+                fromStatus: spec.from,
+                toStatus: spec.to,
+                actorId: actorId(for: spec.to),
+                at: reference.addingTimeInterval(TimeInterval(-spec.minutesAgo * 60)),
+                // 备注的 key 在规格里存的是文案 key；`StatusHistoryEvent.note`
+                // 是已本地化的纯文本（内容层直接渲染），所以在这里落成文本。
+                note: spec.noteKey.map { L10n.text($0) }
+            )
+        }
+    }
+
+    /// 各状态对应的事件规格。分钟数是「距 `reference` 多少分钟之前」，
+    /// 步长取 20~30 分钟，读起来像真实流转节奏。
+    private static func specs(for status: OrderStatus) -> [Spec] {
+        // 订单被发布：起点用 pending → pending 表达「创建」，与 TimelineSample 一致
+        // （`StatusHistoryEvent` 的契约里 fromStatus 由服务端给，样例不编造别的值）。
+        let published: Spec = (180, .pending, .pending, nil)
+        let accepted: Spec = (120, .pending, .accepted, nil)
+        let pickedUp: Spec = (60, .accepted, .pickedUp, nil)
+        let departed: Spec = (20, .pickedUp, .inTransit, nil)
+
+        switch status {
+        case .pending:
+            return [published]
+        case .accepted:
+            return [published, accepted]
+        case .pickedUp:
+            return [published, accepted, pickedUp]
+        case .inTransit:
+            return [published, accepted, pickedUp, departed]
+        case .delivered:
+            let delivered: Spec = (0, .inTransit, .delivered, nil)
+            return [published, accepted, pickedUp, departed, delivered]
+        case .cancelled:
+            // 取消原因用既有键：样例这一单是「改变主意了」。
+            let cancelled: Spec = (90, .pending, .cancelled, "order.cancel.reason.planChanged")
+            return [published, cancelled]
+        }
+    }
+
+    /// 事件署名用的 actor。寄件方发起、承运方接单之后的事都记在承运方名下。
+    ///
+    /// 用固定 id（`sender-1` / `carrier-1`），不用人名 —— 显示名由
+    /// `TimelineContent` 的 `actorName` 闭包解析，解析不出来就不显示署名。
+    private static func actorId(for status: OrderStatus) -> String {
+        switch status {
+        case .pending, .cancelled:
+            return "sender-1"
+        case .accepted, .pickedUp, .inTransit, .delivered:
+            return "carrier-1"
+        }
+    }
+}

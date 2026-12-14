@@ -497,6 +497,21 @@ public struct HomeView: View {
             .filter { !cancelledIds.contains($0.id) }
     }
 
+    /// 时间线页的事件集（T463）：按订单当前状态取演示历史。
+    ///
+    /// 用 `allOrders` 而不是 `visibleOrders`：取消成功的单已从列表过滤掉，
+    /// 但它的时间线仍应能打开（详情刷新为已取消态后点进时间线），事件集要
+    /// 按它**取消后的**状态给。状态口径与 `detail(for:)` 一致（`cancelledIds`）。
+    ///
+    /// 查不到该单 → 返回 `[]` 走空态（真正无事件的场景，不硬塞假事件）。
+    private func timelineEvents(for orderId: String) -> [StatusHistoryEvent] {
+        guard let order = OrdersListSampleData.allOrders.first(where: { $0.id == orderId }) else {
+            return []
+        }
+        let status: OrderStatus = cancelledIds.contains(orderId) ? .cancelled : order.status
+        return TimelineDemoHistory.events(for: status, orderId: orderId)
+    }
+
     /// 首页那一屏本身（不含导航栈）。
     private var homeScreen: some View {
         // 标题与副标题按设计图（DesignPreview/SendHomeScreen.swift）：
@@ -846,9 +861,11 @@ public struct HomeView: View {
         case .orderTimeline(let id):
             TimelineView(
                 orderId: id,
-                // 样例订单没有状态历史，传空数组 → `TimelineContent` 走它自己的
-                // 空态。编几条假事件会让用户以为「这单真的经过了这些节点」。
-                events: []
+                // 按该单当前状态取演示事件集（T463）。
+                //
+                // 查不到该单（不在样例订单里）→ 空数组走 `TimelineContent`
+                // 自己的空态，不硬塞假事件：见 `timelineEvents`。
+                events: timelineEvents(for: id)
             )
 
         // ── 匹配与候选 B5 / B6（T346）──

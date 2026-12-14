@@ -65,6 +65,47 @@ final class TimelineSnapshotTests: XCTestCase {
         )
     }
 
+    // MARK: - 按订单状态生成的事件集（T463，有事件态看守）
+
+    /// PENDING：只有「已发布」一条。
+    ///
+    /// 用状态现生成的事件集而不是常量：`TimelineDemoHistory` 的时间从固定
+    /// 基准 `TimelineSample.reference` 偏移（禁 `Date()`），所以这张基线
+    /// 每次运行都一致，非确定性会直接变红。
+    @MainActor
+    func testTimelinePending() throws {
+        try SnapshotHarness.assert(
+            stage(TimelineContent(events: TimelineDemoHistory.events(for: .pending, orderId: "GP-2603"))),
+            name: "TimelineContent_pending",
+            size: canvasSize,
+            tolerance: 0.02
+        )
+    }
+
+    /// ACCEPTED：已发布 → 已接单。
+    @MainActor
+    func testTimelineAccepted() throws {
+        try SnapshotHarness.assert(
+            stage(TimelineContent(events: TimelineDemoHistory.events(for: .accepted, orderId: "GP-2609"))),
+            name: "TimelineContent_accepted",
+            size: canvasSize,
+            tolerance: 0.02
+        )
+    }
+
+    /// IN_TRANSIT：已发布 → 已接单 → 已取件 → 运送中（四条）。
+    ///
+    /// 四条比三条画布更高（单行约 52pt，含底部留白约 230pt），260 高够用。
+    @MainActor
+    func testTimelineInTransit() throws {
+        try SnapshotHarness.assert(
+            stage(TimelineContent(events: TimelineDemoHistory.events(for: .inTransit, orderId: "GP-2614"))),
+            name: "TimelineContent_inTransit",
+            size: canvasSize,
+            tolerance: 0.02
+        )
+    }
+
     /// 内容层加页面底色与页边距，与 `AppScreen` 里的实际排布一致。
     ///
     /// 底色用 `AppColor.background` 而**不是** `AppBackdrop`：
@@ -96,6 +137,43 @@ final class TimelineSnapshotTests: XCTestCase {
                 )
             }
         }
+    }
+
+    // MARK: - 按状态生成的事件集（T463）
+
+    /// 六种当前状态 → 生成的事件链条数与终点，必须与卡面口径一致。
+    ///
+    /// 条数表：PENDING 1 / ACCEPTED 2 / PICKED_UP 3 / IN_TRANSIT 4 /
+    /// DELIVERED 5 / CANCELLED 2。终点（`toStatus` 最后一个）必须等于当前状态，
+    /// 否则「按状态反推」等于瞎编（已发布那条终点是 pending，与当前状态无关）。
+    func testDemoHistoryChainsMatchStatus() {
+        let expectedCounts: [OrderStatus: Int] = [
+            .pending: 1, .accepted: 2, .pickedUp: 3,
+            .inTransit: 4, .delivered: 5, .cancelled: 2,
+        ]
+        for (status, count) in expectedCounts {
+            let events = TimelineDemoHistory.events(for: status, orderId: "GP-TEST")
+            XCTAssertEqual(events.count, count, "\(status.rawValue) 应生成 \(count) 条事件")
+            XCTAssertEqual(events.last?.toStatus, status, "\(status.rawValue) 事件链终点应是该状态")
+            // 升序给入：内容层会反排，这里先验生成器给的就是升序（at 严格递增）。
+            for pair in zip(events, events.dropFirst()) {
+                XCTAssertLessThan(pair.0.at, pair.1.at, "\(status.rawValue) 事件应按时间升序给入")
+            }
+            // 每条的 orderId 必须回填入参，不能串单。
+            XCTAssertTrue(events.allSatisfy { $0.orderId == "GP-TEST" }, "\(status.rawValue) 事件 orderId 须回填")
+        }
+    }
+
+    /// 取消分支：发布 → 取消两条，取消条带「改变主意了」备注（复用既有键），
+    /// 且**不**假装中间发生过接单/取件。
+    func testDemoHistoryCancelledIncludesReasonAndNoFakeStops() {
+        let events = TimelineDemoHistory.events(for: .cancelled, orderId: "GP-2540")
+        XCTAssertEqual(events.count, 2)
+        XCTAssertEqual(events.last?.toStatus, .cancelled)
+        XCTAssertEqual(events.last?.note, "Plans have changed", "取消备注应复用既有键 order.cancel.reason.planChanged")
+        XCTAssertFalse(events.last?.note?.hasPrefix("order.") ?? true, "取消备注不能是未翻译的 key 原文")
+        XCTAssertFalse(events.contains { $0.toStatus == .accepted || $0.toStatus == .pickedUp },
+                       "取消单不该编出已接单/已取件的中间站")
     }
 
     /// 六个状态的标题都必须取到译文，不能是原样返回的 key。
