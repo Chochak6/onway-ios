@@ -482,13 +482,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter all three dimensions to continue."
+            "value": "Enter all three dimensions and the weight to continue."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请填写完整的长宽高后继续。"
+            "value": "请填写完整的长宽高与重量后继续。"
           }
         }
       }
@@ -973,6 +973,40 @@
         }
       }
     },
+    "send.place.error.dropoff.required": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a drop-off address to continue."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择送达地后继续。"
+          }
+        }
+      }
+    },
+    "send.place.error.pickup.required": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a pickup address to continue."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择取件地后继续。"
+          }
+        }
+      }
+    },
     "send.place.error.required": {
       "localizations": {
         "en": {
@@ -1198,6 +1232,23 @@
         }
       }
     },
+    "send.review.saveChanges": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save changes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存修改"
+          }
+        }
+      }
+    },
     "send.review.sectionCargo": {
       "localizations": {
         "en": {
@@ -1258,23 +1309,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "提交请求"
-          }
-        }
-      }
-    },
-    "send.review.saveChanges": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save changes"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存修改"
           }
         }
       }

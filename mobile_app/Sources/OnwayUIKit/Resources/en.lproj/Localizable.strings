@@ -841,7 +841,7 @@
 	<key>savedRoutes.title</key>
 	<string>Saved routes</string>
 	<key>send.parcel.blocker.dimensions</key>
-	<string>Enter all three dimensions to continue.</string>
+	<string>Enter all three dimensions and the weight to continue.</string>
 	<key>send.parcel.blocker.otherName</key>
 	<string>Enter the parcel name to continue.</string>
 	<key>send.parcel.blocker.weight</key>
@@ -902,6 +902,10 @@
 	<string>Paste recognition supported</string>
 	<key>send.place.dropoff.placeholder</key>
 	<string>Enter drop-off address</string>
+	<key>send.place.error.dropoff.required</key>
+	<string>Select a drop-off address to continue.</string>
+	<key>send.place.error.pickup.required</key>
+	<string>Select a pickup address to continue.</string>
 	<key>send.place.error.required</key>
 	<string>Both pickup and drop-off addresses are required.</string>
 	<key>send.place.next</key>

@@ -841,7 +841,7 @@
 	<key>savedRoutes.title</key>
 	<string>已保存路线</string>
 	<key>send.parcel.blocker.dimensions</key>
-	<string>请填写完整的长宽高后继续。</string>
+	<string>请填写完整的长宽高与重量后继续。</string>
 	<key>send.parcel.blocker.otherName</key>
 	<string>请填写品名后继续。</string>
 	<key>send.parcel.blocker.weight</key>
@@ -902,6 +902,10 @@
 	<string>支持粘贴识别</string>
 	<key>send.place.dropoff.placeholder</key>
 	<string>填写卸货地址</string>
+	<key>send.place.error.dropoff.required</key>
+	<string>请选择送达地后继续。</string>
+	<key>send.place.error.pickup.required</key>
+	<string>请选择取件地后继续。</string>
 	<key>send.place.error.required</key>
 	<string>取件地与送达地均为必填。</string>
 	<key>send.place.next</key>
