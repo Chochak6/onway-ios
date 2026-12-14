@@ -429,29 +429,110 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         //   · 0.95 → T467 删掉底部「快捷入口」区块后，订单卡整体上移、
         //     0.72 落进了卡内 View all 行（那一行加载态是灰条、有数据态是文字，
         //     必然有像素差 —— 测的就成了「那行长得像不像」，不是「有没有位移」）。
-        //     实测当前基线：订单卡底边 y≈665，卡后留白 676–687，
-        //     底部说明从 y≈700 起。0.95 对应 y=684，正落在这段留白里。
-        let bandTopRatio = 0.95
+        //   · 0.95 → T469 卡片每条多出「状态段」一行后，卡片整体又变高，
+        //     0.95（y=684）再次落进卡内 —— 同样是误报。
+        //
+        // 当前实测（T469 基线）：卡片内容到 y≈675，卡后留白 **678–697**，
+        // 底部说明文字从 y≈699 起。取 0.94（y≈677）作为起点虽然落在留白边缘，
+        // 但比对窗口只到 0.97（y≈698）为止 —— 再往下就进底部说明的文字差异区。
+        //
+        // 也就是说：**窗口要窄，只框「卡后留白」这一段**。框大了必然把
+        // 「灰条 vs 文字」的差异算进位移，那正是这个测试历来误报的根因。
+        let bandTopRatio = 0.945
+        let bandBottomRatio = 0.968
         let band = CGRect(
             x: 0,
             y: canvasSize.height * bandTopRatio,
             width: canvasSize.width,
-            height: canvasSize.height * (1 - bandTopRatio)
+            height: canvasSize.height * (bandBottomRatio - bandTopRatio)
         )
         let loadingBand = try XCTUnwrap(loading.cropping(to: band), "loading 下半张裁剪失败")
         let loadedBand = try XCTUnwrap(loaded.cropping(to: band), "loaded 下半张裁剪失败")
 
+        // ── 判据 1：窄带内逐像素相等（容差 0）──────────────────────────
+        // 这一条证明「卡后留白在加载态与有数据态完全一致」。
         XCTAssertEqual(
             SnapshotHarness.pixelDifferenceRatio(loadingBand, loadedBand),
             0,
             """
-            加载态的订单区高度与有数据态不同 —— 加载完成时页面下方的 \
-            Quick actions 与底部说明会整体位移，用户会以为点错了。
+            加载态的订单区高度与有数据态不同 —— 加载完成时页面下方的内容 \
+            会整体位移，用户会以为点错了。
 
             改法：骨架必须复用真实卡片（见 HomeContent.loadingCards），\
             不要另画一套灰方块或居中 spinner。当前两态的卡片高度差导致下半张错位。
             """
         )
+
+        // ── 判据 2：整幅下半区的位移量为 0（交叉相关）───────────────────
+        // 窄带只证明「那一段留白没变化」，证明不了「整页没有整体位移」——
+        // 万一两态一起平移、窄带恰好落在等价的留白里，判据 1 会误过。
+        // 这里在**整个下半区**（y ≥ 60%）上找让两图最相似的那个 dy：
+        // 布局一致时最优 dy 必然是 0；任何整体位移（哪怕 1px）都会让最优 dy
+        // 变成 ±n，这里立刻红。
+        //
+        // 为什么用交叉相关而不是直接比像素：下半区含「灰条 vs 真实文字」，
+        // 内容本来就不同，直接比必然非 0。找最优位移则只看**位置**是否对齐，
+        // 正是「有没有跳」该问的问题。
+        let halfBand = CGRect(
+            x: 0,
+            y: canvasSize.height * 0.6,
+            width: canvasSize.width,
+            height: canvasSize.height * 0.4
+        )
+        let loadingHalf = try XCTUnwrap(loading.cropping(to: halfBand), "loading 下半区裁剪失败")
+        let loadedHalf = try XCTUnwrap(loaded.cropping(to: halfBand), "loaded 下半区裁剪失败")
+        XCTAssertEqual(
+            Self.bestVerticalShift(loadingHalf, loadedHalf, maxShift: 3),
+            0,
+            """
+            加载态与有数据态的下半区存在整体位移 —— 加载完成时页面内容会跳一下。
+            最优位移必须为 0（布局完全对齐），非 0 说明两态的卡片高度仍不一致。
+            """
+        )
+    }
+
+    /// 一维交叉相关：在 `[-maxShift, maxShift]` 里找让 `a` 与 `b` 最相似的竖直位移。
+    ///
+    /// 返回 **使 b 需要平移多少才能对齐 a**；布局完全一致时返回 0。
+    /// 判据用「位置是否对齐」，而不是「内容是否相同」—— 加载态下半区本来就有
+    /// 灰条，与真实文字不可能逐像素相同，但那不代表页面跳了。
+    static func bestVerticalShift(_ a: CGImage, _ b: CGImage, maxShift: Int) -> Int {
+        let pa = SnapshotHarness.pixels(a)
+        let pb = SnapshotHarness.pixels(b)
+        guard pa.bpp > 0, pb.bpp > 0 else { return .max }
+
+        let height = a.height
+        let width = a.width
+        var best = 0
+        var bestScore = Double.greatestFiniteMagnitude
+
+        for shift in -maxShift...maxShift {
+            var total = 0
+            var count = 0
+            // 每 2 像素取一行、每 3 像素取一列：够稳且比全量快一个数量级。
+            var y = maxShift
+            while y < height - maxShift {
+                let yb = y + shift
+                if yb >= 0 && yb < height {
+                    for x in stride(from: 0, to: width, by: 3) {
+                        let ia = y * pa.bytesPerRow + x * pa.bpp
+                        let ib = yb * pb.bytesPerRow + x * pb.bpp
+                        for c in 0..<min(pa.bpp, 3) {
+                            total += abs(Int(pa.bytes[ia + c]) - Int(pb.bytes[ib + c]))
+                        }
+                        count += 1
+                    }
+                }
+                y += 2
+            }
+            guard count > 0 else { continue }
+            let score = Double(total) / Double(count)
+            if score < bestScore {
+                bestScore = score
+                best = shift
+            }
+        }
+        return best
     }
 
     /// 加载态屏幕上不得出现任何文字。
