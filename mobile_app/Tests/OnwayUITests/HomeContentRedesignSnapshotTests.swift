@@ -39,6 +39,17 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
     /// 内容层画布。见类型注释里为什么是这个尺寸。
     private let canvasSize = CGSize(width: 393, height: 720)
 
+    /// 扫描/比对只在下半区进行时，从画布高度的哪个比例开始。
+    ///
+    /// ⚠ 这**不是**裁切锚点，别把它当成当年那个会被挪来挪去的比例：
+    ///   · 裁切锚点（已删除）：决定「留白带具体在哪一行」，布局一变就要重估
+    ///   · 这个范围（保留）：只回答「从哪往下找」，宽松到布局怎么变都成立
+    ///
+    /// 为什么 0.6 是安全的：首页自上而下是「主操作卡 / In progress / 底部说明」，
+    /// 订单卡与它下面的留白、说明一定落在下半区。这个先验比原来的 0.945 宽得多，
+    /// 不承担精确度 —— 精确度由 `cardBottomWhitespace` 从像素里找。
+    private let lowerHalfStartRatio: CGFloat = 0.6
+
     // MARK: - 像素基线
 
     @MainActor
@@ -438,18 +449,66 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         //
         // 也就是说：**窗口要窄，只框「卡后留白」这一段**。框大了必然把
         // 「灰条 vs 文字」的差异算进位移，那正是这个测试历来误报的根因。
-        let bandTopRatio = 0.945
-        let bandBottomRatio = 0.968
-        let band = CGRect(
-            x: 0,
-            y: canvasSize.height * bandTopRatio,
-            width: canvasSize.width,
-            height: canvasSize.height * (bandBottomRatio - bandTopRatio)
-        )
-        let loadingBand = try XCTUnwrap(loading.cropping(to: band), "loading 下半张裁剪失败")
-        let loadedBand = try XCTUnwrap(loaded.cropping(to: band), "loaded 下半张裁剪失败")
+        // ── 锚点：按内容定位，不用比例（T472）─────────────────────────
+        //
+        // 上面那段历史里每一次「挪比例」，本质都是在追同一个东西：
+        // **订单卡底边与底部说明起点之间的那片留白**。它随布局移动，
+        // 而比例是死的，所以布局一变就必须重新目测。
+        //
+        // 现在改成从像素里把这个结构找出来：两态各自独立求「卡后留白」的上下界，
+        // 再取两态留白带的交集作比对窗口。交集非空本身约束了两态留白没有完全错开；
+        // 内容是否真的一致由下面两条判据负责（见下方「比对窗口取交集」说明）。
+        let loadingWhitespace = try XCTUnwrap(
+            Self.cardBottomWhitespace(in: loading, canvasHeight: Int(canvasSize.height)),
+            """
+            加载态：找不到「订单卡底边与底部说明起点之间的留白带」。
 
-        // ── 判据 1：窄带内逐像素相等（容差 0）──────────────────────────
+            这条测试靠自动识别卡底与说明起点来定位比对窗口，扫不到说明页面结构
+            与它假设的「卡 / 留白 / 说明」三段式不一样了（例如多了一层满宽背景、
+            或留白被压缩到不足 1 行）。
+
+            这不是「跳过」，是失败：静默退回某个比例会让这条测试重新变成
+            「追比例」的老问题，而且从此永远绿 —— 比没有更糟。
+            该怎么做：先看 HomeContent 的垂直结构是否变了；若确实变了，
+            调整本函数里对「留白带」的定义（见 cardBottomWhitespace 注释），
+            不要改回硬编码比例。
+            """
+        )
+        let loadedWhitespace = try XCTUnwrap(
+            Self.cardBottomWhitespace(in: loaded, canvasHeight: Int(canvasSize.height)),
+            "有数据态：找不到「订单卡底边与底部说明起点之间的留白带」（原因同上）"
+        )
+
+        // 比对窗口取两态留白带的**交集**。
+        //
+        // 为什么不要求两态锚点逐像素相等：卡底边带抗锯齿，同一块留白在两态里
+        // 可能差 1 行归属（实测 loading 677..697 / loaded 678..697）。
+        // 那一行差异属于**卡片边缘**，不是「下方内容位移」—— 拿它当红是误报，
+        // 而这个测试历来正是被这类边缘差异逼着调比例。
+        //
+        // 真正该守的两件事由下面两条判据各自负责：
+        //   · 判据 1：留白带内逐像素相同（容差 0）—— 留白本身没变
+        //   · 判据 2：整个下半区最优位移 dy = 0 —— 下方内容没有整体位移
+        // 交集窗口保证：比的确实是「两态都确认是留白」的那一段，不越界到卡片或说明。
+        // 再向内缩 1 像素：交界处那一行带抗锯齿，属于卡片底边/说明顶边的过渡，
+        // 不属于「留白」。缩 1 行是**固定的边缘余量**，不是比例 ——
+        // 它不随画布高度变化，也不需要在布局改动后重新估算。
+        let intersection = loadingWhitespace.intersection(loadedWhitespace)
+        let band = intersection.insetBy(dx: 0, dy: 1)
+        guard !band.isNull, band.height >= 1 else {
+            // 交集为空就**到此为止**：继续往下会变成「裁剪失败」，把
+            // 「布局错开了」这个真因掩盖成一句看不出所以然的 nil。
+            XCTFail("""
+            两态的留白带没有交集 —— 两态的卡底/说明起点已经错开到完全不重叠，
+            这不是抗锯齿级的差异，是布局真的变了（下方内容发生了位移）。
+            加载态留白带：\(loadingWhitespace)  有数据态留白带：\(loadedWhitespace)
+            """)
+            return
+        }
+        let loadingBand = try XCTUnwrap(loading.cropping(to: band), "loading 留白带裁剪失败")
+        let loadedBand = try XCTUnwrap(loaded.cropping(to: band), "loaded 留白带裁剪失败")
+
+        // ── 判据 1：留白带内逐像素相等（容差 0）──────────────────────────
         // 这一条证明「卡后留白在加载态与有数据态完全一致」。
         XCTAssertEqual(
             SnapshotHarness.pixelDifferenceRatio(loadingBand, loadedBand),
@@ -468,16 +527,18 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         // 万一两态一起平移、窄带恰好落在等价的留白里，判据 1 会误过。
         // 这里在**整个下半区**（y ≥ 60%）上找让两图最相似的那个 dy：
         // 布局一致时最优 dy 必然是 0；任何整体位移（哪怕 1px）都会让最优 dy
-        // 变成 ±n，这里立刻红。
+        // 变成非 0，这里立刻红。返回值是「b 的采样行 y+dy 与 a 的第 y 行对齐」，
+        // 因此符号只表达相对方向：有数据态向下偏 1px 时常见为 -1；反向偏为 +1。
+        // 这条判据只断言 `dy == 0`，不依赖正负号。
         //
         // 为什么用交叉相关而不是直接比像素：下半区含「灰条 vs 真实文字」，
         // 内容本来就不同，直接比必然非 0。找最优位移则只看**位置**是否对齐，
         // 正是「有没有跳」该问的问题。
         let halfBand = CGRect(
             x: 0,
-            y: canvasSize.height * 0.6,
+            y: canvasSize.height * lowerHalfStartRatio,
             width: canvasSize.width,
-            height: canvasSize.height * 0.4
+            height: canvasSize.height * (1 - lowerHalfStartRatio)
         )
         let loadingHalf = try XCTUnwrap(loading.cropping(to: halfBand), "loading 下半区裁剪失败")
         let loadedHalf = try XCTUnwrap(loaded.cropping(to: halfBand), "loaded 下半区裁剪失败")
@@ -491,9 +552,114 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         )
     }
 
+    /// 在渲染图里找出「订单卡底边 → 底部说明起点」之间那片留白带。
+    ///
+    /// ## 为什么要有它（T472）
+    ///
+    /// 这条测试原来用 `canvasSize.height * 0.945` 这类比例裁窗口。比例是**死的**，
+    /// 而留白带随布局移动 —— 于是每改一次页面就要人眼重估一次数字。
+    /// 历史记录：0.62 → 0.72 → 0.95 → 0.945-0.968，四次全是在追布局。
+    ///
+    /// 现在改成从像素里把这个结构**找出来**：比例消失，锚点跟着内容走。
+    ///
+    /// ## 判据（只扫下半区，不依赖任何颜色常量）
+    ///
+    /// 1. **行是否「空行」**：采样点的颜色种类不超过 3。
+    ///    留白行只有背景色、卡片白与少量抗锯齿过渡色；文字/图标行颜色种类明显更多。
+    ///    用「种类数」而不是「等于某个背景色常量」：换主题、换深浅色都不用改这里。
+    /// 2. 在 `y >= 0.5 × canvasHeight` 的下半区里找**最长的一段连续空行**，
+    ///    它就是「订单卡底边 → 底部说明起点」之间的留白带。下半区要求这段留白下方
+    ///    仍不到图像最底行，避免把页面末尾空白误当留白带。
+    /// 3. `0.5` 只是**扫描下限先验**，不是定位比例：它只排除上半区骨架/卡片差异，
+    ///    精确上下界由最长连续空行算法给出。调用方的下半区判据 2 用 0.6，
+    ///    这里用更宽的 0.5 是为了多扫几十行也不伤正确性，但仍不能宽到上半区。
+    ///
+    /// ## 找不到时返回 nil（调用方必须显式失败）
+    ///
+    /// 刻意不返回「默认窗口」：静默兜底会让这条测试重新变回「永远绿」，
+    /// 那比现在的追比例更糟。调用方用 `XCTUnwrap` 把它变成红。
+    ///
+    /// - Returns: 留白带的矩形（整幅宽）；找不到返回 nil。
+    static func cardBottomWhitespace(in image: CGImage, canvasHeight: Int) -> CGRect? {
+        let px = SnapshotHarness.pixels(image)
+        guard px.bpp > 0, image.width > 0, image.height > 0 else { return nil }
+
+        /// 这一行是不是「空行」——只由背景/卡片两种浅色组成，**没有任何字形像素**。
+        ///
+        /// 为什么不是「整行纯色」：卡片白（`ffffff`）与页面背景（`f8fafc`）不同，
+        /// 一行里同时出现两者是正常的（卡片边缘那一行），但那一行仍然没有内容。
+        /// 实测留白行是 `f8fafc ffffff ffffff …`，纯色判据会把它误判成「有内容」。
+        ///
+        /// 所以判据改成**颜色种类数**：采样整行颜色并去重，超过 3 种就不是空行。
+        /// 留白行实测只有背景色、卡片白及少量过渡色
+        /// （诊断数据里底部说明那行出现 `1f7f78`、`4e5865` 这类额外颜色）。
+        /// 用种类数而不是「等于某个颜色常量」，换主题、换深浅色都不用改这里。
+        /// 这里没有亮度阈值：浅色文字（例如 `d9e9e8`）也会增加颜色种类而被识别为非空行。
+        func isBlankRow(_ y: Int) -> Bool {
+            let step = max(1, image.width / 64)
+            var colors = Set<UInt32>()
+            var x = 0
+            while x < image.width {
+                let o = y * px.bytesPerRow + x * px.bpp
+                guard o + 2 < px.bytes.count else { return false }
+                let r = UInt32(px.bytes[o]), g = UInt32(px.bytes[o + 1]), b = UInt32(px.bytes[o + 2])
+                colors.insert((r << 16) | (g << 8) | b)
+                // 超过 3 种颜色就不可能是空行，早退
+                if colors.count > 3 { return false }
+                x += step
+            }
+            return true
+        }
+
+        // 只在下半区找：留白带一定在订单卡之下。
+        // 0.5：比调用方的 0.6 更宽一档 —— 这里只要「别扫到上半区」，
+        // 宽一点没有代价（多扫几十行），窄了反而可能漏掉留白。
+        let lowerBound = Int(Double(canvasHeight) * 0.5)
+        guard lowerBound < image.height else { return nil }
+
+        // 在下半区里找**最长的一段连续空行** —— 那就是「卡底到说明之间」的留白带。
+        //
+        // 为什么不是「从底部往上第一段空行」：那样会被边缘抗锯齿的 1 行差异带偏
+        // （实测两态会差 1 行，导致断言在「起点相等」上误红）。
+        // 最长段是稳定的：它是同一块留白，边缘那一行的归属不影响它的范围。
+        var best: (start: Int, end: Int)? = nil
+        var runStart: Int? = nil
+        var y = lowerBound
+        while y < image.height {
+            if isBlankRow(y) {
+                if runStart == nil { runStart = y }
+            } else if let s0 = runStart {
+                if best == nil || (y - 1 - s0) > (best!.end - best!.start) { best = (s0, y - 1) }
+                runStart = nil
+            }
+            y += 1
+        }
+        if let s0 = runStart, best == nil || (image.height - 1 - s0) > (best!.end - best!.start) {
+            best = (s0, image.height - 1)
+        }
+        guard let whitespace = best else { return nil }
+        let whitespaceStart = whitespace.start
+        let whitespaceEnd = whitespace.end
+
+        // 留白带必须真的有高度，且下方必须还有内容（底部说明），
+        // 否则「留白」可能只是页面末尾的空白 —— 那种情况不该被当成比对窗口。
+        guard whitespaceEnd > whitespaceStart else { return nil }
+        guard whitespaceEnd + 1 < image.height else { return nil }
+
+        return CGRect(
+            x: 0,
+            y: whitespaceStart,
+            width: image.width,
+            height: whitespaceEnd - whitespaceStart + 1
+        )
+    }
+
     /// 一维交叉相关：在 `[-maxShift, maxShift]` 里找让 `a` 与 `b` 最相似的竖直位移。
     ///
-    /// 返回 **使 b 需要平移多少才能对齐 a**；布局完全一致时返回 0。
+    /// 返回最优 `shift`：实现将 a 的第 `y` 行与 b 的第 `y + shift` 行比较。
+    /// 因此 `shift` 表示**到 b 中找 a 对应行的行偏移**，不是 SwiftUI `offset(y:)`
+    /// 的带符号位移值。若 b 的内容相对 a 向下偏 1px，最优采样通常是 `shift == -1`
+    /// （要用上一行才能对齐）；向上偏 1px 则为 `+1`。判据只要求返回 `0`。
     /// 判据用「位置是否对齐」，而不是「内容是否相同」—— 加载态下半区本来就有
     /// 灰条，与真实文字不可能逐像素相同，但那不代表页面跳了。
     static func bestVerticalShift(_ a: CGImage, _ b: CGImage, maxShift: Int) -> Int {
@@ -534,6 +700,7 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         }
         return best
     }
+
 
     /// 加载态屏幕上不得出现任何文字。
     ///
