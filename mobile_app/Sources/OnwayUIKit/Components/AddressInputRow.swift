@@ -1,5 +1,11 @@
 // OnwayUIKit —— 业务组件：地址输入行
 //
+// T489 定性：本行**不是输入框**——它是只读跳转行（点整行进地址搜索页选点回填），
+// 文案由调用方传入，没有 TextField/SecureField，也没有焦点/键盘状态。
+// 统一输入基座（AppTextField.bareInput）收敛的是「真输入」三场景（表单/搜索/地址搜索面板）；
+// 地址行只与基座共用同一套设计令牌（圆角 AppRadius.input、描边 outline/danger、
+// 间距 AppSpacing.sm），不迁成输入框——硬塞输入控件会改掉「点行选点」的既有交互与基线。
+//
 // 规格来源：COMPONENTS.md §3.6（AddressInputRow）
 // 截图依据：p113（B2 下单页）、p126（C1 发布路线页）
 //

@@ -182,59 +182,38 @@ public struct AppSearchField: View {
     // MARK: - 输入框
 
     private var field: some View {
-        HStack(spacing: AppSpacing.sm) {
-            Image(systemName: AppIcon.Nav.search)
-                .font(AppFont.subheadline)
-                .foregroundStyle(AppColor.textSecondary)
-                .accessibilityHidden(true)
-
-            // 必须经 `AppTextField.bareInput`，不能裸 `TextField`（T402 返工）。
-            //
-            // 裸 `TextField` 在 `ImageRenderer` 离屏渲染时退化成黄条 + 禁止符
-            // （`AppTextField.swift` 有实测表：7022 黄像素且与配置无关），
-            // 表象是测试绿但 placeholder/输入/建议数量全不进比对，守不住回归。
-            // `bareInput` 的可见层是自绘 `Text`，只有它能被快照量到。
-            //
-            // ⚠️ 焦点语义（T410 更新）：外部绑定必须经 `isFocused` 参数透传给
-            //   `bareInput`，不要在页面层叠 `.focused` —— 那会与 `BareInputField`
-            //   内部 `@FocusState` 冲突。默认 nil 时走内部焦点，行为与基线不变；
-            //   需要「选中后收键盘」的主机传自己的 `@FocusState` 绑定即可。
-            //   · `.submitLabel(.search)` 在 `bareInput` **没有入口**
-            //     （`Kind` 只有 plain/secure/decimal，键盘类型也不暴露）。
-            //     本组件也不需要它：return 键不触发任何动作，用户靠点建议行选中。
-            //     若以后需要，回 `AppTextField` 给 `bareInput` 开一个参数，
-            //     不要在本页绕过组件直接写 `TextField`。
-            //   · 旧代码里「整条点下去聚焦」的 `.onTapGesture` 也删了：
-            //     `ObservableField` 外层已有 `onTapGesture` 主动设焦点
-            //     （原生层 opacity 0 时不参与命中测试，靠这条才点得进去）。
-            AppTextField.bareInput(kind: .plain, text: $text, placeholder: copy.placeholder, isFocused: isFocused)
-                // 输入框本身就是可点的 —— 点它出键盘，不跳走。
-                .accessibilityLabel(copy.placeholder)
-
-            if !text.isEmpty {
-                Button {
-                    text = ""
-                    // 清空时不失焦：用户接着打字本来就要焦点；外部绑定非 nil 时
-                    // 宿主若想收键盘在 onClear 里置 false 即可，这里不替它决定。
-                    onClear()
-                } label: {
-                    Image(systemName: AppIcon.Nav.close)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .padding(AppSpacing.xs)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(copy.clear)
-            }
-        }
+        // T489：字段外观统一收进 `AppTextField.bareInput` 基座（leading 放大镜 + ✕ 清除 + 胶囊）。
+        // 此前这里手搓 HStack + 圆角底 + 阴影，与基座重复；删掉后阴影消失是刻意取舍
+        // （基座不带阴影，地图浮层靠建议列表的描边分隔），PR 与基线重录一并交代。
+        //
+        // 必须经 `AppTextField.bareInput`，不能裸 `TextField`（T402 返工）。
+        // 裸 `TextField` 在 `ImageRenderer` 离屏渲染时退化成黄条 + 禁止符
+        // （`AppTextField.swift` 有实测表：7022 黄像素且与配置无关），
+        // 表象是测试绿但 placeholder/输入/建议数量全不进比对，守不住回归。
+        // `bareInput` 的可见层是自绘 `Text`，只有它能被快照量到。
+        //
+        // ⚠️ 焦点语义（T410 更新）：外部绑定必须经 `isFocused` 参数透传给
+        //   `bareInput`，不要在页面层叠 `.focused` —— 那会与 `BareInputField`
+        //   内部 `@FocusState` 冲突。默认 nil 时走内部焦点，行为与基线不变；
+        //   需要「选中后收键盘」的主机传自己的 `@FocusState` 绑定即可。
+        //   · 清空不失焦：基座点 ✕ 只清文本并回调 `onClear`，不替宿主决定收键盘。
+        AppTextField.bareInput(
+            kind: .plain,
+            text: $text,
+            placeholder: copy.placeholder,
+            isFocused: isFocused,
+            leadingIcon: AppIcon.Nav.search,
+            shape: .capsule,
+            showsClearButton: true,
+            clearLabel: copy.clear,
+            onClear: onClear
+        )
+        // 输入框本身就是可点的 —— 点它出键盘，不跳走。
+        .accessibilityLabel(copy.placeholder)
         .padding(.horizontal, AppSpacing.md)
         .padding(.vertical, AppSpacing.sm)
-        .background {
-            RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous)
-                .fill(AppColor.background)
-                .shadow(color: AppColor.border, radius: AppSpacing.xs, y: 1)
-        }
+        .background(AppColor.background)
+        .clipShape(Capsule(style: .continuous))
     }
 
     // MARK: - 建议列表

@@ -172,6 +172,22 @@ public struct AppTextField: View {
         }
     }
 
+    /// 统一输入基座的圆角形态（T489）。
+    ///
+    /// - `.rounded`：默认的 14pt 输入圆角（`AppRadius.input`），与表单框一致；胶囊仅搜索场景按 Grab 参考显式选。
+    /// - `.capsule`：全圆角胶囊（`AppRadius.capsule`）。
+    public enum InputShape: Sendable, Equatable {
+        case rounded
+        case capsule
+
+        var radius: CGFloat {
+            switch self {
+            case .rounded: return AppRadius.input
+            case .capsule: return AppRadius.capsule
+            }
+        }
+    }
+
     /// 只产出**输入控件本身**，不带标签、不带描边、不显示错误。
     ///
     /// 用在哪：`AppFormRow` 这类「卡内行式」的容器。那种形态里
@@ -186,14 +202,40 @@ public struct AppTextField: View {
     ///
     /// ⚠️ `keyboardType` / `textContentType` / `textInputAutocapitalization`
     /// 都是 iOS 专有。快照测试跑在 macOS 宿主上，不加条件编译整个库在那里编不过。
+    ///
+    /// T489 收敛（默认值全部保持既有像素）：
+    /// - `leadingIcon`：nil 时不渲染图标（既有表单/行式调用零变化）；搜索场景传放大镜。
+    /// - `shape`：默认 `.rounded`；搜索框传 `.capsule` 对齐 Grab 参考。无描边时圆角只影响聚焦底。
+    /// - `showsClearButton`/`clearLabel`：默认 false；true 时文本非空才显示 ✕，点击清空并回调 `onClear`。
+    /// - `isEnabled`/`errorMessage`：默认 true/nil，与裸输入既有行为一致；传了才套禁用灰字/红描边语义，
+    ///   但裸出口不渲染错误文案行（文案仍由容器负责，避免双份）。
     @ViewBuilder
     public static func bareInput(
         kind: Kind,
         text: Binding<String>,
         placeholder: String = "",
-        isFocused: Binding<Bool>? = nil
+        isFocused: Binding<Bool>? = nil,
+        leadingIcon: String? = nil,
+        shape: InputShape = .rounded,
+        showsClearButton: Bool = false,
+        clearLabel: String = "Clear",
+        isEnabled: Bool = true,
+        errorMessage: String? = nil,
+        onClear: @escaping () -> Void = {}
     ) -> some View {
-        BareInputField(kind: kind, text: text, placeholder: placeholder, externalFocus: isFocused)
+        BareInputField(
+            kind: kind,
+            text: text,
+            placeholder: placeholder,
+            externalFocus: isFocused,
+            leadingIcon: leadingIcon,
+            shape: shape,
+            showsClearButton: showsClearButton,
+            clearLabel: clearLabel,
+            isEnabled: isEnabled,
+            hasError: errorMessage != nil,
+            onClear: onClear
+        )
     }
 }
 
@@ -219,6 +261,15 @@ struct BareInputField: View {
     /// 基线零变化。不要在页面层另叠 `.focused`——那会与这里的绑定冲突。
     var externalFocus: Binding<Bool>? = nil
 
+    // T489 可选收敛能力：全部默认值走既有裸输入路径（无图标/无清除/启用/无错）。
+    var leadingIcon: String? = nil
+    var shape: AppTextField.InputShape = .rounded
+    var showsClearButton: Bool = false
+    var clearLabel: String = "Clear"
+    var isEnabled: Bool = true
+    var hasError: Bool = false
+    var onClear: () -> Void = {}
+
     @FocusState private var isFocused: Bool
 
     // 内部 @FocusState 永远绑 ObservableField；外部 Binding<Bool> 只作命令通道，
@@ -227,17 +278,47 @@ struct BareInputField: View {
         $isFocused
     }
 
+    private var effectiveFocused: Bool {
+        externalFocus?.wrappedValue ?? isFocused
+    }
+
     var body: some View {
-        ObservableField(
-            kind: kind,
-            text: $text,
-            placeholder: placeholder,
-            isFocused: focusBinding,
-            isEnabled: true,
-            font: AppFont.body,
-            textColor: AppColor.textPrimary,
-            placeholderColor: AppColor.textDisabled
-        )
+        HStack(spacing: AppSpacing.sm) {
+            // leadingIcon 为 nil 时整段不渲染（既有裸输入零变化）；非 nil 只画装饰图标。
+            if let leadingIcon {
+                Image(systemName: leadingIcon)
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .accessibilityHidden(true)
+            }
+
+            ObservableField(
+                kind: kind,
+                text: $text,
+                placeholder: placeholder,
+                isFocused: focusBinding,
+                isEnabled: isEnabled,
+                font: AppFont.body,
+                textColor: isEnabled ? AppColor.textPrimary : AppColor.textDisabled,
+                placeholderColor: AppColor.textDisabled
+            )
+            .disabled(!isEnabled)
+
+            if showsClearButton, !text.isEmpty {
+                Button {
+                    text = ""
+                    onClear()
+                } label: {
+                    Image(systemName: AppIcon.Nav.close)
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .padding(AppSpacing.xs)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(clearLabel)
+            }
+        }
         // ── 聚焦态反馈 ────────────────────────────────────────────────
         //
         // `bareInput` 的宿主是 `AppFormRow`，那是**无描边**的行式容器
@@ -256,10 +337,19 @@ struct BareInputField: View {
             // 负内边距让高亮**向外扩**，不占布局：
             // 用 `.padding` 改布局会把 12 张含输入框的基线整体推移 6pt，
             // 而基线不在本卡边界内。负 padding 只在绘制层外扩，布局零变化。
-            RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
-                .fill(AppColor.primary.opacity(isFocused ? 0.14 : 0))
+            // 圆角跟随 shape（默认 .rounded 时与既有基线逐像素一致；.capsule 只在显式传入时变）。
+            RoundedRectangle(cornerRadius: shape.radius, style: .continuous)
+                .fill(AppColor.primary.opacity(effectiveFocused ? 0.14 : 0))
                 .padding(.vertical, -5)
                 .padding(.horizontal, -8)
+        }
+        // T489 错误描边（只在显式传 errorMessage 时出现，既有调用零变化）：
+        // 裸出口不渲染错误文案行，只给红边，避免与容器文案双份。
+        .overlay {
+            if hasError {
+                RoundedRectangle(cornerRadius: shape.radius, style: .continuous)
+                    .stroke(AppColor.danger, lineWidth: 1)
+            }
         }
         .animation(.easeOut(duration: 0.15), value: isFocused)
         .onChange(of: externalFocus?.wrappedValue) { _, newValue in
