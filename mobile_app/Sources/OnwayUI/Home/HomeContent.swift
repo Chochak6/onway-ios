@@ -286,10 +286,6 @@ public struct HomeSampleOrder: Identifiable, Equatable {
     let pickup: String
     /// 送达地
     let dropoff: String
-    /// 在途进度（0...1）。只有 `inTransit` 才有，其余状态为 `nil` ——
-    /// 设计图里进度条只跟「已经在路上」这一态绑定，别的态画一条 0% 的灰条
-    /// 会让人以为「马上要动了」，那是假信息。
-    let transitProgress: Double?
     /// 已取件时间文案（如 `15:42`）。仅 `inTransit` 有值。
     let pickedUpAt: String?
     /// 预计今天送达时间文案（如 `16:20`）。仅 `inTransit` 有值。
@@ -304,7 +300,6 @@ public struct HomeSampleOrder: Identifiable, Equatable {
         price: String,
         pickup: String,
         dropoff: String,
-        transitProgress: Double? = nil,
         pickedUpAt: String? = nil,
         arrivingAt: String? = nil
     ) {
@@ -316,7 +311,6 @@ public struct HomeSampleOrder: Identifiable, Equatable {
         self.price = price
         self.pickup = pickup
         self.dropoff = dropoff
-        self.transitProgress = transitProgress
         self.pickedUpAt = pickedUpAt
         self.arrivingAt = arrivingAt
     }
@@ -354,8 +348,7 @@ public enum HomeSampleData {
             price: "RM 18.00",
             pickup: "Pavilion KL",
             dropoff: "Mid Valley Megamall",
-            // 在途：进度 62%、15:42 取件、16:20 到 —— 照设计定稿 home2x.png 的数值。
-            transitProgress: 0.62,
+            // 在途：15:42 取件、16:20 到（时间是真值形态；进度改用状态段，不写百分比）。
             pickedUpAt: "15:42",
             arrivingAt: "16:20"
         ),
@@ -913,8 +906,7 @@ private let onSavedAddresses: () -> Void
             price: "RM 0.00",
             pickup: "Pickup point",
             dropoff: "Drop-off point",
-            // 在途行只在模板有时才有，且时间文案长度一致。
-            transitProgress: template.transitProgress,
+            // 时间行只在模板有时才有，且长度一致。
             pickedUpAt: template.pickedUpAt.map { _ in "00:00" },
             arrivingAt: template.arrivingAt.map { _ in "00:00" }
         )
@@ -1059,10 +1051,29 @@ private let onSavedAddresses: () -> Void
             }
             .padding(.leading, Self.statusDotSize + AppSpacing.sm)
 
-            if let progress = order.transitProgress,
-               let pickedUpAt = order.pickedUpAt,
-               let arrivingAt = order.arrivingAt {
-                transitProgressRow(progress: progress, pickedUpAt: pickedUpAt, arrivingAt: arrivingAt)
+            // 状态段：**每个状态都有**（用户原话「进度应该是状态」）。
+            // 取消态由 `OrderStatus.showsMilestones` 判定不画，视图不判状态。
+            if order.status.showsMilestones {
+                HStack(spacing: AppSpacing.xs) {
+                    milestoneDots(order.status)
+
+                    Text(L10n.text(order.status.milestoneKey))
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .lineLimit(1)
+                }
+                .padding(.leading, Self.statusDotSize + AppSpacing.sm)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(L10n.text(order.status.milestoneKey))
+            }
+
+            // 时间行：只有带取件/预计到达时间的单才有（在途）。
+            // 它给的是时间，不是比例 —— 与「不要百分比」并不冲突。
+            if let pickedUpAt = order.pickedUpAt, let arrivingAt = order.arrivingAt {
+                Text(L10n.text("home.card.pickedUpArriving", [pickedUpAt, arrivingAt]))
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, Self.statusDotSize + AppSpacing.sm)
             }
         }
@@ -1074,65 +1085,40 @@ private let onSavedAddresses: () -> Void
         .accessibilityAddTraits(.isButton)
     }
 
-    /// 在途单的进度条 + 百分比 + 时间行。
+    /// 四段小圆点：已过实心、当前高亮（略大）、未到空心。
     ///
-    /// 进度条用 `Capsule` 双层实现（底条 + 填充条），不引入自绘控件：
-    /// 页面上已经有 `Capsule` 做胶囊的地方（StatusChip / 徽标），
-    /// 再造一个 `ProgressBar` 组件只会多出一套圆角与高度。
-    private func transitProgressRow(
-        progress: Double,
-        pickedUpAt: String,
-        arrivingAt: String
-    ) -> some View {
-        VStack(alignment: .leading, spacing: AppSpacing.xs) {
-            HStack(spacing: AppSpacing.sm) {
-                // 进度条：底层灰条 + 上层填充条按比例裁切。
-                //
-                // ⚠️ **不用 `GeometryReader`**：它在 `ImageRenderer` 离屏渲染里
-                // 会让这条基线直接 signal 11 崩掉（本卡实测）。这里改用
-                // 「填充层自己按 `progress` 占父宽」的写法 —— 父 HStack 里
-                // 灰条铺满、填充条同样铺满但外面套一层按比例收缩的容器，
-                // 不需要读父宽。
-                progressBar(progress)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityHidden(true)
-
-                Text("\(Int((min(max(progress, 0), 1) * 100).rounded()))%")
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .monospacedDigit()
+    /// 三态靠**形状与填充**区分，不单靠颜色 —— 色觉障碍用户也要能看出
+    /// 「走到哪了」。这与 `StatusChip` 用图标形状区分状态是同一条规矩。
+    private func milestoneDots(_ status: OrderStatus) -> some View {
+        HStack(spacing: Self.milestoneDotSpacing) {
+            ForEach(0..<Self.milestoneCount, id: \.self) { index in
+                let isReached = index <= status.milestoneIndex
+                let isCurrent = index == status.milestoneIndex
+                Circle()
+                    .fill(isReached ? AppColor.primary : AppColor.surface)
+                    .overlay {
+                        Circle()
+                            .strokeBorder(
+                                isReached ? AppColor.primary : AppColor.border,
+                                lineWidth: AppStroke.hairline
+                            )
+                    }
+                    .frame(
+                        width: isCurrent ? Self.milestoneDotCurrent : Self.milestoneDotDiameter,
+                        height: isCurrent ? Self.milestoneDotCurrent : Self.milestoneDotDiameter
+                    )
             }
-
-            Text(L10n.text("home.card.pickedUpArriving", [pickedUpAt, arrivingAt]))
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityHidden(true)
     }
 
-    /// 双层胶囊进度条：灰底铺满，填充层按 `progress` 比例覆盖。
-    ///
-    /// 用 `GeometryReader` 之外的办法：填充条自己声明「占可用宽度的 ratio」，
-    /// 靠外层 `HStack` 的 `Spacer` 把剩余空间顶出去 —— 全程不需要读父宽，
-    /// 因此在离屏渲染里也不用等布局回调。
-    private func progressBar(_ progress: Double) -> some View {
-        let ratio = min(max(progress, 0), 1)
-        return ZStack(alignment: .leading) {
-            Capsule(style: .continuous)
-                .fill(AppColor.border)
+    /// 四段里程碑的段数。与 `OrderStatus.milestoneIndex` 的 0...3 对应。
+    private static var milestoneCount: Int { 4 }
 
-            // 填充层：`ratio` 用 `Capsule` 的宽高比不好表达，
-            // 改用 `mask` 裁一条按比例宽度的矩形，圆角由底层胶囊保证。
-            Capsule(style: .continuous)
-                .fill(AppColor.primary)
-                .mask(alignment: .leading) {
-                    Rectangle()
-                        .scaleEffect(x: ratio, anchor: .leading)
-                }
-        }
-        .frame(height: Self.progressBarHeight)
-    }
+    /// 圆点直径与间距（设计定稿的细点）。组件层允许具名常量。
+    private static var milestoneDotDiameter: CGFloat { 6 }
+    private static var milestoneDotCurrent: CGFloat { 8 }
+    private static var milestoneDotSpacing: CGFloat { 4 }
 
     /// 状态点颜色。取既有语义色，不新造色值。
     ///
@@ -1152,9 +1138,6 @@ private let onSavedAddresses: () -> Void
     /// 状态点直径。组件层允许具名常量（页面层禁裸数值）；
     /// 8pt 取自设计定稿 home2x.png 的圆点。
     private static var statusDotSize: CGFloat { 8 }
-
-    /// 进度条高度。同上，设计定稿为细条。
-    private static var progressBarHeight: CGFloat { 6 }
 
     /// `.redacted` 灰块相对真实字形的高度补偿（pt）。
     ///
