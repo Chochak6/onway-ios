@@ -607,6 +607,9 @@ public struct OrdersListView: View {
     /// （详情刚刷新过的真实状态），其次样例原始状态；本栈取消成功的单
     /// 按 `.cancelled` 给。查不到该单（不在样例订单里）→ 返回 `[]` 走空态，
     /// 不硬塞假事件。
+    ///
+    /// T538：本栈刚取消的单带入口状态 + 所选原因生成连贯链；没记账的单
+    /// （样例 GP-2540）走默认入口。
     private func timelineEvents(for orderId: String) -> [StatusHistoryEvent] {
         guard let order = OrdersListSampleData.allOrders.first(where: { $0.id == orderId }) else {
             return []
@@ -616,6 +619,14 @@ public struct OrdersListView: View {
             status = .cancelled
         } else {
             status = refreshedStatuses[orderId] ?? order.status
+        }
+        if let from = cancelledFrom[orderId], let reason = cancelReasons[orderId] {
+            return TimelineDemoHistory.events(
+                for: status,
+                orderId: orderId,
+                cancelledFrom: from,
+                cancelReason: reason
+            )
         }
         return TimelineDemoHistory.events(for: status, orderId: orderId)
     }
@@ -660,11 +671,20 @@ public struct OrdersListView: View {
 
     @State private var path: [OrdersListRoute] = []
     @State private var cancellingOrderId: CancelTarget?
+    /// 取消原因（抽屉里的 4 选 1）。**只有这一份**（T538，与 `HomeView`
+    /// 同口径）：`CancelOrderContent` 的 `onConfirm` 传出所选值，本 @State
+    /// 只是接收口；不再与抽屉内部各选各的（T509 两份不一致的来源）。
     @State private var cancelReason: CancelOrderReason = .planChanged
 
     /// 本会话/本栈已取消成功的单号。详情据此覆写为已取消态；
     /// `orders` 计算属性据此把该单从两段过滤掉（理由见其注释）。
     @State private var cancelledIds: Set<String> = []
+
+    /// 每次取消的入口状态与所选原因（T538），供时间线生成连贯链。
+    /// 只在本栈取消成功的单上有记录；样例里本来就 cancelled 的单
+    /// （GP-2540）不在表中，走 DemoHistory 的默认入口。
+    @State private var cancelledFrom: [String: OrderStatus] = [:]
+    @State private var cancelReasons: [String: CancelOrderReason] = [:]
 
     /// 进页重拉回来的最新状态（T428，卡面第 4 条）。
     ///
@@ -955,6 +975,10 @@ public struct OrdersListView: View {
     /// 失败留抽屉 + 显示 `cancelError` 可重试，不做本地假翻转。
     /// 抽屉内容层没有错误/loading 参数，所以失败提示在外层包一层
     /// `VStack`——抽屉本体不改（一行没动）。
+    ///
+    /// T538：原因只用抽屉传出的所选值（`onConfirm(selected)`）；每次打开
+    /// 新单抽屉先归位 `.default`（见 `.onAppear`），与修饰器「每开必默认」
+    /// 同一口径。
     private func cancelSheet(for orderId: String) -> some View {
         let detail = OrderDetailSampleData.detail(for: orderId)
         return VStack(alignment: .leading, spacing: AppSpacing.lg) {
@@ -963,7 +987,10 @@ public struct OrdersListView: View {
                 cargoName: detail.cargoName,
                 status: detail.status,
                 reason: $cancelReason,
-                onConfirm: { confirmCancel(orderId) },
+                onConfirm: { selected in
+                    cancelReason = selected
+                    confirmCancel(orderId, reason: selected)
+                },
                 onKeep: {
                     cancelError = nil
                     cancellingOrderId = nil
@@ -976,20 +1003,29 @@ public struct OrdersListView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .onAppear {
+            if cancelReason != .default {
+                cancelReason = .default
+            }
+        }
     }
 
     /// 确认取消（T425）：真调仓储。与 `HomeView` 同一逻辑。
     ///
     /// 成功 → 记进 `cancelledIds` 关抽屉；失败 → 只设 `cancelError`，
     /// 抽屉不动，用户可改原因再点一次。
-    private func confirmCancel(_ orderId: String) {
+    /// 成功时同时记入口状态 + 所选原因（T538），供时间线生成连贯链。
+    private func confirmCancel(_ orderId: String, reason selected: CancelOrderReason) {
         guard !isCancelling else { return }
         isCancelling = true
         cancelError = nil
-        let reason = cancelReason.rawValue
+        let fromStatus = detail(for: orderId).status
+        let reason = selected.rawValue
         Task {
             do {
                 _ = try await orderRepository.cancelOrder(id: orderId, reason: reason)
+                cancelledFrom[orderId] = fromStatus
+                cancelReasons[orderId] = selected
                 cancelledIds.insert(orderId)
                 cancellingOrderId = nil
             } catch {

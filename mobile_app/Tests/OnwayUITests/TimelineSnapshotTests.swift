@@ -144,8 +144,11 @@ final class TimelineSnapshotTests: XCTestCase {
     /// 六种当前状态 → 生成的事件链条数与终点，必须与卡面口径一致。
     ///
     /// 条数表：PENDING 1 / ACCEPTED 2 / PICKED_UP 3 / IN_TRANSIT 4 /
-    /// DELIVERED 5 / CANCELLED 2。终点（`toStatus` 最后一个）必须等于当前状态，
+    /// DELIVERED 5 / CANCELLED 2（默认 pending 入口，T538）。
+    /// 终点（`toStatus` 最后一个）必须等于当前状态，
     /// 否则「按状态反推」等于瞎编（已发布那条终点是 pending，与当前状态无关）。
+    /// Accepted 入口的 cancelled 链是 3 条，单独断言见
+    /// `testDemoHistoryCancelledFromAcceptedIncludesAcceptedStopAndSelectedReason`。
     func testDemoHistoryChainsMatchStatus() {
         let expectedCounts: [OrderStatus: Int] = [
             .pending: 1, .accepted: 2, .pickedUp: 3,
@@ -164,8 +167,11 @@ final class TimelineSnapshotTests: XCTestCase {
         }
     }
 
-    /// 取消分支：发布 → 取消两条，取消条带「改变主意了」备注（复用既有键），
-    /// 且**不**假装中间发生过接单/取件。
+    /// 取消分支（默认入口）：发布 → 取消两条，取消条带「改变主意了」备注
+    /// （复用既有键），且**不**假装中间发生过接单/取件。
+    ///
+    /// 这是样例单 GP-2540（发布后被取消）的链。默认签名保持此行为不变
+    /// （T538 只给带参调用加入口状态与所选原因，默认路径不漂移）。
     func testDemoHistoryCancelledIncludesReasonAndNoFakeStops() {
         let events = TimelineDemoHistory.events(for: .cancelled, orderId: "GP-2540")
         XCTAssertEqual(events.count, 2)
@@ -173,7 +179,37 @@ final class TimelineSnapshotTests: XCTestCase {
         XCTAssertEqual(events.last?.note, "Plans have changed", "取消备注应复用既有键 order.cancel.reason.planChanged")
         XCTAssertFalse(events.last?.note?.hasPrefix("order.") ?? true, "取消备注不能是未翻译的 key 原文")
         XCTAssertFalse(events.contains { $0.toStatus == .accepted || $0.toStatus == .pickedUp },
-                       "取消单不该编出已接单/已取件的中间站")
+                       "pending 入口取消不该编出已接单/已取件的中间站")
+    }
+
+    /// 取消分支（Accepted 入口，T538）：发布 → 已接单 → 已取消三条，
+    /// 取消备注等于**所选原因**的译文（不是写死的 planChanged）。
+    ///
+    /// 这是 T509 Bug2 的回归网：此前从 Accepted 取消的时间线只有
+    /// 发布→取消两条（丢了 Accepted 站）、原因还恒是「改变主意了」，
+    /// 与用户在抽屉里所选不一致。
+    func testDemoHistoryCancelledFromAcceptedIncludesAcceptedStopAndSelectedReason() {
+        let events = TimelineDemoHistory.events(
+            for: .cancelled,
+            orderId: "GP-2609",
+            cancelledFrom: .accepted,
+            cancelReason: .wrongDetails
+        )
+        XCTAssertEqual(events.count, 3, "Accepted 入口取消应生成发布/接单/取消三条")
+        XCTAssertEqual(events.map(\.toStatus), [.pending, .accepted, .cancelled])
+        XCTAssertEqual(events.last?.fromStatus, .accepted, "取消事件的源状态应是 accepted")
+        XCTAssertEqual(
+            events.last?.note,
+            CancelOrderReason.wrongDetails.title,
+            "取消备注应等于所选原因（wrongDetails）的译文"
+        )
+        XCTAssertFalse(events.last?.note?.hasPrefix("order.") ?? true, "取消备注不能是未翻译的 key 原文")
+        XCTAssertFalse(events.contains { $0.toStatus == .pickedUp || $0.toStatus == .inTransit || $0.toStatus == .delivered },
+                       "Accepted 入口取消不该编出取件之后的站点")
+        // 升序给入（与默认链同一契约）。
+        for pair in zip(events, events.dropFirst()) {
+            XCTAssertLessThan(pair.0.at, pair.1.at, "Accepted 入口取消链应按时间升序给入")
+        }
     }
 
     /// 六个状态的标题都必须取到译文，不能是原样返回的 key。
