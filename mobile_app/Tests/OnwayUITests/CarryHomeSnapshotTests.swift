@@ -22,7 +22,8 @@
 // 画布尺寸的取舍
 // ─────────────────────────────────────────────────────────────────────────
 // 宽取 358（iPhone 内容区 390 − 两侧 16pt 页边距，与 SnapshotCoverageTests 一致）。
-// 高给 720：六层内容在 Dynamic Type `.large` 下实测约 640pt，留出余量。
+// 高给 1000（T456）：四段骨架 = 主动作卡 + In progress 路线行 + 顺路逐单行(x3) + 收益尾行，
+// 720 会裁掉收益尾行（实测被裁），尾行必须有像素看守。
 // **宁可给高不要给矮** —— 高度不足会把内容裁掉，然后被误读成布局回归。
 //
 // 首录：UPDATE_SNAPSHOTS=1 swift test --filter CarryHomeSnapshotTests
@@ -39,7 +40,7 @@ final class CarryHomeSnapshotTests: XCTestCase {
     // MARK: - 脚手架
 
     private let snapshotWidth: CGFloat = 358
-    private let snapshotHeight: CGFloat = 720
+    private let snapshotHeight: CGFloat = 1000
 
     /// 给被测视图套上页面底色与横向页边距。
     ///
@@ -65,13 +66,11 @@ final class CarryHomeSnapshotTests: XCTestCase {
 
     /// 默认态：六层必须齐全。
     ///
-    /// 这条图要证明的六件事，肉眼可逐一核对：
-    ///   1. 路线状态卡（图标托 + 起终点 + 时间车型 + Edit + 两行 keyvalue）
-    ///   2. 顺路任务入口卡（淡 accent 底，整块可点）
-    ///   3. `Active job` 区块标题
-    ///   4. 活跃任务卡（状态胶囊 + 单号 + 起终点 + tinted 按钮）
-    ///   5. `This month` 区块标题
-    ///   6. 收益卡（金额 + 说明 + 右侧图标）
+    /// 这条图要证明的四段骨架齐全（T456，与寄件首页同骨架）：
+    ///   1. 主动作卡 `Publish a route` 常驻在最上
+    ///   2. `In progress` 区：路线行进行（起终点 / 时间·车型 / 容量+品类 / 行内 Edit）
+    ///   3. 顺路任务区：逐单行（状态胶囊 + 单号 + 起终点 + Mark as delivered）
+    ///   4. 收益尾行：`This month` + 金额 + 本月汇总（一行，无单独大卡）
     @MainActor
     func testDefault() throws {
         try SnapshotHarness.assert(

@@ -48,7 +48,10 @@ import OnwayUIKit
 ///
 /// 为什么不在这里就解析成 Int：用户输入到一半（`"3"` 或空）也要能显示、能回填；
 /// 解析只在校验与提交时做。与 `ParcelDimensions` 同一切取。
-public struct CarryRouteDraft: Equatable, Sendable {
+/// - `Hashable`（T456）：它现在是 `HomeRoute.carryRoute` 的关联值，
+///   而路由 `path` 是 `[HomeRoute]`，元素必须 `Hashable`。
+///   字段全是 String/Date?，合成实现即可，不需要手写。
+public struct CarryRouteDraft: Equatable, Hashable, Sendable {
 
     /// 起点地址原文。空串表示未填。
     public var origin: String
@@ -954,13 +957,20 @@ public struct CarryRouteView: View {
     private let locationProvider: LocationProviding
     private let onNext: (CarryRouteDraft) -> Void
 
+    /// - Parameter initialDraft: 进页时回填的草稿（T456）。
+    ///   默认全空 = 「发布新路线」；从承运首页的路线行进来时带现有路线内容，
+    ///   用户看到的就是他已有那条路线，而不是一片占位。
     public init(
+        initialDraft: CarryRouteDraft = CarryRouteDraft(),
         locationProvider: LocationProviding = PreviewLocationProvider(),
         onNext: @escaping (CarryRouteDraft) -> Void = { _ in }
     ) {
+        self.initialDraft = initialDraft
         self.locationProvider = locationProvider
         self.onNext = onNext
     }
+
+    private let initialDraft: CarryRouteDraft
 
     public var body: some View {
         AppScreen(
@@ -969,7 +979,11 @@ public struct CarryRouteView: View {
             // V5：本页固定内联标题，展开/收起时间行时标题形态不再跳变。
             titleDisplayMode: .inline
         ) {
-            CarryRouteContent(locationProvider: locationProvider, onNext: onNext)
+            CarryRouteContent(
+                initialDraft: initialDraft,
+                locationProvider: locationProvider,
+                onNext: onNext
+            )
         }
     }
 }
