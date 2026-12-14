@@ -14,7 +14,7 @@
 //   3. 顺路任务入口卡：整块可点，淡 accent 玻璃底，右侧箭头
 //   4. 区块标题 `Active job`
 //   5. 活跃任务卡：状态胶囊 + 单号 + 起终点行 + tinted 主按钮
-//   6. 区块标题 `This month` + 收益卡：金额（等宽数字）+ 说明 + 右侧图标
+//   6. 收益降为列表尾行一行（金额 + 本月汇总），禁单独大卡（T456 与寄件对称）
 //
 // ─────────────────────────────────────────────────────────────────
 // 为什么拆成 Content + View 两层（本项目铁律）
@@ -171,6 +171,34 @@ enum CarryHomeSampleData {
 
     // MARK: 5. 活跃任务卡
 
+    /// 现有路线对应的 C1 草稿（T456：点路线行带草稿进 C1）。
+    /// 时间用固定样例时刻（不是 Date()）：基线/回填要可复现，不能每次跑都不一样。
+    static var routeDraft: CarryRouteDraft {
+        var draft = CarryRouteDraft()
+        draft.origin = routeTitle.origin
+        draft.destination = routeTitle.destination
+        draft.departure = sampleDeparture
+        draft.arrival = sampleArrival
+        draft.capacityWeight = "1750"
+        draft.capacityVolume = "12000"
+        return draft
+    }
+
+    /// 样例出发/到达时刻：以「今天 14:30 / 16:00」为基准的固定构造。
+    static var sampleDeparture: Date? {
+        Calendar.current.date(bySettingHour: 14, minute: 30, second: 0, of: Date())
+    }
+    static var sampleArrival: Date? {
+        Calendar.current.date(bySettingHour: 16, minute: 0, second: 0, of: Date())
+    }
+
+    /// 顺路可接的单（逐单行）。首单即活跃单，另两单为同路线待接单（样例值）。
+    static let nearbyJobs: [CarryHomeActiveJob] = [
+        CarryHomeActiveJob(orderNumber: "GP-2614", status: .inTransit, pickup: "Pavilion KL", dropoff: "Mid Valley Megamall"),
+        CarryHomeActiveJob(orderNumber: "GP-2618", status: .pending, pickup: "Mid Valley Megamall", dropoff: "Bangsar South"),
+        CarryHomeActiveJob(orderNumber: "GP-2621", status: .pending, pickup: "Pavilion KL", dropoff: "KL Sentral"),
+    ]
+
     /// 进行中的那一单。
     static let activeJob = CarryHomeActiveJob(
         orderNumber: "GP-2614",
@@ -290,6 +318,8 @@ public struct CarryHomeContent: View {
     /// **T347 起两处目标页都存在了**，所以补回 `onSelectJob` / `onDeliver` 两个回调。
     /// 详见文件头「三处交互点」那张表现已更新的说明。
     private let onEditRoute: () -> Void
+    /// 点路线行进 C1 并回填草稿（T456）。参数是现有路线的草稿内容。
+    private let onOpenRoute: (CarryRouteDraft) -> Void
     private let onSelectJob: () -> Void
     private let onDeliver: () -> Void
     private let onPublishRoute: () -> Void
@@ -306,9 +336,11 @@ public struct CarryHomeContent: View {
         onEditRoute: @escaping () -> Void = {},
         onSelectJob: @escaping () -> Void = {},
         onDeliver: @escaping () -> Void = {},
-        onPublishRoute: @escaping () -> Void = {}
+        onPublishRoute: @escaping () -> Void = {},
+        onOpenRoute: @escaping (CarryRouteDraft) -> Void = { _ in }
     ) {
         self.onEditRoute = onEditRoute
+        self.onOpenRoute = onOpenRoute
         self.onSelectJob = onSelectJob
         self.onDeliver = onDeliver
         self.onPublishRoute = onPublishRoute
@@ -317,15 +349,146 @@ public struct CarryHomeContent: View {
     // MARK: - Body
 
     public var body: some View {
-        // 区块之间 `xl`（24），与 `HomeContent` 同一节奏：
-        // 区块内标题与内容的间距由 `SectionHeader` 自带的纵向留白承担。
+        // 统一寄件骨架（T456）：主动作卡常驻 → In progress 区（路线行进列表）
+        // → 顺路任务区（逐单行）→ 收益尾行。删两张异形卡（带 Edit 路线大卡 + 玻璃顺路卡）。
+        // 区块之间 `xl`（24），与 `HomeContent` 同一节奏。
         VStack(alignment: .leading, spacing: AppSpacing.xl) {
             publishRouteCard
-            routeCard
-            nearbyJobsSummaryCard
-            activeJobSection
-            earningsSection
+            inProgressRouteSection
+            nearbyJobsSection
+            earningsTailRow
         }
+    }
+
+    // MARK: - In progress：路线行进列表
+
+    /// 路线本身进列表：整卡进 C1 编辑回填，Edit 回归行内小字（不再另起整卡）。
+    /// 骨架与寄件 `inProgressSection` 对等：SectionHeader + 逐行卡。
+    private var inProgressRouteSection: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.md) {
+            SectionHeader(L10n.text("home.section.inProgress"))
+            routeRow
+        }
+    }
+
+    /// 路线行：起终点 / 时间·车型 / 状态 + 行内 Edit 小字。整行可点进 C1。
+    private var routeRow: some View {
+        CardContainer(isInteractive: true) {
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                HStack(spacing: AppSpacing.sm) {
+                    Text(CarryHomeSampleData.routeTitle.title)
+                        .font(AppFont.body.weight(.medium))
+                        .foregroundStyle(AppColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: AppSpacing.sm)
+                    // Edit 是**视觉标记**：整行都可点、动作相同（带草稿进 C1）。
+                    // 不给它单独手势：两层 onTapGesture 竞争会让点击落到空动作上
+                    // （T456 实测：点行内文字进 C1 但草稿为空）。
+                    Text(CarryHomeCopy.edit)
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.primary)
+                        .padding(.vertical, AppSpacing.xs)
+                        .accessibilityHidden(true)
+                }
+                Text(CarryHomeSampleData.routeTitle.schedule)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textSecondary)
+                Text("\(CarryHomeSampleData.capacity.range) · \(CarryHomeSampleData.capacity.willingToCarry)")
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .contentShape(Rectangle())
+        // 整行进 C1 并带现有路线草稿（T456 工单：点路线行带草稿进）。
+        .onTapGesture { onOpenRoute(CarryHomeSampleData.routeDraft) }
+        .accessibilityAddTraits(.isButton)
+    }
+
+    // MARK: - 顺路任务区：逐单行进详情
+
+    /// 顺路任务逐单行：每行进现有任务详情（与寄件订单行同款 push）。
+    /// 条数汇总句保留在区标题下作弱提示，不再单独成玻璃卡。
+    private var nearbyJobsSection: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.md) {
+            SectionHeader(CarryHomeCopy.activeJobSection)
+            Text(CarryHomeCopy.jobsAlongRoute(CarryHomeSampleData.jobsAlongRouteCount))
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
+            nearbyJobRows
+        }
+    }
+
+    private var nearbyJobRows: some View {
+        VStack(spacing: AppSpacing.md) {
+            ForEach(CarryHomeSampleData.nearbyJobs, id: \.orderNumber) { job in
+                nearbyJobRow(job)
+            }
+        }
+    }
+
+    private func nearbyJobRow(_ job: CarryHomeActiveJob) -> some View {
+        CardContainer(isInteractive: true) {
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                HStack(spacing: AppSpacing.sm) {
+                    StatusChip(status: job.status)
+                    Spacer(minLength: AppSpacing.sm)
+                    Text(job.orderNumber)
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textDisabled)
+                        .monospacedDigit()
+                }
+                routeMiniRow(pickup: job.pickup, dropoff: job.dropoff)
+                AppButton(CarryHomeCopy.deliverAction, style: .tinted) { onDeliver() }
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onSelectJob)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func routeMiniRow(pickup: String, dropoff: String) -> some View {
+        HStack(spacing: AppSpacing.xs) {
+            Image(systemName: AppIcon.Field.pickup)
+                .font(AppFont.captionSmall)
+                .foregroundStyle(AppColor.textDisabled)
+                .accessibilityHidden(true)
+            Text(pickup)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
+                .lineLimit(1)
+            Image(systemName: AppIcon.Nav.forward)
+                .font(AppFont.captionSmall)
+                .foregroundStyle(AppColor.textDisabled)
+                .accessibilityHidden(true)
+            Text(dropoff)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+    }
+
+    // MARK: - 收益尾行
+
+    /// 收益降为列表尾行一行（金额 + 本月汇总），禁单独大卡（T456）。
+    private var earningsTailRow: some View {
+        HStack(spacing: AppSpacing.xs) {
+            Text(CarryHomeCopy.thisMonthSection)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
+            Text(CarryHomeSampleData.earnings.amount)
+                .font(AppFont.subheadline)
+                .monospacedDigit()
+                .foregroundStyle(AppColor.textPrimary)
+            // 不截断：本月汇总句在窄屏/AX 下会超一行，截断会丢掉「settled in cash」这个结论。
+            Text(CarryHomeCopy.earningsNote(CarryHomeSampleData.earnings.deliveryCount))
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - 1.5 发布路线入口
@@ -392,244 +555,6 @@ public struct CarryHomeContent: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    // MARK: - 2. 路线状态卡
-
-    /// 当前生效的路线。
-    ///
-    /// 为什么 `Edit` 是纯文字而不是 `AppButton`：它在设计图里是卡片**右上角的
-    /// 一行小字**，尺寸与正文不同级。用按钮会让它撑成一整行，破坏卡片结构。
-    /// 可点范围由整行的 `contentShape` 给定，触控目标仍满足最小尺寸。
-    private var routeCard: some View {
-        CardContainer {
-            VStack(alignment: .leading, spacing: AppSpacing.md) {
-                HStack(alignment: .top, spacing: AppSpacing.md) {
-                    Image(systemName: AppIcon.Field.route)
-                        .font(AppFont.subheadline)
-                        .fontWeight(AppIcon.weightSmall)
-                        .foregroundStyle(AppColor.primary)
-                        .frame(width: AppTile.size, height: AppTile.size)
-                        .background(
-                            AppColor.tileFill,
-                            in: RoundedRectangle(cornerRadius: AppTile.radius, style: .continuous)
-                        )
-                        .accessibilityHidden(true)
-
-                    VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                        Text(CarryHomeSampleData.routeTitle.title)
-                            .font(AppFont.body.weight(.medium))
-                            .foregroundStyle(AppColor.textPrimary)
-                            // 地名可能很长，允许换行而不是截断
-                            .fixedSize(horizontal: false, vertical: true)
-
-                        Text(CarryHomeSampleData.routeTitle.schedule)
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppColor.textSecondary)
-                    }
-
-                    Spacer(minLength: AppSpacing.sm)
-
-                    Text(CarryHomeCopy.edit)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.primary)
-                        .padding(.vertical, AppSpacing.xs)
-                        .contentShape(Rectangle())
-                        .onTapGesture(perform: onEditRoute)
-                        .accessibilityAddTraits(.isButton)
-                }
-
-                AppFormDivider()
-
-                AppKeyValueRow(
-                    label: CarryHomeCopy.capacityLabel,
-                    value: CarryHomeSampleData.capacity.range,
-                    symbol: AppIcon.Field.capacity
-                )
-
-                AppKeyValueRow(
-                    label: CarryHomeCopy.willingToCarryLabel,
-                    value: CarryHomeSampleData.capacity.willingToCarry,
-                    symbol: AppIcon.Field.parcel
-                )
-            }
-        }
-    }
-
-    // MARK: - 3. 顺路任务入口卡
-
-    /// 沿路线能接的任务数。**纯展示，不可点。**（T183）
-    ///
-    /// ══════════════════════════════════════════════════════════════════
-    /// 为什么从「整块可点」改成纯展示
-    /// ══════════════════════════════════════════════════════════════════
-    /// 它原来的样子是一个**入口**：绿色淡染卡 + 右侧 `chevron.right`。
-    /// 视觉语言在说「这里能进去看清单」，而目标页（顺路任务列表）根本没做。
-    /// 用户点一下没反应 → 以为 App 卡了。
-    ///
-    /// 两种补救里选了「去掉入口感」而不是「灰掉」：
-    ///   · 灰掉仍然保留箭头与按钮外观，那是在说「这里通向别处，只是暂时不通」，
-    ///     用户会反复去点、反复去试；
-    ///   · 纯展示则是「这是一条信息」——「你路上有 3 单可接、最短绕行 0.8 km」
-    ///     本身就是有价值的结论，删掉它反而丢了信息。
-    ///
-    /// 具体的两处改动：
-    ///   1. `CardContainer(isInteractive:)` 不再传 true —— 它会加按压反馈
-    ///      与 `.isButton` 无障碍特征，两者都在暗示「可点」
-    ///   2. 去掉右侧 `chevron.right` —— 全站箭头一律表示「有下一页」
-    ///
-    /// 淡染底**保留**：它不是可点性的标志（可点性由按压反馈与箭头表达），
-    /// 而是「这一块是顺路相关的重点信息」的层级标记，与设计图的视觉意图一致。
-    ///
-    /// 顺路任务列表页做出来之后，把它改回 `CardContainer(isInteractive: true)`
-    /// + 箭头 + 回调即可 —— 那时 `CarryHomeContent` 要重新长回第二个回调参数。
-    private var nearbyJobsSummaryCard: some View {
-        // T347：**恢复可点**（T183 曾去掉可点外观，因为当时没有目标页）。
-        //
-        // 现在目标页存在了 —— `TaskDetailContent`（580 行）写好了却零入口。
-        // 所以把「入口」的三个要素一起补回来：按压反馈、箭头、真回调。
-        // 只补其中一个会造成新的不一致（有箭头但不可点 = 用户反复戳）。
-        CardContainer(isInteractive: true) {
-            HStack(spacing: AppSpacing.sm) {
-                VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                    Text(CarryHomeCopy.jobsAlongRoute(CarryHomeSampleData.jobsAlongRouteCount))
-                        .font(AppFont.headline)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    Text(CarryHomeCopy.shortestDetour(CarryHomeSampleData.shortestDetourKm))
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                // 箭头 = 有下一页。这一行现在真的通向任务详情。
-                Image(systemName: "chevron.right")
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textDisabled)
-                    .accessibilityHidden(true)
-            }
-            .background {
-                RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                    .fill(AppColor.primaryContainer.opacity(0.7))
-                    .padding(-AppSpacing.cardPadding)
-            }
-        }
-        // 整卡可点：只让文字可点会让「点在空白处没反应」，而这张卡的空白占了大半。
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onSelectJob)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint(CarryHomeCopy.jobsAlongRoute(CarryHomeSampleData.jobsAlongRouteCount))
-    }
-
-    // MARK: - 5. 活跃任务
-
-    @ViewBuilder
-    private var activeJobSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.md) {
-            SectionHeader(CarryHomeCopy.activeJobSection)
-
-            CardContainer {
-                VStack(alignment: .leading, spacing: AppSpacing.md) {
-                    HStack {
-                        StatusChip(status: CarryHomeSampleData.activeJob.status)
-                        Spacer(minLength: AppSpacing.sm)
-                        Text(CarryHomeSampleData.activeJob.orderNumber)
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppColor.textDisabled)
-                            .monospacedDigit()
-                    }
-
-                    HStack(spacing: AppSpacing.xs) {
-                        Image(systemName: AppIcon.Field.pickup)
-                            .font(AppFont.captionSmall)
-                            .foregroundStyle(AppColor.textDisabled)
-                            .accessibilityHidden(true)
-
-                        Text(CarryHomeSampleData.activeJob.pickup)
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppColor.textSecondary)
-                            .lineLimit(1)
-
-                        Image(systemName: AppIcon.Nav.forward)
-                            .font(AppFont.captionSmall)
-                            .foregroundStyle(AppColor.textDisabled)
-                            .accessibilityHidden(true)
-
-                        Text(CarryHomeSampleData.activeJob.dropoff)
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppColor.textSecondary)
-                            .lineLimit(1)
-
-                        Spacer(minLength: 0)
-                    }
-
-                    // tinted：淡 accent 底 + accent 字。设计图的「次要主操作」形态。
-                    // 它不抢 `primary` 的视觉权重（那留给真正的「下一步」），
-                    // 但比 `secondary` 的描边按钮更强调「这是一件要你做的事」。
-                    //
-                    // ══════════════════════════════════════════════════════
-                    // 已启用（T347）—— 送达确认页 `OrderProgressView` 已接上
-                    // ══════════════════════════════════════════════════════
-                    // T183 时它是禁用的 —— 那时送达确认页还没做。
-                    // 下面几段是**当时**为什么选「保留按钮 + 禁用」而不是「抽掉按钮」
-                    // 的理由：那个判断本身仍然成立，将来再遇到「目标页没做」还适用，
-                    // 所以保留原文，只把时态改成过去。
-                    //
-                    // 旧版这里是个空闭包：按钮长得完全正常，点下去毫无反应。
-                    // 用户最可能的推断是「App 卡了」，然后反复点。
-                    //
-                    // 为什么保留按钮、只禁用，而不是把它抽掉：
-                    //   · 这是这一屏唯一的动作，也是承运方当下真想做的事。
-                    //     整块消失会让「在途订单」只剩一具读数的空壳；
-                    //   · `AppButton` 的禁用态是**平台既有**的「暂不可用」表达：
-                    //     降透明度 + `textDisabled` 字色 + `.isStaticText`
-                    //     无障碍特征 + `allowsHitTesting(false)`。
-                    //     它和「可点但没反应」在视觉与朗读上都明确不同。
-                    //
-                    // T347 更新：已去掉 `isEnabled`、已接回 `onDeliver`。
-                    AppButton(
-                        CarryHomeCopy.deliverAction,
-                        style: .tinted
-                    ) {
-                        onDeliver()
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: - 6. 本月收益
-
-    @ViewBuilder
-    private var earningsSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.md) {
-            SectionHeader(CarryHomeCopy.thisMonthSection)
-
-            CardContainer {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                        // 金额是账目数字：等宽字体保证不同金额上下对齐
-                        Text(CarryHomeSampleData.earnings.amount)
-                            .font(AppFont.monoDigits)
-                            .foregroundStyle(AppColor.textPrimary)
-
-                        Text(CarryHomeCopy.earningsNote(CarryHomeSampleData.earnings.deliveryCount))
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-
-                    Spacer(minLength: AppSpacing.sm)
-
-                    Image(systemName: AppIcon.Field.money)
-                        .font(AppFont.title)
-                        .fontWeight(AppIcon.weightSmall)
-                        .foregroundStyle(AppColor.textDisabled)
-                        .accessibilityHidden(true)
-                }
-            }
-        }
-    }
 }
 
 // MARK: - 外壳

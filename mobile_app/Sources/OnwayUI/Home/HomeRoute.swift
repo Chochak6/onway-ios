@@ -29,7 +29,12 @@ enum HomeRoute: Hashable {
     /// `/send/review` —— B4 核对与提交
     case sendReview
     /// `/carry/route/places` —— C1 路线起终点与出行时间（T164）
-    case carryRoute
+    ///
+    /// 带草稿（T456）：从首页路线行进入时回填现有路线，从「发布路线」进入时为空。
+    /// 草稿放进路由而**不放进 @State**：destination 与状态写在同一次更新里求值时，
+    /// `@State` 的写入对 destination 不可见（T425 在同一栈上实测过），
+    /// 路由关联值是求值入参本身，没有这个时序问题。
+    case carryRoute(CarryRouteDraft?)
     /// `/carry/route/capacity` —— C2 运输方式与可用容量
     case carryCapacity
     /// `/carry/route/restrictions` —— C3 货物限制与发布

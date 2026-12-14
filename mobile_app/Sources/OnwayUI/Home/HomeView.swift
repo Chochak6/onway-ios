@@ -120,6 +120,7 @@ public struct HomeView: View {
     // MARK: - 承运流程草稿
     @State private var carryCapacity: CarryCapacityDraft = CarryCapacityDraft()
 
+
     // MARK: 初始化
 
     /// - Parameter onSendEntry: 点「发布寄件请求」时的外部回调（深链 / 埋点用）。
@@ -442,7 +443,10 @@ public struct HomeView: View {
                 // 所以返回时会回到首页，与分段的位置一致。
                 carryContent: {
                     CarryHomeContent(
-                        onEditRoute: { path.append(.carryRoute) },
+                        // 行内 Edit 与整行点击统一走「带草稿回填」。
+                        onEditRoute: {
+                            path.append(.carryRoute(CarryHomeSampleData.routeDraft))
+                        },
                         // 顺路任务整卡 → 任务详情（T347）。候选列表页还没做，
                         // 所以暂时直接进单条详情（样例里那一单），不造假列表。
                         onSelectJob: { path.append(.carryTaskDetail("GP-2614")) },
@@ -455,7 +459,16 @@ public struct HomeView: View {
                         // `CarryRouteView` 的 `initialDraft` 默认就是全空草稿，
                         // 所以「空态进入」不需要额外参数，也不该为它另开一条路由
                         // —— 两条路由指向同一个页面，只会让「返回后回哪」变难解释。
-                        onPublishRoute: { path.append(.carryRoute) }
+                        // 发布新路线：清空待回填草稿，进 C1 是全空草稿。
+                        onPublishRoute: {
+                            path.append(.carryRoute(nil))
+                        },
+                        // 点路线行：带现有路线草稿进 C1（T456 工单要求）。
+                        // 先提交状态、下一 runloop 再压栈：同一事务里「先写 @State 再
+                        // append path」会让 destination 求值时读到旧值（T425 实测过的坑）。
+                        onOpenRoute: { draft in
+                            path.append(.carryRoute(draft))
+                        }
                     )
                 },
                 // 点「发布寄件请求」→ 压入 B1。
@@ -635,8 +648,16 @@ public struct HomeView: View {
             }
 
         // ── 承运流程 C1 → C2 → C3 ──
-        case .carryRoute:
-            CarryRouteView(locationProvider: locationProvider, onNext: { _ in path.append(.carryCapacity) })
+        case .carryRoute(let seedDraft):
+            // 草稿从路由关联值取（T456）：入参与 destination 求值同源，无 @State 时序问题。
+            // nil = 发布新路线（空草稿），非 nil = 从路线行进来要回填。
+            CarryRouteView(
+                initialDraft: seedDraft ?? CarryRouteDraft(),
+                locationProvider: locationProvider
+            ) { _ in
+                path.append(.carryCapacity)
+            }
+            .id(seedDraft?.origin ?? "__new__")
         case .carryCapacity:
             CarryCapacityView(initial: carryCapacity) { draft in
                 carryCapacity = draft

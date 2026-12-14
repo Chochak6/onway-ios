@@ -48,7 +48,10 @@ import OnwayUIKit
 ///
 /// 为什么不在这里就解析成 Int：用户输入到一半（`"3"` 或空）也要能显示、能回填；
 /// 解析只在校验与提交时做。与 `ParcelDimensions` 同一切取。
-public struct CarryRouteDraft: Equatable, Sendable {
+/// - `Hashable`（T456）：它现在是 `HomeRoute.carryRoute` 的关联值，
+///   而路由 `path` 是 `[HomeRoute]`，元素必须 `Hashable`。
+///   字段全是 String/Date?，合成实现即可，不需要手写。
+public struct CarryRouteDraft: Equatable, Hashable, Sendable {
 
     /// 起点地址原文。空串表示未填。
     public var origin: String
@@ -245,12 +248,15 @@ public enum CarryRouteCopy {
     public static var originLabel: String { L10n.text("carry.route.origin.label") }
     public static var originPlaceholder: String { L10n.text("carry.route.origin.placeholder") }
     public static var originHint: String { L10n.text("carry.route.origin.hint") }
+    /// 已填地址时的副标题（T456）：告诉用户这行可点进去改，而不是再喊「请输入」。
+    public static var originEditHint: String { L10n.text("carry.route.origin.edit") }
 
     public static var destinationLabel: String { L10n.text("carry.route.destination.label") }
     public static var destinationPlaceholder: String {
         L10n.text("carry.route.destination.placeholder")
     }
     public static var destinationHint: String { L10n.text("carry.route.destination.hint") }
+    public static var destinationEditHint: String { L10n.text("carry.route.destination.edit") }
 
     public static var addressRequired: String { L10n.text("carry.route.address.required") }
 
@@ -297,8 +303,8 @@ public enum CarryRouteCopy {
     public static var allStrings: [String] {
         [
             title, subtitle,
-            originLabel, originPlaceholder, originHint,
-            destinationLabel, destinationPlaceholder, destinationHint,
+            originLabel, originPlaceholder, originHint, originEditHint,
+            destinationLabel, destinationPlaceholder, destinationHint, destinationEditHint,
             addressRequired, addressSheetTitle, addressSheetPlaceholder, confirmTitle,
             departureLabel, departureSelect, arrivalLabel, arrivalSelect,
             arrivalBeforeDeparture, timeCancelTitle,
@@ -561,9 +567,11 @@ public struct CarryRouteContent: View {
         return AddressInputRow(
             kind: kind,
             title: filled ? text : placeholder(for: target),
+            // 副标题必须看 filled（T456 修 bug）：已填地址却还喊「请输入」，
+            // 用户会以为回填失败。错误态优先级不变（错误 > 编辑态 > 占位提示）。
             subtitle: showsError
                 ? CarryRouteCopy.addressRequired
-                : hint(for: target),
+                : (filled ? editHint(for: target) : hint(for: target)),
             state: showsError ? .error : (filled ? .filled : .placeholder),
             onTap: { searchingTarget = target },
             presentation: .embedded,
@@ -594,6 +602,15 @@ public struct CarryRouteContent: View {
         switch target {
         case .destination: return CarryRouteCopy.destinationPlaceholder
         default:           return CarryRouteCopy.originPlaceholder
+        }
+    }
+
+    /// 已填地址时的副标题：告诉用户这行可以点进去改，而不是再喊一次「请输入」。
+    private func editHint(for target: CarryEditTarget) -> String {
+        switch target {
+        case .destination: return CarryRouteCopy.destinationEditHint
+        case .departure, .arrival: return CarryRouteCopy.routeTitle
+        default:           return CarryRouteCopy.originEditHint
         }
     }
 
@@ -954,13 +971,20 @@ public struct CarryRouteView: View {
     private let locationProvider: LocationProviding
     private let onNext: (CarryRouteDraft) -> Void
 
+    /// - Parameter initialDraft: 进页时回填的草稿（T456）。
+    ///   默认全空 = 「发布新路线」；从承运首页的路线行进来时带现有路线内容，
+    ///   用户看到的就是他已有那条路线，而不是一片占位。
     public init(
+        initialDraft: CarryRouteDraft = CarryRouteDraft(),
         locationProvider: LocationProviding = PreviewLocationProvider(),
         onNext: @escaping (CarryRouteDraft) -> Void = { _ in }
     ) {
+        self.initialDraft = initialDraft
         self.locationProvider = locationProvider
         self.onNext = onNext
     }
+
+    private let initialDraft: CarryRouteDraft
 
     public var body: some View {
         AppScreen(
@@ -969,7 +993,11 @@ public struct CarryRouteView: View {
             // V5：本页固定内联标题，展开/收起时间行时标题形态不再跳变。
             titleDisplayMode: .inline
         ) {
-            CarryRouteContent(locationProvider: locationProvider, onNext: onNext)
+            CarryRouteContent(
+                initialDraft: initialDraft,
+                locationProvider: locationProvider,
+                onNext: onNext
+            )
         }
     }
 }

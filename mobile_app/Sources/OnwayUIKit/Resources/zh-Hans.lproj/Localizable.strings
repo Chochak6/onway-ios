@@ -316,6 +316,8 @@
 	<string>出发时间</string>
 	<key>carry.route.departure.select</key>
 	<string>选择出发时间</string>
+	<key>carry.route.destination.edit</key>
+	<string>点击修改送达地址</string>
 	<key>carry.route.destination.hint</key>
 	<string>输入送达地址</string>
 	<key>carry.route.destination.label</key>
@@ -326,6 +328,8 @@
 	<string>到达时间必须晚于出发时间</string>
 	<key>carry.route.next</key>
 	<string>下一步</string>
+	<key>carry.route.origin.edit</key>
+	<string>点击修改取件地址</string>
 	<key>carry.route.origin.hint</key>
 	<string>输入取件地址</string>
 	<key>carry.route.origin.label</key>

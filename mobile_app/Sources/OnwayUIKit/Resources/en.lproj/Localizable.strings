@@ -316,6 +316,8 @@
 	<string>Departure</string>
 	<key>carry.route.departure.select</key>
 	<string>Select departure time</string>
+	<key>carry.route.destination.edit</key>
+	<string>Tap to edit drop-off address</string>
 	<key>carry.route.destination.hint</key>
 	<string>Enter the drop-off address</string>
 	<key>carry.route.destination.label</key>
@@ -326,6 +328,8 @@
 	<string>Arrival time must be later than departure time</string>
 	<key>carry.route.next</key>
 	<string>Next</string>
+	<key>carry.route.origin.edit</key>
+	<string>Tap to edit pickup address</string>
 	<key>carry.route.origin.hint</key>
 	<string>Enter the pickup address</string>
 	<key>carry.route.origin.label</key>

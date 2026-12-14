@@ -2547,6 +2547,40 @@
           }
         }
       }
+    },
+    "carry.route.origin.edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to edit pickup address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点击修改取件地址"
+          }
+        }
+      }
+    },
+    "carry.route.destination.edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to edit drop-off address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点击修改送达地址"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
