@@ -173,23 +173,26 @@ public enum AppIcon {
     /// 「名字写错运行时渲染成空白、靠人眼截图才发现」（文件头两起事故）。
     /// 自定义图没有系统符号库可核对，所以这里用运行期硬失败替代
     /// `allSymbolNames` 的测试核对 —— 写错一个名字，第一时间在开发期炸出来，
-    /// 而不是上线后某个格子是空的。
+    /// 而不是上线后某个格子是空的。15 个名字的覆盖由
+    /// `Tests/OnwayUIKitTests/AppIconCustomTests.swift` 真遍历断言（见下）。
     ///
-    /// ⚠️ 为什么必须走 Asset Catalog（`Media.xcassets` 的 imageset）、
-    /// 不能按文件 URL 直读 SVG：实测（T504 真机崩溃复盘）
+    /// ⚠️ 为什么 iOS 必须走 Asset Catalog、macOS 只能按文件读（实测，T504）：
     ///   · `UIImage(contentsOfFile:)` **不解码 SVG**，返回 nil → fatalError。
-    ///     iOS 只认位图；SVG 图必须进 `.car` 才有解码路径。
-    ///   · macOS 的 `NSImage(contentsOf:)` 能解码 SVG —— 这就是「macOS 基线
-    ///     全绿、真机一点就崩」的成因：两平台行为不同，骗过了测试。
-    ///   · `Image(_:bundle:)` 在 macOS 对 SPM 裸放的 SVG 也不解析，四格空白。
-    ///   · `NSImage(named:)` 在 macOS 只查主 Bundle，查不到 SPM 的 `.module`
-    ///     bundle（实测 fatalError）——所以 macOS 侧只能按文件 URL 读裸 SVG。
+    ///     iOS 只认位图；SVG 图必须进 `.car` 才有解码路径，真机路径已证。
+    ///   · `NSImage(named:)` 在 macOS 只查主 Bundle，查不到 SPM 的 `.module`。
+    ///   · `Image(_:bundle:)` 在 macOS 上对 SPM `.module` 按名查 catalog
+    ///     **不可靠**：本地 Xcode 27.2 命中、远端 Xcode 26.6 查不到返回空图
+    ///     （PR #189 两轮复现，`cargo-documents` 处 fatal）——本地绿不能替代远端。
+    ///   · 按文件 URL 读裸 SVG 在 SPM 里必须**不带 subdirectory**：`.process`
+    ///     把 `Resources/icons/` 拍平到 bundle 根；带 `"icons"` 查不到。
     ///
     /// 结论是两路取图、同一份几何源：
     ///   · iOS：`Media.xcassets` imageset + `UIImage(named:in: .module)`（查 `.car`）
-    ///   · macOS：`Resources/icons/*.svg` + `NSImage(contentsOf:)`（读文件）
+    ///   · macOS：`Resources/icons/*.svg` + `Bundle.module.url(...)`（无 subdirectory）
+    ///     + `NSImage(contentsOf:)`（读文件，`isTemplate = true`）
     /// 两份资源都由设计源文件生成（`docs/design/icons/` 是唯一事实源），
-    /// 改图标时两边要同步 —— `allCustomIconNames` 的测试会同时核两路。
+    /// 改图标时两边要同步 —— 上面那条测试在 macOS 宿主上逐名核裸 SVG 路径，
+    /// iOS 真机路径由寄件五格实拍覆盖。
     /// 模板渲染统一 `alwaysTemplate` / `isTemplate`，由调用方 `foregroundStyle` 给色。
     public static func templateImage(named name: String) -> Image {
         #if os(iOS)
@@ -198,17 +201,19 @@ public enum AppIcon {
         }
         return Image(uiImage: uiImage.withRenderingMode(.alwaysTemplate))
         #elseif os(macOS)
-        // macOS 宿主：`NSImage(named:)` 只查主 Bundle，查不到 SPM 的 `.module`；
-        // 按文件 URL 查裸 SVG 时 `url(forResource:)` 在测试宿主的 bundle 索引里
-        //Steel 也找不到（实测）。唯一可行的同路写法是 SwiftUI 按名查 Asset Catalog：
-        // `Image(_:bundle:)` 对已编译的 `Assets.car` 两平台一致。
-        // 资源存在性仍先核一遍（查 `.car` 里有没有这个名字走的是
-        // 同一个 imageset 索引），不存在照样 fatalError、不静默空白。
-        guard Bundle.module.url(forResource: "Assets", withExtension: "car") != nil else {
-            fatalError("AppIcon: template image resource \"\(name)\" not found in Bundle — check Media.xcassets sync and spelling")
+        // macOS 宿主（快照基线）：按文件 URL 读裸 SVG，不走 catalog 按名查
+        // （`Image(_:bundle:)` 在 Xcode 26.6 上对 SPM `.module` 查不到，见头注释）。
+        // 注意：这里的 `Bundle.module` 是 OnwayUIKit 自己的 bundle；
+        // 测试代码里写的同名符号指的是测试 target 的 bundle、指不到这里，
+        // 测试必须走本函数的公开入口验证，不能自己拼 URL。
+        guard let url = Bundle.module.url(forResource: name, withExtension: "svg") else {
+            fatalError("AppIcon: template image resource \"\(name)\" not found in Bundle — check Resources/icons sync and spelling")
         }
-        return Image(name, bundle: .module)
-            .renderingMode(.template)
+        guard let nsImage = NSImage(contentsOf: url) else {
+            fatalError("AppIcon: template image resource \"\(name)\" exists at \(url.path) but failed to decode")
+        }
+        nsImage.isTemplate = true
+        return Image(nsImage: nsImage)
         #else
         return Image(systemName: "questionmark.square.dashed")
         #endif
