@@ -22,13 +22,27 @@ final class SavedRoutesSnapshotTests: XCTestCase {
 
     private let width: CGFloat = 358
 
-    /// 有数据态样例：两条路线（与 seeded() 样例同源口径：KL 市中心出发）。
+    /// 有数据态样例：两条路线（与种子样例口径：KL 市中心出发）。
+    ///
+    /// 固定 `now`（T514）：seeded() 默认用运行时刻算两条路线的出发时间，
+    /// 基线录于哪天、日期行就印哪天，跨天必红（12-14 录的基线 12-15 就红）。
+    /// 传固定基准（2026-12-14 10:00）后出发时间恒为「基准 +1h / +24h」，
+    /// 与运行日期无关。app 里的 seeded() 仍用真实时间，产品行为不变。
     private var sampleRoutes: [RouteSummary] {
-        // 同步取样例：走 seeded() 具体 Mock（协议补 fetchMyRoutes 前的唯一取数口）。
+        var components = DateComponents()
+        components.year = 2026
+        components.month = 12
+        components.day = 14
+        components.hour = 10
+        components.minute = 0
+        guard let now = Calendar(identifier: .gregorian).date(from: components) else {
+            XCTFail("样例基准时刻构造失败")
+            return []
+        }
         let semaphore = DispatchSemaphore(value: 0)
         var result: [RouteSummary] = []
         Task {
-            result = (try? await RouteRepositoryMock.seeded().fetchMyRoutes()) ?? []
+            result = (try? await RouteRepositoryMock.seeded(now: now).fetchMyRoutes()) ?? []
             semaphore.signal()
         }
         semaphore.wait()
