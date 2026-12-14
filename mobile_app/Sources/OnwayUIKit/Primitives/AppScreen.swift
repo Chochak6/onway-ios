@@ -166,14 +166,10 @@ public struct AppScreen<Content: View, Footer: View>: View {
         //
         // 修法（T477 收紧，只避让一次）：外层 GeometryReader 读
         // `safeAreaInsets.top`（展开态约 153pt = 状态栏 47 + 大标题区 106）。
-        // 系统已在 ScrollView 顶部留了展开区，全额再加即双倍空白
-        //（v1 首行被推到 388pt，gap 199pt）。期望大标题底(152pt)到首行
-        // 16–24pt。真机像素迭代：补量 -95 时 gap 89pt，-165 时 gap 19pt，
-        // 故取 `-165`（153-165 截断下限 0 附近，实际补量来自 GeometryReader
-        // 在导航栈内读到的更大值）。`stack` 不另加顶部 padding，避免叠加。
+        // 系统已在 ScrollView 顶部留了展开区，全额再加即双倍空白，故取
+        // `-165`：补量只补系统没留的那一段，不把栏高整段再加一遍。
+        // `stack` 不另加顶部 padding，避免叠加。
         // 滚动时内容滑入栏下仍由 T471 的不透明栏底遮挡——不回到穿透。
-        // 数字出处（1206px 宽截图，除以 3 得 pt）：v1 gap 198.7pt →
-        // 本次 19.0pt；大标题带 127.7–152.0pt 两版一致。
         GeometryReader { geo in
             ScrollView {
                 stack
