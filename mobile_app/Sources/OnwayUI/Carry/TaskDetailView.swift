@@ -575,7 +575,12 @@ public struct TaskDetailView: View {
         .background(AppColor.background)
 }
 
-#if DEBUG
+// T540：样例不再包在 `#if DEBUG` 里。
+//
+// 原先 `.preview` 只在 DEBUG 下存在，而 `#Preview` 宏在 Release 下仍展开
+// 并引用它，导致 Release 构建失败（`TaskDetail has no member 'preview'`，
+// T523 R-1）。委托的 `TaskDetailSampleData` 本就是 public 生产样例，无
+// DEBUG 依赖，故直接放开条件编译，Debug 行为不变。
 extension TaskDetail {
     /// Preview 用的样例。
     ///
@@ -584,7 +589,6 @@ extension TaskDetail {
     /// 预览与实际页面就会不一致，而那种不一致没人会去核对。
     static let preview = TaskDetailSampleData.task(for: "GP-2614")
 }
-#endif
 
 // MARK: - 样例装配（T347）
 //
