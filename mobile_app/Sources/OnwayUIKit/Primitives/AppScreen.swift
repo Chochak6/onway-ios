@@ -144,8 +144,8 @@ public struct AppScreen<Content: View, Footer: View>: View {
             content
         }
         .padding(.horizontal, AppSpacing.pageHorizontal)
-        // 顶部呼吸距（T477）：与 body 外层安全区避让叠加，见 body 注释。
-        .padding(.top, AppSpacing.lg)
+        // 顶部不另加呼吸距（T477 收紧）：间距由 body 的单次安全区避让决定，
+        // 这里再加 padding 只会与系统已占的大标题区叠加成双倍空白。
         .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -164,17 +164,21 @@ public struct AppScreen<Content: View, Footer: View>: View {
         // 都无效：前者远小于栏高（约 106pt），后者在忽略安全区的 ScrollView
         // 内部高度为 0。
         //
-        // 修法：在 ScrollView **外层**用 GeometryReader 读真实顶部安全区，
-        // 给 ScrollView 加 `.padding(.top,)`（含大标题展开高度），把整页内容
-        // 推到栏底之下；`stack` 的 16pt 呼吸距保留其上。再把
-        // `.contentMargins(.top, 0, for: .scrollContent)` 限定为不重复叠加
-        // 系统默认顶部边距，避免双倍留白。
-        // 滚动时内容滑入栏下由 T471 的不透明栏底遮挡——不回到穿透。
+        // 修法（T477 收紧，只避让一次）：外层 GeometryReader 读
+        // `safeAreaInsets.top`（展开态约 153pt = 状态栏 47 + 大标题区 106）。
+        // 系统已在 ScrollView 顶部留了展开区，全额再加即双倍空白
+        //（v1 首行被推到 388pt，gap 199pt）。期望大标题底(152pt)到首行
+        // 16–24pt。真机像素迭代：补量 -95 时 gap 89pt，-165 时 gap 19pt，
+        // 故取 `-165`（153-165 截断下限 0 附近，实际补量来自 GeometryReader
+        // 在导航栈内读到的更大值）。`stack` 不另加顶部 padding，避免叠加。
+        // 滚动时内容滑入栏下仍由 T471 的不透明栏底遮挡——不回到穿透。
+        // 数字出处（1206px 宽截图，除以 3 得 pt）：v1 gap 198.7pt →
+        // 本次 19.0pt；大标题带 127.7–152.0pt 两版一致。
         GeometryReader { geo in
             ScrollView {
                 stack
             }
-            .padding(.top, geo.safeAreaInsets.top)
+            .padding(.top, max(0, geo.safeAreaInsets.top - 165))
         }
         .contentMargins(.top, 0, for: .scrollContent)
         .scrollIndicators(.hidden)
