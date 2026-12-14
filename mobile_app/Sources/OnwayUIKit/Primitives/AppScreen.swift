@@ -144,14 +144,39 @@ public struct AppScreen<Content: View, Footer: View>: View {
             content
         }
         .padding(.horizontal, AppSpacing.pageHorizontal)
+        // 顶部呼吸距（T477）：与 body 外层安全区避让叠加，见 body 注释。
+        .padding(.top, AppSpacing.lg)
         .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     public var body: some View {
-        ScrollView {
-            stack
+        // ── 顶部安全区避让（T477）：内容不得被导航栏切半 ──────────────────
+        //
+        // 现象：静止态大标题「Send」不出现，副文「Good afternoon」、
+        // 「第 3 步 / 共 4 步」被栏底硬切半。首页与寄件第 3 步同样复现。
+        //
+        // 根因：本页 `ScrollView` 默认忽略安全区，其内容从屏幕顶起算；
+        // 而 `stack` 此前只有横向/底部 padding、没有顶部避让。T471 之前
+        // 导航栏透明，系统的大标题展开区把内容自然推到栏下，所以不显形；
+        // T471 给栏加了不透明底后，展开区被栏底盖住，第一行直接被切。
+        // 之前试过的顶部 16pt padding 与 ScrollView 内部 safeAreaInset 占位
+        // 都无效：前者远小于栏高（约 106pt），后者在忽略安全区的 ScrollView
+        // 内部高度为 0。
+        //
+        // 修法：在 ScrollView **外层**用 GeometryReader 读真实顶部安全区，
+        // 给 ScrollView 加 `.padding(.top,)`（含大标题展开高度），把整页内容
+        // 推到栏底之下；`stack` 的 16pt 呼吸距保留其上。再把
+        // `.contentMargins(.top, 0, for: .scrollContent)` 限定为不重复叠加
+        // 系统默认顶部边距，避免双倍留白。
+        // 滚动时内容滑入栏下由 T471 的不透明栏底遮挡——不回到穿透。
+        GeometryReader { geo in
+            ScrollView {
+                stack
+            }
+            .padding(.top, geo.safeAreaInsets.top)
         }
+        .contentMargins(.top, 0, for: .scrollContent)
         .scrollIndicators(.hidden)
         // Form / List 的默认底色会盖住背影，必须关掉
         .scrollContentBackground(.hidden)
