@@ -1155,16 +1155,21 @@ public struct HomeView: View {
 /// - 失败 → `.routeFailure` 错误态 + 可重试按钮。**失败绝不进空态**：
 ///   Live 在后端接口未就绪时抛 `dependencyUnavailable`，画空态等于假装没数据。
 /// - 加载中 → ProgressView（不抢先画空态，与首页 skeleton 同一纪律）
-private struct SavedRoutesLoader: View {
+struct SavedRoutesLoader: View {
     let repository: any RouteRepository
 
-    private enum State {
+    // 不能叫 State：会遮蔽 SwiftUI.State 属性包装器（CI 实测编译红）。
+    private enum LoadState {
         case loading
         case loaded([RouteSummary])
         case failed
     }
 
-    @State private var state: State = .loading
+    init(repository: any RouteRepository) {
+        self.repository = repository
+    }
+
+    @State private var state: LoadState = .loading
     /// task 触发计数：重试按钮每次递增，驱动重新取数。
     @State private var attempt = 0
 
