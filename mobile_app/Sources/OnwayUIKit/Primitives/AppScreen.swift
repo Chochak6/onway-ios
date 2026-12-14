@@ -187,6 +187,37 @@ public struct AppScreen<Content: View, Footer: View>: View {
         // 这是本项目已有的坑（见 AppTextField 的 keyboardType 处理）。
         #if os(iOS)
         .navigationBarTitleDisplayMode(titleDisplayMode == .inline ? .inline : .large)
+        // ── 导航栏底（T471）：内容滚到栏下时不得穿透 ────────────────────
+        //
+        // 缺陷现象（用户 2026-12-14 截图发现，证据 T469/03-all-states.png 顶部）：
+        // 页面上滚时大标题「Send」与卡片文字直接叠在一起，可读性被破坏。
+        //
+        // 根因：本页此前只写了 `.navigationBarTitleDisplayMode(.large)`，
+        // **从未给导航栏任何背景**。iOS 的 large title 在滚动离顶后，
+        // 系统本会画一层 bar background；但那层底只有在栏被标记为
+        // 「可见」时才画 —— 不标记时栏是透明的，滚动内容于是从字下面穿过去。
+        //
+        // 修法只用 SwiftUI 系统 API（不自绘栏、不引 UIKit appearance 代理）：
+        //   1. `.toolbarBackground(.visible, for: .navigationBar)` —— 让系统画栏底。
+        //      只写颜色不写 visible 时，系统仍可能按 scroll-edge 规则保持透明。
+        //   2. `.toolbarBackground(AppColor.canvas, for: .navigationBar)` —— 指定底色。
+        //
+        // 为什么选 canvas 而不是 `AppColor.background`：本页背景是
+        // `.background(AppBackdrop())`，而 `AppBackdrop` 铺的就是 `AppColor.canvas`
+        // （见 AppBackdrop.swift：`AppColor.canvas` + 两处极弱光斑）。
+        // 选 background 会让栏底与页面底差一档（#F8FAFC vs #F2F7F6），
+        // 明暗两套都会出现一条可辨的横向色带。canvas 与页面底同源，明暗自动跟随
+        // （canvas 是 dynamic 色：明 F2F7F6 / 暗 0A1210）。
+        //
+        // 为什么不用 Material（`.regularMaterial` 之类）：那是半透明模糊层，
+        // 玻璃会把它下面的内容糊成一片灰，与本项目「弱化玻璃」的方向（v2.0
+        // 把光斑从 12%/16% 降到 8%/10%）冲突；而全站所有页面底色都固定，
+        // 实心同色底比材质更稳、也更省一次实时模糊。
+        //
+        // 深色不出现色带的关键：canvas 是同一 dynamic token，
+        // 栏底与页面底取的是同一个值，不存在「两套颜色需要手工对齐」这件事。
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarBackground(AppColor.canvas, for: .navigationBar)
         .toolbar {
             if showsBack {
                 ToolbarItem(placement: .topBarLeading) {
