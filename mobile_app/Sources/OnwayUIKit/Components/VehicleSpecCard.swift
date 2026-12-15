@@ -260,8 +260,18 @@ public struct VehicleSpecCard: View {
                 // `vehicle-van` 模板图（深色跟随 `textSecondary`，与页面同色系）。
                 // 用 `AppIcon.templateImage` 而不是裸 `Image("vehicle-van")`：
                 // 资源名只登记在 AppIcon 一处，写错在开发期直接炸（见 AppIcon 头注释）。
+                //
+                // ⚠️ 必须定高且等于旧 SF 的**布局高度**（T504 rebase 复盘实测）：
+                // 模板图不随 `.font` 缩放；且旧 SF 在 `.largeTitle` 下的布局高度
+                // 不是图形高度（图形外接框 37×27，字体行高约 41），直接按图形
+                // 尺寸定 frame 会让 hero 矮一截、整卡内容位移、快照整页标红。
+                // 这里定宽 37（旧图形宽）×高 41（旧布局高）：
+                // 图形在框内等比居中（实际约 27 高），视图占高与旧版一致。
+                // 注：`.font(display)` 在模板图上已无效果，留着只会误导，删之。
                 AppIcon.templateImage(named: AppIcon.VehicleCustom.van)
-                    .font(AppFont.display)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 37, height: 41)
                     .foregroundStyle(AppColor.textSecondary)
                     .accessibilityHidden(true)
 
