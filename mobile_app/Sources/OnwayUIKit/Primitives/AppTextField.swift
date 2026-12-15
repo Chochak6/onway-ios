@@ -215,6 +215,7 @@ public struct AppTextField: View {
     /// - `showsClearButton`/`clearLabel`：默认 false；true 时文本非空才显示 ✕，点击清空并回调 `onClear`。
     /// - `isEnabled`/`errorMessage`：默认 true/nil，与裸输入既有行为一致；传了才套禁用灰字/红描边语义，
     ///   但裸出口不渲染错误文案行（文案仍由容器负责，避免双份）。
+    /// - `horizontalPadding`：默认 14（与带框版同口径）；并排小格（如 B1 三格）传小值防截断。
     @ViewBuilder
     public static func bareInput(
         kind: Kind,
@@ -227,6 +228,7 @@ public struct AppTextField: View {
         clearLabel: String = "Clear",
         isEnabled: Bool = true,
         errorMessage: String? = nil,
+        horizontalPadding: CGFloat = 14,
         onClear: @escaping () -> Void = {}
     ) -> some View {
         BareInputField(
@@ -240,6 +242,7 @@ public struct AppTextField: View {
             clearLabel: clearLabel,
             isEnabled: isEnabled,
             hasError: errorMessage != nil,
+            horizontalPadding: horizontalPadding,
             onClear: onClear
         )
     }
@@ -274,6 +277,9 @@ struct BareInputField: View {
     var clearLabel: String = "Clear"
     var isEnabled: Bool = true
     var hasError: Bool = false
+    /// T626：水平内边距（默认 14 与带框版一致）。并排小格场景（B1 三格）
+    /// 由调用方传小值，避免每格 14 把 placeholder 截断。
+    var horizontalPadding: CGFloat = 14
     var onClear: () -> Void = {}
 
     @FocusState private var isFocused: Bool
@@ -325,6 +331,13 @@ struct BareInputField: View {
                 .accessibilityLabel(clearLabel)
             }
         }
+        // T626：裸版与带框版同口径——正 padding 11×14 + minHeight 48（HTML §07）。
+        // 此前裸版无上下留白、灰底靠负外扩凑框高（≈32 高），与带框版 48 高差 16pt，
+        // 用户真机反馈「上下间距没做好」即此。AppFormRow 行留白（vertical 10）
+        // 不变，行总高随之从约 56 撑到约 68，属预期版式变化。
+        .padding(.horizontal, horizontalPadding)
+        .padding(.vertical, 11)
+        .frame(minHeight: 48)
         // ── 聚焦态反馈 ────────────────────────────────────────────────
         //
         // `bareInput` 的宿主是 `AppFormRow`，那是**无描边**的行式容器
@@ -340,18 +353,13 @@ struct BareInputField: View {
         // 后者也被 `AppTextField` 用，那里已经有自己的描边聚焦态，
         // 两处都画会叠成「边框 + 底色」双重反馈。
         .background {
-            // T619 定版 ②：裸出口默认带 segmentTrack 灰底（常态固定框），
-            // 使裸出口与带框版视觉一致；聚焦时在灰底上叠 primary 浅底（保留既有反馈）。
-            // 负内边距让底色**向外扩**覆盖逻辑区，不占布局：灰底与聚焦底同口径外扩，
-            // 布局零变化（既有基线只变框底色，不变尺寸）。
+            // T619 定版 ② + T626 对齐：裸出口默认带 segmentTrack 灰底固定框，
+            // 灰底铺满逻辑区（正 padding 已留白，不再负外扩）；聚焦时在灰底上
+            // 叠 primary 浅底（保留既有反馈），与带框版同区同尺寸。
             RoundedRectangle(cornerRadius: shape.radius, style: .continuous)
                 .fill(AppColor.segmentTrack.opacity(isEnabled ? 1 : 0.4))
-                .padding(.vertical, -5)
-                .padding(.horizontal, -8)
             RoundedRectangle(cornerRadius: shape.radius, style: .continuous)
                 .fill(AppColor.primary.opacity(effectiveFocused ? 0.14 : 0))
-                .padding(.vertical, -5)
-                .padding(.horizontal, -8)
         }
         // T489 错误描边（只在显式传 errorMessage 时出现）：
         // 裸出口不渲染错误文案行，只给红边，避免与容器文案双份。

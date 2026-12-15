@@ -831,7 +831,8 @@ public struct SendParcelContent: View {
                     kind: .decimal,
                     text: $dimensions.length,
                     placeholder: SendParcelCopy.lengthLabel,
-                    errorMessage: lengthFieldError
+                    errorMessage: lengthFieldError,
+                    horizontalPadding: 8
                 )
                 .monospacedDigit()
                 .accessibilityLabel(SendParcelCopy.lengthLabel)
@@ -842,7 +843,8 @@ public struct SendParcelContent: View {
                     kind: .decimal,
                     text: $dimensions.width,
                     placeholder: SendParcelCopy.widthLabel,
-                    errorMessage: widthFieldError
+                    errorMessage: widthFieldError,
+                    horizontalPadding: 8
                 )
                 .monospacedDigit()
                 .accessibilityLabel(SendParcelCopy.widthLabel)
@@ -853,7 +855,8 @@ public struct SendParcelContent: View {
                     kind: .decimal,
                     text: $dimensions.height,
                     placeholder: SendParcelCopy.heightLabel,
-                    errorMessage: heightFieldError
+                    errorMessage: heightFieldError,
+                    horizontalPadding: 8
                 )
                 .monospacedDigit()
                 .accessibilityLabel(SendParcelCopy.heightLabel)
