@@ -642,9 +642,10 @@ public struct HomeView: View {
                         onEditRoute: {
                             path.append(.carryRoute(CarryHomeSampleData.routeDraft))
                         },
-                        // 顺路任务整卡 → 任务详情（T347）。候选列表页还没做，
-                        // 所以暂时直接进单条详情（样例里那一单），不造假列表。
-                        onSelectJob: { path.append(.carryTaskDetail("GP-2614")) },
+                        // 顺路任务整卡 → C4 可接任务列表（T585 接线；
+                        // 此前候选列表页未接进真实 App，这里写死单条详情）。
+                        // 列表里点哪一条，再由列表页 push `.carryTaskDetail(id)`。
+                        onSelectJob: { path.append(.carryAvailable) },
                         // `I have delivered it` → 送达确认（T347）。
                         // 传首页正在显示的那一单，保证「点进去的」和「卡上写的」一致。
                         onDeliver: {
@@ -899,7 +900,49 @@ public struct HomeView: View {
                 carryRoute = updated
                 path.append(.carryRestrictions)
             }
-        // ── 顺路带：任务详情 / 送达确认（T347）──
+        // ── 顺路带：可接任务列表 C4 / 任务详情 / 送达确认 ──
+        case .carryAvailable:
+            // T585 接线：C4 内容层（已验收规格）此前只有快照测试在拍，
+            // 真实 App 零调用。取数走种子样例口径（与快照测试
+            // `CarryAvailableSnapshotTests` 同源两条），不走仓储：
+            // `CarryAvailableJob` 是展示模型（detour/payout 已拼好），
+            // 走 `fetchAvailableRequests` 要在本文件再拼一遍格式化，
+            // 等于把 C4 的格式化逻辑搬进来。后端接线时整段换仓储，
+            // 路由与页面签名不变。Route 头与首页承运段显示的是同一条路线。
+            CarryAvailableView(
+                state: .loaded(
+                    route: CarryCurrentRoute(
+                        summary: "Pavilion KL → Mid Valley",
+                        detail: "Departing 14:30 · Perodua Bezza"
+                    ),
+                    jobs: [
+                        CarryAvailableJob(
+                            id: "GP-2614",
+                            cargo: "Small parcel · Express",
+                            spec: "2 kg · 30×20×10 cm",
+                            payout: "RM 18.00",
+                            detour: "0.8 km",
+                            pickup: "Pavilion KL",
+                            dropoff: "Mid Valley",
+                            timing: "Pickup in 35 min"
+                        ),
+                        CarryAvailableJob(
+                            id: "GP-2609",
+                            cargo: "Documents · Same day",
+                            spec: "0.5 kg · 30×22×3 cm",
+                            payout: "RM 12.00",
+                            detour: "1.2 km",
+                            pickup: "KL Sentral",
+                            dropoff: "Bangsar South",
+                            timing: "Tomorrow morning"
+                        ),
+                    ]
+                ),
+                // 路线头「Change」→ C1 改路线（IA：C4 在承运链内，改路线回 C1）。
+                onChangeRoute: { path.append(.carryRoute(carryRoute)) },
+                // 点单条 → 既有 C5 任务详情（按 id 取数）。
+                onSelectJob: { id in path.append(.carryTaskDetail(id)) }
+            )
         case .carryTaskDetail(let requestId):
             TaskDetailView(
                 task: TaskDetailSampleData.task(for: requestId),

@@ -44,6 +44,11 @@ enum HomeRoute: Hashable {
     case carryTime(CarryRouteDraft)
     /// `/carry/route/restrictions` —— 承运④ 复核（货物限制与发布）
     case carryRestrictions
+    /// `/carry/jobs` —— C4 可接任务列表（T585 接线）
+    ///
+    /// 只存一个 case 不存参数：内容由 `HomeView` 按种子样例口径组装
+    /// （后端接上时换 `fetchAvailableRequests`，路由不用改）。
+    case carryAvailable
     /// `/carry/task/<请求号>` —— 16 任务详情（T347）
     ///
     /// 带请求号：详情页要按请求号取数据，不带参数就只能渲染「某一单」。
