@@ -478,6 +478,8 @@
 	<string>内容过长（最多 %@ 字节）。</string>
 	<key>error.field.tooShort</key>
 	<string>长度至少需要 %@ 个字符。</string>
+	<key>error.field.weightTooLong</key>
+	<string>重量不得超过 %@ kg。</string>
 	<key>field.confirmation</key>
 	<string>确认密码</string>
 	<key>field.displayName</key>

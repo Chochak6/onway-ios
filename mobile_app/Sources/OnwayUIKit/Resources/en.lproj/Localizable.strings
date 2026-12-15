@@ -478,6 +478,8 @@
 	<string>Content is too long (maximum %@ bytes).</string>
 	<key>error.field.tooShort</key>
 	<string>Length must be at least %@ characters.</string>
+	<key>error.field.weightTooLong</key>
+	<string>Weight must not exceed %@ kg.</string>
 	<key>field.confirmation</key>
 	<string>Confirm password</string>
 	<key>field.displayName</key>
