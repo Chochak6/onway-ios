@@ -1236,7 +1236,13 @@ public struct HomeView: View {
                 isPublishing: carryPublishing,
                 summary: carryPublishSummary,
                 publishSucceeded: $carryPublishSucceeded,
-                errorMessage: carryPublishError
+                errorMessage: carryPublishError,
+                // 发布人本人（T632）：当前用户就是发布人，格内标 You；
+                // 承运方未接单前 carrier 留 nil，整块单格渲染。
+                sender: PartyBrief(
+                    displayName: CarryRestrictionsCopy.youLabel,
+                    avatarSymbol: AppIcon.Field.person
+                )
             ) { draft in
                 publishCarryRoute(restrictionsDraft: draft)
             }
@@ -1492,14 +1498,16 @@ public struct HomeView: View {
             route.append(.init(
                 id: "pickup",
                 label: L10n.text("send.review.pickup"),
-                value: sendPlace.pickup
+                value: sendPlace.pickup,
+                icon: AppIcon.Field.pickup
             ))
         }
         if !sendPlace.dropoff.trimmingCharacters(in: .whitespaces).isEmpty {
             route.append(.init(
                 id: "dropoff",
                 label: L10n.text("send.review.dropoff"),
-                value: sendPlace.dropoff
+                value: sendPlace.dropoff,
+                icon: AppIcon.Field.dropoff
             ))
         }
 
@@ -1511,18 +1519,21 @@ public struct HomeView: View {
             when.append(.init(
                 id: "exact",
                 label: L10n.text("send.time.mode.exact"),
-                value: formatter.string(from: sendTime.exact)
+                value: formatter.string(from: sendTime.exact),
+                icon: AppIcon.Field.clock
             ))
         } else {
             when.append(.init(
                 id: "earliest",
                 label: L10n.text("send.time.earliest"),
-                value: formatter.string(from: sendTime.earliest)
+                value: formatter.string(from: sendTime.earliest),
+                icon: AppIcon.Field.clock
             ))
             when.append(.init(
                 id: "latest",
                 label: L10n.text("send.time.latest"),
-                value: formatter.string(from: sendTime.latest)
+                value: formatter.string(from: sendTime.latest),
+                icon: AppIcon.Field.clock
             ))
         }
 
@@ -1534,7 +1545,8 @@ public struct HomeView: View {
             cargo.append(.init(
                 id: "parcelName",
                 label: L10n.text("send.parcel.otherName.label"),
-                value: parcelName
+                value: parcelName,
+                icon: AppIcon.Field.parcel
             ))
         }
         return SendReviewDraft(route: route, when: when, cargo: cargo)

@@ -292,6 +292,8 @@
 	<string>复核并发布</string>
 	<key>carry.restrictions.title</key>
 	<string>货物限制</string>
+	<key>carry.restrictions.you</key>
+	<string>你</string>
 	<key>carry.route.address.placeholder</key>
 	<string>街道、区域、城市</string>
 	<key>carry.route.address.required</key>

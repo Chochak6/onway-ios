@@ -2385,6 +2385,22 @@
         }
       }
     },
+    "carry.restrictions.you": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你"
+          }
+        }
+      }
+    },
     "carry.route.address.placeholder": {
       "localizations": {
         "en": {

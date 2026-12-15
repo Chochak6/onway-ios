@@ -151,11 +151,11 @@ final class OrderFlowSnapshotTests: XCTestCase {
     private func reviewDraft() -> SendReviewDraft {
         SendReviewDraft(
             route: [
-                .init(id: "pickup", label: "Pickup", value: "Subang Jaya"),
-                .init(id: "dropoff", label: "Drop-off", value: "Kuala Lumpur"),
+                .init(id: "pickup", label: "Pickup", value: "Subang Jaya", icon: AppIcon.Field.pickup),
+                .init(id: "dropoff", label: "Drop-off", value: "Kuala Lumpur", icon: AppIcon.Field.dropoff),
             ],
-            when: [.init(id: "when", label: "When", value: "12 Dec 2026, 15:00")],
-            cargo: [.init(id: "cargo", label: "Cargo", value: "Small parcel · 2 kg")]
+            when: [.init(id: "when", label: "When", value: "12 Dec 2026, 15:00", icon: AppIcon.Field.clock)],
+            cargo: [.init(id: "cargo", label: "Cargo", value: "Small parcel · 2 kg", icon: AppIcon.Field.parcel)]
         )
     }
 

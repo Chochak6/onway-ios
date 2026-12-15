@@ -216,6 +216,8 @@ public enum CarryRestrictionsCopy {
     }
 
     public static var publish: String { L10n.text("carry.restrictions.publish") }
+    /// 发布人本人显示名（T632 双方块 Sender 格）。
+    public static var youLabel: String { L10n.text("carry.restrictions.you") }
     public static var publishing: String { L10n.text("carry.restrictions.publishing") }
 
     // MARK: 复核区与成功反馈（T558）
@@ -242,6 +244,10 @@ public struct CarryRestrictionsContent: View {
     @Binding private var draft: CarryRestrictionsDraft
     private let isPublishing: Bool
     private let summary: CarryPublishSummary?
+    /// 复核双方块（T632）：发布人本人（标 You）与承运方。
+    /// sender = nil 整块不渲染；carrier = nil 只画单格（不留空位）。
+    private let sender: PartyBrief?
+    private let carrier: PartyBrief?
 
     /// 发布失败提示（T579）：装配层回填，非 nil 时留页展示错误横幅。
     /// 成功横幅只在成功后出现；失败不锁死按钮，用户改完可再点重试。
@@ -286,6 +292,8 @@ public struct CarryRestrictionsContent: View {
         summary: CarryPublishSummary? = nil,
         publishSucceeded: Binding<Bool>? = nil,
         errorMessage: String? = nil,
+        sender: PartyBrief? = nil,
+        carrier: PartyBrief? = nil,
         onPublish: @escaping (CarryRestrictionsDraft) -> Void = { _ in }
     ) {
         self._draft = draft
@@ -293,6 +301,8 @@ public struct CarryRestrictionsContent: View {
         self.summary = summary
         self.publishErrorMessage = errorMessage
         self.externalSucceeded = publishSucceeded
+        self.sender = sender
+        self.carrier = carrier
         self.onPublish = onPublish
     }
 
@@ -302,6 +312,8 @@ public struct CarryRestrictionsContent: View {
         summary: CarryPublishSummary? = nil,
         publishSucceeded: Binding<Bool>? = nil,
         errorMessage: String? = nil,
+        sender: PartyBrief? = nil,
+        carrier: PartyBrief? = nil,
         onPublish: @escaping (CarryRestrictionsDraft) -> Void = { _ in }
     ) {
         self.init(
@@ -310,6 +322,8 @@ public struct CarryRestrictionsContent: View {
             summary: summary,
             publishSucceeded: publishSucceeded,
             errorMessage: errorMessage,
+            sender: sender,
+            carrier: carrier,
             onPublish: onPublish
         )
     }
@@ -321,6 +335,7 @@ public struct CarryRestrictionsContent: View {
             // T481 四步化：第 4 步复核（限制+发布）。
             AppStepBar(current: 4, total: 4)
 
+            partyBlock
             reviewSection
             restrictionsList
             countLine
@@ -329,6 +344,19 @@ public struct CarryRestrictionsContent: View {
             successBanner
             errorBanner
             publishButton
+        }
+    }
+
+    // MARK: - 双方块（T632 一屏版）
+
+    /// 发布人 + 承运方同行块。有 sender 才渲染；carrier 缺省只画单格。
+    /// 独立于 summary 判空（复核卡为空时本人块仍在）。
+    @ViewBuilder
+    private var partyBlock: some View {
+        if let sender {
+            CardContainer {
+                AppPartyPairRow(sender: sender, carrier: carrier)
+            }
         }
     }
 
@@ -571,6 +599,8 @@ public struct CarryRestrictionsView: View {
     private let summary: CarryPublishSummary?
     private let publishSucceededBinding: Binding<Bool>?
     private let publishErrorMessage: String?
+    private let sender: PartyBrief?
+    private let carrier: PartyBrief?
     private let onPublish: (CarryRestrictionsDraft) -> Void
 
     public init(
@@ -579,6 +609,8 @@ public struct CarryRestrictionsView: View {
         summary: CarryPublishSummary? = nil,
         publishSucceeded: Binding<Bool>? = nil,
         errorMessage: String? = nil,
+        sender: PartyBrief? = nil,
+        carrier: PartyBrief? = nil,
         onPublish: @escaping (CarryRestrictionsDraft) -> Void = { _ in }
     ) {
         self._draft = State(initialValue: initial)
@@ -586,6 +618,8 @@ public struct CarryRestrictionsView: View {
         self.summary = summary
         self.publishSucceededBinding = publishSucceeded
         self.publishErrorMessage = errorMessage
+        self.sender = sender
+        self.carrier = carrier
         self.onPublish = onPublish
     }
 
@@ -600,6 +634,8 @@ public struct CarryRestrictionsView: View {
                 summary: summary,
                 publishSucceeded: publishSucceededBinding,
                 errorMessage: publishErrorMessage,
+                sender: sender,
+                carrier: carrier,
                 onPublish: onPublish
             )
         }
