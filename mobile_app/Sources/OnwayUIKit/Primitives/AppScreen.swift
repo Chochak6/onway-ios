@@ -54,6 +54,9 @@
 //     System safe area 给，「谁来关它」这个决定也跟着消失。
 
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 public struct AppScreen<Content: View, Footer: View>: View {
 
@@ -177,6 +180,23 @@ public struct AppScreen<Content: View, Footer: View>: View {
         // 键盘出现时下拉收起，是全屏表单的标准手势。
         // `.interactively` 允许用户跟手拖动，比一拖就收更自然。
         .scrollDismissesKeyboard(.interactively)
+        // T640 键盘新口径：点任意**非输入的空白区**收键盘。
+        //
+        // 用 `simultaneousGesture` 而不是普通 `.gesture`：子元素（Button /
+        // 可点行）的点击与它并行，照常触发、不吞操作；只有点在空白处时
+        // TapGesture 才真正落地 → resign 第一响应者。拖拽时 TapGesture
+        // 自动取消，滚动不受影响。输入框自己的点击聚焦照常（系统行为，
+        // 不走这个手势）。
+        .simultaneousGesture(
+            TapGesture().onEnded {
+                #if canImport(UIKit)
+                UIApplication.shared.sendAction(
+                    #selector(UIResponder.resignFirstResponder),
+                    to: nil, from: nil, for: nil
+                )
+                #endif
+            }
+        )
         // 内容不满一屏时**不许**回弹（2026-12-12，T293）。
         //
         // 这一条关掉的，是本文件上面那段设计说明里 knowingly 接受过的那个代价：
@@ -203,11 +223,25 @@ public struct AppScreen<Content: View, Footer: View>: View {
             AppBackdrop()
                 .ignoresSafeArea()
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .overlay(alignment: .bottom) {
+            // T640 键盘新口径：footer **不再随键盘上浮**。
+            //
+            // 根因链（真机坐标实测证伪了两条路）：整个 AppScreen 的
+            // safe area 含键盘区 → ScrollView frame 底部 = 键盘上沿。
+            // ① safeAreaInset 内加忽略键盘区：inset 本身仍按键盘区排布；
+            // ② overlay 钉 ScrollView：frame 已缩，锚点跟着上沿走；
+            // ③ overlay 子视图忽略键盘区：只改子视图内部，不改锚点。
+            // 正解：整页根在 overlay 之后声明忽略键盘安全区，ScrollView
+            // frame 铺满到窗口真实底部，overlay 钉底纹丝不动；内容滚动
+            // 仍在全高 frame 内进行（聚焦框系统滚动到键盘上方，见下条
+            // `.scrollDismissesKeyboard` 同链）。
             if hasFooter {
                 footerBar
             }
         }
+        #if os(iOS)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        #endif
         .navigationTitle(title)
         // navigationBarTitleDisplayMode / topBarLeading / topBarTrailing 都是 iOS 专有。
         // 快照测试跑在 macOS 宿主上，不加条件编译整个组件库在那里编不过——
