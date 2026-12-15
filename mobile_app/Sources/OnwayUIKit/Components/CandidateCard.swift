@@ -285,13 +285,25 @@ public struct CandidateCard: View {
         if isAccessibilitySize {
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 matchText
+                waitingHintText
             }
         } else {
             HStack(spacing: AppSpacing.sm) {
                 matchText
                 Spacer(minLength: AppSpacing.sm)
+                waitingHintText
             }
         }
+    }
+
+    /// 只读等待提示（T661）：点卡看详情、接单由承运方完成。
+    /// 纯文字不加按钮，整卡点击回调与命中区不变。
+    private var waitingHintText: some View {
+        Text(L10n.text("matches.card.waitingHint"))
+            .font(AppFont.caption)
+            .foregroundStyle(AppColor.textSecondary)
+            .multilineTextAlignment(.trailing)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// `96% match` 纯文字（T422 V10）：去胶囊底色，只留百分比字重区分层级。

@@ -84,10 +84,11 @@ public enum MatchesCopy {
         String(format: L10n.text("matches.count"), String(value))
     }
 
-    // ⚠️ 页底声明（「发请求不改变订单归属」）**暂缺**：
-    // `matches.disclaimer` 这个 key 主干里没有（Lead 预置的 17 条里不含它），
-    // 而本卡不允许改 L10n 文件。已提 req 申请补 key，补完在
-    // `candidateList` 的 `disclaimer` 位置加回一行即可（代码位置已留好注释）。
+    // 页底声明口径（T661 收敛）：
+    // `matches.disclaimer` 键已在 catalog（「提交请求并不意味着已完成派单」），
+    // 但有候选页底只用新增的 `matches.waiting` 一句（等承运方接单 · 列表自动刷新），
+    // 不把两句同义文案并列叠着（读屏噪音）。disclaimer 键保留不删，别处如需
+    // 「不派单」语义再取用。
     //
     // 为什么宁可不显示也不临时写英文：本页其余文案全部走 catalog，
     // 只这一句硬编码英文会让「中文界面里冒出一句英文」变成新的缺陷。
@@ -96,6 +97,13 @@ public enum MatchesCopy {
 
     public static var emptyTitle: String { L10n.text("matches.empty.title") }
     public static var emptyMessage: String { L10n.text("matches.empty.message") }
+
+    /// 无候选出口提示（T661）：换时段 / 扩大范围再试，不编造催单类出口。
+    public static var emptyHint: String { L10n.text("matches.empty.hint") }
+
+    /// 有候选页底等待状态（T661）：等承运方接单、列表自动刷新。
+    /// 只用这一句，不再并列 `matches.disclaimer`（键保留，见 Copy 头注）。
+    public static var waiting: String { L10n.text("matches.waiting") }
 
     // MARK: 路线服务失败（故障，可重试）
 
@@ -109,7 +117,7 @@ public enum MatchesCopy {
             title,
             subtitle,
             count(2),
-            emptyTitle, emptyMessage,
+            emptyTitle, emptyMessage, emptyHint, waiting,
             failedTitle, failedMessage, retry,
         ]
     }
@@ -258,11 +266,14 @@ public struct MatchesContent: View {
 
                 case .noEligibleCandidate:
                     // 正常业务结果：说「没有」，**不给重试**。
-                    EmptyStateView(
-                        variant: .noMatch,
-                        title: MatchesCopy.emptyTitle,
-                        message: MatchesCopy.emptyMessage
-                    )
+                    VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                        EmptyStateView(
+                            variant: .noMatch,
+                            title: MatchesCopy.emptyTitle,
+                            message: MatchesCopy.emptyMessage
+                        )
+                        emptyHintLine
+                    }
 
                 case .routeServiceFailed:
                     // 故障：可重试，且必须给出口。
@@ -356,11 +367,14 @@ public struct MatchesContent: View {
         let summaries = pool.compactMap { $0.cardSummary() }
 
         if summaries.isEmpty {
-            EmptyStateView(
-                variant: .noMatch,
-                title: MatchesCopy.emptyTitle,
-                message: MatchesCopy.emptyMessage
-            )
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                EmptyStateView(
+                    variant: .noMatch,
+                    title: MatchesCopy.emptyTitle,
+                    message: MatchesCopy.emptyMessage
+                )
+                emptyHintLine
+            }
         } else {
             routeSummary
             VStack(spacing: AppSpacing.md) {
@@ -371,9 +385,24 @@ public struct MatchesContent: View {
                     )
                 }
             }
-            // 页底声明（「发请求不改变订单归属」）等 `matches.disclaimer` key 补齐后
-            // 在这里加 `disclaimer`，见 MatchesCopy 里的说明。
+            // 页底只加 T661 等待状态一句，不再并列 `matches.disclaimer`
+            // （同义两句叠着读是噪音；disclaimer 键保留，见 MatchesCopy 头注）。
+            Text(MatchesCopy.waiting)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
         }
+    }
+
+    /// 无候选出口提示行（T661）：只读小字，给改条件再试的路径，不加按钮。
+    private var emptyHintLine: some View {
+        Text(MatchesCopy.emptyHint)
+            .font(AppFont.caption)
+            .foregroundStyle(AppColor.textSecondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// 顶部摘要行：`Pavilion KL › Mid Valley Megamall`。

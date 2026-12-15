@@ -105,6 +105,10 @@ public enum CandidateDetailCopy {
     /// `Request this carrier`
     public static var requestTitle: String { L10n.text("matches.detail.request") }
 
+    /// 只读详情底部等待说明（T661，`showsRequestButton:false` 时显示）：
+    /// 接单由承运方在任务详情中完成，寄件方等候通知。不显示假按钮。
+    public static var waiting: String { L10n.text("matches.detail.waiting") }
+
     /// 全部文案，供测试断言「一条都没漏」。
     public static var allStrings: [String] {
         [
@@ -118,6 +122,7 @@ public enum CandidateDetailCopy {
             carrierRunLabel,
             vehicleLabel,
             requestTitle,
+            waiting,
             matchBadge(percent: 96),
             awayBadge(minutes: 18),
         ]
@@ -236,6 +241,14 @@ public struct CandidateDetailContent: View {
             // 也不留一个空着的主按钮位。默认 true 时与改前完全一致。
             if showsRequestButton {
                 requestButton
+            } else {
+                // 只读详情（T424/T661）：不留空白位，补一行只读等待说明。
+                Text(CandidateDetailCopy.waiting)
+                    .font(AppFont.callout)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .multilineTextAlignment(.center)
             }
         }
     }

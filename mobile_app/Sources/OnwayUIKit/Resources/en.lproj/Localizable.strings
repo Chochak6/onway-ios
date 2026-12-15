@@ -606,6 +606,8 @@
 	<string>Retry</string>
 	<key>matches.best</key>
 	<string>Best match</string>
+	<key>matches.card.waitingHint</key>
+	<string>Tap to view details · acceptance is completed by the carrier</string>
 	<key>matches.cheapest</key>
 	<string>Lowest price</string>
 	<key>matches.count</key>
@@ -628,10 +630,14 @@
 	<string>Trip distance</string>
 	<key>matches.detail.vehicle</key>
 	<string>Vehicle</string>
+	<key>matches.detail.waiting</key>
+	<string>Acceptance is completed by the carrier in the job details. We will notify you once assigned.</string>
 	<key>matches.detail.yourWindow</key>
 	<string>Requested window</string>
 	<key>matches.disclaimer</key>
 	<string>Submitting a request does not yet assign the job.</string>
+	<key>matches.empty.hint</key>
+	<string>Try another time window or widen the pickup area.</string>
 	<key>matches.empty.message</key>
 	<string>Publish a request to be notified when someone matches.</string>
 	<key>matches.empty.title</key>
@@ -654,6 +660,8 @@
 	<string>Carriers along this route</string>
 	<key>matches.title</key>
 	<string>Matches</string>
+	<key>matches.waiting</key>
+	<string>Waiting for a carrier to accept · list refreshes automatically</string>
 	<key>me.action.signOut</key>
 	<string>Sign out</string>
 	<key>me.note.cashOnly</key>
