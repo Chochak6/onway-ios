@@ -204,6 +204,8 @@
 	<string>可承载</string>
 	<key>carry.progress.advance.delivered</key>
 	<string>确认送达</string>
+	<key>carry.progress.advance.failed</key>
+	<string>状态更新失败，请检查网络后重试。</string>
 	<key>carry.progress.advance.onTheWay</key>
 	<string>前往取件</string>
 	<key>carry.progress.advance.pickup</key>

@@ -2700,6 +2700,23 @@
           }
         }
       }
+    },
+    "carry.progress.advance.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not update the status. Please check your connection and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "状态更新失败，请检查网络后重试。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

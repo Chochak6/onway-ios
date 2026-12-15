@@ -204,6 +204,8 @@
 	<string>Carries</string>
 	<key>carry.progress.advance.delivered</key>
 	<string>Mark as delivered</string>
+	<key>carry.progress.advance.failed</key>
+	<string>Could not update the status. Please check your connection and try again.</string>
 	<key>carry.progress.advance.onTheWay</key>
 	<string>On the way</string>
 	<key>carry.progress.advance.pickup</key>

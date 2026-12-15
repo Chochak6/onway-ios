@@ -863,15 +863,32 @@ public enum OrderDetailSampleData {
                 OrderSummary(
                     orderId: order.id,
                     requestId: order.id,
-                    status: order.status,
+                    // T591 DEBUG 接缝与 HomeView.progressJob 同参同步：仅
+                    // GP-2614 按 `-uitest-progress-status` 改初态，其余订单与
+                    // 无参默认状态不变。Release 下 requested 不存在，回落样例态。
+                    status: seededStatus(for: order),
                     hasCandidates: order.hasCandidates,
-                    carrierId: nil,
+                    // T591：只给进度页样例单 GP-2614 补种子演示归属，令其在
+                    // 默认 Mock 仓储里能走完真推进（Mock 以 currentUserId
+                    // 校验承运归属，nil 必 forbidden）。仅种子演示数据，
+                    // 后端接线时整份 seededRepository 删除。
+                    carrierId: order.id == "GP-2614" ? "U-a1b2c3d4" : nil,
                     senderId: "U-a1b2c3d4",
                     createdAt: Date(),
                     suggestedPrice: order.amount
                 )
             }
         )
+    }
+
+    /// 种子订单初态（T591）：DEBUG 参数只改 GP-2614，其余原样。
+    private static func seededStatus(for order: OrdersListOrder) -> OrderStatus {
+        #if DEBUG
+        if order.id == "GP-2614", let requested = UITestProgressStatus.requested {
+            return requested
+        }
+        #endif
+        return order.status
     }
 }
 

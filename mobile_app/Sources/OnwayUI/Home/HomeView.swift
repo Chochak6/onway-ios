@@ -40,6 +40,7 @@
 //
 // 视觉细节一律在 HomeContent.swift；本文件不写任何卡片布局与字号。
 
+import Foundation
 import SwiftUI
 import OnwayData
 import OnwayDomain
@@ -285,6 +286,10 @@ public struct HomeView: View {
     /// 不是幂等成功，所以前端必须拦住第二次点击）。
     @State private var isAdvancing = false
 
+    /// 推进失败提示（T591）。非 nil 时在进度页按钮卡上方留页展示
+    /// 错误横幅；每次新推进开始先清空，避免上一单的失败留在下一单。
+    @State private var advanceError: String?
+
     public init(
         onSendEntry: @escaping () -> Void = {},
         orders: any OrderRepository = OrderDetailSampleData.seededRepository,
@@ -528,15 +533,14 @@ public struct HomeView: View {
     ///   成功 → 覆写 `advancedStatusByOrder`，本页按钮/状态卡随新状态变；
     ///          详情装配的 `detail(for:)` 与时间线 `timelineEvents(for:)`
     ///          同读这张表，返回即联动（与取消链同口径）。
-    ///   失败 → 只复位 `isAdvancing`：状态不变、按钮恢复可点、留页可重试。
-    ///          失败文案键（`carry.progress.*failed`）尚不存在（L10n 不在本卡
-    ///          边界），不在此借 `order.cancel.failed`——「无法取消」用在
-    ///          推进上是错话，缺口登记在 PR，待 Lead 补键后再挂提示位。
+    ///   失败 → 设 `advanceError`（T591 的 `carry.progress.advance.failed`）：
+    ///          状态不变、按钮恢复可点、留页可重试，横幅由内容层画。
     ///   409（已被别人推进）→ 走 `refreshAdvancedStatus` 拉最新状态覆写，
     ///          不重发原请求（06-order-status 的 409 口径）。
     private func confirmAdvance(orderNumber: String, to target: OrderStatus) {
         guard !isAdvancing else { return }
         isAdvancing = true
+        advanceError = nil
         Task {
             do {
                 let result = try await orders.updateStatus(id: orderNumber, to: target, remark: nil)
@@ -544,7 +548,8 @@ public struct HomeView: View {
             } catch AppError.conflict {
                 await refreshAdvancedStatus(orderNumber: orderNumber)
             } catch {
-                // 留页可重试：不改状态、不动按钮之外的任何东西。
+                // 留页可重试：状态不变，只挂失败横幅，按钮恢复可点。
+                advanceError = OrderProgressCopy.advanceFailed
             }
             isAdvancing = false
         }
@@ -600,7 +605,19 @@ public struct HomeView: View {
     /// `OrderDetailView` 的进页重拉），不在本卡范围。
     private func progressJob(for orderNumber: String) -> OrderProgressJob {
         let sample = OrderProgressSampleData.job(for: orderNumber)
-        guard let latest = advancedStatusByOrder[orderNumber], latest != sample.status else {
+        // T591 DEBUG 接缝：`-uitest-progress-status accepted|pickedUp|inTransit`
+        // 只在无覆写时给 GP-2614 一个同态初值，使真机能从 Accepted 起走完
+        // 四态（推进仍真调 `orders.updateStatus`）。种子订单同态在
+        // `OrderDetailSampleData.seededRepository` 同参同步。Release 编译期剔除。
+        #if DEBUG
+        let seededStatus: OrderStatus? = orderNumber == "GP-2614"
+            ? UITestProgressStatus.requested
+            : nil
+        #else
+        let seededStatus: OrderStatus? = nil
+        #endif
+        guard let latest = advancedStatusByOrder[orderNumber] ?? seededStatus,
+              latest != sample.status else {
             return sample
         }
         return OrderProgressJob(
@@ -1097,7 +1114,8 @@ public struct HomeView: View {
                 onInvalidAdvance: {
                     Task { await refreshAdvancedStatus(orderNumber: orderNumber) }
                 },
-                onCall: {}
+                onCall: {},
+                errorMessage: advanceError
             )
         // ── 订单详情 B9 / 时间线 B11（T345）──
         case .orderDetail(let id):
@@ -1574,3 +1592,37 @@ struct SavedRoutesLoader: View {
         }
     }
 }
+
+// MARK: - UI 自动化进度态接缝（T591）
+
+#if DEBUG
+/// DEBUG-only 启动参数：`-uitest-progress-status accepted|pickedUp|inTransit`
+/// （或环境变量 `ONWAY_UITEST_PROGRESS_STATUS`）。只给进度页样例单 GP-2614
+/// 与其种子订单一个同态初值，供真机端到端从 Accepted 起走完四态；推进仍真调
+/// `OrderRepository.updateStatus`。无参/非法值返回 nil，默认行为不变
+/// （GP-2614=inTransit）。Release 编译期剔除（见 `UITestAutoLogin` 同款先例）。
+enum UITestProgressStatus {
+    static let argument = "-uitest-progress-status"
+    static let environmentKey = "ONWAY_UITEST_PROGRESS_STATUS"
+
+    static var requested: OrderStatus? {
+        let raw = ProcessInfo.processInfo.environment[environmentKey]
+            ?? valueAfterArgument
+        guard let raw else { return nil }
+        switch raw.lowercased() {
+        case "accepted": return .accepted
+        case "pickedup", "picked_up": return .pickedUp
+        case "intransit", "in_transit": return .inTransit
+        default: return nil
+        }
+    }
+
+    private static var valueAfterArgument: String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: argument) else { return nil }
+        let valueIndex = arguments.index(after: index)
+        guard valueIndex < arguments.endIndex else { return nil }
+        return arguments[valueIndex]
+    }
+}
+#endif
