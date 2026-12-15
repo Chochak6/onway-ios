@@ -516,6 +516,19 @@ public struct SendParcelContent: View {
     /// 点了按钮之后才展示行内错误。
     @Binding private var hasAttemptedNext: Bool
 
+    /// 尺寸预设档（T645）：页面本地记忆，不进草稿契约——选 S/M/L 时组件把预设
+    /// 三维写回 `dimensions` 三个字符串，草稿仍只存 ParcelDimensions。
+    @State private var sizePreset: ParcelSizePreset?
+
+    /// ParcelKind ↔ 组件 rawValue 适配（T645）：组件只认字符串（OnwayUIKit
+    /// 不能反向依赖页面层），页面层负责双向转换；未知 rawValue 归 `.parcel`。
+    private var kindRawBinding: Binding<String> {
+        Binding(
+            get: { kind.rawValue },
+            set: { kind = ParcelKind(rawValue: $0) ?? .parcel }
+        )
+    }
+
     // MARK: 依赖
 
     /// 带回 B1 草稿（T423）：HomeView 存一份并在复核页回显品名。
@@ -566,32 +579,14 @@ public struct SendParcelContent: View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             AppStepBar(current: 1, total: 4)
 
-            // 货物类型**独立成段**，在卡片之外（2026-12-13，T322）。
-            //
-            // 改之前它是卡片里的第一行（`AppPicker(.menu)` 下拉菜单）。
-            // 下拉菜单不像真实商用 App：不知道有什么、选一次两步、纯文字无图标，
-            // 而 4 个选项一行放得下。设计稿 `05-send-parcel.png` 也是独立一段：
-            // 「What are you sending?」+ 四格等宽图标卡。
-            //
-            // 为什么它不该待在卡片里：卡片里的是**表单字段**（尺寸、重量 ——
-            // 「填什么值」）；货物类型是**主分类选择**（「这是哪一类」），
-            // 层级本来就不同。T178 的「卡内行式」约束继续管尺寸/重量那几行。
-            kindSection
+            // T645：Size / Weight / Item type 三段统一走共用组件
+            // `AppParcelOptions`（T644 定版）。原「货物类型四格（卡外）+
+            // 尺寸/重量两行（卡内）」退场；车型两层（vehicleSection）保留在
+            // 组件之后，`vehicleReferenceHint` 仍读同一份 dimensions
+            // 字符串——选档写回三维即时生效，校验口径不变。
+            parcelOptions
 
-            // 卡内是**行式**（2026-12-11，T178）：每行 = 图标 + 标签 + 值，
-            // 行间一条发丝线，行内不再套描边。
-            //
-            // 旧形态是「标签在上 + 外面再套一个 1pt 描边白框」，与登录/注册页
-            // 改完之后的形态不是同一种 —— 同一个 app 两种输入框，用户要重新学。
-            // 现在三行统一走 `AppFormRow` + `AppFormDivider`，那正是设计图
-            // `B1ParcelScreen.swift` 里 `fieldRow(icon:label:)` 的形状。
-            CardContainer {
-                VStack(alignment: .leading, spacing: 0) {
-                    dimensionsField
-                    AppFormDivider()
-                    weightField
-                }
-            }
+            vehicleSection
 
             vehicleReferenceHint
 
@@ -602,58 +597,31 @@ public struct SendParcelContent: View {
         }
     }
 
-    // MARK: - 包裹类型（独立一段：标题 + 四格）
+    // MARK: - 包裹选项三段（T645 共用组件）
 
-    /// 「你要寄什么？」+ 四格等宽图标选择。
+    /// T645：Size / Weight / Item type 三段统一走 `AppParcelOptions`（T644）。
     ///
-    /// 形态来自设计稿 `B1ParcelScreen.swift` 的「货物类型：4 格等宽图标选择」
-    /// 与 `05-send-parcel.png`；绘制细节（圆角、选中态、AX 换行）在
-    /// `AppChoiceGrid` 里 —— 页面层不画圆角，这是 G-13/G-14 的既定分工。
-    private var kindSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            // 问句，不是表单标签：设计稿原文是 `What are you sending?`，
-            // 语气是「问用户要寄什么」。用 `SectionHeader` 而不是裸 `Text`：
-            // 分组标题的行高与 AX 换行行为由组件统一，25 个页面才不会各写一套。
-            SectionHeader(SendParcelCopy.kindLabel)
-
-            AppChoiceGrid(
-                tiles: ParcelKind.allCases.map {
-                    AppChoiceTile(
-                        value: $0,
-                        // symbol 在这里只是类型占位：templateImageName 非 nil 时
-                        // 组件优先走模板图路径、压根不读 symbol（见 AppChoiceGrid）。
-                        // 传空串而不是任一 SF Symbol 名 —— 万一将来有人把
-                        // templateImageName 改回 nil，空串会渲染成空白格立刻被发现，
-                        // 而传个真实符号名会让「以为走模板图、其实走符号」静默通过。
-                        symbol: "",
-                        label: L10n.text($0.titleKey),
-                        templateImageName: $0.templateImageName
-                    )
-                },
-                selection: $kind
-            )
-
-            vehicleSection
-
-            // 品名输入（T423）：只在选「其他」时露出，不选不占行。
-            // 进表单卡里走 AppFormRow（与尺寸/重量同规），错误同行内提示口径。
-            if kind == .other {
-                CardContainer {
-                    AppFormRow(
-                        icon: AppIcon.Nav.edit,
-                        label: SendParcelCopy.otherNameLabel,
-                        errorMessage: otherNameErrorText
-                    ) {
-                        AppTextField.bareInput(
-                            kind: .plain,
-                            text: $otherName,
-                            placeholder: SendParcelCopy.otherNamePlaceholder
-                        )
-                        .accessibilityLabel(SendParcelCopy.otherNameLabel)
-                    }
-                }
-            }
-        }
+    /// 旧形态退场：货物类型四格图标卡（`AppChoiceGrid`）、卡内尺寸行、
+    /// 卡内重量行、Other 品名卡——四者全部并入组件三段。错误文案由本层按
+    /// 既有口径生成（`dimensionErrorText(weightErrorText/otherNameErrorText`），
+    /// 组件只渲染红边/红字；summaryText 不传（页面 `blockerHint` 保留原样，
+    /// 避免双行重复）。选档写回 `dimensions` 三维字符串，草稿契约与
+    /// `vehicleReferenceHint` 读取口径不变。
+    private var parcelOptions: some View {
+        AppParcelOptions(
+            preset: $sizePreset,
+            lengthText: $dimensions.length,
+            widthText: $dimensions.width,
+            heightText: $dimensions.height,
+            weightText: $weight,
+            kindRaw: kindRawBinding,
+            otherName: $otherName,
+            lengthError: lengthFieldError,
+            widthError: widthFieldError,
+            heightError: heightFieldError,
+            weightError: weightErrorText,
+            otherNameError: otherNameErrorText
+        )
     }
 
     private var otherNameErrorText: String? {
@@ -796,125 +764,6 @@ public struct SendParcelContent: View {
             }
             .padding(.horizontal, AppSpacing.md)
             .padding(.vertical, AppSpacing.sm)
-        }
-    }
-
-    // MARK: - 尺寸（三个边长）
-
-    private var dimensionsField: some View {
-        // 一行「Size」，值区域是三个数字 + `×` 分隔 + 单位 + 箭头。
-        //
-        // 为什么三个数字仍在同一行：SCREENS B1 规定的形态就是 `30 × 20 × 10 cm` ——
-        // 它是一个尺寸（长×宽×高），不是三个独立字段。拆成三行会让「这是同一个
-        // 物体的三个边长」这个语义消失，也正是设计图 `B1ParcelScreen.swift` 里
-        // `fieldRow(icon: DKIcon.Field.size, label: "Size")` 只占一行的原因。
-        //
-        // 每格仍带 placeholder（长/宽/高，取自既有 key）：三个紧挨的数字框若
-        // 全无标注，用户无法判断哪个是长。单位 `cm` 排在最后，满足 SCREENS B1
-        // 的「单位必须随数值出现，不允许裸数字」。
-        // T608：错误不再整行红字——三格各自独立判定，出错格描红边，
-        // 行级 errorMessage 不再传（整行红字不指字段，正是 T596 P2 的问题）。
-        AppFormRow(
-            icon: AppIcon.Field.size,
-            label: SendParcelCopy.dimensionsLabel
-        ) {
-            HStack(spacing: AppSpacing.xs) {
-                // 三个输入**逐个写开**，不抽一个 `dimensionInput(...)` 辅助函数：
-                // 抽出去之后源码里只剩一处 `AppTextField.bareInput(`，
-                // `SendParcelStructureTests` 的「三个边长各自一个输入框」就数不出来了
-                // —— 那条断言正是挡住「两个边长被合并成一个」的唯一机器检查，
-                // 为了少写三行重复而让它瞎掉不值得。
-                //
-                // `accessibilityLabel` 每格都给一遍：placeholder 在用户输入后就消失，
-                // 读屏用户不能靠它知道这是长还是宽。
-                AppTextField.bareInput(
-                    kind: .decimal,
-                    text: $dimensions.length,
-                    placeholder: SendParcelCopy.lengthLabel,
-                    errorMessage: lengthFieldError,
-                    horizontalPadding: 8
-                )
-                .monospacedDigit()
-                .accessibilityLabel(SendParcelCopy.lengthLabel)
-
-                dimensionSeparator
-
-                AppTextField.bareInput(
-                    kind: .decimal,
-                    text: $dimensions.width,
-                    placeholder: SendParcelCopy.widthLabel,
-                    errorMessage: widthFieldError,
-                    horizontalPadding: 8
-                )
-                .monospacedDigit()
-                .accessibilityLabel(SendParcelCopy.widthLabel)
-
-                dimensionSeparator
-
-                AppTextField.bareInput(
-                    kind: .decimal,
-                    text: $dimensions.height,
-                    placeholder: SendParcelCopy.heightLabel,
-                    errorMessage: heightFieldError,
-                    horizontalPadding: 8
-                )
-                .monospacedDigit()
-                .accessibilityLabel(SendParcelCopy.heightLabel)
-
-                // 单位**一个**，管这一行的三个数字（设计图的形态就是 `30 × 20 × 10 cm`）。
-                // 不是每个数字后面各跟一个 cm —— 那会变成 `30 cm × 20 cm × 10 cm`。
-                Text(SendParcelCopy.centimetreUnit)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .accessibilityHidden(true)
-
-                Spacer(minLength: 0)
-
-                // 设计图这一行右侧有一个箭头（`DKIcon.Nav.forward`），暗示「可点开选择」。
-                //
-                // ⚠️ 这里是**纯装饰**：不加 Button、不加 onTapGesture、读屏隐藏。
-                //    本卡不做 Size 选择器（那是另一张卡），而一个看起来能点、
-                //    点了没反应的死按钮比没有箭头更糟 —— 那是可访问性缺陷，
-                //    不只是观感问题。箭头只是把设计图的视觉占位补上。
-                Image(systemName: AppIcon.Nav.forward)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textDisabled)
-                    .accessibilityHidden(true)
-            }
-        }
-    }
-
-    /// 三个边长之间的 `×`。纯排版符号，读屏跳过（数字之间的乘号没有信息量）。
-    private var dimensionSeparator: some View {
-        Text("×")
-            .font(AppFont.subheadline)
-            .foregroundStyle(AppColor.textDisabled)
-            .accessibilityHidden(true)
-    }
-
-    // MARK: - 重量
-
-    private var weightField: some View {
-        // 单值一行：值 + 单位（单位排右侧，`AppColor.textSecondary`）。
-        AppFormRow(
-            icon: AppIcon.Field.weight,
-            label: SendParcelCopy.weightLabel,
-            errorMessage: weightErrorText
-        ) {
-            HStack(spacing: AppSpacing.xs) {
-                AppTextField.bareInput(
-                    kind: .decimal,
-                    text: $weight,
-                    placeholder: "0.0"
-                )
-                .monospacedDigit()
-                .accessibilityLabel(SendParcelCopy.weightLabel)
-
-                Text(SendParcelCopy.kilogramUnit)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .accessibilityHidden(true)
-            }
         }
     }
 

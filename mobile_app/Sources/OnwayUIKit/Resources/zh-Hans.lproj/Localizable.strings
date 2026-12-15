@@ -118,6 +118,8 @@
 	<string>请选择具体型号</string>
 	<key>carry.capacity.error.mustBePositive</key>
 	<string>容量必须大于 0</string>
+	<key>carry.capacity.itemTypeLabel</key>
+	<string>可带物品类型</string>
 	<key>carry.capacity.mode.bicycle</key>
 	<string>自行车</string>
 	<key>carry.capacity.mode.car</key>
@@ -148,6 +150,8 @@
 	<string>普通面包车</string>
 	<key>carry.capacity.next</key>
 	<string>继续</string>
+	<key>carry.capacity.sizeLabel</key>
+	<string>可带尺寸</string>
 	<key>carry.capacity.specificModelLabel</key>
 	<string>具体型号</string>
 	<key>carry.capacity.title</key>
@@ -178,6 +182,8 @@
 	<string>面包车</string>
 	<key>carry.capacity.vehicleLabel</key>
 	<string>车型</string>
+	<key>carry.capacity.weightLabel</key>
+	<string>可带重量</string>
 	<key>carry.home.activeJob</key>
 	<string>进行中任务</string>
 	<key>carry.home.capacity</key>

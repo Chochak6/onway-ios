@@ -2207,6 +2207,54 @@
         }
       }
     },
+    "carry.capacity.sizeLabel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can carry size"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可带尺寸"
+          }
+        }
+      }
+    },
+    "carry.capacity.weightLabel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can carry weight"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可带重量"
+          }
+        }
+      }
+    },
+    "carry.capacity.itemTypeLabel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Item types you can carry"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可带物品类型"
+          }
+        }
+      }
+    },
     "carry.capacity.specificModelLabel": {
       "extractionState": "manual",
       "localizations": {
