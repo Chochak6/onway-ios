@@ -215,7 +215,7 @@ final class CandidateDetailSnapshotTests: XCTestCase {
     /// `matches.detail.title` 这种东西，而代码不报错。
     func testAllStringsAreResolved() {
         let strings = CandidateDetailCopy.allStrings
-        XCTAssertEqual(strings.count, 12, "文案条数变了：增删层都要同步更新这条断言")
+        XCTAssertEqual(strings.count, 13, "文案条数变了：增删层都要同步更新这条断言")
         for text in strings {
             XCTAssertFalse(text.isEmpty, "有一条文案解析成了空串")
             XCTAssertFalse(
