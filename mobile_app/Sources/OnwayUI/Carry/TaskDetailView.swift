@@ -56,6 +56,12 @@ public enum TaskDetailCopy {
     public static var accept: String { L10n.text("carry.task.accept") }
     public static var acceptNote: String { L10n.text("carry.task.accept.note") }
 
+    /// 禁用理由（T665，D6/§1.6：禁用必须附文字理由，按原因分句）：
+    /// 仓储未落地（`isActionAvailable == false`）与不顺路（`canAccept == false`）
+    /// 是两件不同的事，混成一句用户分不清是「系统没通」还是「这单不顺路」。
+    public static var acceptNoteUnavailable: String { L10n.text("carry.task.accept.note.unavailable") }
+    public static var acceptNoteNotOnRoute: String { L10n.text("carry.task.accept.note.notOnRoute") }
+
     // 顺路判定
     public static var fitsRoute: String { L10n.text("carry.task.fitsRoute") }
     public static var fitsRouteYes: String { L10n.text("carry.task.fitsRoute.yes") }
@@ -97,7 +103,7 @@ public enum TaskDetailCopy {
     /// 本页所有可见文案。供测试断言「不含身份名词」「全部已解析」。
     public static var allStrings: [String] {
         [
-            accept, acceptNote,
+            accept, acceptNote, acceptNoteUnavailable, acceptNoteNotOnRoute,
             fitsRoute, fitsRouteYes,
             pickup, deliver, window, sender,
             senderBid, bidNone, noExtraFees,
@@ -371,9 +377,20 @@ public struct TaskDetailContent: View {
         )
     }
 
+    /// 当前按钮下方的说明文案（T665 三态）。
+    ///
+    /// 优先级：仓储未落地 > 不顺路 > 正常约束说明。
+    /// 系统侧没接通时，用户更需要知道「现在接不了、等等」，
+    /// 而不是「这单不顺路」——后者在系统通了之后再谈才有意义。
+    private var acceptNoteText: String {
+        if !isActionAvailable { return TaskDetailCopy.acceptNoteUnavailable }
+        if !task.canAccept { return TaskDetailCopy.acceptNoteNotOnRoute }
+        return TaskDetailCopy.acceptNote
+    }
+
     /// 6. 按钮下方那句约束说明
     private var acceptNote: some View {
-        Text(TaskDetailCopy.acceptNote)
+        Text(acceptNoteText)
             .font(AppFont.captionSmall)
             .foregroundStyle(AppColor.textDisabled)
             .multilineTextAlignment(.center)

@@ -216,6 +216,8 @@
 	<string>On the way</string>
 	<key>carry.progress.advance.pickup</key>
 	<string>Confirm pickup</string>
+	<key>carry.progress.advance.unavailable</key>
+	<string>Status updates are not available yet.</string>
 	<key>carry.progress.call</key>
 	<string>Call</string>
 	<key>carry.progress.collectCash</key>
@@ -370,6 +372,10 @@
 	<string>Accept job</string>
 	<key>carry.task.accept.note</key>
 	<string>Accepting assigns this order to you. Cancellation is not permitted after acceptance.</string>
+	<key>carry.task.accept.note.notOnRoute</key>
+	<string>This job is not along your route, so it cannot be accepted.</string>
+	<key>carry.task.accept.note.unavailable</key>
+	<string>Acceptance is not available yet.</string>
 	<key>carry.task.bid.none</key>
 	<string>Open bid</string>
 	<key>carry.task.cargoInfo</key>

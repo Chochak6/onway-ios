@@ -1816,6 +1816,40 @@
         }
       }
     },
+    "carry.task.accept.note.notOnRoute": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This job is not along your route, so it cannot be accepted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一单不顺路，无法接受。"
+          }
+        }
+      }
+    },
+    "carry.task.accept.note.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acceptance is not available yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接单功能尚未开通。"
+          }
+        }
+      }
+    },
     "carry.task.accept.note": {
       "extractionState": "manual",
       "localizations": {
@@ -2761,6 +2795,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "发布失败，请检查网络后重试。"
+          }
+        }
+      }
+    },
+    "carry.progress.advance.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status updates are not available yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "状态更新功能即将上线。"
           }
         }
       }
