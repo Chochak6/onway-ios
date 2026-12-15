@@ -73,18 +73,6 @@ public struct A1WelcomeContent: View {
     private let onCreateAccount: () -> Void
     private let onSignIn: () -> Void
 
-    // MARK: 尺寸
-
-    /// 图标托边长 96pt（设计图实测）。
-    ///
-    /// 用 `@ScaledMetric` 而不是裸数值：用户开大字模式时，托与图标必须一起放大，
-    /// 否则 34pt 的品牌字会撑破 96pt 的托。DESIGN-SYSTEM §7.4 对空状态插图
-    /// 用的是同一套做法。
-    @ScaledMetric(relativeTo: .largeTitle) private var tileSide: CGFloat = 96
-
-    /// 图标托圆角 28pt（设计图实测）。跟着托一起缩放，否则大字号下会变成直角。
-    @ScaledMetric(relativeTo: .largeTitle) private var tileRadius: CGFloat = 28
-
     // MARK: 初始化
 
     /// - Parameters:
@@ -117,54 +105,9 @@ public struct A1WelcomeContent: View {
     // MARK: - 品牌区
 
     private var brandBlock: some View {
-        VStack(spacing: AppSpacing.lg) {
-            iconTile
-
-            VStack(spacing: AppSpacing.sm) {
-                Text(A1WelcomeCopy.brand)
-                    .font(AppFont.display)
-                    .fontWeight(.bold)
-                    .foregroundStyle(AppColor.textPrimary)
-                    // 品牌字是这一屏唯一的信息焦点，必须作为标题被读屏播报。
-                    .accessibilityAddTraits(.isHeader)
-
-                Text(A1WelcomeCopy.tagline)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity)
+        AuthBrandHeader(tagline: A1WelcomeCopy.tagline)
     }
 
-    /// 96×96 圆角托 + 图标。
-    ///
-    /// 托用 `primaryContainer`（单色相极淡填充），不用品牌色块 ——
-    /// 设计图这里是一块「几乎看不出颜色」的底，颜色一旦实了，
-    /// 它就会跟下面那个黑色主按钮抢注意力。
-    private var iconTile: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: tileRadius, style: .continuous)
-                .fill(AppColor.primaryContainer)
-                .frame(width: tileSide, height: tileSide)
-
-            Image(systemName: AppIcon.Cargo.box)
-                // 字号取 `AppFont.display`（largeTitle 34pt）+ `.imageScale(.large)`：
-                // 设计图是 42pt，但 DESIGN-SYSTEM §2 是「零自定义字号」，
-                // 禁止 `Font.system(size:)`，AppFont 最高档就是 34pt。
-                // `imageScale(.large)` 把符号按语义档放大一档，实测字形高约 35pt，
-                // 落进设计图的 42.7pt 附近（略小，已在汇报里写明差量），
-                // 且仍然跟随 Dynamic Type 缩放 —— 这是不写死尺寸前提下最接近的写法。
-                .font(AppFont.display)
-                .imageScale(.large)
-                .fontWeight(AppIcon.weightLarge)
-                .foregroundStyle(AppColor.primary)
-        }
-        // 装饰性图标：语义已由下方的品牌字承担，读屏不该把它单独念一遍
-        // （DESIGN-SYSTEM §7.3：纯装饰图标标 accessibilityHidden）。
-        .accessibilityHidden(true)
-    }
 
     // MARK: - 操作区
 
@@ -288,6 +231,66 @@ public struct A1WelcomeView: View {
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
+    }
+}
+
+
+// MARK: - 品牌头（登录 / 注册 / 欢迎共用）
+
+/// 居中图标托 + 品牌字（T649）。
+///
+/// 规格与 A1 欢迎页 iconTile 同源：96pt 托、圆角 28、primaryContainer 淡底、
+/// shippingbox 图标、display 品牌字。原先只有 A1 一处；T649 起登录/注册页
+/// 头部删「Welcome back」大标题后复用同一组件，避免复制第二份托。
+///
+/// `tagline` 可选：A1 传标语；登录/注册不传（用户原话不要副标题整块）。
+public struct AuthBrandHeader: View {
+
+    private let tagline: String?
+
+    @ScaledMetric(relativeTo: .largeTitle) private var tileSide: CGFloat = 96
+    @ScaledMetric(relativeTo: .largeTitle) private var tileRadius: CGFloat = 28
+
+    public init(tagline: String? = nil) {
+        self.tagline = tagline
+    }
+
+    public var body: some View {
+        VStack(spacing: AppSpacing.lg) {
+            iconTile
+
+            VStack(spacing: AppSpacing.sm) {
+                Text(L10n.text("app.name"))
+                    .font(AppFont.display)
+                    .fontWeight(.bold)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+
+                if let tagline {
+                    Text(tagline)
+                        .font(AppFont.subheadline)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var iconTile: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: tileRadius, style: .continuous)
+                .fill(AppColor.primaryContainer)
+                .frame(width: tileSide, height: tileSide)
+
+            Image(systemName: AppIcon.Cargo.box)
+                .font(AppFont.display)
+                .imageScale(.large)
+                .fontWeight(AppIcon.weightLarge)
+                .foregroundStyle(AppColor.primary)
+        }
+        .accessibilityHidden(true)
     }
 }
 

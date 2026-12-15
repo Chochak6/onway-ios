@@ -70,6 +70,27 @@ final class PageSnapshotTests: XCTestCase {
 
     // MARK: - 注册页内容层
 
+    // MARK: - 品牌头（T649）
+
+    @MainActor
+    func testAuthBrandHeaderDefault() throws {
+        try SnapshotHarness.assert(
+            stage(AuthBrandHeader(tagline: "Shared delivery, on your way")),
+            name: "AuthBrandHeader_default",
+            size: CGSize(width: width, height: 220)
+        )
+    }
+
+    @MainActor
+    func testAuthBrandHeaderDark() throws {
+        try SnapshotHarness.assert(
+            stage(AuthBrandHeader()),
+            name: "AuthBrandHeader_default_dark",
+            size: CGSize(width: width, height: 200),
+            scheme: .dark
+        )
+    }
+
     @MainActor
     func testRegisterContentDefault() throws {
         try SnapshotHarness.assert(

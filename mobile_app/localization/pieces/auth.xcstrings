@@ -497,18 +497,18 @@
         }
       }
     },
-    "auth.register.title": {
+    "app.name": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create account"
+            "value": "Onway"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "创建账号"
+            "value": "Onway"
           }
         }
       }

@@ -210,6 +210,22 @@
         }
       }
     },
+    "app.name": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onway"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onway"
+          }
+        }
+      }
+    },
     "auth.login.backToEmail": {
       "localizations": {
         "en": {
@@ -627,22 +643,6 @@
       }
     },
     "auth.register.submitTitle": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Create account"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "创建账号"
-          }
-        }
-      }
-    },
-    "auth.register.title": {
       "localizations": {
         "en": {
           "stringUnit": {

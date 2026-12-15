@@ -467,7 +467,6 @@ final class AuthValidationTests: XCTestCase {
         // 同时删掉了密码规则常驻 hint（`8–64 characters…` 那行），
         // 规则改由 tooShort / tooLong / tooLongBytes 三个错误态承载。
         let expected = [
-            "Create account",
             "Email",
             "you@example.com",
             "Email cannot be changed after account creation.",
@@ -574,8 +573,6 @@ final class AuthValidationTests: XCTestCase {
         let english = try keys.map { try catalogValue(forKey: $0, locale: "en") }
 
         let expected = [
-            "Welcome back",
-            "Sign in with the email you registered.",
             "Email",
             "you@example.com",
             "Password",
@@ -738,7 +735,6 @@ final class AuthValidationTests: XCTestCase {
 /// 而 en 原文比对是 locale 无关的。
 private enum RegisterCopyKeys {
     static let all = [
-        "auth.register.title",
         "auth.register.emailLabel",
         "auth.register.emailPlaceholder",
         "auth.register.emailImmutableNote",
@@ -760,8 +756,6 @@ private enum RegisterCopyKeys {
 
 private enum LoginCopyKeys {
     static let all = [
-        "auth.login.title",
-        "auth.login.subtitle",
         "auth.login.emailLabel",
         "auth.login.emailPlaceholder",
         "auth.login.passwordLabel",

@@ -30,9 +30,6 @@ import OnwayUIKit
 /// 登录页全部可见文案。
 public enum LoginCopy {
 
-    public static var title: String { L10n.text("auth.login.title") }
-    public static var subtitle: String { L10n.text("auth.login.subtitle") }
-
     public static var emailLabel: String { L10n.text("auth.login.emailLabel") }
     public static var emailPlaceholder: String { L10n.text("auth.login.emailPlaceholder") }
     public static var passwordLabel: String { L10n.text("auth.login.passwordLabel") }
@@ -50,7 +47,6 @@ public enum LoginCopy {
     /// 渲染顺序即清单顺序。
     public static var allStrings: [String] {
         [
-            title, subtitle,
             emailLabel, emailPlaceholder,
             passwordLabel, passwordPlaceholder,
             submitTitle,
@@ -113,13 +109,14 @@ public struct LoginView: View {
     // MARK: - Body
 
     public var body: some View {
-        // scrolls: false —— 登录页内容一屏放得下（Owner 2026-12-09 修订）。
-        // titleDisplayMode: .inline —— 键盘弹出时大标题不随内容上推，会和 Email 字段
-        // 重叠（T162 真机缺陷，05-signin.png 实证）。.inline 的小标题属于导航栏，
-        // 随导航栏一起移动，不再压住输入框。
+        // T649：删导航栏大标题+副标题（用户真机原话不要「Welcome back」），
+        // 改为内容流顶部的品牌头（AuthBrandHeader，在 LoginContent 内）。
+        // 导航栏标题传空串：与 RegisterView 同口径（那边早就是页内自绘标题、
+        // 导航栏不写标题，T162 方案②）。品牌头在内容流里，键盘挤压时跟着
+        // 滚动/压缩，不会压住输入框（避开 T162 重叠坑）；且只有一个品牌字，
+        // 不会出现导航栏+页内双标题（T611）。
         AppScreen(
-            title: LoginCopy.title,
-            subtitle: LoginCopy.subtitle,
+            title: "",
             content: {
                 LoginContent(
                     viewModel: viewModel,

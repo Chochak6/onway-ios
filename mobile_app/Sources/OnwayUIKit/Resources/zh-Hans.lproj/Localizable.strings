@@ -28,6 +28,8 @@
 	<string>正在加载列表</string>
 	<key>a11y.task.accepting</key>
 	<string>接单中</string>
+	<key>app.name</key>
+	<string>Onway</string>
 	<key>auth.login.backToEmail</key>
 	<string>换个邮箱</string>
 	<key>auth.login.continueTitle</key>
@@ -81,8 +83,6 @@
 	<key>auth.register.signInPrompt</key>
 	<string>已有账号？</string>
 	<key>auth.register.submitTitle</key>
-	<string>创建账号</string>
-	<key>auth.register.title</key>
 	<string>创建账号</string>
 	<key>carry.available.change</key>
 	<string>更换路线</string>
