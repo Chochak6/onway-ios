@@ -94,12 +94,13 @@ public struct AppPicker<Value: Hashable>: View {
 
                 Spacer(minLength: AppSpacing.xs)
 
-                if !isLoading {
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .accessibilityHidden(true)
-                }
+                // 不再自绘箭头（T623）：`.menu` 样式下系统 Picker 已在
+                // 选中值右侧渲染 chevron.up.chevron.down 自带菜单箭头，
+                // 自绘一组会在同一框里叠出两组弹窗符号（Standard Van 实证）。
+                // `.navigationLink` 样式全仓零调用（只有规格注释提及）：
+                // 将来若按规格 §2.3.2 用上 >5 项场景时，记得在这里按
+                // `style == .navigationLink` 条件补回自绘箭头——该样式
+                // 不自带箭头，补回前不要直接传 navigationLink。
             }
             .padding(AppSpacing.sm)
             .background(effectivelyEnabled ? AppColor.surface : AppColor.background)
