@@ -1190,6 +1190,22 @@
         }
       }
     },
+    "carry.restrictions.you": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你"
+          }
+        }
+      }
+    },
     "carry.restrictions.publishing": {
       "localizations": {
         "en": {

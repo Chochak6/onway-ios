@@ -33,11 +33,16 @@ public struct SendReviewItem: Identifiable, Equatable, Sendable {
     public let id: String
     public let label: String
     public let value: String
+    /// 行首图标（AppIcon 命名）。复核紧凑行走 AppFormRow.compact（T632），
+    /// 图标是该组件的必填槽；组装方按语义传（取件 pin / 送达旗 / 时间钟 / 货物盒），
+    /// 默认 parcel 兜底——只为保既有调用（快照/预览）不改签名。
+    public let icon: String
 
-    public init(id: String, label: String, value: String) {
+    public init(id: String, label: String, value: String, icon: String = AppIcon.Field.parcel) {
         self.id = id
         self.label = label
         self.value = value
+        self.icon = icon
     }
 }
 
@@ -49,15 +54,24 @@ public struct SendReviewDraft: Equatable, Sendable {
     public let route: [SendReviewItem]
     public let when: [SendReviewItem]
     public let cargo: [SendReviewItem]
+    /// 寄件人（T632 一屏版双方块）。`nil` = 无数据，整块不渲染（不造数）；
+    /// 数据由 HomeView 从现有草稿/详情拼，拼不到就留 nil。
+    public let sender: PartyBrief?
+    /// 承运方。`nil` = 整块不渲染（口径同 B9/AppPartyPairRow：不画占位）。
+    public let carrier: PartyBrief?
 
     public init(
         route: [SendReviewItem] = [],
         when: [SendReviewItem] = [],
-        cargo: [SendReviewItem] = []
+        cargo: [SendReviewItem] = [],
+        sender: PartyBrief? = nil,
+        carrier: PartyBrief? = nil
     ) {
         self.route = route
         self.when = when
         self.cargo = cargo
+        self.sender = sender
+        self.carrier = carrier
     }
 
     /// 三段都空时不该走到这一页 —— 给调用方一个显式判断。
@@ -104,22 +118,13 @@ public struct SendReviewContent: View {
 
     private let draft: SendReviewDraft
     private let suggestedPrice: String
-    private let isSubmitting: Bool
-    private let mode: SendReviewMode
-    private let onSubmit: () -> Void
 
     public init(
         draft: SendReviewDraft,
-        suggestedPrice: String,
-        isSubmitting: Bool = false,
-        mode: SendReviewMode = .create,
-        onSubmit: @escaping () -> Void = {}
+        suggestedPrice: String
     ) {
         self.draft = draft
         self.suggestedPrice = suggestedPrice
-        self.isSubmitting = isSubmitting
-        self.mode = mode
-        self.onSubmit = onSubmit
     }
 
     // MARK: - Body
@@ -127,6 +132,14 @@ public struct SendReviewContent: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             AppStepBar(current: 4, total: 4)
+
+            // 双方块（T632 一屏版）：有 sender 数据才渲染，整块跟随数据走；
+            // carrier 为 nil 时组件只画单格（不留空位）。
+            if let sender = draft.sender {
+                CardContainer {
+                    AppPartyPairRow(sender: sender, carrier: draft.carrier)
+                }
+            }
 
             if !draft.route.isEmpty {
                 section(SendReviewCopy.sectionRoute, items: draft.route)
@@ -139,7 +152,7 @@ public struct SendReviewContent: View {
             }
 
             priceBlock
-            submitButton
+            // 主按钮在外壳 footer（T632，同 B1/footer 口径），不在内容流。
         }
     }
 
@@ -162,57 +175,33 @@ public struct SendReviewContent: View {
         }
     }
 
+    /// 复核紧凑行（T632）：走 AppFormRow.compact（44，与 T631 定版同口径）。
+    /// 标签在上、值在下——与旧左右排手搓行形态不同，这是定版差异（卡面允许）。
     private func row(_ item: SendReviewItem) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
-            Text(item.label)
-                .font(AppFont.body)
-                .foregroundStyle(AppColor.textSecondary)
-            Spacer(minLength: AppSpacing.md)
+        AppFormRow(icon: item.icon, label: item.label, rowHeight: .compact) {
             Text(item.value)
-                .font(AppFont.body)
-                .foregroundStyle(AppColor.textPrimary)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(.leading)
         }
-        .padding(.vertical, AppSpacing.md)
         .accessibilityElement(children: .combine)
     }
 
     // MARK: - 价格
 
-    /// 价格区：**只有**建议价 + 现金说明。没有按钮、没有 Pay / Checkout。
+    /// 价格区（T632 改 dock）：标签在上、金额居中大字。
+    /// **只有**建议价 + 现金说明两句（产品底线不变）：label 合成一行
+    /// 「Suggested price · Paid in cash on delivery」（T631 dock 基线同拼法）。
+    /// 没有按钮、没有 Pay / Checkout。
     private var priceBlock: some View {
         CardContainer {
-            VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(SendReviewCopy.priceLabel)
-                        .font(AppFont.body)
-                        .foregroundStyle(AppColor.textSecondary)
-                    Spacer(minLength: AppSpacing.md)
-                    Text(suggestedPrice)
-                        .font(AppFont.body)
-                        .monospacedDigit()
-                        .foregroundStyle(AppColor.textPrimary)
-                }
-                Text(SendReviewCopy.priceNote)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
-            }
+            AppPriceDock(
+                label: "\(SendReviewCopy.priceLabel) · \(SendReviewCopy.priceNote)",
+                amountText: suggestedPrice
+            )
         }
     }
 
-    // MARK: - 提交
-
-    private var submitButton: some View {
-        AppButton(
-            isSubmitting ? SendReviewCopy.submitting
-                : (mode == .edit ? SendReviewCopy.saveChanges : SendReviewCopy.submit),
-            style: .primary,
-            isLoading: isSubmitting
-        ) {
-            onSubmit()
-        }
-        .disabled(isSubmitting)
-    }
+    // 提交按钮已迁外壳 footer（T632）：文案/loading/disabled 由外壳渲染，
+    // 与此处删除前的 submitButton 逐行等价。
 }
 
 // MARK: - 外壳
@@ -242,16 +231,26 @@ public struct SendReviewView: View {
     public var body: some View {
         AppScreen(
             title: SendReviewCopy.title,
-            subtitle: SendReviewCopy.subtitle
-        ) {
-            SendReviewContent(
-                draft: draft,
-                suggestedPrice: suggestedPrice,
-                isSubmitting: isSubmitting,
-                mode: mode,
-                onSubmit: onSubmit
-            )
-        }
+            subtitle: SendReviewCopy.subtitle,
+            content: {
+                SendReviewContent(
+                    draft: draft,
+                    suggestedPrice: suggestedPrice
+                )
+            },
+            footer: {
+                // ── 主按钮固定在底栏（T632，照 B1 #215 范例）──
+                AppButton(
+                    isSubmitting ? SendReviewCopy.submitting
+                        : (mode == .edit ? SendReviewCopy.saveChanges : SendReviewCopy.submit),
+                    style: .primary,
+                    isLoading: isSubmitting
+                ) {
+                    onSubmit()
+                }
+                .disabled(isSubmitting)
+            }
+        )
     }
 }
 

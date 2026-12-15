@@ -292,6 +292,8 @@
 	<string>Review and publish</string>
 	<key>carry.restrictions.title</key>
 	<string>Restrictions</string>
+	<key>carry.restrictions.you</key>
+	<string>You</string>
 	<key>carry.route.address.placeholder</key>
 	<string>Street, area, city</string>
 	<key>carry.route.address.required</key>
