@@ -168,6 +168,52 @@ final class SnapshotCoverageTests: XCTestCase {
     // 错误文案、深色 token，**以及输入框里的文字本身**。
     // **仍钉不住**的是真实光标与选区（那由系统在聚焦时绘制）。
 
+    // MARK: - 复核区专用组件（T631）
+
+    @MainActor
+    func testAppPartyPairRowDefault() throws {
+        try SnapshotHarness.assert(
+            stage(AppPartyPairRow(
+                sender: PartyBrief(displayName: "Meng", avatarSymbol: AppIcon.Field.person, ratingText: "4.9", metaText: "Sender"),
+                carrier: PartyBrief(displayName: "Ahmad", avatarSymbol: AppIcon.Field.person, ratingText: "4.8", metaText: "Cold Van")
+            )),
+            name: "AppPartyPairRow_default",
+            size: CGSize(width: width, height: 120)
+        )
+    }
+
+    @MainActor
+    func testAppPartyPairRowDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppPartyPairRow(
+                sender: PartyBrief(displayName: "Meng", avatarSymbol: AppIcon.Field.person, ratingText: "4.9", metaText: "Sender"),
+                carrier: PartyBrief(displayName: "Ahmad", avatarSymbol: AppIcon.Field.person, ratingText: "4.8", metaText: "Cold Van")
+            )),
+            name: "AppPartyPairRow_default_dark",
+            size: CGSize(width: width, height: 120),
+            scheme: .dark
+        )
+    }
+
+    @MainActor
+    func testAppPriceDockDefault() throws {
+        try SnapshotHarness.assert(
+            stage(AppPriceDock(label: "Total · cash on delivery", amountText: "RM 18.00")),
+            name: "AppPriceDock_default",
+            size: CGSize(width: width, height: 100)
+        )
+    }
+
+    @MainActor
+    func testAppPriceDockDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppPriceDock(label: "Total · cash on delivery", amountText: "RM 18.00")),
+            name: "AppPriceDock_default_dark",
+            size: CGSize(width: width, height: 100),
+            scheme: .dark
+        )
+    }
+
     @MainActor
     func testAppTextFieldDefault() throws {
         try SnapshotHarness.assert(

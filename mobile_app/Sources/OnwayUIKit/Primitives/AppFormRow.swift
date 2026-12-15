@@ -46,22 +46,36 @@ public struct AppFormRow<Field: View>: View {
     private let field: Field
     /// 行内错误。`nil` 时不占位。
     private let errorMessage: String?
+    /// 行高档位（T631）：默认标准 56（既有基线不变）；复核行传 `.compact`
+    /// 走 44 紧凑档（HIG 触控底线）。同一组件两档，避免两套行画法漂移。
+    private let rowHeight: RowHeight
+
+    /// 行高档位。
+    public enum RowHeight {
+        /// 标准档：minHeight 56（既有表单行，HTML v3 锚）。
+        case standard
+        /// 紧凑档：minHeight 44（复核只读行，T628 一屏版）。
+        case compact
+    }
 
     /// - Parameters:
     ///   - icon: SF Symbol 名。**必须来自 `AppIcon`**，不写裸字符串
     ///     （写错的符号名编译通过、运行空白，本项目已踩过两次）
     ///   - label: 字段名，始终可见
     ///   - errorMessage: 行内错误文案，紧贴这一行下方
+    ///   - rowHeight: 行高档位，默认标准 56；复核行传 `.compact`（44）
     ///   - field: 真正的输入控件（`AppTextField` 的内部形态或自定义展示）
     public init(
         icon: String,
         label: String,
         errorMessage: String? = nil,
+        rowHeight: RowHeight = .standard,
         @ViewBuilder field: () -> Field
     ) {
         self.icon = icon
         self.label = label
         self.errorMessage = errorMessage
+        self.rowHeight = rowHeight
         self.field = field()
     }
 
@@ -90,10 +104,11 @@ public struct AppFormRow<Field: View>: View {
 
                 Spacer(minLength: 0)
             }
-            // HTML v3：行高 ≥56pt。上下各 10pt 留白撑起（label 已 13pt caption），
+            // HTML v3：标准档行高 ≥56pt，上下各 10pt 留白撑起（label 已 13pt caption），
             // 与 AppValueRow 同规；10 不是间距节奏而是「行内留白」。
-            .frame(minHeight: 56)
-            .padding(.vertical, 10)
+            // T631 紧凑档 44：只读复核行走此档（触控底线），不碰标准档基线。
+            .frame(minHeight: rowHeight == .compact ? 44 : 56)
+            .padding(.vertical, rowHeight == .compact ? 6 : 10)
 
             if let errorMessage {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
