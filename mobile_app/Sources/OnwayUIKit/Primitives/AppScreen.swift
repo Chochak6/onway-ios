@@ -284,9 +284,11 @@ public struct AppScreen<Content: View, Footer: View>: View {
 
 /// 固定在页面底部的操作区。
 ///
-/// 材质底 + 上分隔线。两条都不是装饰：
-///   · 材质底：内容滚到底栏下面时被遮住，否则文字会从按钮两侧穿出来
-///   · 分隔线：白色卡片滚到底会和底栏连成一片，靠这一条 hairline 分层
+/// 透明悬浮（T635，用户真机亲指定版）：不铺任何底板、不画顶部分隔线——
+/// 主按钮 / 进行中小卡本身悬浮在页面内容之上，内容滚到下面时从按钮
+/// 两侧透出（这正是定版要的形态）。此前不透明 canvas 底 + hairline
+/// 是一整块「背板」盯住底栏，用户明确不要。
+/// 键盘避让仍靠外层 `safeAreaInset(.bottom)` 把整条顶上去，行为不变。
 public struct AppFooterBar<Content: View>: View {
 
     private let content: Content
@@ -296,24 +298,12 @@ public struct AppFooterBar<Content: View>: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            Rectangle()
-                .fill(AppColor.border.opacity(0.6))
-                .frame(height: 0.5)
-
-            content
-                .padding(.horizontal, AppSpacing.pageHorizontal)
-                .padding(.top, AppSpacing.md)
-                // 底部留白只避开 home indicator；有 Tab Bar 时系统会再叠一层
-                // 安全区，不需要手算 —— 旧版硬编码 96pt 猜错了几个页面。
-                .padding(.bottom, AppSpacing.md)
-        }
-        // v2.0 玻璃降级：`.regularMaterial` → 不透明底色。
-        //
-        // 页面本身不需要毛玻璃 —— 它后面就是 `AppBackdrop` 的光斑。铺 material
-        // 等于在光斑上再糊一层半透膜，卡片透出来的就是「光斑 + 膜」两层叠加，
-        // 这正是用户说的「玻璃感太重」。
-        .background(AppColor.canvas)
+        content
+            .padding(.horizontal, AppSpacing.pageHorizontal)
+            .padding(.top, AppSpacing.md)
+            // 底部留白只避开 home indicator；有 Tab Bar 时系统会再叠一层
+            // 安全区，不需要手算 —— 旧版硬编码 96pt 猜错了几个页面。
+            .padding(.bottom, AppSpacing.md)
     }
 }
 
