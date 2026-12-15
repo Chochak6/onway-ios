@@ -606,6 +606,8 @@
 	<string>重试</string>
 	<key>matches.best</key>
 	<string>最佳匹配</string>
+	<key>matches.card.waitingHint</key>
+	<string>点卡看详情 · 接单由承运方完成</string>
 	<key>matches.cheapest</key>
 	<string>最低价格</string>
 	<key>matches.count</key>
@@ -628,10 +630,14 @@
 	<string>行程距离</string>
 	<key>matches.detail.vehicle</key>
 	<string>车型</string>
+	<key>matches.detail.waiting</key>
+	<string>接单由承运方在任务详情中完成，分配后将通知你。</string>
 	<key>matches.detail.yourWindow</key>
 	<string>申请时间窗</string>
 	<key>matches.disclaimer</key>
 	<string>提交请求并不意味着已完成派单。</string>
+	<key>matches.empty.hint</key>
+	<string>可换个时段或扩大取件范围再试。</string>
 	<key>matches.empty.message</key>
 	<string>发布请求后，有人匹配时将收到通知。</string>
 	<key>matches.empty.title</key>
@@ -654,6 +660,8 @@
 	<string>该路线承运方</string>
 	<key>matches.title</key>
 	<string>匹配结果</string>
+	<key>matches.waiting</key>
+	<string>等待承运方接单 · 列表自动刷新</string>
 	<key>me.action.signOut</key>
 	<string>退出登录</string>
 	<key>me.note.cashOnly</key>

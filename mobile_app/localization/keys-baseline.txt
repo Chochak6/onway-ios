@@ -315,6 +315,7 @@ matches.action.request	1	1
 matches.action.requesting	1	1
 matches.action.retry	1	1
 matches.best	1	1
+matches.card.waitingHint	1	1
 matches.cheapest	1	1
 matches.count	1	1
 matches.detail.capacity	1	1
@@ -326,8 +327,10 @@ matches.detail.timeWindow	1	1
 matches.detail.title	1	1
 matches.detail.tripDistance	1	1
 matches.detail.vehicle	1	1
+matches.detail.waiting	1	1
 matches.detail.yourWindow	1	1
 matches.disclaimer	1	1
+matches.empty.hint	1	1
 matches.empty.message	1	1
 matches.empty.title	1	1
 matches.failed.message	1	1
@@ -339,6 +342,7 @@ matches.loading	1	1
 matches.retry	1	1
 matches.subtitle	1	1
 matches.title	1	1
+matches.waiting	1	1
 me.action.signOut	1	1
 me.note.cashOnly	1	1
 me.page.about.email	1	1
