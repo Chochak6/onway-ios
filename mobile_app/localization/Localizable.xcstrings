@@ -4293,6 +4293,22 @@
         }
       }
     },
+    "home.quick.repeatUnavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No past requests yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无历史订单"
+          }
+        }
+      }
+    },
     "home.quick.savedAddresses": {
       "localizations": {
         "en": {

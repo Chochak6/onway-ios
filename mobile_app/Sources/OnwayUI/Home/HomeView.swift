@@ -1143,6 +1143,17 @@ public struct HomeView: View {
                 orders: orders,
                 onViewTimeline: { path.append(.orderTimeline(id)) },
                 onCancel: { cancellingOrderId = CancelTarget(orderId: id) },
+                // 致电承运方（T664 D3）：与 T594 承运进度页同一实现——
+                // 号码取 detail.carrier.phone（已接单后下发），空号时内容层
+                // 不渲染该行，这里收到的必是非空号。URL 走 `if let` 不强解包，
+                // 不另写第二份拨号逻辑。
+                onCallCarrier: { phone in
+                    #if os(iOS)
+                    if let url = URL(string: "tel://\(phone)") {
+                        UIApplication.shared.open(url)
+                    }
+                    #endif
+                },
                 // 查看匹配（T424 订单链）：进同一栈的订单匹配页。
                 // 按钮只在 PENDING 时渲染（`canViewMatches`），这里不用再判状态。
                 onViewMatches: { path.append(.orderMatches(orderId: id)) },

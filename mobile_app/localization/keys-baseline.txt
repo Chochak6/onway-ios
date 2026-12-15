@@ -275,6 +275,7 @@ home.quick.history	1	1
 home.quick.repeat	1	1
 home.quick.repeatCarry	1	1
 home.quick.repeatSample	1	1
+home.quick.repeatUnavailable	1	1
 home.quick.savedAddresses	1	1
 home.quick.savedRoutes	1	1
 home.section.inProgress	1	1

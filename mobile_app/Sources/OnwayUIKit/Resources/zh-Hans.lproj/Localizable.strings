@@ -526,6 +526,8 @@
 	<string>改为发件</string>
 	<key>home.quick.repeatSample</key>
 	<string>Pavilion KL → Mid Valley</string>
+	<key>home.quick.repeatUnavailable</key>
+	<string>暂无历史订单</string>
 	<key>home.quick.savedAddresses</key>
 	<string>已保存地址</string>
 	<key>home.quick.savedRoutes</key>
