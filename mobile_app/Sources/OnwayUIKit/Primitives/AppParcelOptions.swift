@@ -375,7 +375,7 @@ public struct AppParcelOptions: View {
     private var weightSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
-                sectionLabel(weightLabelText ?? L10n.text("send.parcel.weight.label"))
+                sectionLabel(weightLabelText ?? L10n.text("send.parcel.weight.label"), isRequired: isRequired)
                 if isCustomWeight {
                     Text(L10n.text("send.parcel.weight.custom.echo", [weightText]))
                         .font(AppFont.captionSmall.weight(.bold))
@@ -508,7 +508,7 @@ public struct AppParcelOptions: View {
 
     private var kindSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            sectionLabel(kindLabelText ?? L10n.text("send.parcel.itemType.label"))
+            sectionLabel(kindLabelText ?? L10n.text("send.parcel.itemType.label"), isRequired: isRequired)
 
             FlowLayout(spacing: AppSpacing.sm) {
                 ForEach(Self.kindRaws, id: \.self) { raw in

@@ -235,7 +235,14 @@ public struct CarryCapacityDraft: Equatable, Sendable {
     /// 行内红边展示）。文案复用寄件校验真源 `ParcelValidation` + `FieldErrorText`。
     public func validate() -> String? {
         if specificModel == nil { return CarryCapacityCopy.errorModelRequired }
+        return validateCanCarry()
+    }
 
+    /// 可带段校验（T658 拆步后独立成步）：全部可选——未填放行，
+    /// 已填非法挡 Next（尺寸逐项、重量、Other 品名同寄件口径）。
+    /// Step1 选车页的 `validate()` 组合它（选车页不渲染本段时 carry* 为
+    /// 上一步残留也不误挡：进选车页时草稿是新建的，本组合只是保底）。
+    public func validateCanCarry() -> String? {
         let dimensionFields: [(String, String)] = [
             (carryLength, SendParcelCopy.lengthLabel),
             (carryWidth, SendParcelCopy.widthLabel),

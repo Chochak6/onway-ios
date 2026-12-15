@@ -197,6 +197,49 @@ final class OrderFlowSnapshotTests: XCTestCase {
         )
     }
 
+    // ═══════════════════════════════════════════════════════════════
+    // MARK: - C2 第二步 可带什么（T658 五步化新增页）
+    // ═══════════════════════════════════════════════════════════════
+
+    /// 全空可过态：三段全空、无星号、步条 2/5——看守「可空过」不被改成必填。
+    @MainActor
+    func testCarryCanCarryEmpty() throws {
+        try SnapshotHarness.assert(
+            stage(CarryCanCarryContent(initial: CarryCapacityDraft())),
+            name: "CarryCanCarryContent_empty",
+            size: CGSize(width: width, height: 640)
+        )
+    }
+
+    @MainActor
+    func testCarryCanCarryEmptyDark() throws {
+        try SnapshotHarness.assert(
+            stage(CarryCanCarryContent(initial: CarryCapacityDraft())),
+            name: "CarryCanCarryContent_empty_dark",
+            size: CGSize(width: width, height: 640),
+            scheme: .dark
+        )
+    }
+
+    /// 已填回显态：尺寸回显 + 重量档高亮 + 类型选中——看守回显不串档。
+    @MainActor
+    func testCarryCanCarryFilled() throws {
+        try SnapshotHarness.assert(
+            stage(CarryCanCarryContent(
+                initial: CarryCapacityDraft(
+                    carryPreset: .medium,
+                    carryLength: "40",
+                    carryWidth: "30",
+                    carryHeight: "20",
+                    carryWeight: "5",
+                    carryKindRaw: "parcel"
+                )
+            )),
+            name: "CarryCanCarryContent_filled",
+            size: CGSize(width: width, height: 640)
+        )
+    }
+
     @MainActor
     func testCarryCapacityFilledDark() throws {
         try SnapshotHarness.assert(

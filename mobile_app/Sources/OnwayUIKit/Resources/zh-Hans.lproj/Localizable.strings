@@ -106,6 +106,10 @@
 	<string>今日顺路可接请求</string>
 	<key>carry.available.title</key>
 	<string>可接任务</string>
+	<key>carry.canCarry.hint</key>
+	<string>告诉买家你能带什么，可跳过。</string>
+	<key>carry.canCarry.title</key>
+	<string>你能带什么？</string>
 	<key>carry.capacity.dimensions.length</key>
 	<string>长度</string>
 	<key>carry.capacity.dimensions.load</key>
@@ -359,7 +363,7 @@
 	<key>carry.route.pickOnMap</key>
 	<string>在地图上选点</string>
 	<key>carry.route.subtitle</key>
-	<string>第 2 步，共 4 步</string>
+	<string>第 3 步，共 5 步</string>
 	<key>carry.route.time.cancel</key>
 	<string>取消</string>
 	<key>carry.route.title</key>

@@ -37,6 +37,11 @@ enum HomeRoute: Hashable {
     case carryRoute(CarryRouteDraft?)
     /// `/carry/route/capacity` —— 承运① 运力（车类/型号/容量只读）
     case carryCapacity
+    /// `/carry/route/cancarriage` —— 承运② 可带什么（可选，T658 五步化拆出）
+    ///
+    /// 不带参数：草稿经 HomeView 的 `carryCapacity` @State 透传（与
+    /// `.carryCapacity` 同源一份），不新建第二份草稿类。
+    case carryCanCarry
     /// `/carry/route/time` —— 承运③ 时间（T481，调 T478 TimeModeContent）
     ///
     /// 带草稿（T481）：第 2 步地址草稿（含回填的 departure/arrival）从这里传进来，
