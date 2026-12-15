@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Onway UIKit · Commercial iOS Component Spec (1:1 pt)</title>
+<style>
+  :root {
+    --canvas-bg: #ECECEE;
+    --board-bg: #FFFFFF;
+    --ios-bg: #F2F2F7;
+    --ios-surface: #FFFFFF;
+    --ios-surface-2: #F9F9FB;
+    --text-primary: #0F172A;
+    --text-secondary: #4B5563;
+    --text-tertiary: #8E8E93;
+    --text-disabled: #AEAEB2;
+    --primary: #0F766E;
+    --on-primary: #FFFFFF;
+    --primary-soft: rgba(15, 118, 110, 0.10);
+    --action-fill: #0F172A;
+    --action-label: #FFFFFF;
+    --outline: rgba(60, 60, 67, 0.16);
+    --hairline: rgba(60, 60, 67, 0.12);
+    --tile-fill: rgba(118, 118, 128, 0.10);
+    --segment-track: rgba(118, 118, 128, 0.12);
+    --success: #15803D;
+    --success-bg: rgba(21, 128, 61, 0.12);
+    --progress: #B45309;
+    --progress-bg: rgba(180, 83, 9, 0.12);
+    --info: #1D4ED8;
+    --info-bg: rgba(29, 78, 216, 0.12);
+    --danger: #B91C1C;
+    --danger-bg: rgba(185, 28, 28, 0.10);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.10);
+    --code-bg: #F4F4F6;
+  }
+
+  [data-theme="dark"] {
+    --canvas-bg: #0A0A0C;
+    --board-bg: #141416;
+    --ios-bg: #000000;
+    --ios-surface: #1C1C1E;
+    --ios-surface-2: #2C2C2E;
+    --text-primary: #F8FAFC;
+    --text-secondary: #9CA3AF;
+    --text-tertiary: #8E8E93;
+    --text-disabled: #636366;
+    --primary: #5EEAD4;
+    --on-primary: #04211D;
+    --primary-soft: rgba(94, 234, 212, 0.14);
+    --action-fill: #F8FAFC;
+    --action-label: #0F172A;
+    --outline: rgba(255, 255, 255, 0.16);
+    --hairline: rgba(255, 255, 255, 0.11);
+    --tile-fill: rgba(255, 255, 255, 0.09);
+    --segment-track: rgba(118, 118, 128, 0.24);
+    --success: #4ADE80;
+    --success-bg: rgba(74, 222, 128, 0.16);
+    --progress: #FBBF24;
+    --progress-bg: rgba(251, 191, 36, 0.16);
+    --info: #60A5FA;
+    --info-bg: rgba(96, 165, 250, 0.16);
+    --danger: #F87171;
+    --danger-bg: rgba(248, 113, 113, 0.16);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.6);
+    --code-bg: #1E1E22;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", sans-serif;
+    background: var(--canvas-bg);
+    color: var(--text-primary);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Toolbar */
+  .toolbar {
+    position: sticky; top: 0; z-index: 100;
+    background: color-mix(in srgb, var(--board-bg) 88%, transparent);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid var(--hairline);
+    padding: 12px 24px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .toolbar-left { display: flex; align-items: center; gap: 12px; }
+  .logo-mark {
+    width: 28px; height: 28px; border-radius: 7px;
+    background: var(--action-fill); color: var(--action-label);
+    display: grid; place-items: center; font-weight: 700; font-size: 14px;
+  }
+  .toolbar h1 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+  .toolbar p { font-size: 12px; color: var(--text-secondary); }
+  .toolbar-right { display: flex; align-items: center; gap: 8px; }
+
+  .tbtn {
+    border: 1px solid var(--outline);
+    background: var(--ios-surface);
+    color: var(--text-primary);
+    border-radius: 9999px;
+    padding: 6px 14px;
+    font-size: 12px; font-weight: 500;
+    cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .tbtn.primary { background: var(--action-fill); color: var(--action-label); border-color: transparent; }
+
+  /* Layout */
+  .shell {
+    max-width: 1480px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 230px 1fr;
+    gap: 24px;
+    padding: 24px;
+  }
+  @media (max-width: 980px) {
+    .shell { grid-template-columns: 1fr; padding: 14px; }
+    .sidebar { display: none; }
+  }
+
+  .sidebar {
+    position: sticky; top: 72px;
+    height: calc(100vh - 96px);
+    overflow-y: auto;
+  }
+  .nav-head {
+    font-size: 11px; font-weight: 600; color: var(--text-tertiary);
+    text-transform: uppercase; letter-spacing: 0.06em;
+    padding: 12px 10px 6px;
+  }
+  .nav-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 10px; border-radius: 7px;
+    font-size: 12.5px; color: var(--text-secondary); text-decoration: none;
+  }
+  .nav-item:hover { background: var(--tile-fill); color: var(--text-primary); }
+  .nav-idx { font-size: 11px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+
+  /* Spec Header */
+  .spec-header {
+    background: var(--board-bg);
+    border: 1px solid var(--hairline);
+    border-radius: 16px;
+    padding: 22px 24px;
+    margin-bottom: 24px;
+  }
+  .spec-header h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  .spec-header p { font-size: 13.5px; color: var(--text-secondary); margin-top: 6px; max-width: 820px; }
+  .token-strip {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px; margin-top: 16px;
+  }
+  .token-box {
+    background: var(--ios-bg); border-radius: 10px; padding: 10px 12px;
+    border: 1px solid var(--hairline);
+  }
+  .token-box .k { font-size: 11px; font-weight: 600; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.04em; }
+  .token-box .v { font-size: 12.5px; font-weight: 600; margin-top: 3px; font-variant-numeric: tabular-nums; }
+
+  .sec-title {
+    font-size: 16px; font-weight: 700; letter-spacing: -0.01em;
+    margin: 28px 0 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    color: var(--text-primary);
+  }
+  .sec-title span { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+
+  /* Component Artboard */
+  .boards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(430px, 1fr));
+    gap: 20px;
+  }
+  @media (max-width: 520px) { .boards { grid-template-columns: 1fr; } }
+
+  .board {
+    background: var(--board-bg);
+    border: 1px solid var(--hairline);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .board-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--hairline);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .board-title { font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; }
+  .board-sub { font-size: 11.5px; color: var(--text-secondary); }
+  .board-badge {
+    font-size: 10.5px; font-weight: 600; padding: 2px 8px;
+    border-radius: 9999px; background: var(--tile-fill); color: var(--text-secondary);
+  }
+
+  /* 1:1 iOS Artboard Stage (350pt content width = 390pt - 2*20pt) */
+  .artboard {
+    background: var(--ios-bg);
+    padding: 20px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 170px;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .ios-frame-350 {
+    width: 100%;
+    max-width: 350px; /* Exact iPhone 390pt - 40pt horizontal padding */
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .state-caption {
+    font-size: 10px; font-weight: 600; color: var(--text-tertiary);
+    text-transform: uppercase; letter-spacing: 0.05em;
+    margin-bottom: -4px;
+  }
+
+  .board-foot {
+    padding: 12px 18px 14px;
+    font-size: 12px; color: var(--text-secondary);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .board-foot strong { color: var(--text-primary); font-weight: 600; }
+  .spec-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px; background: var(--code-bg);
+    padding: 5px 8px; border-radius: 6px; color: var(--text-secondary);
+  }
+
+  /* =========================================================
+     TRUE iOS 1:1 PT COMPONENT STYLES
+     ========================================================= */
+  .sf { width: 16px; height: 16px; display: inline-block; flex-shrink: 0; }
+  .sf-sm { width: 13px; height: 13px; }
+  .sf-lg { width: 22px; height: 22px; }
+  .mono { font-variant-numeric: tabular-nums; }
+  .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .row-gap { display: flex; align-items: center; gap: 8px; }
+  .col-gap { display: flex; flex-direction: column; gap: 8px; }
+
+  .ios-card {
+    background: var(--ios-surface);
+    border-radius: 20px;
+    padding: 16px;
+    border: 0.5px solid var(--hairline);
+    box-shadow: var(--shadow-sm);
+  }
+  .ios-card.compact { padding: 12px 16px; }
+
+  .ios-btn {
+    height: 50px;
+    border-radius: 9999px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 17px; font-weight: 600; letter-spacing: -0.02em;
+    padding: 0 20px;
+  }
+  .ios-btn.primary { background: var(--action-fill); color: var(--action-label); }
+  .ios-btn.secondary { background: transparent; color: var(--primary); border: 1.5px solid var(--primary); }
+  .ios-btn.tinted { background: var(--primary-soft); color: var(--primary); }
+  .ios-btn.danger { background: var(--danger); color: #FFFFFF; }
+  .ios-btn.destructive { background: transparent; color: var(--danger); height: 44px; }
+  .ios-btn.text { background: transparent; color: var(--primary); height: 44px; }
+  .ios-btn.disabled { background: var(--tile-fill); color: var(--text-disabled); }
+  .ios-btn.sm { height: 40px; font-size: 15px; }
+
+  .ios-field {
+    background: var(--ios-surface);
+    border: 1px solid var(--outline);
+    border-radius: 12px;
+    padding: 11px 14px;
+    min-height: 48px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 17px;
+  }
+  .ios-field.focused { border: 1.5px solid var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  .ios-field.error { border: 1.5px solid var(--danger); }
+
+  .ios-form-row {
+    min-height: 56px;
+    padding: 10px 0;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .ios-form-icon { width: 20px; color: var(--text-secondary); display: grid; place-items: center; flex-shrink: 0; }
+  .ios-form-label { font-size: 13px; color: var(--text-secondary); line-height: 1.2; }
+  .ios-form-val { font-size: 17px; color: var(--text-primary); margin-top: 2px; line-height: 1.25; }
+  .ios-divider { height: 0.5px; background: var(--hairline); margin-left: 30px; }
+
+  .ios-tile {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: var(--tile-fill); color: var(--primary);
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+
+  .ios-seg {
+    background: var(--segment-track);
+    border-radius: 9999px;
+    padding: 3px;
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px;
+  }
+  .ios-seg-item {
+    text-align: center; padding: 7px 10px;
+    font-size: 13px; font-weight: 500; color: var(--text-secondary);
+    border-radius: 9999px;
+  }
+  .ios-seg-item.active {
+    background: var(--ios-surface); color: var(--text-primary);
+    font-weight: 600; box-shadow: var(--shadow-sm);
+  }
+
+  .ios-switch {
+    width: 51px; height: 31px; border-radius: 9999px;
+    background: var(--primary); padding: 2px;
+    display: flex; justify-content: flex-end; align-items: center;
+  }
+  .ios-switch.off { background: var(--segment-track); justify-content: flex-start; }
+  .ios-switch-knob {
+    width: 27px; height: 27px; border-radius: 50%;
+    background: #FFFFFF; box-shadow: 0 2px 4px rgba(0,0,0,0.22);
+  }
+
+  .ios-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 9999px;
+    font-size: 12px; font-weight: 600;
+  }
+  .c-pending { background: var(--tile-fill); color: var(--text-secondary); }
+  .c-accepted { background: var(--info-bg); color: var(--info); }
+  .c-picked { background: var(--progress-bg); color: var(--progress); }
+  .c-transit { background: var(--primary-soft); color: var(--primary); }
+  .c-delivered { background: var(--success-bg); color: var(--success); }
+  .c-cancelled { background: var(--danger-bg); color: var(--danger); }
+
+  .skel { background: var(--tile-fill); border-radius: 6px; height: 12px; }
+</style>
+</head>
+<body>
+
+<header class="toolbar">
+  <div class="toolbar-left">
+    <div class="logo-mark">O</div>
+    <div>
+      <h1>Onway UIKit · 商用级 Apple HIG 组件设计规范（1:1 pt）</h1>
+      <p>29 个生产组件 · 350pt 真实内容宽度 · SF Symbols 矢量图标 · 无 Demo 杂色</p>
+    </div>
+  </div>
+  <div class="toolbar-right">
+    <button class="tbtn" id="themeBtn" onclick="toggleTheme()">切换深色模式</button>
+    <button class="tbtn primary" onclick="window.print()">导出 PDF</button>
+  </div>
+</header>
+
+<div class="shell">
+  <aside class="sidebar">
+    <div class="nav-head">Primitives · 19</div>
+    <a class="nav-item" href="#c01"><span>AppScreen</span><span class="nav-idx">01</span></a>
+    <a class="nav-item" href="#c02"><span>AppBackdrop</span><span class="nav-idx">02</span></a>
+    <a class="nav-item" href="#c03"><span>CardContainer</span><span class="nav-idx">03</span></a>
+    <a class="nav-item" href="#c04"><span>AppButton</span><span class="nav-idx">04</span></a>
+    <a class="nav-item" href="#c05"><span>AppTextField</span><span class="nav-idx">05</span></a>
+    <a class="nav-item" href="#c06"><span>AppFormRow & Divider</span><span class="nav-idx">06</span></a>
+    <a class="nav-item" href="#c07"><span>AppKeyValueRow</span><span class="nav-idx">07</span></a>
+    <a class="nav-item" href="#c08"><span>AppList</span><span class="nav-idx">08</span></a>
+    <a class="nav-item" href="#c09"><span>AppListRow</span><span class="nav-idx">09</span></a>
+    <a class="nav-item" href="#c10"><span>AppPicker</span><span class="nav-idx">10</span></a>
+    <a class="nav-item" href="#c11"><span>AppDatePicker</span><span class="nav-idx">11</span></a>
+    <a class="nav-item" href="#c12"><span>AppToggle</span><span class="nav-idx">12</span></a>
+    <a class="nav-item" href="#c13"><span>AppSegmentedControl</span><span class="nav-idx">13</span></a>
+    <a class="nav-item" href="#c14"><span>AppChoiceGrid</span><span class="nav-idx">14</span></a>
+    <a class="nav-item" href="#c15"><span>AppStepBar</span><span class="nav-idx">15</span></a>
+    <a class="nav-item" href="#c16"><span>AppAlert</span><span class="nav-idx">16</span></a>
+    <a class="nav-item" href="#c17"><span>AppSheet</span><span class="nav-idx">17</span></a>
+    <a class="nav-item" href="#c18"><span>LoadingIndicator</span><span class="nav-idx">18</span></a>
+    <a class="nav-item" href="#c19"><span>AppToast</span><span class="nav-idx">19</span></a>
+    <div class="nav-head">Components · 10</div>
+    <a class="nav-item" href="#c20"><span>StatusChip</span><span class="nav-idx">20</span></a>
+    <a class="nav-item" href="#c21"><span>ServiceTypeBadge</span><span class="nav-idx">21</span></a>
+    <a class="nav-item" href="#c22"><span>CandidateCard</span><span class="nav-idx">22</span></a>
+    <a class="nav-item" href="#c23"><span>OrderCard</span><span class="nav-idx">23</span></a>
+    <a class="nav-item" href="#c24"><span>VehicleSpecCard</span><span class="nav-idx">24</span></a>
+    <a class="nav-item" href="#c25"><span>AddressInputRow</span><span class="nav-idx">25</span></a>
+    <a class="nav-item" href="#c26"><span>EmptyStateView</span><span class="nav-idx">26</span></a>
+    <a class="nav-item" href="#c27"><span>SectionHeader</span><span class="nav-idx">27</span></a>
+    <a class="nav-item" href="#c28"><span>AppSearchField</span><span class="nav-idx">28</span></a>
+    <a class="nav-item" href="#c29"><span>AppValueRow</span><span class="nav-idx">29</span></a>
+  </aside>
+
+  <main>
+    <section class="spec-header">
+      <h2>Onway Design System v3 · Apple Commercial Spec</h2>
+      <p>所有组件按 iPhone 15 / 16（390×844 pt）真实比例绘制，内容区精确对齐 350pt（左右各 20pt 安全边距）。全面移除 Demo 式渐变与表情符号，统一使用 SF Symbols 矢量图标、连续曲率圆角（.continuous）与系统级色彩对比。</p>
+      <div class="token-strip">
+        <div class="token-box"><div class="k">Canvas / Surface</div><div class="v">#F2F2F7 → #FFFFFF · Dark #000 → #1C1C1E</div></div>
+        <div class="token-box"><div class="k">Radius Scale</div><div class="v">Button .capsule · Card 20pt · Input 12pt</div></div>
+        <div class="token-box"><div class="k">Typography</div><div class="v">SF Pro · Body 17pt · Footnote 13pt</div></div>
+        <div class="token-box"><div class="k">Touch & Rhythm</div><div class="v">Button 50pt · Row ≥56pt · Gap 12/24pt</div></div>
+      </div>
+    </section>
+
+    <div class="sec-title">一、基础原语（Primitives · 19 个）<span>1:1 真实 pt 画板</span></div>
+    <div class="boards">
+
+      <!-- 01 AppScreen -->
+      <article class="board" id="c01">
+        <div class="board-head"><div><div class="board-title">01 · AppScreen</div><div class="board-sub">页面根骨架 · NavigationBar + LargeTitle</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-card" style="padding:14px 16px;">
+            <div style="display:flex;align-items:center;gap:4px;color:var(--primary);font-size:15px;font-weight:500;margin-bottom:8px;">
+              <svg class="sf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>Back
+            </div>
+            <div style="font-size:28px;font-weight:700;letter-spacing:-0.03em;line-height:1.15;">Parcel details</div>
+            <div style="font-size:15px;color:var(--text-secondary);margin-top:4px;">Step 1 of 4 · Package specs</div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>顶部标配 iOS Large Title（28pt/34pt）与 20pt 水平安全距，去掉毛玻璃页面底。</div>
+          <div class="spec-code">pageHorizontal: 20pt · bg: #F2F2F7 / #000000</div>
+        </div>
+      </article>
+
+      <!-- 02 AppBackdrop -->
+      <article class="board" id="c02">
+        <div class="board-head"><div><div class="board-title">02 · AppBackdrop</div><div class="board-sub">全局画布 · 纯净 System Grouped 底色</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div style="background:#F2F2F7;color:#0F172A;border-radius:14px;padding:16px;border:0.5px solid rgba(0,0,0,0.1);text-align:center;">
+              <div style="font-size:13px;font-weight:600;">Light Canvas</div>
+              <div class="mono" style="font-size:11px;color:#4B5563;margin-top:4px;">#F2F2F7</div>
+            </div>
+            <div style="background:#000000;color:#F8FAFC;border-radius:14px;padding:16px;border:0.5px solid rgba(255,255,255,0.16);text-align:center;">
+              <div style="font-size:13px;font-weight:600;">Dark OLED</div>
+              <div class="mono" style="font-size:11px;color:#9CA3AF;margin-top:4px;">#000000</div>
+            </div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>彻底清除双层青色光斑，回归 Apple 原生纯色背景，文字对比度达 AAA。</div>
+          <div class="spec-code">zero-blur · light: #F2F2F7 · dark: #000000</div>
+        </div>
+      </article>
+
+      <!-- 03 CardContainer -->
+      <article class="board" id="c03">
+        <div class="board-head"><div><div class="board-title">03 · CardContainer</div><div class="board-sub">实心分组卡片 · 20pt 连续曲率</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-card">
+            <div class="row-between"><span style="font-size:17px;font-weight:600;">Standard Surface</span><span class="mono" style="font-size:12px;color:var(--text-tertiary);">20pt</span></div>
+            <div style="font-size:15px;color:var(--text-secondary);margin-top:4px;">不透明纯色表面 + 0.5pt 发丝描边</div>
+          </div>
+          <div class="ios-card" style="border:1.5px solid var(--primary);background:var(--primary-soft);">
+            <div class="row-between"><span style="font-size:17px;font-weight:600;color:var(--primary);">Selected State</span><svg class="sf" style="color:var(--primary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg></div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>摒弃半透明折射，采用实心 <code>surface</code>，按压支持 0.98 弹簧微缩。</div>
+          <div class="spec-code">cornerRadius: 20pt (.continuous) · padding: 16pt / 12pt</div>
+        </div>
+      </article>
+
+      <!-- 04 AppButton -->
+      <article class="board" id="c04">
+        <div class="board-head"><div><div class="board-title">04 · AppButton</div><div class="board-sub">全胶囊按钮体系 · 50pt 触控高</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-btn primary">Continue</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="ios-btn secondary sm">Secondary</div>
+            <div class="ios-btn tinted sm">Tinted</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="ios-btn danger sm">Cancel order</div>
+            <div class="ios-btn disabled sm">Disabled</div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>全面告别 14pt 方角，升级为 <code>.capsule (9999pt)</code> 全胶囊；主按钮深浅反相 16.9:1。</div>
+          <div class="spec-code">minHeight: 50pt · radius: .capsule · font: 17pt Semibold</div>
+        </div>
+      </article>
+
+      <!-- 05 AppTextField -->
+      <article class="board" id="c05">
+        <div class="board-head"><div><div class="board-title">05 · AppTextField</div><div class="board-sub">独立输入框 · 聚焦光环与行内校验</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div>
+            <div style="font-size:13px;color:var(--text-secondary);margin-bottom:5px;">Package weight</div>
+            <div class="ios-field focused"><span class="mono">2.50</span><span style="font-size:15px;color:var(--text-secondary);">kg</span></div>
+          </div>
+          <div>
+            <div style="font-size:13px;color:var(--text-secondary);margin-bottom:5px;">Email</div>
+            <div class="ios-field error"><span>meng@invalid</span><svg class="sf" style="color:var(--danger);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg></div>
+            <div style="font-size:12px;color:var(--danger);margin-top:4px;">Enter a valid email address.</div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>12pt 连续圆角，标签固定 13pt 始终可见，聚焦态提供 3pt 品牌青柔光环。</div>
+          <div class="spec-code">radius: 12pt · minHeight: 48pt · padding: 11×14pt</div>
+        </div>
+      </article>
+
+      <!-- 06 AppFormRow & Divider -->
+      <article class="board" id="c06">
+        <div class="board-head"><div><div class="board-title">06 · AppFormRow & Divider</div><div class="board-sub">iOS 设置风卡内表单行</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-card" style="padding:2px 16px;">
+            <div class="ios-form-row">
+              <div class="ios-form-icon"><svg class="sf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></div>
+              <div><div class="ios-form-label">Email</div><div class="ios-form-val">meng@onway.my</div></div>
+            </div>
+            <div class="ios-divider"></div>
+            <div class="ios-form-row">
+              <div class="ios-form-icon"><svg class="sf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div>
+              <div><div class="ios-form-label">Password</div><div class="ios-form-val" style="letter-spacing:2px;">••••••••</div></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>标签升至 13pt，行高 ≥56pt，0.5pt 发丝分割线左缩进 30pt 对齐文字起点。</div>
+          <div class="spec-code">minHeight: 56pt · label: 13pt · value: 17pt · dividerLeading: 30pt</div>
+        </div>
+      </article>
+
+      <!-- 07 AppKeyValueRow -->
+      <article class="board" id="c07">
+        <div class="board-head"><div><div class="board-title">07 · AppKeyValueRow</div><div class="board-sub">只读键值对 · 等宽数字对齐</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-card" style="padding:4px 16px;">
+            <div class="row-between" style="min-height:44px;"><span style="font-size:15px;color:var(--text-secondary);">Suggested price</span><span class="mono" style="font-size:17px;font-weight:600;">RM 189.00</span></div>
+            <div class="ios-divider" style="margin-left:0;"></div>
+            <div class="row-between" style="min-height:44px;"><span style="font-size:15px;color:var(--text-secondary);">Dimensions</span><span class="mono" style="font-size:17px;">30 × 20 × 10 cm</span></div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>左侧 15pt 次级标签 + 右侧 17pt 等宽数字，AX3 自动转上下堆叠。</div>
+          <div class="spec-code">key: 15pt textSecondary · val: 17pt monospacedDigit</div>
+        </div>
+      </article>
+
+      <!-- 08 AppList -->
+      <article class="board" id="c08">
+        <div class="board-head"><div><div class="board-title">08 · AppList</div><div class="board-sub">分组列表容器 · 12pt 卡片节奏</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350" style="gap:12px;">
+          <div class="ios-card compact"><div class="row-between"><span style="font-size:15px;font-weight:500;">Loaded Row #1</span><span class="mono" style="font-size:13px;color:var(--text-secondary);">12pt gap</span></div></div>
+          <div class="ios-card compact"><div class="row-between"><div class="skel" style="width:55%;height:14px;"></div><div class="skel" style="width:20%;height:18px;border-radius:9999px;"></div></div></div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>固定 12pt 卡片间距，同构骨架屏零高度跳动，空态/错误严格分离。</div>
+          <div class="spec-code">spacing: 12pt · skeleton: redacted-isomorphic</div>
+        </div>
+      </article>
+
+      <!-- 09 AppListRow -->
+      <article class="board" id="c09">
+        <div class="board-head"><div><div class="board-title">09 · AppListRow</div><div class="board-sub">图标底托 + 主副文案 + 披露箭头</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-card" style="padding:2px 16px;">
+            <div class="row-between" style="min-height:56px;">
+              <div class="row-gap" style="gap:12px;">
+                <div class="ios-tile"><svg class="sf sf-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></div>
+                <div><div style="font-size:17px;">Repeat a past request</div><div style="font-size:13px;color:var(--text-secondary);">KL Sentral → Bangsar South</div></div>
+              </div>
+              <svg class="sf sf-sm" style="color:var(--text-tertiary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+            <div class="ios-divider" style="margin-left:40px;"></div>
+            <div class="row-between" style="min-height:56px;">
+              <div class="row-gap" style="gap:12px;">
+                <div class="ios-tile"><svg class="sf sf-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg></div>
+                <div style="font-size:17px;">Saved addresses</div>
+              </div>
+              <svg class="sf sf-sm" style="color:var(--text-tertiary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>28×28 圆角 8pt 矢量图标托，不可点行绝不渲染 chevron。</div>
+          <div class="spec-code">tile: 28×28 (r=8) · minHeight: 56pt · title: 17pt</div>
+        </div>
+      </article>
+
+      <!-- 10 AppPicker -->
+      <article class="board" id="c10">
+        <div class="board-head"><div><div class="board-title">10 · AppPicker</div><div class="board-sub">选择器 · Menu / NavigationLink</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-field">
+            <div><div style="font-size:12px;color:var(--text-secondary);">Parcel category</div><div style="font-size:17px;">Small parcel (≤ 5 kg)</div></div>
+            <svg class="sf" style="color:var(--primary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>≤5 项使用原生弹出菜单，>5 项自动推进二级列表页。</div>
+          <div class="spec-code">radius: 12pt · symbol: chevron.up.chevron.down</div>
+        </div>
+      </article>
+
+      <!-- 11 AppDatePicker -->
+      <article class="board" id="c11">
+        <div class="board-head"><div><div class="board-title">11 · AppDatePicker</div><div class="board-sub">日期时间 · 原生 Compact 胶囊</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-card compact">
+            <div class="row-between">
+              <span style="font-size:17px;">Pickup time</span>
+              <div class="row-gap">
+                <span class="mono" style="background:var(--tile-fill);padding:6px 10px;border-radius:8px;font-size:15px;font-weight:500;">14 Dec</span>
+                <span class="mono" style="background:var(--primary-soft);color:var(--primary);padding:6px 10px;border-radius:8px;font-size:15px;font-weight:600;">14:30</span>
+              </div>
+            </div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>24 小时制等宽数字，过去时间直接在选择器内禁用。</div>
+          <div class="spec-code">style: .compact · format: "14 Dec, 14:30"</div>
+        </div>
+      </article>
+
+      <!-- 12 AppToggle -->
+      <article class="board" id="c12">
+        <div class="board-head"><div><div class="board-title">12 · AppToggle</div><div class="board-sub">原生 iOS 开关 · 51×31pt</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-card" style="padding:4px 16px;">
+            <div class="row-between" style="min-height:52px;"><span style="font-size:17px;">Accept all parcel types</span><div class="ios-switch"><div class="ios-switch-knob"></div></div></div>
+            <div class="ios-divider" style="margin-left:0;"></div>
+            <div class="row-between" style="min-height:52px;"><span style="font-size:17px;color:var(--text-secondary);">Fragile items excluded</span><div class="ios-switch off"><div class="ios-switch-knob"></div></div></div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>纯正 iOS Switch，开启态使用品牌青，AX3 自动换行。</div>
+          <div class="spec-code">size: 51×31pt · tint: AppColor.primary</div>
+        </div>
+      </article>
+
+      <!-- 13 AppSegmentedControl -->
+      <article class="board" id="c13">
+        <div class="board-head"><div><div class="board-title">13 · AppSegmentedControl</div><div class="board-sub">页内分段控制器 · 全胶囊凹槽</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-seg"><div class="ios-seg-item active">Send</div><div class="ios-seg-item">Carry</div></div>
+          <div class="ios-seg"><div class="ios-seg-item active">All</div><div class="ios-seg-item">Sent</div><div class="ios-seg-item">Carried</div></div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>去掉生硬外框，改为苹果半透明凹槽 + 浮起白胶囊 + 微阴影。</div>
+          <div class="spec-code">radius: .capsule · track: segmentTrack · active: surface + shadow</div>
+        </div>
+      </article>
+
+      <!-- 14 AppChoiceGrid -->
+      <article class="board" id="c14">
+        <div class="board-head"><div><div class="board-title">14 · AppChoiceGrid</div><div class="board-sub">选择网格 · 图标 + 描边双重编码</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="ios-card compact" style="border:1.5px solid var(--primary);background:var(--primary-soft);text-align:center;min-height:76px;display:grid;place-items:center;">
+              <div>
+                <svg class="sf sf-lg" style="color:var(--primary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/></svg>
+                <div style="font-size:13px;font-weight:600;color:var(--primary);margin-top:4px;">Small Parcel</div>
+              </div>
+            </div>
+            <div class="ios-card compact" style="text-align:center;min-height:76px;display:grid;place-items:center;">
+              <div>
+                <svg class="sf sf-lg" style="color:var(--text-secondary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>
+                <div style="font-size:13px;font-weight:500;color:var(--text-secondary);margin-top:4px;">Documents</div>
+              </div>
+            </div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>选中态增加 1.5pt 品牌青描边，户外强光对比度显著提升。</div>
+          <div class="spec-code">minHeight: 76pt · radius: 16pt · border: 1.5pt primary</div>
+        </div>
+      </article>
+
+      <!-- 15 AppStepBar -->
+      <article class="board" id="c15">
+        <div class="board-head"><div><div class="board-title">15 · AppStepBar</div><div class="board-sub">步骤进度条 · 4pt 胶囊分段</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="row-between" style="margin-bottom:2px;"><span style="font-size:12px;font-weight:600;color:var(--primary);">Step 2 of 4</span><span style="font-size:12px;color:var(--text-secondary);">Places</span></div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+            <div style="height:4px;border-radius:9999px;background:var(--primary);"></div>
+            <div style="height:4px;border-radius:9999px;background:var(--primary);"></div>
+            <div style="height:4px;border-radius:9999px;background:var(--tile-fill);"></div>
+            <div style="height:4px;border-radius:9999px;background:var(--tile-fill);"></div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>4pt 胶囊分段 + 6pt 间距，清晰指示当前步骤与总进度。</div>
+          <div class="spec-code">height: 4pt · radius: .capsule · gap: 6pt</div>
+        </div>
+      </article>
+
+      <!-- 16 AppAlert -->
+      <article class="board" id="c16">
+        <div class="board-head"><div><div class="board-title">16 · AppAlert</div><div class="board-sub">系统模态弹窗 · 居中确认</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350" style="align-items:center;">
+          <div style="width:270px;background:var(--ios-surface);border-radius:14px;border:0.5px solid var(--hairline);box-shadow:var(--shadow-md);overflow:hidden;text-align:center;">
+            <div style="padding:18px 16px 14px;">
+              <div style="font-size:17px;font-weight:600;">Cancel this order?</div>
+              <div style="font-size:13px;color:var(--text-secondary);margin-top:4px;">KL Sentral → Bangsar South. This action cannot be undone.</div>
+            </div>
+            <div style="border-top:0.5px solid var(--hairline);display:grid;grid-template-columns:1fr 1fr;">
+              <div style="padding:11px;font-size:17px;color:var(--primary);border-right:0.5px solid var(--hairline);">Keep it</div>
+              <div style="padding:11px;font-size:17px;font-weight:600;color:var(--danger);">Confirm</div>
+            </div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>原生 270pt 系统 Alert，破坏性操作强制红色加粗确认。</div>
+          <div class="spec-code">width: 270pt · radius: 14pt · role: .destructive</div>
+        </div>
+      </article>
+
+      <!-- 17 AppSheet -->
+      <article class="board" id="c17">
+        <div class="board-head"><div><div class="board-title">17 · AppSheet</div><div class="board-sub">底部抽屉 · 28pt 圆角 + Grabber</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div style="background:var(--ios-surface);border-radius:28px 28px 14px 14px;padding:8px 16px 16px;border:0.5px solid var(--hairline);box-shadow:var(--shadow-md);">
+            <div style="width:36px;height:5px;border-radius:9999px;background:var(--outline);margin:0 auto 12px;"></div>
+            <div class="row-between" style="margin-bottom:10px;">
+              <span style="font-size:20px;font-weight:700;">Select time</span>
+              <span style="width:28px;height:28px;border-radius:50%;background:var(--tile-fill);display:grid;place-items:center;color:var(--text-secondary);"><svg class="sf sf-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg></span>
+            </div>
+            <div style="height:40px;background:var(--ios-bg);border-radius:12px;display:grid;place-items:center;font-size:13px;color:var(--text-tertiary);">Sheet Detent Content</div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>28pt 顶部大圆角 + 36×5pt Grabber + 28pt 圆形关闭按钮。</div>
+          <div class="spec-code">topRadius: 28pt · grabber: 36×5pt · detents: [.medium, .large]</div>
+        </div>
+      </article>
+
+      <!-- 18 LoadingIndicator -->
+      <article class="board" id="c18">
+        <div class="board-head"><div><div class="board-title">18 · LoadingIndicator</div><div class="board-sub">同构骨架屏与内联加载</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-card">
+            <div class="row-between"><div class="skel" style="width:42%;height:14px;"></div><div class="skel" style="width:22%;height:20px;border-radius:9999px;"></div></div>
+            <div class="skel" style="width:72%;margin-top:12px;"></div>
+            <div class="skel" style="width:54%;margin-top:8px;"></div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>列表加载使用与真实卡片同构同高的骨架屏，消除页面跳动。</div>
+          <div class="spec-code">skeletonFill: tileFill · zero-layout-shift</div>
+        </div>
+      </article>
+
+      <!-- 19 AppToast -->
+      <article class="board" id="c19">
+        <div class="board-head"><div><div class="board-title">19 · AppToast</div><div class="board-sub">Dynamic Island 风格胶囊提示</div></div><span class="board-badge">Primitive</span></div>
+        <div class="artboard"><div class="ios-frame-350" style="align-items:center;">
+          <div style="background:var(--ios-surface);border:0.5px solid var(--hairline);box-shadow:var(--shadow-md);border-radius:9999px;padding:10px 18px;display:inline-flex;align-items:center;gap:8px;">
+            <svg class="sf" style="color:var(--success);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>
+            <span style="font-size:15px;font-weight:500;">Status updated to In transit</span>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>悬浮全胶囊 + 矢量成功图标，仅用于轻反馈，绝不替代行内错误。</div>
+          <div class="spec-code">radius: .capsule · duration: 2.0s · shadow: md</div>
+        </div>
+      </article>
+    </div>
+
+    <div class="sec-title">二、业务组件（Components · 10 个）<span>颜色 + 形状 + 文案三重编码</span></div>
+    <div class="boards">
+
+      <!-- 20 StatusChip -->
+      <article class="board" id="c20">
+        <div class="board-head"><div><div class="board-title">20 · StatusChip</div><div class="board-sub">六值状态胶囊 + New matches</div></div><span class="board-badge">Component</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <span class="ios-chip c-pending">Pending</span>
+            <span class="ios-chip c-accepted">Accepted</span>
+            <span class="ios-chip c-picked">Picked up</span>
+            <span class="ios-chip c-transit">In transit</span>
+            <span class="ios-chip c-delivered">Delivered</span>
+            <span class="ios-chip c-cancelled">Cancelled</span>
+          </div>
+          <div class="row-gap" style="margin-top:4px;">
+            <span class="ios-chip c-pending">Pending</span>
+            <span style="width:8px;height:8px;border-radius:50%;background:var(--info);"></span>
+            <span style="font-size:12px;font-weight:600;color:var(--info);">New matches</span>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>无固定高度限制，支持 AX 大字号自然撑开，<code>Picked up / In transit</code> 语义分色。</div>
+          <div class="spec-code">font: 12pt Semibold · padding: 4×10pt · radius: .capsule</div>
+        </div>
+      </article>
+
+      <!-- 21 ServiceTypeBadge -->
+      <article class="board" id="c21">
+        <div class="board-head"><div><div class="board-title">21 · ServiceTypeBadge</div><div class="board-sub">服务类型纯文本排版</div></div><span class="board-badge">Component</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-card compact">
+            <div style="font-size:15px;font-weight:600;">Small Cargo <span style="color:var(--text-tertiary);font-weight:400;">· Express</span></div>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">Express · Same Day · Scheduled · Open Bid</div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>不加胶囊底色，避免与状态胶囊竞争视觉注意力。</div>
+          <div class="spec-code">no-pill · color: textSecondary · AX3-wrap</div>
+        </div>
+      </article>
+
+      <!-- 22 CandidateCard -->
+      <article class="board" id="c22">
+        <div class="board-head"><div><div class="board-title">22 · CandidateCard</div><div class="board-sub">承运方候选卡 · 单色极简头像</div></div><span class="board-badge">Component</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-card">
+            <div class="row-between" style="align-items:flex-start;">
+              <div class="row-gap" style="gap:12px;">
+                <div style="width:44px;height:44px;border-radius:50%;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center;font-weight:700;font-size:15px;">AR</div>
+                <div><div style="font-size:17px;font-weight:600;">Ahmad Razak</div><div style="font-size:13px;color:var(--text-secondary);">Cold Van · WQK 8184</div></div>
+              </div>
+              <div style="text-align:right;"><div class="mono" style="font-size:17px;font-weight:700;">RM 189</div><div style="font-size:12px;color:var(--text-secondary);">18 min away</div></div>
+            </div>
+            <div class="row-between" style="margin-top:12px;padding-top:10px;border-top:0.5px solid var(--hairline);">
+              <span class="ios-chip c-accepted">96% match</span>
+              <span style="font-size:14px;color:var(--primary);font-weight:500;">View details ›</span>
+            </div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>消除多色杂乱头像，固定 20pt 圆角，移除越权按钮。</div>
+          <div class="spec-code">avatar: 44pt · cardRadius: 20pt · price: monospacedDigit</div>
+        </div>
+      </article>
+
+      <!-- 23 OrderCard -->
+      <article class="board" id="c23">
+        <div class="board-head"><div><div class="board-title">23 · OrderCard</div><div class="board-sub">订单摘要卡 · 单行等宽价格</div></div><span class="board-badge">Component</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-card">
+            <div class="row-between"><span style="font-size:15px;font-weight:600;">Small Cargo · Express</span><div class="row-gap"><span class="ios-chip c-delivered">Delivered</span><svg class="sf sf-sm" style="color:var(--text-tertiary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg></div></div>
+            <div style="font-size:13px;color:var(--text-secondary);margin-top:4px;">Delivered on 14 Dec 2026, 16:22</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 10px;background:var(--ios-bg);border-radius:10px;">
+              <span style="width:20px;height:20px;border-radius:50%;background:var(--action-fill);color:var(--action-label);font-size:11px;font-weight:700;display:grid;place-items:center;">P</span>
+              <span style="font-size:14px;font-weight:500;">SS2, Petaling Jaya</span>
+              <span class="mono" style="margin-left:auto;font-size:15px;font-weight:700;">RM 194.90</span>
+            </div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>价格单行右对齐 <code>RM 194.90</code>，信息层级压缩至三行，扫读效率翻倍。</div>
+          <div class="spec-code">cardRadius: 20pt · price: 15-17pt Semibold monospaced</div>
+        </div>
+      </article>
+
+      <!-- 24 VehicleSpecCard -->
+      <article class="board" id="c24">
+        <div class="board-head"><div><div class="board-title">24 · VehicleSpecCard</div><div class="board-sub">车型规格卡 · 指标托盘 + 胶囊切换</div></div><span class="board-badge">Component</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-card">
+            <div class="row-between">
+              <div><div style="font-size:17px;font-weight:700;color:var(--primary);">Cold Van · 4.2m</div><div style="font-size:12px;color:var(--text-secondary);">Selected capacity class</div></div>
+              <svg class="sf sf-lg" style="color:var(--primary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M1 3h15v13H1zM16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;padding:10px;background:var(--ios-bg);border-radius:12px;text-align:center;">
+              <div><div style="font-size:11px;color:var(--text-secondary);">Length</div><div class="mono" style="font-size:12px;font-weight:600;">3.8–4.3m</div></div>
+              <div><div style="font-size:11px;color:var(--text-secondary);">Load</div><div class="mono" style="font-size:12px;font-weight:600;">1.5–2.0t</div></div>
+              <div><div style="font-size:11px;color:var(--text-secondary);">Volume</div><div class="mono" style="font-size:12px;font-weight:600;">12–19m³</div></div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <span class="ios-chip c-pending">Car</span>
+              <span class="ios-chip c-transit" style="border:1px solid var(--primary);">Van</span>
+              <span class="ios-chip c-pending">Medium</span>
+              <span class="ios-chip c-pending">Large</span>
+            </div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>三栏参数收纳进 12pt 浅色托盘，车型标签全胶囊化。</div>
+          <div class="spec-code">specTray: bg + 12pt · chips: .capsule</div>
+        </div>
+      </article>
+
+      <!-- 25 AddressInputRow -->
+      <article class="board" id="c25">
+        <div class="board-head"><div><div class="board-title">25 · AddressInputRow</div><div class="board-sub">起终点地址行 · P/D 双色圆标</div></div><span class="board-badge">Component</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-field">
+            <div class="row-gap" style="gap:10px;">
+              <span style="width:24px;height:24px;border-radius:50%;background:var(--action-fill);color:var(--action-label);font-size:12px;font-weight:700;display:grid;place-items:center;">P</span>
+              <div><div style="font-size:16px;font-weight:500;">Subang Jaya</div><div style="font-size:12px;color:var(--text-secondary);">Pickup · Tap to edit</div></div>
+            </div>
+            <svg class="sf sf-sm" style="color:var(--text-tertiary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg>
+          </div>
+          <div class="ios-field error">
+            <div class="row-gap" style="gap:10px;">
+              <span style="width:24px;height:24px;border-radius:50%;background:var(--primary);color:var(--on-primary);font-size:12px;font-weight:700;display:grid;place-items:center;">D</span>
+              <div><div style="font-size:16px;color:var(--text-disabled);">Enter drop-off address</div><div style="font-size:12px;color:var(--danger);">Required before continuing</div></div>
+            </div>
+            <svg class="sf sf-sm" style="color:var(--text-tertiary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>P 用反相黑/白，D 用品牌青，避免与琥珀进度色混淆。</div>
+          <div class="spec-code">marker: 24pt circle · radius: 12pt · error: 1.5pt danger</div>
+        </div>
+      </article>
+
+      <!-- 26 EmptyStateView -->
+      <article class="board" id="c26">
+        <div class="board-head"><div><div class="board-title">26 · EmptyStateView</div><div class="board-sub">空状态与失败态 · 对齐原生 ContentUnavailable</div></div><span class="board-badge">Component</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-card" style="text-align:center;padding:22px 16px;">
+            <div style="width:60px;height:60px;border-radius:50%;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center;margin:0 auto 12px;">
+              <svg class="sf sf-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+            </div>
+            <div style="font-size:17px;font-weight:600;">No suitable trips yet</div>
+            <div style="font-size:14px;color:var(--text-secondary);margin-top:4px;">Try widening your time window or check back later.</div>
+            <div style="margin-top:14px;display:inline-flex;" class="ios-btn tinted sm">Widen conditions</div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>单色矢量图标圆底 + 行动引导胶囊，无数据与网络错误严格分离。</div>
+          <div class="spec-code">iconCircle: 60pt · title: 17pt Semibold · action: .capsule</div>
+        </div>
+      </article>
+
+      <!-- 27 SectionHeader -->
+      <article class="board" id="c27">
+        <div class="board-head"><div><div class="board-title">27 · SectionHeader</div><div class="board-sub">区块标题 · 支持操作链与单号</div></div><span class="board-badge">Component</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="row-between"><span style="font-size:20px;font-weight:700;letter-spacing:-0.02em;">In progress</span><span style="font-size:15px;font-weight:500;color:var(--primary);">See all ›</span></div>
+          <div class="row-between"><span style="font-size:20px;font-weight:700;letter-spacing:-0.02em;">Order information</span><span class="mono" style="font-size:12px;color:var(--text-tertiary);">GP-2614</span></div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>主标题统一 20pt Bold，右侧支持可点品牌青操作链。</div>
+          <div class="spec-code">title: .title3 (20pt) · action: .subheadline primary</div>
+        </div>
+      </article>
+
+      <!-- 28 AppSearchField -->
+      <article class="board" id="c28">
+        <div class="board-head"><div><div class="board-title">28 · AppSearchField</div><div class="board-sub">Apple Maps 风格悬浮搜索胶囊</div></div><span class="board-badge">Component</span></div>
+        <div class="artboard"><div class="ios-frame-350" style="gap:6px;">
+          <div style="background:var(--ios-surface);border-radius:9999px;padding:10px 14px;border:0.5px solid var(--hairline);box-shadow:var(--shadow-sm);display:flex;align-items:center;gap:8px;">
+            <svg class="sf sf-sm" style="color:var(--text-secondary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+            <span style="font-size:16px;">Pavilion KL</span>
+            <span style="margin-left:auto;width:18px;height:18px;border-radius:50%;background:var(--tile-fill);display:grid;place-items:center;color:var(--text-secondary);"><svg style="width:10px;height:10px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg></span>
+          </div>
+          <div class="ios-card compact" style="box-shadow:var(--shadow-md);">
+            <div style="font-size:15px;font-weight:500;">Pavilion Kuala Lumpur</div>
+            <div style="font-size:12px;color:var(--text-secondary);">168 Jalan Bukit Bintang, 55100 KL</div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>悬浮全胶囊搜索框 + 下方浮层建议卡片，展开不顶动地图。</div>
+          <div class="spec-code">field: .capsule + shadow · dropdown: 20pt card</div>
+        </div>
+      </article>
+
+      <!-- 29 AppValueRow -->
+      <article class="board" id="c29">
+        <div class="board-head"><div><div class="board-title">29 · AppValueRow</div><div class="board-sub">只读可点值行 · 占位与已选态</div></div><span class="board-badge">Component</span></div>
+        <div class="artboard"><div class="ios-frame-350">
+          <div class="ios-card" style="padding:2px 16px;">
+            <div class="ios-form-row" style="justify-content:space-between;">
+              <div class="row-gap" style="gap:10px;">
+                <div class="ios-form-icon"><svg class="sf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+                <div><div class="ios-form-label">Departure time</div><div class="ios-form-val" style="color:var(--text-disabled);">Select departure time</div></div>
+              </div>
+              <svg class="sf sf-sm" style="color:var(--text-tertiary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+            <div class="ios-divider"></div>
+            <div class="ios-form-row" style="justify-content:space-between;">
+              <div class="row-gap" style="gap:10px;">
+                <div class="ios-form-icon"><svg class="sf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg></div>
+                <div><div class="ios-form-label">Arrival time</div><div class="ios-form-val mono">14 Dec 2026, 18:00</div></div>
+              </div>
+              <svg class="sf sf-sm" style="color:var(--text-tertiary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+          </div>
+        </div></div>
+        <div class="board-foot">
+          <div><strong>商业级优化：</strong>与 <code>AppFormRow</code> 严格同源（13pt 标签 + 56pt 行高），完整表达未选占位态。</div>
+          <div class="spec-code">minHeight: 56pt · label: 13pt · value: 17pt</div>
+        </div>
+      </article>
+    </div>
+  </main>
+</div>
+
+<script>
+  function toggleTheme() {
+    const root = document.documentElement;
+    const btn = document.getElementById('themeBtn');
+    const isDark = root.getAttribute('data-theme') === 'dark';
+    root.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    btn.textContent = isDark ? '切换深色模式' : '切换浅色模式';
+  }
+</script>
+</body>
+</html>
