@@ -214,6 +214,142 @@ final class SnapshotCoverageTests: XCTestCase {
         )
     }
 
+    // MARK: - 包裹选项（T644）
+    //
+    // 五态：default（未选）/ selected（M 回显 + 重量档）/ custom（XL 展开三维）/
+    // error（逐格红边 + 红字汇总，文案按 T639 设计帧字面量）/ dark。
+    // 组件不持有校验，错误文案由外部传入——这里直接传字面量钉像素。
+
+    @MainActor
+    func testAppParcelOptionsDefault() throws {
+        try SnapshotHarness.assert(
+            stage(AppParcelOptions(
+                preset: .constant(nil),
+                lengthText: .constant(""),
+                widthText: .constant(""),
+                heightText: .constant(""),
+                weightText: .constant(""),
+                kindRaw: .constant("parcel"),
+                otherName: .constant("")
+            )),
+            name: "AppParcelOptions_default",
+            size: CGSize(width: width, height: 420)
+        )
+    }
+
+    @MainActor
+    func testAppParcelOptionsDefaultDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppParcelOptions(
+                preset: .constant(nil),
+                lengthText: .constant(""),
+                widthText: .constant(""),
+                heightText: .constant(""),
+                weightText: .constant(""),
+                kindRaw: .constant("parcel"),
+                otherName: .constant("")
+            )),
+            name: "AppParcelOptions_default_dark",
+            size: CGSize(width: width, height: 420),
+            scheme: .dark
+        )
+    }
+
+    @MainActor
+    func testAppParcelOptionsSelected() throws {
+        try SnapshotHarness.assert(
+            stage(AppParcelOptions(
+                preset: .constant(.medium),
+                lengthText: .constant("40"),
+                widthText: .constant("30"),
+                heightText: .constant("20"),
+                weightText: .constant("3"),
+                kindRaw: .constant("parcel"),
+                otherName: .constant("")
+            )),
+            name: "AppParcelOptions_selected",
+            size: CGSize(width: width, height: 420)
+        )
+    }
+
+    @MainActor
+    func testAppParcelOptionsSelectedDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppParcelOptions(
+                preset: .constant(.medium),
+                lengthText: .constant("40"),
+                widthText: .constant("30"),
+                heightText: .constant("20"),
+                weightText: .constant("3"),
+                kindRaw: .constant("parcel"),
+                otherName: .constant("")
+            )),
+            name: "AppParcelOptions_selected_dark",
+            size: CGSize(width: width, height: 420),
+            scheme: .dark
+        )
+    }
+
+    @MainActor
+    func testAppParcelOptionsCustom() throws {
+        try SnapshotHarness.assert(
+            stage(AppParcelOptions(
+                preset: .constant(.extraLarge),
+                lengthText: .constant("120"),
+                widthText: .constant(""),
+                heightText: .constant("45"),
+                weightText: .constant("2.5"),
+                kindRaw: .constant("parcel"),
+                otherName: .constant("")
+            )),
+            name: "AppParcelOptions_custom",
+            size: CGSize(width: width, height: 560)
+        )
+    }
+
+    @MainActor
+    func testAppParcelOptionsError() throws {
+        try SnapshotHarness.assert(
+            stage(AppParcelOptions(
+                preset: .constant(.extraLarge),
+                lengthText: .constant("120"),
+                widthText: .constant("0"),
+                heightText: .constant("3001"),
+                weightText: .constant("501"),
+                kindRaw: .constant("other"),
+                otherName: .constant(""),
+                widthError: "Width must be greater than 0.",
+                heightError: "Height must be at most 3000.",
+                weightError: "Weight must be at most 500.",
+                otherNameError: "Other needs an item name."
+            )),
+            name: "AppParcelOptions_error",
+            size: CGSize(width: width, height: 640)
+        )
+    }
+
+    @MainActor
+    func testAppParcelOptionsErrorDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppParcelOptions(
+                preset: .constant(.extraLarge),
+                lengthText: .constant("120"),
+                widthText: .constant("0"),
+                heightText: .constant("3001"),
+                weightText: .constant("501"),
+                kindRaw: .constant("other"),
+                otherName: .constant(""),
+                widthError: "Width must be greater than 0.",
+                heightError: "Height must be at most 3000.",
+                weightError: "Weight must be at most 500.",
+                otherNameError: "Other needs an item name."
+            )),
+            name: "AppParcelOptions_error_dark",
+            size: CGSize(width: width, height: 640),
+            scheme: .dark
+        )
+    }
+
     @MainActor
     func testAppTextFieldDefault() throws {
         try SnapshotHarness.assert(

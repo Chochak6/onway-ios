@@ -868,6 +868,8 @@
 	<string>宽</string>
 	<key>send.parcel.dimensions.label</key>
 	<string>尺寸</string>
+	<key>send.parcel.itemType.label</key>
+	<string>物品类型</string>
 	<key>send.parcel.kind.box</key>
 	<string>纸箱</string>
 	<key>send.parcel.kind.documents</key>
@@ -888,6 +890,22 @@
 	<string>如家具、文件箱</string>
 	<key>send.parcel.otherName.required</key>
 	<string>请填写品名</string>
+	<key>send.parcel.size.extraLarge.caption</key>
+	<string>&gt;80cm</string>
+	<key>send.parcel.size.extraLarge.echo</key>
+	<string>XL 无预设三维 — 直接展开自定义填写</string>
+	<key>send.parcel.size.label</key>
+	<string>尺寸</string>
+	<key>send.parcel.size.large.caption</key>
+	<string>≤80cm</string>
+	<key>send.parcel.size.medium.caption</key>
+	<string>≤50cm</string>
+	<key>send.parcel.size.preset.echo</key>
+	<string>%1$@ · %2$@ × %3$@ × %4$@ cm</string>
+	<key>send.parcel.size.small.caption</key>
+	<string>≤30cm</string>
+	<key>send.parcel.size.unselected.echo</key>
+	<string>选中后回显预设尺寸（30 × 20 × 10 cm）</string>
 	<key>send.parcel.subtitle</key>
 	<string>第 1 步，共 4 步</string>
 	<key>send.parcel.title</key>
@@ -906,8 +924,26 @@
 	<string>参考尺寸</string>
 	<key>send.parcel.vehicle.sizeWarning</key>
 	<string>该包裹大于此型号参考尺寸，仍可提交。</string>
+	<key>send.parcel.weight.custom</key>
+	<string>自定义</string>
+	<key>send.parcel.weight.custom.echo</key>
+	<string>自定义 %@ kg</string>
+	<key>send.parcel.weight.custom.help</key>
+	<string>自定义重量将覆盖已选档位。</string>
+	<key>send.parcel.weight.custom.placeholder</key>
+	<string>填写重量</string>
 	<key>send.parcel.weight.label</key>
 	<string>重量</string>
+	<key>send.parcel.weight.lessThanOne</key>
+	<string>&lt;1 kg</string>
+	<key>send.parcel.weight.preset1</key>
+	<string>1 kg</string>
+	<key>send.parcel.weight.preset10</key>
+	<string>10 kg</string>
+	<key>send.parcel.weight.preset3</key>
+	<string>3 kg</string>
+	<key>send.parcel.weight.preset5</key>
+	<string>5 kg</string>
 	<key>send.place.dropoff.hint</key>
 	<string>包裹送达地</string>
 	<key>send.place.dropoff.label</key>
