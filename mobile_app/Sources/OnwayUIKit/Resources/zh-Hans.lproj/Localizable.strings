@@ -287,7 +287,7 @@
 	<key>carry.restrictions.smallCargo</key>
 	<string>小件货物</string>
 	<key>carry.restrictions.subtitle</key>
-	<string>承运限制</string>
+	<string>复核并发布</string>
 	<key>carry.restrictions.title</key>
 	<string>货物限制</string>
 	<key>carry.route.address.placeholder</key>
