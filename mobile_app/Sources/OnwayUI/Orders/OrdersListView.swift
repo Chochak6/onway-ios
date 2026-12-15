@@ -557,7 +557,8 @@ public struct OrdersListView: View {
     private let orderRepository: any OrderRepository
 
     /// 路线仓储（T593）：编辑链 B1「已保存路线」行取数用，与 HomeView 同口径
-    /// （默认种子仓储 `RouteRepositoryMock.seeded()`）。根注入改走 AppDependencies 时一并替换。
+    /// （默认种子仓储 `RouteRepositoryMock.seeded()`）。T595 起 MainTabView
+    /// 显式传 `dependencies.routes` 与 HomeView 同一份实例，匹配页不再喂样例。
     private let routes: any RouteRepository
 
     /// 定位能力，从 Environment 取（与 `HomeView` 同一契约：Tab 根必须零参
@@ -720,6 +721,24 @@ public struct OrdersListView: View {
     @State private var editTimeDraft: SendTimeDraft = SendTimeDraft()
     @State private var editParcelDraft: SendParcelDraft = SendParcelDraft()
 
+    // MARK: - 匹配数据（T595，与 HomeView 同口径）
+    //
+    // 状态住在栈宿主而不是 MatchesView：内容层保持无状态才可离屏渲染拍基线。
+    // 初值取 `MatchesSample.filled` 而不是空态（与 HomeView 同理由）：首帧不空着，
+    // 进页查询回来再替换；加载中盖骨架，用户看不到中间错值。
+    @State private var matchResult: MatchResult = MatchesSample.filled
+
+    /// 匹配结果是否正在加载。只在**首次进页**时为 true（骨架分支）；
+    /// 下拉刷新用系统指示器，不拿骨架盖掉能看的旧列表。
+    @State private var isLoadingMatches = false
+
+    /// 匹配结果已加载过。避免每次重绘都发一次查询。
+    @State private var hasLoadedMatches = false
+
+    /// 匹配刷新失败的一次性轻提示。失败**保留原结果**、只轻提示，
+    /// 绝不动 `matchResult`（与 HomeView 第 ④ 条同口径）。
+    @State private var showMatchRefreshFailed = false
+
     @ViewBuilder
     private func destination(for route: OrdersListRoute) -> some View {
         switch route {
@@ -741,19 +760,27 @@ public struct OrdersListView: View {
                 }
             )
         case .orderMatches(let orderId):
-            // 订单链匹配页：摘要行取该单起终点，不取寄件草稿口径。
+            // 订单链匹配页（T595 真接线，与 HomeView 同口径）：
+            // 摘要行取该单起终点，不取寄件草稿口径；结果走本栈状态，
+            // 进页查询见 body 上的 `.task`，下拉/重试同动作真问仓储。
             let detail = OrderDetailSampleData.detail(for: orderId)
             MatchesView(
-                result: MatchesSample.filled,
+                result: matchResult,
                 pickupName: detail.pickupLabel.isEmpty ? nil : detail.pickupLabel,
                 dropoffName: detail.dropoffLabel.isEmpty ? nil : detail.dropoffLabel,
+                isLoading: isLoadingMatches,
+                onRefresh: {
+                    await loadMatches(requestId: orderId, showSkeleton: false)
+                },
                 onRequest: { carrierId in
                     path.append(.candidateDetail(orderId: orderId, carrierId: carrierId))
                 },
-                onRetry: {}
+                onRetry: {
+                    Task { await loadMatches(requestId: orderId, showSkeleton: false) }
+                }
             )
         case .candidateDetail(let orderId, let carrierId):
-            if let candidate = MatchesSample.candidates.first(where: { $0.carrierId == carrierId }) {
+            if let candidate = candidate(withCarrierId: carrierId) {
                 let detail = OrderDetailSampleData.detail(for: orderId)
                 CandidateDetailView(
                     candidate: candidate,
@@ -970,7 +997,68 @@ public struct OrdersListView: View {
             .task(id: section) {
                 await reloadStatuses()
             }
+            // 匹配页进页查询（T595，与 HomeView 同口径）：只在本栈停在
+            // `.orderMatches` 时才查，requestId 恒为该订单号（无寄件草稿口径，
+            // 不存在串单问题）。返回时 key 变化会重查（廉价），已加载过不再盖骨架。
+            .task(id: matchTaskKey) {
+                guard isOnMatchesPage, let orderId = pendingMatchOrderId else { return }
+                await loadMatches(requestId: orderId, showSkeleton: !hasLoadedMatches)
+            }
+            // 刷新失败轻提示（与 HomeView 同口径）：保留原列表，只说一句。
+            .appToast(
+                isPresented: $showMatchRefreshFailed,
+                message: L10n.text("common.loadFailed"),
+                tone: .info
+            )
         }
+    }
+
+    /// 当前是否停在本栈的匹配页。
+    private var isOnMatchesPage: Bool {
+        if case .orderMatches = path.last { return true }
+        return false
+    }
+
+    /// 进页那一刻要查哪一单：订单链恒为当前页订单号。
+    private var pendingMatchOrderId: String? {
+        if case .orderMatches(let orderId) = path.last { return orderId }
+        return nil
+    }
+
+    /// `.task(id:)` 触发键：深度 + 当前页身份（与 HomeView 同口径）。
+    /// 同一页重绘不重查；换一单或重新进页才重查。
+    private var matchTaskKey: String {
+        guard let last = path.last else { return "root" }
+        switch last {
+        case .orderMatches(let id): return "orderMatches-\(id)-\(path.count)"
+        default: return "idle-\(path.count)"
+        }
+    }
+
+    /// 查一次匹配（T595，抄 HomeView.loadMatches 同口径）。
+    ///
+    /// 失败处理：**不动 `matchResult`**，只置轻提示。用户手上那份列表原样留着。
+    @discardableResult
+    private func loadMatches(requestId: String, showSkeleton: Bool) async -> Bool {
+        if showSkeleton { isLoadingMatches = true }
+        defer { if showSkeleton { isLoadingMatches = false } }
+
+        do {
+            let result = try await routes.matchCandidates(requestId: requestId)
+            matchResult = result
+            hasLoadedMatches = true
+            return true
+        } catch {
+            showMatchRefreshFailed = true
+            return false
+        }
+    }
+
+    /// 按 `carrierId` 从当前结果里查回候选（与 HomeView 同口径）。
+    /// 查不到返回 `nil` —— 路由可被构造成任意 id，那时停在列表不渲染空详情。
+    private func candidate(withCarrierId id: String) -> MatchCandidate? {
+        guard case .candidates(let pool) = matchResult else { return nil }
+        return pool.first { $0.carrierId == id }
     }
 
     /// 进页重拉状态（T428）。

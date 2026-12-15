@@ -247,7 +247,7 @@ struct MainTabView: View {
                 }
                 .tag(MainTab.home)
 
-            OrdersListView()
+            OrdersListView(routes: dependencies.routes)
                 .tabItem {
                     Label(L10n.text(MainTab.orders.titleKey), systemImage: MainTab.orders.systemImage)
                 }
