@@ -268,15 +268,16 @@ struct MainTabView: View {
         .accessibilityHidden(selection != tab)
     }
 
-    /// T503 自绘底部栏：透明底、图标+文字直接浮在页面内容上。
+    /// T568 玻璃底栏：容器逻辑与 T503 一致（完全自绘、三页保活、
+    /// `safeAreaInset` 避让），仅把栏背景从透明换回玻璃浮托垫。
     ///
-    /// 系统胶囊（iOS 26 Liquid Glass）在真机上被用户反馈成「一整块圆角灰底」——
-    /// `.toolbarBackground(.hidden, for: .tabBar)` 新旧名实测均被运行时忽略
-    /// （见 `~/.dsh/evidence/T503/01-*.png`、`02-*.png`）。故主 Agent 裁决把
-    /// 系统那条彻底藏掉（`TabBarHiddenModifier`），视觉全走本自绘栏：
-    /// 无背景色、无圆角底板、无玻璃材质；选中蓝沿用系统 accent（与现行
-    /// 选中态一致），未选中用次级文字色。高度 49pt（系统 TabBar 标准高）
-    /// + 底部安全区，让内容区避让（`safeAreaInset`），最后一行不被压住。
+    /// 背景演变：T503 为去掉系统胶囊的整块灰底改成全透（图标直浮内容），
+    /// 用户复看后明确要回玻璃质感（「玻璃按钮没了」）。故在自绘栏后加一层
+    /// 内缩的圆角胶囊玻璃垫：`.regularMaterial` 材质透出页面底色，
+    /// 不是实心底、不是硬边；选中态如系统胶囊一样另有同色浅垫区分层级。
+    /// 栏外侧留 12pt 横边距、胶囊高 56pt，栏位总高仍由 `safeAreaInset`
+    /// 占住（含安全区），内容滚到底不被压（验收图
+    /// `~/.dsh/evidence/T568/` 对照 `docs/design/glass-shots-v2/`）。
     private var floatingTabBar: some View {
         HStack(spacing: 0) {
             ForEach(MainTab.allCases, id: \.self) { tab in
@@ -291,6 +292,17 @@ struct MainTabView: View {
                     }
                     .foregroundStyle(selection == tab ? Color.accentColor : AppColor.textSecondary)
                     .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .background {
+                        if selection == tab {
+                            Capsule()
+                                .fill(.regularMaterial)
+                                .overlay {
+                                    Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                                }
+                        }
+                    }
+                    .clipShape(Capsule())
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -298,8 +310,15 @@ struct MainTabView: View {
                 .accessibilityAddTraits(selection == tab ? [.isSelected] : [])
             }
         }
-        .frame(height: 49)
-        .background(Color.clear)
+        .background {
+            // 整栏玻璃垫：圆角胶囊，透出页面内容（非实心底）。
+            Capsule()
+                .fill(.regularMaterial)
+        }
+        .clipShape(Capsule())
+        // 横/底内缩放在背景之后：胶囊整体离屏边 12pt、离底 8pt（系统浮动胶囊惯常留边）。
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
     }
 }
 
