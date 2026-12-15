@@ -114,6 +114,7 @@ carry.home.subtitle	1	1
 carry.home.thisMonth	1	1
 carry.home.willingToCarry	1	1
 carry.progress.advance.delivered	1	1
+carry.progress.advance.failed	1	1
 carry.progress.advance.onTheWay	1	1
 carry.progress.advance.pickup	1	1
 carry.progress.call	1	1

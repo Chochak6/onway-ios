@@ -154,6 +154,21 @@ public final class OrderRepositoryMock: OrderRepository, @unchecked Sendable {
         to: OrderStatus,
         remark: String?
     ) async throws -> StatusUpdateResult {
+        // T591 DEBUG 接缝：`-uitest-progress-delay-ms <ms>` 人工延迟（在锁外，
+        // 不改归属校验/状态机/落库语义），供拍「推进中按钮禁用」态；
+        // `-uitest-progress-fail 1` 抛 dependencyUnavailable（走 HomeView catch 挂横幅，不落库）。
+        // 无参时零影响（常量求值一次 ProcessInfo）。Release 编译期剔除。
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uitest-progress-fail") {
+            try await Task.sleep(nanoseconds: 300_000_000)
+            throw AppError.dependencyUnavailable(retryable: true)
+        }
+        if let idx = ProcessInfo.processInfo.arguments.firstIndex(of: "-uitest-progress-delay-ms"),
+           ProcessInfo.processInfo.arguments.indices.contains(idx + 1),
+           let ms = UInt64(ProcessInfo.processInfo.arguments[idx + 1]) {
+            try await Task.sleep(nanoseconds: ms * 1_000_000)
+        }
+        #endif
         lock.lock()
         defer { lock.unlock() }
 

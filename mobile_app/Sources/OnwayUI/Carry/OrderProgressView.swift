@@ -113,6 +113,9 @@ public enum OrderProgressCopy {
     public static var advanceOnTheWay: String { L10n.text("carry.progress.advance.onTheWay") }
     public static var advanceDelivered: String { L10n.text("carry.progress.advance.delivered") }
 
+    /// 推进失败提示（T591）：装配层在 catch 里回填，内容层只画横幅。
+    public static var advanceFailed: String { L10n.text("carry.progress.advance.failed") }
+
     /// `Status can only move forward. You cannot undo this.`
     ///
     /// 这句话不是装饰：它是「为什么只有一个按钮」的解释，必须常驻在按钮下方。
@@ -219,6 +222,11 @@ public struct OrderProgressContent: View {
     private let onAdvance: (OrderStatus) -> Void
     private let onInvalidAdvance: () -> Void
     private let onCall: () -> Void
+    /// 推进失败提示（T591）：装配层回填，非 nil 时在按钮卡上方留页展示
+    /// 错误横幅（照 `CarryRestrictionsView` 的 errorBanner 先例）。
+    /// 内容层不持有「失败了」这件事本身——它只画出来，状态仍不变、
+    /// 按钮仍可再点（留页可重试）。
+    private let errorMessage: String?
 
     /// - Parameters:
     ///   - job: 订单信息与当前状态。
@@ -226,18 +234,21 @@ public struct OrderProgressContent: View {
     ///   - onInvalidAdvance: 预检失败时回调。默认什么都不做——
     ///     这一页不改状态，刷新是上层的事。
     ///   - onCall: 点「Call」。
+    ///   - errorMessage: 推进失败文案（T591）。nil = 不显示横幅。
     public init(
         job: OrderProgressJob,
         isActionAvailable: Bool = true,
         onAdvance: @escaping (OrderStatus) -> Void = { _ in },
         onInvalidAdvance: @escaping () -> Void = {},
-        onCall: @escaping () -> Void = {}
+        onCall: @escaping () -> Void = {},
+        errorMessage: String? = nil
     ) {
         self.job = job
         self.isActionAvailable = isActionAvailable
         self.onAdvance = onAdvance
         self.onInvalidAdvance = onInvalidAdvance
         self.onCall = onCall
+        self.errorMessage = errorMessage
     }
 
     public var body: some View {
@@ -245,6 +256,8 @@ public struct OrderProgressContent: View {
             statusCard
             infoCard
             senderCard
+
+            errorBanner
 
             if let next = nextStep(for: job.status), let title = advanceTitle(for: job.status) {
                 nextStepCard(target: next, title: title)
@@ -254,6 +267,28 @@ public struct OrderProgressContent: View {
             // 其余情况（PENDING / CANCELLED）不画第 4 张卡：
             // 这一页是「履约推进」，还没接单或被取消的单没有可推进的动作。
             // 加一个灰按钮比不显示更糟——用户会一直点它。
+        }
+    }
+
+    // MARK: 推进失败横幅（T591）
+
+    /// 失败横幅。照 `CarryRestrictionsView.errorBanner` 同款：
+    /// dangerBg 底 + danger 三角图标 + 正文色文字，非 nil 才渲染，
+    /// nil 时整块不存在（不是画一条空横幅）。
+    @ViewBuilder
+    private var errorBanner: some View {
+        if let errorMessage, !errorMessage.isEmpty {
+            HStack(spacing: AppSpacing.xs) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(AppColor.danger)
+                Text(errorMessage)
+                    .font(AppFont.callout)
+                    .foregroundStyle(AppColor.textPrimary)
+                Spacer()
+            }
+            .padding(AppSpacing.md)
+            .background(AppColor.dangerBg, in: RoundedRectangle(cornerRadius: AppRadius.card))
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -484,19 +519,23 @@ public struct OrderProgressView: View {
     private let onAdvance: (OrderStatus) -> Void
     private let onInvalidAdvance: () -> Void
     private let onCall: () -> Void
+    /// 透传给内容层，见 `OrderProgressContent.errorMessage`。
+    private let errorMessage: String?
 
     public init(
         job: OrderProgressJob,
         isActionAvailable: Bool = true,
         onAdvance: @escaping (OrderStatus) -> Void = { _ in },
         onInvalidAdvance: @escaping () -> Void = {},
-        onCall: @escaping () -> Void = {}
+        onCall: @escaping () -> Void = {},
+        errorMessage: String? = nil
     ) {
         self.job = job
         self.isActionAvailable = isActionAvailable
         self.onAdvance = onAdvance
         self.onInvalidAdvance = onInvalidAdvance
         self.onCall = onCall
+        self.errorMessage = errorMessage
     }
 
     public var body: some View {
@@ -509,7 +548,8 @@ public struct OrderProgressView: View {
                 isActionAvailable: isActionAvailable,
                 onAdvance: onAdvance,
                 onInvalidAdvance: onInvalidAdvance,
-                onCall: onCall
+                onCall: onCall,
+                errorMessage: errorMessage
             )
         }
     }
