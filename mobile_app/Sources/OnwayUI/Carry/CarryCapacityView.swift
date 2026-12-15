@@ -157,13 +157,15 @@ public struct CarryCapacityDraft: Equatable, Sendable {
         specificModel: CarrySpecificModel? = nil
     ) {
         self.vehicle = vehicle
-        // 型号必须属于所选大类；外部直传错配时归一到该大类首个型号，避免容量串扰。
+        // 型号必须属于所选大类（T577）：合法直传则保留；错配或未传（nil）都归一到
+        // 该大类首个型号。这样默认草稿一出生就与下拉显示同源，不再出现
+        // 「下拉显示首个型号已选、draft 仍是 nil、validate 却拦截」的矛盾。
+        // validate() 的「必须选型号」语义不变：若将来出现无合法型号的大类，
+        // models(for:) 为空时这里仍为 nil，并继续由 validate 拦截。
         if let specificModel, specificModel.vehicleClass == vehicle {
             self.specificModel = specificModel
-        } else if specificModel != nil {
-            self.specificModel = CarrySpecificModel.models(for: vehicle).first
         } else {
-            self.specificModel = nil
+            self.specificModel = CarrySpecificModel.models(for: vehicle).first
         }
     }
 
@@ -293,6 +295,14 @@ public struct CarryCapacityContent: View {
     }
 
     /// 第二层：具体型号下拉。选项随大类变化；容量只读跟随见 dimensionsCard。
+    ///
+    /// T577：显示与状态同源靠草稿构造同步（见 `CarryCapacityDraft.init`）：
+    /// 合法大类下 init 已把型号落到首个，`selectVehicle` 切大类时同样同步，
+    /// 所以这里读到的 `draft.specificModel` 就是下拉所示、也是
+    /// `validate()` / `dimensions` 用的那个值。get 里保留的
+    /// `models.first ?? .vanStandard` 只兜「大类下无型号」边缘
+    /// （如 microCargo 无对应型号）：此时 options 为空、AppPicker 走占位态，
+    /// 该回落值不实际显示，也不会让 validate 误放行。
     private var specificModelPicker: some View {
         let models = CarrySpecificModel.models(for: draft.vehicle)
         let selection = Binding<CarrySpecificModel>(
