@@ -1748,6 +1748,23 @@
         }
       }
     },
+    "carry.progress.advance.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status updates are not available yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "状态更新功能即将上线。"
+          }
+        }
+      }
+    },
     "carry.progress.call": {
       "extractionState": "manual",
       "localizations": {
@@ -3010,6 +3027,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "接受后，该订单即归你所有，接受后不可取消。"
+          }
+        }
+      }
+    },
+    "carry.task.accept.note.notOnRoute": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This job is not along your route, so it cannot be accepted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一单不顺路，无法接受。"
+          }
+        }
+      }
+    },
+    "carry.task.accept.note.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acceptance is not available yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接单功能尚未开通。"
           }
         }
       }

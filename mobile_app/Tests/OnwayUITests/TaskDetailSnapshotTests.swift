@@ -207,7 +207,7 @@ final class TaskDetailSnapshotTests: XCTestCase {
     /// 文案清单不得为空，且必须已经过 L10n（不是 key 原文）。
     func testAllStringsAreResolved() {
         let strings = TaskDetailCopy.allStrings
-        XCTAssertEqual(strings.count, 24, "文案条数变了：增删层都要同步更新这条断言")
+        XCTAssertEqual(strings.count, 26, "文案条数变了：增删层都要同步更新这条断言（T665 新增 accept 两句禁用理由）")
         for text in strings {
             XCTAssertFalse(text.isEmpty, "有一条文案解析成了空串")
             XCTAssertFalse(

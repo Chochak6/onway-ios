@@ -120,6 +120,7 @@ carry.progress.advance.delivered	1	1
 carry.progress.advance.failed	1	1
 carry.progress.advance.onTheWay	1	1
 carry.progress.advance.pickup	1	1
+carry.progress.advance.unavailable	1	1
 carry.progress.call	1	1
 carry.progress.collectCash	1	1
 carry.progress.complete.message	1	1
@@ -197,6 +198,8 @@ carry.route.unit.kg	1	1
 carry.route.unit.litre	1	1
 carry.task.accept	1	1
 carry.task.accept.note	1	1
+carry.task.accept.note.notOnRoute	1	1
+carry.task.accept.note.unavailable	1	1
 carry.task.bid.none	1	1
 carry.task.cargoInfo	1	1
 carry.task.deliver	1	1

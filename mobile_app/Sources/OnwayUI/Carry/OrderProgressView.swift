@@ -116,6 +116,11 @@ public enum OrderProgressCopy {
     /// 推进失败提示（T591）：装配层在 catch 里回填，内容层只画横幅。
     public static var advanceFailed: String { L10n.text("carry.progress.advance.failed") }
 
+    /// 推进禁用原因（T665，D7/§1.6）：`isActionAvailable == false` 时显示在按钮下方。
+    /// 口径（待产品确认）：先按卡面「即将上线」类写法，**不编造开放时间**；
+    /// 产品定稿后只换这一句文案的值，不改结构。
+    public static var advanceUnavailable: String { L10n.text("carry.progress.advance.unavailable") }
+
     /// `Status can only move forward. You cannot undo this.`
     ///
     /// 这句话不是装饰：它是「为什么只有一个按钮」的解释，必须常驻在按钮下方。
@@ -451,6 +456,15 @@ public struct OrderProgressContent: View {
 
                 AppButton(title, style: .primary, isEnabled: isActionAvailable) {
                     advance(to: target)
+                }
+
+                // 禁用必须附理由（§1.6）：不可用时在按钮下方补一句原因，
+                // 不只靠灰掉的按钮让用户猜。可用时整行不渲染，基线不变。
+                if !isActionAvailable {
+                    Text(OrderProgressCopy.advanceUnavailable)
+                        .font(AppFont.captionSmall)
+                        .foregroundStyle(AppColor.textDisabled)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 HStack(spacing: AppSpacing.xs) {

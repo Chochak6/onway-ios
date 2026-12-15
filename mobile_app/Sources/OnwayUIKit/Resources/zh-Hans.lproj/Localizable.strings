@@ -216,6 +216,8 @@
 	<string>前往取件</string>
 	<key>carry.progress.advance.pickup</key>
 	<string>确认取件</string>
+	<key>carry.progress.advance.unavailable</key>
+	<string>状态更新功能即将上线。</string>
 	<key>carry.progress.call</key>
 	<string>拨打电话</string>
 	<key>carry.progress.collectCash</key>
@@ -370,6 +372,10 @@
 	<string>接受任务</string>
 	<key>carry.task.accept.note</key>
 	<string>接受后，该订单即归你所有，接受后不可取消。</string>
+	<key>carry.task.accept.note.notOnRoute</key>
+	<string>这一单不顺路，无法接受。</string>
+	<key>carry.task.accept.note.unavailable</key>
+	<string>接单功能尚未开通。</string>
 	<key>carry.task.bid.none</key>
 	<string>议价接单</string>
 	<key>carry.task.cargoInfo</key>
