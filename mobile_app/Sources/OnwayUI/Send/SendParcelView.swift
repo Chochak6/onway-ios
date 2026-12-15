@@ -498,20 +498,23 @@ public struct SendParcelContent: View {
     /// 表单本来就该有一个合理默认值：这页叫「包裹信息」、发的是寄件请求，
     /// 默认 `Parcel` 是安全的；用户要改就点一下。这也与 SCREENS B1 的
     /// 校验清单一致——它只要求校验重量与尺寸，没要求校验类型。
-    @State private var kind: ParcelKind = .parcel
-    @State private var dimensions = ParcelDimensions()
-    @State private var weight = ""
+    // 状态由外壳持有（T600）：Next 要进 AppScreen 的 footer 底栏，
+    // 外壳必须能读到校验结果，所以状态从这里提到外壳，本层只收 Binding。
+    // blockerHint 留在本层（与 footer 按钮同屏时不要重复提示）。
+    @Binding private var kind: ParcelKind
+    @Binding private var dimensions: ParcelDimensions
+    @Binding private var weight: String
     /// 自定义品名（仅选「其他」时采集）。切走后草稿不带残值，见 `SendParcelDraft.effectiveParcelName`。
-    @State private var otherName = ""
+    @Binding private var otherName: String
     /// 车型大类（T426）：默认不选（寄件人不必先选车）；选了才显示型号与参考区间。
-    @State private var vehicleClass: CarryVehicleClass?
+    @Binding private var vehicleClass: CarryVehicleClass?
     /// 具体型号（T426）：仅当属于所选大类且该大类有型号时有值；microCargo 恒为 `nil`。
-    @State private var specificModel: CarrySpecificModel?
+    @Binding private var specificModel: CarrySpecificModel?
     /// 是否已经尝试点过「下一步」。
     ///
     /// 用途：必填提示不能一进页面就红一片——用户还没动手，先被指责一遍。
     /// 点了按钮之后才展示行内错误。
-    @State private var hasAttemptedNext = false
+    @Binding private var hasAttemptedNext: Bool
 
     // MARK: 依赖
 
@@ -532,19 +535,28 @@ public struct SendParcelContent: View {
     /// destination 里按单号现算 initial，不读点击瞬间的 @State 快照；
     /// 见 `OrdersListView` / `HomeView` 的 `.editParcel` 装配）。
     public init(
-        initial: SendParcelDraft = SendParcelDraft(),
+        kind: Binding<ParcelKind>,
+        dimensions: Binding<ParcelDimensions>,
+        weight: Binding<String>,
+        otherName: Binding<String>,
+        vehicleClass: Binding<CarryVehicleClass?>,
+        specificModel: Binding<CarrySpecificModel?>,
+        hasAttemptedNext: Binding<Bool>,
         onRepeatPastRequest: @escaping () -> Void = {},
         onSavedRoutes: (() -> Void)? = nil,
         onHistory: (() -> Void)? = nil,
         onNext: @escaping (SendParcelDraft) -> Void = { _ in }
     ) {
+        self._kind = kind
+        self._dimensions = dimensions
+        self._weight = weight
+        self._otherName = otherName
+        self._vehicleClass = vehicleClass
+        self._specificModel = specificModel
+        self._hasAttemptedNext = hasAttemptedNext
         self.onRepeatPastRequest = onRepeatPastRequest
         self.onSavedRoutes = onSavedRoutes
         self.onHistory = onHistory
-        self._kind = State(initialValue: initial.kind)
-        self._otherName = State(initialValue: initial.effectiveParcelName)
-        self._vehicleClass = State(initialValue: initial.vehicleClass)
-        self._specificModel = State(initialValue: initial.specificModel)
         self.onNext = onNext
     }
 
@@ -583,7 +595,6 @@ public struct SendParcelContent: View {
 
             vehicleReferenceHint
 
-            nextButton
             blockerHint
 
             // T481：三行入口搬到寄件第 1 步底部（与承运第 1 步同一份复用件）。
@@ -933,32 +944,6 @@ public struct SendParcelContent: View {
         return FieldErrorText.text(for: error)
     }
 
-    // MARK: - 底部按钮
-
-    /// 按钮是否可点。
-    ///
-    /// SCREENS B1：S3「前端校验（重量 ≤ 0、尺寸缺项）→ 字段行内，**不发请求**」。
-    /// 所以校验不过时按钮直接禁用，而不是点了之后才报错。
-    private var isNextEnabled: Bool {
-        ParcelValidation.isStepValid(
-            dimensions: dimensions, weight: weight, kind: kind, parcelName: otherName
-        )
-    }
-
-    private var nextButton: some View {
-        AppButton(SendParcelCopy.nextTitle, isEnabled: isNextEnabled) {
-            hasAttemptedNext = true
-            // 双保险：即使有人把按钮的 isEnabled 接错，这里也不会在非法状态下前进。
-            guard isNextEnabled else { return }
-            onNext(SendParcelDraft(
-                kind: kind,
-                parcelName: otherName,
-                vehicleClass: vehicleClass,
-                specificModel: specificModel
-            ))
-        }
-    }
-
     /// 按钮不可点时的**非颜色提示**。
     ///
     /// SCREENS §2.6 Disabled 一行明确要求「`.disabled(true)` + 必须有非颜色提示
@@ -1003,7 +988,9 @@ public struct SendParcelView: View {
     private let onSavedRoutes: (() -> Void)?
     private let onHistory: (() -> Void)?
 
-    /// - Parameter initial: 编辑回填种子（T425），透传给内容层。默认空草稿不改变既有调用。
+    /// - Parameter initial: 编辑回填种子（T425）。默认空草稿 = 新建寄件的原行为。
+    ///   只种 kind / 品名 / 车型三项；尺寸与重量不在 `SendParcelDraft` 里，
+    ///   无源留空由用户重填（重量文本如 `1.2 kg` 也补不进：B1 校验是正整数 kg）。
     public init(
         initial: SendParcelDraft = SendParcelDraft(),
         onRepeatPastRequest: @escaping () -> Void = {},
@@ -1016,19 +1003,79 @@ public struct SendParcelView: View {
         self.onSavedRoutes = onSavedRoutes
         self.onHistory = onHistory
         self.initial = initial
+        self._kind = State(initialValue: initial.kind)
+        self._otherName = State(initialValue: initial.effectiveParcelName)
+        self._vehicleClass = State(initialValue: initial.vehicleClass)
+        self._specificModel = State(initialValue: initial.specificModel)
     }
 
     private let initial: SendParcelDraft
 
+    // MARK: 表单状态（T600：从 Content 提升到外壳）
+    //
+    // Next 要进 AppScreen 的 footer 底栏（键盘顶起恒定），外壳必须能读到
+    // 校验结果。状态在这里持有一份，Content 收 Binding，不另存副本——
+    // 两处各存一份的话，footer 的按钮启用态与内容层的行内错误会互相矛盾。
+
+    @State private var kind: ParcelKind
+    @State private var dimensions = ParcelDimensions()
+    @State private var weight = ""
+    @State private var otherName = ""
+    @State private var vehicleClass: CarryVehicleClass?
+    @State private var specificModel: CarrySpecificModel?
+    @State private var hasAttemptedNext = false
+
+    /// 与按钮启用态同源（SCREENS B1 S3）：校验不过直接禁用，不点了才报错。
+    private var isNextEnabled: Bool {
+        ParcelValidation.isStepValid(
+            dimensions: dimensions, weight: weight, kind: kind, parcelName: otherName
+        )
+    }
+
     public var body: some View {
         AppScreen(
             title: SendParcelCopy.title,
-            subtitle: SendParcelCopy.subtitle
-        ) {
-            SendParcelContent(initial: initial, onRepeatPastRequest: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory, onNext: onNext)
-        }
+            subtitle: SendParcelCopy.subtitle,
+            content: {
+                SendParcelContent(
+                    kind: $kind,
+                    dimensions: $dimensions,
+                    weight: $weight,
+                    otherName: $otherName,
+                    vehicleClass: $vehicleClass,
+                    specificModel: $specificModel,
+                    hasAttemptedNext: $hasAttemptedNext,
+                    onRepeatPastRequest: onRepeatPastRequest,
+                    onSavedRoutes: onSavedRoutes,
+                    onHistory: onHistory,
+                    onNext: onNext
+                )
+            },
+            footer: {
+                // ── 主按钮固定在底栏，不在内容流里（T600，照 LoginView 范例）──
+                //
+                // 旧位置：按钮在滚动内容里。键盘弹起时内容被挤压，
+                // Weight 行被压半、Next 被键盘完全盖住（T596 03 图实证）。
+                //
+                // 新位置：`AppScreen` 的 `safeAreaInset(edge: .bottom)`。
+                // 键盘弹出时系统把整条底栏顶到键盘上方，按钮与键盘距离恒定；
+                // 键盘收起时回到底部安全区。平台行为，不靠手算补偿量。
+                AppButton(SendParcelCopy.nextTitle, isEnabled: isNextEnabled) {
+                    hasAttemptedNext = true
+                    // 双保险：即使有人把按钮的 isEnabled 接错，这里也不会在非法状态下前进。
+                    guard isNextEnabled else { return }
+                    onNext(SendParcelDraft(
+                        kind: kind,
+                        parcelName: otherName,
+                        vehicleClass: vehicleClass,
+                        specificModel: specificModel
+                    ))
+                }
+            }
+        )
     }
 }
+
 
 // MARK: - Previews
 

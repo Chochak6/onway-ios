@@ -183,7 +183,9 @@ final class SendParcelStructureTests: XCTestCase {
             "按钮必须接 isEnabled，否则校验形同虚设"
         )
 
-        let nextBlock = slice(lines, from: "private var nextButton", to: "private var blockerHint")
+        // T600：按钮已从内容层的 nextButton 搬进外壳的 footer 闭包。
+        // 这两行只在 footer 的按钮回调里出现，直接查全文件（位置搬家、所有权不变）。
+        let nextBlock = lines
         XCTAssertTrue(
             nextBlock.contains { $0.contains("hasAttemptedNext = true") },
             "点过按钮后要标记，行内错误才有依据展示"
@@ -334,7 +336,7 @@ final class SendParcelStructureTests: XCTestCase {
     func testPageCanBeConstructed() {
         _ = SendParcelView()
         _ = SendParcelView(onNext: { _ in })
-        _ = SendParcelContent()
+        _ = SendParcelContent(kind: .constant(.parcel), dimensions: .constant(ParcelDimensions()), weight: .constant(""), otherName: .constant(""), vehicleClass: .constant(nil), specificModel: .constant(nil), hasAttemptedNext: .constant(false))
         _ = HomeView()
     }
 

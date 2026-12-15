@@ -47,7 +47,7 @@ final class SendParcelSnapshotTests: XCTestCase {
     @MainActor
     func testSendParcelDefault() throws {
         try SnapshotHarness.assert(
-            stage(SendParcelContent()),
+            stage(SendParcelContent(kind: .constant(.parcel), dimensions: .constant(ParcelDimensions()), weight: .constant(""), otherName: .constant(""), vehicleClass: .constant(nil), specificModel: .constant(nil), hasAttemptedNext: .constant(false))),
             name: "SendParcelContent_default",
             size: CGSize(width: width, height: 430)
         )
@@ -58,7 +58,7 @@ final class SendParcelSnapshotTests: XCTestCase {
     @MainActor
     func testSendParcelDefaultDark() throws {
         try SnapshotHarness.assert(
-            stage(SendParcelContent()),
+            stage(SendParcelContent(kind: .constant(.parcel), dimensions: .constant(ParcelDimensions()), weight: .constant(""), otherName: .constant(""), vehicleClass: .constant(nil), specificModel: .constant(nil), hasAttemptedNext: .constant(false))),
             name: "SendParcelContent_default_dark",
             size: CGSize(width: width, height: 430),
             scheme: .dark
