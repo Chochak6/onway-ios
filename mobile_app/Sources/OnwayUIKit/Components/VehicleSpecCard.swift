@@ -256,8 +256,22 @@ public struct VehicleSpecCard: View {
             }
 
             VStack(spacing: AppSpacing.xs) {
-                Image(systemName: "truck.box")
-                    .font(AppFont.display)
+                // 车辆示意（T504）：原 `truck.box` 是 SF Symbol，换成统一风格的
+                // `vehicle-van` 模板图（深色跟随 `textSecondary`，与页面同色系）。
+                // 用 `AppIcon.templateImage` 而不是裸 `Image("vehicle-van")`：
+                // 资源名只登记在 AppIcon 一处，写错在开发期直接炸（见 AppIcon 头注释）。
+                //
+                // ⚠️ 必须定尺寸且让 hero 的实际占高等于旧 SF 的布局高度
+                // （T504 rebase 复盘实测）：模板图不随 `.font` 缩放；单看图形
+                // 外接框会误判，因为 SF Symbol 的布局高度还包含字体度量。
+                // 以当前卡面实测校准：37×41 时正文相对基线下移 9px，
+                // 故改为 37×32，使模板图视图高度与旧 SF 的布局高度一致；
+                // 图形在框内等比，不会因外框增高而被拉伸。
+                // 注：`.font(display)` 在模板图上已无效果，留着只会误导，删之。
+                AppIcon.templateImage(named: AppIcon.VehicleCustom.van)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 37, height: 32)
                     .foregroundStyle(AppColor.textSecondary)
                     .accessibilityHidden(true)
 

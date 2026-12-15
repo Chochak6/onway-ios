@@ -18,6 +18,9 @@
 // 设计依据见 docs/design/ICON-CATALOG.md（316 行，逐符号核过 iOS 版本）。
 
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 import OnwayDomain
 
 public enum AppIcon {
@@ -99,6 +102,130 @@ public enum AppIcon {
         public static let suv   = "suv.side"
         public static let van   = "box.truck"
         public static let lorry = "truck.pickup.side"
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // MARK: - 统一风格自定义图标（T490 设计 / T504 接线）
+    // ─────────────────────────────────────────────────────────────────────
+    //
+    // 15 个 SVG 源文件在 `docs/design/icons/`（24 网格、1.8 线宽、currentColor），
+    // 本组是它们的代码登记：名字即 Bundle 里的资源名（不带扩展名）。
+    //
+    // 与上面 Cargo / Vehicle 两组的区别：那两组是 **SF Symbols 符号名**（字符串），
+    // 本组是 **Bundle 内的模板图资源名**。两套并存、互不替换对方的登记：
+    //   · B1 之外的使用点（状态胶囊、服务类型、16pt 小图标）继续用 SF Symbols ——
+    //     设计文档 §2.1 判定 walking / fragile 在 16pt 弱化，不进胶囊；
+    //   · 本组只用于「车型 / 货物同族并排」的场景（寄件第 1 步四格、承运车辆示意）。
+    //
+    // 为什么用 resources（Bundle）不用 Assets.xcassets：仓内唯一 `.xcassets`
+    // 在 App target，UIKit 层拿不到；SPM 的 `.process("Resources")` 会把 SVG
+    // 原样拷进 `Onway_OnwayUIKit.bundle`（子目录拍平），`UIImage(named:in:)`
+    // 即可命中。资源名只写在这里一处，视图里不裸写字符串。
+    //
+    // 模板渲染：SVG 是 `currentColor` 设计，加载时统一
+    // `withRenderingMode(.alwaysTemplate)`，由调用方用 `foregroundStyle`
+    // 给色（默认 `textSecondary`、选中 `primary`）——浅色深色自动跟随，
+    // 不会出现深色下变黑块。禁止在视图里给单个图标另调色值或线宽。
+
+    /// 车型图标（对应 `TransportMode` 五类 + `car-cargo` 扩展预留）。
+    public enum VehicleCustom {
+        public static let car         = "vehicle-car"
+        public static let motorcycle  = "vehicle-motorcycle"
+        public static let van         = "vehicle-van"
+        public static let bicycle     = "vehicle-bicycle"
+        public static let walking     = "vehicle-walking"
+        /// 车顶货箱的扩展预留：`TransportMode` 没有这个枚举值，
+        /// 只登记名字、不建映射函数（等产品口径，见设计文档 §3.1）。
+        public static let carCargo    = "vehicle-car-cargo"
+    }
+
+    /// 货物图标（对应 `ParcelKind` 五项 + 四个扩展预留）。
+    ///
+    /// `.other` 的图标是本套的 `cargo-other`（开放板条箱），不再借用
+    /// `Nav.edit` 的铅笔 —— 铅笔表达的是「可编辑」，不是货物类别。
+    public enum CargoCustom {
+        public static let documents   = "cargo-documents"
+        public static let parcel      = "cargo-parcel"
+        public static let box         = "cargo-box"
+        public static let fragile     = "cargo-fragile"
+        public static let other       = "cargo-other"
+        // 扩展四项：风格预留，`ParcelKind` 无对应枚举，只登记名字（设计文档 §3.2）。
+        public static let food        = "cargo-food"
+        public static let furniture   = "cargo-furniture"
+        public static let electronics = "cargo-electronics"
+        public static let clothing    = "cargo-clothing"
+    }
+
+    /// 按 `TransportMode` 取车型模板图名。
+    public static func vehicleCustomName(for mode: TransportMode) -> String {
+        switch mode {
+        case .car:        return VehicleCustom.car
+        case .motorcycle: return VehicleCustom.motorcycle
+        case .van:        return VehicleCustom.van
+        case .bicycle:    return VehicleCustom.bicycle
+        case .walking:    return VehicleCustom.walking
+        }
+    }
+
+    /// 按资源名取模板图。
+    ///
+    /// ⚠️ 加载失败直接 `fatalError`，不静默返回空图：本文件的存在理由就是
+    /// 「名字写错运行时渲染成空白、靠人眼截图才发现」（文件头两起事故）。
+    /// 自定义图没有系统符号库可核对，所以这里用运行期硬失败替代
+    /// `allSymbolNames` 的测试核对 —— 写错一个名字，第一时间在开发期炸出来，
+    /// 而不是上线后某个格子是空的。15 个名字的覆盖由
+    /// `Tests/OnwayUIKitTests/AppIconCustomTests.swift` 真遍历断言（见下）。
+    ///
+    /// ⚠️ 为什么 iOS 必须走 Asset Catalog、macOS 只能按文件读（实测，T504）：
+    ///   · `UIImage(contentsOfFile:)` **不解码 SVG**，返回 nil → fatalError。
+    ///     iOS 只认位图；SVG 图必须进 `.car` 才有解码路径，真机路径已证。
+    ///   · `NSImage(named:)` 在 macOS 只查主 Bundle，查不到 SPM 的 `.module`。
+    ///   · `Image(_:bundle:)` 在 macOS 上对 SPM `.module` 按名查 catalog
+    ///     **不可靠**：本地 Xcode 27.2 命中、远端 Xcode 26.6 查不到返回空图
+    ///     （PR #189 两轮复现，`cargo-documents` 处 fatal）——本地绿不能替代远端。
+    ///   · 按文件 URL 读裸 SVG 在 SPM 里必须**不带 subdirectory**：`.process`
+    ///     把 `Resources/icons/` 拍平到 bundle 根；带 `"icons"` 查不到。
+    ///
+    /// 结论是两路取图、同一份几何源：
+    ///   · iOS：`Media.xcassets` imageset + `UIImage(named:in: .module)`（查 `.car`）
+    ///   · macOS：`Resources/icons/*.svg` + `Bundle.module.url(...)`（无 subdirectory）
+    ///     + `NSImage(contentsOf:)`（读文件，`isTemplate = true`）
+    /// 两份资源都由设计源文件生成（`docs/design/icons/` 是唯一事实源），
+    /// 改图标时两边要同步 —— 上面那条测试在 macOS 宿主上逐名核裸 SVG 路径，
+    /// iOS 真机路径由寄件五格实拍覆盖。
+    /// 模板渲染统一 `alwaysTemplate` / `isTemplate`，由调用方 `foregroundStyle` 给色。
+    public static func templateImage(named name: String) -> Image {
+        #if os(iOS)
+        guard let uiImage = UIImage(named: name, in: .module, compatibleWith: nil) else {
+            fatalError("AppIcon: template image resource \"\(name)\" not found in Bundle — check Media.xcassets sync and spelling")
+        }
+        return Image(uiImage: uiImage.withRenderingMode(.alwaysTemplate))
+        #elseif os(macOS)
+        // macOS 宿主（快照基线）：按文件 URL 读裸 SVG，不走 catalog 按名查
+        // （`Image(_:bundle:)` 在 Xcode 26.6 上对 SPM `.module` 查不到，见头注释）。
+        // 注意：这里的 `Bundle.module` 是 OnwayUIKit 自己的 bundle；
+        // 测试代码里写的同名符号指的是测试 target 的 bundle、指不到这里，
+        // 测试必须走本函数的公开入口验证，不能自己拼 URL。
+        guard let url = Bundle.module.url(forResource: name, withExtension: "svg") else {
+            fatalError("AppIcon: template image resource \"\(name)\" not found in Bundle — check Resources/icons sync and spelling")
+        }
+        guard let nsImage = NSImage(contentsOf: url) else {
+            fatalError("AppIcon: template image resource \"\(name)\" exists at \(url.path) but failed to decode")
+        }
+        nsImage.isTemplate = true
+        return Image(nsImage: nsImage)
+        #else
+        return Image(systemName: "questionmark.square.dashed")
+        #endif
+    }
+
+    /// 本套 15 个资源名的全清单（给测试核对 Bundle 是否齐全）。
+    public static var allCustomIconNames: [String] {
+        [VehicleCustom.car, VehicleCustom.motorcycle, VehicleCustom.van,
+         VehicleCustom.bicycle, VehicleCustom.walking, VehicleCustom.carCargo,
+         CargoCustom.documents, CargoCustom.parcel, CargoCustom.box,
+         CargoCustom.fragile, CargoCustom.other, CargoCustom.food,
+         CargoCustom.furniture, CargoCustom.electronics, CargoCustom.clothing]
     }
 
     // ─────────────────────────────────────────────────────────────────────

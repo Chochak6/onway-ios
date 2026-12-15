@@ -102,21 +102,27 @@ public enum ParcelKind: String, CaseIterable, Sendable {
     /// 选项文案的 L10n key。
     public var titleKey: String { "send.parcel.kind.\(rawValue)" }
 
-    /// 选项图标。
+    /// 选项图标（T504 起走统一风格模板图，不再走 SF Symbols）。
     ///
-    /// 取 `AppIcon.Cargo` 而不是在这里裸写 SF Symbol 名：那个枚举的注释就写着
-    /// 「货物类型（B1 四格）」，本来就是为这四格准备的；而且裸字符串写错
-    /// 编译不报错、运行时渲染成空白（本项目为此踩过两次，见 `AppIcon.swift` 头注释）。
+    /// 取 `AppIcon.CargoCustom` 而不是在这里裸写资源名：登记只在一处，
+    /// 写错在开发期由 `AppIcon.templateImage` 直接 `fatalError` 暴露，
+    /// 不会出现「某一格空白、要靠截图才发现」（见 `AppIcon.swift` 头注释的两起事故）。
+    ///
+    /// 为什么这一格组换掉、而状态胶囊不换：四格是同族并排选类别，正是这套
+    /// SVG（24 网格 / 1.8 线宽 / 同一引擎）的设计用途；用户真机反馈要求换进去
+    /// （见 `ICON-SET-VEHICLE-CARGO.md` §4 更正）。`.other` 也一并换成
+    /// `cargo-other`（开放板条箱）——原来借用的 `Nav.edit`（铅笔）表达的是
+    /// 「可编辑」，不是货物类别，在这一排里是错位语义。
     ///
     /// `switch` 而不是字典：将来加类型时编译器会强制在这里补一行，
     /// 字典会静默返回 nil、那一格的图标变成空白。
-    public var iconName: String {
+    public var templateImageName: String {
         switch self {
-        case .documents: return AppIcon.Cargo.documents
-        case .parcel:    return AppIcon.Cargo.parcel
-        case .box:       return AppIcon.Cargo.box
-        case .fragile:   return AppIcon.Cargo.fragile
-        case .other:     return AppIcon.Nav.edit
+        case .documents: return AppIcon.CargoCustom.documents
+        case .parcel:    return AppIcon.CargoCustom.parcel
+        case .box:       return AppIcon.CargoCustom.box
+        case .fragile:   return AppIcon.CargoCustom.fragile
+        case .other:     return AppIcon.CargoCustom.other
         }
     }
 }
@@ -603,8 +609,14 @@ public struct SendParcelContent: View {
                 tiles: ParcelKind.allCases.map {
                     AppChoiceTile(
                         value: $0,
-                        symbol: $0.iconName,
-                        label: L10n.text($0.titleKey)
+                        // symbol 在这里只是类型占位：templateImageName 非 nil 时
+                        // 组件优先走模板图路径、压根不读 symbol（见 AppChoiceGrid）。
+                        // 传空串而不是任一 SF Symbol 名 —— 万一将来有人把
+                        // templateImageName 改回 nil，空串会渲染成空白格立刻被发现，
+                        // 而传个真实符号名会让「以为走模板图、其实走符号」静默通过。
+                        symbol: "",
+                        label: L10n.text($0.titleKey),
+                        templateImageName: $0.templateImageName
                     )
                 },
                 selection: $kind
