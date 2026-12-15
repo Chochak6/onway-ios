@@ -7130,6 +7130,22 @@
         }
       }
     },
+    "send.parcel.itemType.label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Item type"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "物品类型"
+          }
+        }
+      }
+    },
     "send.parcel.kind.box": {
       "localizations": {
         "en": {
@@ -7290,6 +7306,134 @@
         }
       }
     },
+    "send.parcel.size.extraLarge.caption": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ">80cm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ">80cm"
+          }
+        }
+      }
+    },
+    "send.parcel.size.extraLarge.echo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra large — enter custom dimensions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "XL 无预设三维 — 直接展开自定义填写"
+          }
+        }
+      }
+    },
+    "send.parcel.size.label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Size"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尺寸"
+          }
+        }
+      }
+    },
+    "send.parcel.size.large.caption": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤80cm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤80cm"
+          }
+        }
+      }
+    },
+    "send.parcel.size.medium.caption": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤50cm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤50cm"
+          }
+        }
+      }
+    },
+    "send.parcel.size.preset.echo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ × %3$@ × %4$@ cm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ × %3$@ × %4$@ cm"
+          }
+        }
+      }
+    },
+    "send.parcel.size.small.caption": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤30cm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≤30cm"
+          }
+        }
+      }
+    },
+    "send.parcel.size.unselected.echo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a size after selection, the preset dimensions (30 × 20 × 10 cm) will be shown"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选中后回显预设尺寸（30 × 20 × 10 cm）"
+          }
+        }
+      }
+    },
     "send.parcel.subtitle": {
       "localizations": {
         "en": {
@@ -7434,6 +7578,70 @@
         }
       }
     },
+    "send.parcel.weight.custom": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义"
+          }
+        }
+      }
+    },
+    "send.parcel.weight.custom.echo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom %@ kg"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义 %@ kg"
+          }
+        }
+      }
+    },
+    "send.parcel.weight.custom.help": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom weight replaces the selected preset."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义重量将覆盖已选档位。"
+          }
+        }
+      }
+    },
+    "send.parcel.weight.custom.placeholder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter weight"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填写重量"
+          }
+        }
+      }
+    },
     "send.parcel.weight.label": {
       "localizations": {
         "en": {
@@ -7446,6 +7654,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "重量"
+          }
+        }
+      }
+    },
+    "send.parcel.weight.lessThanOne": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "<1 kg"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "<1 kg"
+          }
+        }
+      }
+    },
+    "send.parcel.weight.preset1": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 kg"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 kg"
+          }
+        }
+      }
+    },
+    "send.parcel.weight.preset10": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "10 kg"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "10 kg"
+          }
+        }
+      }
+    },
+    "send.parcel.weight.preset3": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3 kg"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3 kg"
+          }
+        }
+      }
+    },
+    "send.parcel.weight.preset5": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 kg"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 kg"
           }
         }
       }

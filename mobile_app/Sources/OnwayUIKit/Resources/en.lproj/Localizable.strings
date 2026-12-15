@@ -868,6 +868,8 @@
 	<string>Width</string>
 	<key>send.parcel.dimensions.label</key>
 	<string>Dimensions</string>
+	<key>send.parcel.itemType.label</key>
+	<string>Item type</string>
 	<key>send.parcel.kind.box</key>
 	<string>Box</string>
 	<key>send.parcel.kind.documents</key>
@@ -888,6 +890,22 @@
 	<string>e.g. Furniture, document box</string>
 	<key>send.parcel.otherName.required</key>
 	<string>Enter the parcel name</string>
+	<key>send.parcel.size.extraLarge.caption</key>
+	<string>&gt;80cm</string>
+	<key>send.parcel.size.extraLarge.echo</key>
+	<string>Extra large — enter custom dimensions</string>
+	<key>send.parcel.size.label</key>
+	<string>Size</string>
+	<key>send.parcel.size.large.caption</key>
+	<string>≤80cm</string>
+	<key>send.parcel.size.medium.caption</key>
+	<string>≤50cm</string>
+	<key>send.parcel.size.preset.echo</key>
+	<string>%1$@ · %2$@ × %3$@ × %4$@ cm</string>
+	<key>send.parcel.size.small.caption</key>
+	<string>≤30cm</string>
+	<key>send.parcel.size.unselected.echo</key>
+	<string>Select a size after selection, the preset dimensions (30 × 20 × 10 cm) will be shown</string>
 	<key>send.parcel.subtitle</key>
 	<string>Step 1 of 4</string>
 	<key>send.parcel.title</key>
@@ -906,8 +924,26 @@
 	<string>Reference size</string>
 	<key>send.parcel.vehicle.sizeWarning</key>
 	<string>The parcel exceeds this model reference size and can still be submitted.</string>
+	<key>send.parcel.weight.custom</key>
+	<string>Custom</string>
+	<key>send.parcel.weight.custom.echo</key>
+	<string>Custom %@ kg</string>
+	<key>send.parcel.weight.custom.help</key>
+	<string>Custom weight replaces the selected preset.</string>
+	<key>send.parcel.weight.custom.placeholder</key>
+	<string>Enter weight</string>
 	<key>send.parcel.weight.label</key>
 	<string>Weight</string>
+	<key>send.parcel.weight.lessThanOne</key>
+	<string>&lt;1 kg</string>
+	<key>send.parcel.weight.preset1</key>
+	<string>1 kg</string>
+	<key>send.parcel.weight.preset10</key>
+	<string>10 kg</string>
+	<key>send.parcel.weight.preset3</key>
+	<string>3 kg</string>
+	<key>send.parcel.weight.preset5</key>
+	<string>5 kg</string>
 	<key>send.place.dropoff.hint</key>
 	<string>Destination of the parcel</string>
 	<key>send.place.dropoff.label</key>
