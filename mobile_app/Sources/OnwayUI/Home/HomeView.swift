@@ -629,6 +629,7 @@ public struct HomeView: View {
             collectCash: sample.collectCash,
             senderName: sample.senderName,
             senderDetail: sample.senderDetail,
+            senderPhone: sample.senderPhone,
             arrivalText: sample.arrivalText
         )
     }
@@ -1119,7 +1120,15 @@ public struct HomeView: View {
                 onInvalidAdvance: {
                     Task { await refreshAdvancedStatus(orderNumber: orderNumber) }
                 },
-                onCall: {},
+                onCall: { phone in
+                    // 真拨号（T594）：号码只在已接单后由服务端下发，空号时内容层
+                    // 不渲染 Call 行，这里收到的必是非空号。URL 走 `if let` 不强解包。
+                    #if os(iOS)
+                    if let url = URL(string: "tel://\(phone)") {
+                        UIApplication.shared.open(url)
+                    }
+                    #endif
+                },
                 errorMessage: advanceError
             )
         // ── 订单详情 B9 / 时间线 B11（T345）──

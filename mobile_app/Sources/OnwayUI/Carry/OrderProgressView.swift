@@ -155,6 +155,9 @@ public struct OrderProgressJob: Equatable, Sendable {
     public let senderName: String
     /// 寄件人副标题（星级等），如 `Sender · 4.9 ★`。
     public let senderDetail: String
+    /// 寄件人电话（T594）。只有已接单后由服务端下发（与 `CarrierBrief.phone`
+    /// 同口径）；nil 时内容层不渲染「Call」行——画一个点了没反应的按钮比没有更糟。
+    public let senderPhone: String?
     /// 预计到达时刻，如 `15:40`。只有 `IN_TRANSIT` 的 hint 用得上。
     public let arrivalText: String?
 
@@ -167,6 +170,7 @@ public struct OrderProgressJob: Equatable, Sendable {
         collectCash: Money?,
         senderName: String,
         senderDetail: String,
+        senderPhone: String? = nil,
         arrivalText: String? = nil
     ) {
         self.orderNumber = orderNumber
@@ -177,6 +181,7 @@ public struct OrderProgressJob: Equatable, Sendable {
         self.collectCash = collectCash
         self.senderName = senderName
         self.senderDetail = senderDetail
+        self.senderPhone = senderPhone
         self.arrivalText = arrivalText
     }
 }
@@ -221,7 +226,7 @@ public struct OrderProgressContent: View {
     private let isActionAvailable: Bool
     private let onAdvance: (OrderStatus) -> Void
     private let onInvalidAdvance: () -> Void
-    private let onCall: () -> Void
+    private let onCall: (String) -> Void
     /// 推进失败提示（T591）：装配层回填，非 nil 时在按钮卡上方留页展示
     /// 错误横幅（照 `CarryRestrictionsView` 的 errorBanner 先例）。
     /// 内容层不持有「失败了」这件事本身——它只画出来，状态仍不变、
@@ -233,14 +238,14 @@ public struct OrderProgressContent: View {
     ///   - onAdvance: 本地预检**通过**后回调，参数是目标状态。上层负责真正发请求。
     ///   - onInvalidAdvance: 预检失败时回调。默认什么都不做——
     ///     这一页不改状态，刷新是上层的事。
-    ///   - onCall: 点「Call」。
+    ///   - onCall: 点「Call」，参数是寄件人电话号。无号时内容层不渲染该行。
     ///   - errorMessage: 推进失败文案（T591）。nil = 不显示横幅。
     public init(
         job: OrderProgressJob,
         isActionAvailable: Bool = true,
         onAdvance: @escaping (OrderStatus) -> Void = { _ in },
         onInvalidAdvance: @escaping () -> Void = {},
-        onCall: @escaping () -> Void = {},
+        onCall: @escaping (String) -> Void = { _ in },
         errorMessage: String? = nil
     ) {
         self.job = job
@@ -416,16 +421,20 @@ public struct OrderProgressContent: View {
 
                 Spacer(minLength: AppSpacing.xs)
 
-                // 与 C4 的「Change」同一取舍：不用 `AppButton(.text)`，
-                // 那会把行内小字撑成一个视觉上的主按钮。
-                // G-14 禁的是裸 `Button(` 构造，不是禁「可点的文字」。
-                Text(OrderProgressCopy.call)
-                    .font(AppFont.caption.weight(.medium))
-                    .foregroundStyle(AppColor.primary)
-                    .frame(minHeight: AppTouchTarget.minimum)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: onCall)
-                    .accessibilityAddTraits(.isButton)
+                // 电话只在已接单后由服务端下发（`CarrierBrief.phone` 同口径）。
+                // 没有号码时**不画按钮** —— 画一个点了没反应的「Call」比没有更糟（死按钮）。
+                if let phone = job.senderPhone, !phone.isEmpty {
+                    // 与 C4 的「Change」同一取舍：不用 `AppButton(.text)`，
+                    // 那会把行内小字撑成一个视觉上的主按钮。
+                    // G-14 禁的是裸 `Button(` 构造，不是禁「可点的文字」。
+                    Text(OrderProgressCopy.call)
+                        .font(AppFont.caption.weight(.medium))
+                        .foregroundStyle(AppColor.primary)
+                        .frame(minHeight: AppTouchTarget.minimum)
+                        .contentShape(Rectangle())
+                        .onTapGesture { onCall(phone) }
+                        .accessibilityAddTraits(.isButton)
+                }
             }
         }
     }
@@ -518,7 +527,7 @@ public struct OrderProgressView: View {
     private let isActionAvailable: Bool
     private let onAdvance: (OrderStatus) -> Void
     private let onInvalidAdvance: () -> Void
-    private let onCall: () -> Void
+    private let onCall: (String) -> Void
     /// 透传给内容层，见 `OrderProgressContent.errorMessage`。
     private let errorMessage: String?
 
@@ -527,7 +536,7 @@ public struct OrderProgressView: View {
         isActionAvailable: Bool = true,
         onAdvance: @escaping (OrderStatus) -> Void = { _ in },
         onInvalidAdvance: @escaping () -> Void = {},
-        onCall: @escaping () -> Void = {},
+        onCall: @escaping (String) -> Void = { _ in },
         errorMessage: String? = nil
     ) {
         self.job = job
@@ -578,6 +587,9 @@ public enum OrderProgressSampleData {
             collectCash: Money(cents: 1_800),
             senderName: "Siti Aminah",
             senderDetail: "Sender · 4.9 ★",
+            // 演示号：与详情页 `CarrierBrief.phone` 样例同口径（`01112345678`），
+            // 非真实号码。真实链路由后端下发，未接单时为 nil（见 `senderPhone` 注释）。
+            senderPhone: "01112345678",
             arrivalText: "15:40"
         )
     }
