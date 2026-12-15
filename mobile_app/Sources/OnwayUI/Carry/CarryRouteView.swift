@@ -556,10 +556,10 @@ public struct CarryRouteContent: View {
     private func applyMapPoint(_ point: MapPickerPoint, to target: CarryEditTarget) {
         switch target {
         case .origin:
-            draft.origin = point.displayText
+            draft.origin = point.placeNameText
             draft.originPoint = point.coordinate
         case .destination:
-            draft.destination = point.displayText
+            draft.destination = point.placeNameText
             draft.destinationPoint = point.coordinate
         case .departure, .arrival: break
         }

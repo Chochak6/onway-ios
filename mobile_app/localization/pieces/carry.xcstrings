@@ -2733,6 +2733,22 @@
           }
         }
       }
+    },
+    "map.picker.place.unresolved": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected location"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选位置"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

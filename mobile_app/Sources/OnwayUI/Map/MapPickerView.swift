@@ -125,11 +125,25 @@ public struct MapPickerPoint: Equatable, Sendable {
     /// `CLLocationCoordinate2D` 本身也到不了那个量级。
     public var displayText: String {
         if let address, !address.isEmpty { return address }
-        return String(
+        return coordinateText
+    }
+
+    /// 纯坐标串（detail 行用）。
+    public var coordinateText: String {
+        String(
             format: "%.5f, %.5f",
             coordinate.latitude,
             coordinate.longitude
         )
+    }
+
+    /// 回填行主名（T636）：有地址用地址，没有退回占位语义（不编假地名、不拿坐标当名）。
+    ///
+    /// 与 `displayText` 分工：后者给地图页内部选点过程展示（坐标兜底可保留），
+    /// 前者给「回填到表单行」的场景——行里只出现占位文案，坐标走 detail 行。
+    public var placeNameText: String {
+        if let address, !address.isEmpty { return address }
+        return MapPickerCopy.unresolvedPlace
     }
 }
 
@@ -144,6 +158,11 @@ public enum MapPickerCopy {
 
     public static var pickup: String { L10n.text("map.picker.pickup") }
     public static var dropoff: String { L10n.text("map.picker.dropoff") }
+
+    /// 无地址时回填行的占位主名（T636）：不编假地名，坐标走 detail 行。
+    public static var unresolvedPlace: String {
+        L10n.text("map.picker.place.unresolved")
+    }
 
     /// 空态提示：「长按地图落点」。
     ///

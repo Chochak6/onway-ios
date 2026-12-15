@@ -580,6 +580,8 @@
 	<string>Current location is unavailable. Pick a point on the map, or try again.</string>
 	<key>map.picker.pickup</key>
 	<string>Pickup</string>
+	<key>map.picker.place.unresolved</key>
+	<string>Selected location</string>
 	<key>map.picker.resolving</key>
 	<string>Not set</string>
 	<key>map.picker.search.hint</key>
