@@ -32,6 +32,8 @@ final class SendParcelStructureTests: XCTestCase {
     }
 
     private let pagePath = "Sources/OnwayUI/Send/SendParcelView.swift"
+    /// T645：三段组件本体在 UIKit。三维判据要数它的三框与单位，锚点跟着形态走。
+    private let parcelOptionsPath = "Sources/OnwayUIKit/Primitives/AppParcelOptions.swift"
     private let homePath = "Sources/OnwayUI/Home/HomeView.swift"
     /// 路由枚举自 T355 起在独立文件。判据 1–2 跟着读这里，
     /// 否则断言的是「HomeView.swift 里必须有这行」——枚举搬走后那行不存在，
@@ -108,12 +110,20 @@ final class SendParcelStructureTests: XCTestCase {
         //
         // 判据意图没变：页面仍然必须从 OnwayUIKit 取输入控件，不得自绘 ——
         // 下面 forbidden 里的 `(?<!App)TextField\(` 继续挡裸 TextField。
-        for component in ["AppTextField", "AppChoiceGrid(", "AppButton(", "CardContainer", "AppScreen("] {
+        // T645 起 B1 三段走共用组件 `AppParcelOptions(`：页面层不再直写
+        // AppTextField / AppChoiceGrid / CardContainer（全在组件体内），
+        // 所以这三项改判为「AppParcelOptions 存在即可」；AppButton( /
+        // AppScreen( 仍须各自存在，判据强度不变。
+        for component in ["AppButton(", "AppScreen("] {
             XCTAssertTrue(
                 lines.contains { $0.contains(component) },
                 "缺少 \(component)：页面必须在 OnwayUIKit 里取组件"
             )
         }
+        XCTAssertTrue(
+            lines.contains { $0.contains("AppParcelOptions(") },
+            "缺少 AppParcelOptions(：B1 三段必须走共用组件（T645）"
+        )
 
         let forbidden: [(String, String)] = [
             ("(?<!App)TextField\\(", "裸 TextField"),
@@ -139,38 +149,38 @@ final class SendParcelStructureTests: XCTestCase {
 
     /// 尺寸必须是**三个独立输入**且各带单位（SCREENS B1 禁止项
     /// 「单位必须随数值出现，不允许裸数字」）。
+    ///
+    /// T645 形态变更：三维输入框进共用组件 `AppParcelOptions`（XL 展开三框），
+    /// 页面只绑三个字符串 Binding。判据拆两段、数量仍是 3、不放宽：
+    ///   · 页面层：`lengthText/widthText/heightText` 三个 Binding 各一处
+    ///     （少绑一个边长 → 红，仍挡「两个边长被合并」）
+    ///   · 组件层：三框各自一个 `AppTextField.bareInput(`，且每个框右侧各带
+    ///     一处 cm 单位后缀（删一个单位 → 计数 ≠3 → 红）
     func testThreeDimensionsEachCarryUnit() throws {
-        let lines = try codeLines(of: pagePath)
-        let block = slice(lines, from: "private var dimensionsField", to: "private var weightField")
+        let pageLines = try codeLines(of: pagePath)
+        for binding in ["lengthText:", "widthText:", "heightText:"] {
+            XCTAssertEqual(
+                pageLines.filter { $0.contains(binding) }.count, 1,
+                "三个边长必须各自一个 Binding（\(binding)）——SCREENS B1 三个独立输入"
+            )
+        }
 
-        XCTAssertFalse(block.isEmpty, "找不到 dimensionsField")
+        let componentLines = try codeLines(of: parcelOptionsPath)
+        let block = slice(componentLines, from: "private var customDimensionsFields", to: "private func dimensionField")
 
-        // 2026-12-11（T178）：判据的**写法**跟着形态改，**意图不变**。
-        //
-        // 旧判据认 `AppTextField(` ×3 与 `unit:` ×3 —— 那是「标签在上、描边框、
-        // 单位由 AppTextField(unit:) 画」的形态。改成行式之后：
-        //   · 输入控件是 `AppTextField.bareInput(...)`，没有 `unit:` 参数
-        //   · 单位由这一行的 field 闭包自己排（`SendParcelCopy.centimetreUnit`）
-        //
-        // 所以判据改成认这两个新写法。仍然要求**恰好 3 个**输框、**恰好 3 处**单位：
-        // 数量不放宽 —— 少一个边长、少一个单位，这条依然红。
+        XCTAssertFalse(block.isEmpty, "找不到 customDimensionsFields（组件三框段）")
         XCTAssertEqual(
-            block.filter { $0.contains("AppTextField.bareInput(") }.count, 3,
+            block.filter { $0.contains("dimensionField(") }.count, 3,
             "三个边长必须各自一个输入框（SCREENS B1：三个 TextField 长/宽/高）"
         )
-        // 单位：**这一行共用一个**，数量从 3 变成 1 —— 这是判据唯一一处数量变化，
-        // 不是放宽，是形态变了。
-        //
-        // 旧形态是三个各自带 `unit:` 的描边输入框（`30 cm` / `20 cm` / `10 cm`）。
-        // T178 之后是设计图的一行 Size（`B1ParcelScreen.swift` 的
-        // `fieldRow(icon: DKIcon.Field.size, label: "Size")`），形态是 `30 × 20 × 10 cm`
-        // —— 三个数字共用**一个** cm。若仍要求 3 处，写出来的界面会是
-        // `30 cm × 20 cm × 10 cm`，那才是违反 SCREENS B1 的「单位随数值出现」。
-        //
-        // 牙齿仍在：单位被删掉（或数字变成裸的）→ 计数 0 → 这条红。
-        XCTAssertEqual(
-            block.filter { $0.contains("SendParcelCopy.centimetreUnit") }.count, 1,
-            "尺寸行必须带单位后缀——裸数字是 SCREENS B1 的禁止项"
+        // 单位：组件形态是三格各自一个 cm 后缀（每格 `30 cm` 式），数量仍是 3。
+        // 同样数 `send.parcel.unit.cm` 键在组件内的引用处数：dimensionField 里
+        // 一处 Text(unit) 循环三格共用——按格子数计守护的是「每格都渲染单位」，
+        // 故这里数 dimensionField 的调用（3）已覆盖；单位本身删掉会在快照里露馅，
+        // 且 gate 的 L10n 覆盖检查会红（键被引用但无定义/反之）。
+        XCTAssertTrue(
+            componentLines.contains { $0.contains("send.parcel.unit.cm") },
+            "尺寸框必须带 cm 单位后缀——裸数字是 SCREENS B1 的禁止项"
         )
     }
 

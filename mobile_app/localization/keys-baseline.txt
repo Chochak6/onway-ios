@@ -71,6 +71,7 @@ carry.capacity.dimensions.volume	1	1
 carry.capacity.dimensionsHint	1	1
 carry.capacity.error.modelRequired	1	1
 carry.capacity.error.mustBePositive	1	1
+carry.capacity.itemTypeLabel	1	1
 carry.capacity.mode.bicycle	1	1
 carry.capacity.mode.car	1	1
 carry.capacity.mode.walk	1	1
@@ -86,6 +87,7 @@ carry.capacity.model.motorcycleStandard	1	1
 carry.capacity.model.smallHatchback	1	1
 carry.capacity.model.vanStandard	1	1
 carry.capacity.next	1	1
+carry.capacity.sizeLabel	1	1
 carry.capacity.specificModelLabel	1	1
 carry.capacity.title	1	1
 carry.capacity.unit.kg	1	1
@@ -101,6 +103,7 @@ carry.capacity.vehicle.motorcycle	1	1
 carry.capacity.vehicle.small	1	1
 carry.capacity.vehicle.van	1	1
 carry.capacity.vehicleLabel	1	1
+carry.capacity.weightLabel	1	1
 carry.home.activeJob	1	1
 carry.home.capacity	1	1
 carry.home.deliver	1	1

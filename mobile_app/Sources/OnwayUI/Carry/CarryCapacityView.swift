@@ -152,11 +152,42 @@ public struct CarryCapacityDraft: Equatable, Sendable {
     /// 具体型号（第二层）。nil = 还没选具体型号，提交时拦。
     public var specificModel: CarrySpecificModel?
 
+    // T645 可带三组（承运方_declared 口径）：全部可选、填了才校验。
+    // 与车型只读三维 `dimensions` 分开存：那组是车本身容量（随型号），
+    // 这组是承运方声明「可带什么尺寸/重量/物品」。preset 档位由组件持有
+    // 写回，草稿只存结果字符串（与寄件草稿 ParcelDimensions 同口径）。
+    /// 可带尺寸预设档。nil = 未选（自定义整组留空）。
+    public var carryPreset: ParcelSizePreset?
+    /// 可带三维字符串（cm）。空串 = 未填。
+    public var carryLength: String
+    public var carryWidth: String
+    public var carryHeight: String
+    /// 可带重量字符串（kg）。空串 = 未填。
+    public var carryWeight: String
+    /// 可带物品类型 raw（documents/parcel/box/fragile/other）。空串 = 未选。
+    public var carryKindRaw: String
+    /// 选 Other 时的可带物品品名（仅 kindRaw == "other" 时采集）。
+    public var carryOtherName: String
+
     public init(
         vehicle: CarryVehicleClass = .van,
-        specificModel: CarrySpecificModel? = nil
+        specificModel: CarrySpecificModel? = nil,
+        carryPreset: ParcelSizePreset? = nil,
+        carryLength: String = "",
+        carryWidth: String = "",
+        carryHeight: String = "",
+        carryWeight: String = "",
+        carryKindRaw: String = "",
+        carryOtherName: String = ""
     ) {
         self.vehicle = vehicle
+        self.carryPreset = carryPreset
+        self.carryLength = carryLength
+        self.carryWidth = carryWidth
+        self.carryHeight = carryHeight
+        self.carryWeight = carryWeight
+        self.carryKindRaw = carryKindRaw
+        self.carryOtherName = carryOtherName
         // 型号必须属于所选大类（T577）：合法直传则保留；错配或未传（nil）都归一到
         // 该大类首个型号。这样默认草稿一出生就与下拉显示同源，不再出现
         // 「下拉显示首个型号已选、draft 仍是 nil、validate 却拦截」的矛盾。
@@ -196,9 +227,34 @@ public struct CarryCapacityDraft: Equatable, Sendable {
         return "\(specificModel.capacityKg)"
     }
 
-    /// 提交前的拦截项：必须选具体型号。容量不再手填，恒为型号区间，无单独数值校验。
+    /// 提交前的拦截项。
+    ///
+    /// T645 口径「填了才校验」：车型型号仍必填（恒拦）；可带三组全部可选——
+    /// 未填不挡 Next，已填则必须合法（尺寸 ≤0 或 >3000、重量 >500、
+    /// Other 无品名时返回对应错误文案挡 Next，字段错误同口径由 Content
+    /// 行内红边展示）。文案复用寄件校验真源 `ParcelValidation` + `FieldErrorText`。
     public func validate() -> String? {
-        specificModel == nil ? CarryCapacityCopy.errorModelRequired : nil
+        if specificModel == nil { return CarryCapacityCopy.errorModelRequired }
+
+        let dimensionFields: [(String, String)] = [
+            (carryLength, SendParcelCopy.lengthLabel),
+            (carryWidth, SendParcelCopy.widthLabel),
+            (carryHeight, SendParcelCopy.heightLabel),
+        ]
+        for (raw, label) in dimensionFields where !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if let error = ParcelValidation.dimensionError(raw, label: label) {
+                return FieldErrorText.text(for: error)
+            }
+        }
+        if !carryWeight.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           let error = ParcelValidation.weightError(carryWeight) {
+            return FieldErrorText.text(for: error)
+        }
+        if carryKindRaw == ParcelKind.other.rawValue,
+           let error = ParcelValidation.otherNameError(carryOtherName, kind: .other) {
+            return FieldErrorText.text(for: error)
+        }
+        return nil
     }
 }
 
@@ -228,6 +284,11 @@ public enum CarryCapacityCopy {
     public static var errorModelRequired: String {
         L10n.text("carry.capacity.error.modelRequired")
     }
+
+    // T645 可带三组段标题（承运语境，与车型三维只读回显分开）。
+    public static var carrySizeLabel: String { L10n.text("carry.capacity.sizeLabel") }
+    public static var carryWeightLabel: String { L10n.text("carry.capacity.weightLabel") }
+    public static var carryItemTypeLabel: String { L10n.text("carry.capacity.itemTypeLabel") }
 }
 
 // MARK: - 内容层
@@ -285,6 +346,12 @@ public struct CarryCapacityContent: View {
             specificModelPicker
             dimensionsCard
 
+            // T645：可带尺寸/重量/物品类型（承运方_declared，全部可选）。
+            // 与车型只读三维（dimensionsCard）分开存：那组是选定型号的
+            // 车本身容量，这组是承运方声明能带什么。文案走承运语境三键，
+            // 校验口径复用寄件真源（填了才红、非法挡 Next，见 draft.validate）。
+            carryOptions
+
             // T481：三行入口搬到第一步底部（与寄件第 1 步同一份复用件）。
             // T539：承运语境第一行换文案（改为发件、无副标题），动作不变仍进寄件 B1。
             HomeQuickEntries(onRepeat: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory, repeatTitle: HomeCopy.repeatCarryTitle, repeatSubtitle: nil)
@@ -335,6 +402,58 @@ public struct CarryCapacityContent: View {
                 }
             }
         }
+    }
+
+    // MARK: - 可带三组（T645）
+
+    /// 可带尺寸/重量/物品类型段（共用组件，承运语境文案）。
+    ///
+    /// 错误显式口径同寄件 B1：未点过 Next 且该格为空 → 不标红；填了且非法 →
+    /// 红边（`didAttemptSubmit || 非空` 才生成）。validate() 的挡 Next 与这里
+    /// 的红边同源（`ParcelValidation` 真源），只是文案粒度不同。
+    private var carryOptions: some View {
+        AppParcelOptions(
+            preset: $draft.carryPreset,
+            lengthText: $draft.carryLength,
+            widthText: $draft.carryWidth,
+            heightText: $draft.carryHeight,
+            weightText: $draft.carryWeight,
+            kindRaw: $draft.carryKindRaw,
+            otherName: $draft.carryOtherName,
+            lengthError: carryDimensionError(draft.carryLength, label: SendParcelCopy.lengthLabel),
+            widthError: carryDimensionError(draft.carryWidth, label: SendParcelCopy.widthLabel),
+            heightError: carryDimensionError(draft.carryHeight, label: SendParcelCopy.heightLabel),
+            weightError: carryWeightError,
+            otherNameError: carryOtherNameError,
+            sizeLabel: CarryCapacityCopy.carrySizeLabel,
+            weightLabel: CarryCapacityCopy.carryWeightLabel,
+            kindLabel: CarryCapacityCopy.carryItemTypeLabel
+        )
+    }
+
+    private func carryDimensionError(_ raw: String, label: String) -> String? {
+        guard didAttemptSubmit || !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return nil
+        }
+        guard let error = ParcelValidation.dimensionError(raw, label: label) else { return nil }
+        return FieldErrorText.text(for: error)
+    }
+
+    private var carryWeightError: String? {
+        guard didAttemptSubmit || !draft.carryWeight.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return nil
+        }
+        guard let error = ParcelValidation.weightError(draft.carryWeight) else { return nil }
+        return FieldErrorText.text(for: error)
+    }
+
+    private var carryOtherNameError: String? {
+        guard draft.carryKindRaw == ParcelKind.other.rawValue else { return nil }
+        guard didAttemptSubmit || !draft.carryOtherName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return nil
+        }
+        guard let error = ParcelValidation.otherNameError(draft.carryOtherName, kind: .other) else { return nil }
+        return FieldErrorText.text(for: error)
     }
 
     private func dimensionRow(_ label: String, _ value: String) -> some View {

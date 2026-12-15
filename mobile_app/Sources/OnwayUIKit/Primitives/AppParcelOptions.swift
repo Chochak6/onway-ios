@@ -116,6 +116,13 @@ public struct AppParcelOptions: View {
 
     private let isEnabled: Bool
 
+    // T645 承运语境文案参数（可选）：nil 时用寄件语境默认键。
+    // 承运容量页传 carry.capacity.* 三键（可带尺寸/可带重量/可带物品类型）；
+    // kind 五项标签两页共用现有 send.parcel.kind.*，不另造。
+    private let sizeLabelText: String?
+    private let weightLabelText: String?
+    private let kindLabelText: String?
+
     /// - Parameters:
     ///   - preset: 当前尺寸档；nil = 未选。s/m/l 选中时三维文本由组件写回预设值；
     ///     extraLarge 选中展开自定义三框，绑同一组 length/width/height。
@@ -138,7 +145,10 @@ public struct AppParcelOptions: View {
         weightError: String? = nil,
         otherNameError: String? = nil,
         summaryText: String? = nil,
-        isEnabled: Bool = true
+        isEnabled: Bool = true,
+        sizeLabel: String? = nil,
+        weightLabel: String? = nil,
+        kindLabel: String? = nil
     ) {
         _preset = preset
         _lengthText = lengthText
@@ -154,6 +164,9 @@ public struct AppParcelOptions: View {
         self.otherNameError = otherNameError
         self.summaryText = summaryText
         self.isEnabled = isEnabled
+        self.sizeLabelText = sizeLabel
+        self.weightLabelText = weightLabel
+        self.kindLabelText = kindLabel
     }
 
     public var body: some View {
@@ -201,7 +214,7 @@ public struct AppParcelOptions: View {
 
     private var sizeSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            sectionLabel(L10n.text("send.parcel.size.label"))
+            sectionLabel(sizeLabelText ?? L10n.text("send.parcel.size.label"))
 
             HStack(spacing: AppSpacing.md) {
                 ForEach(ParcelSizePreset.allCases, id: \.self) { item in
@@ -358,7 +371,7 @@ public struct AppParcelOptions: View {
     private var weightSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
-                sectionLabel(L10n.text("send.parcel.weight.label"))
+                sectionLabel(weightLabelText ?? L10n.text("send.parcel.weight.label"))
                 if isCustomWeight {
                     Text(L10n.text("send.parcel.weight.custom.echo", [weightText]))
                         .font(AppFont.captionSmall.weight(.bold))
@@ -491,7 +504,7 @@ public struct AppParcelOptions: View {
 
     private var kindSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            sectionLabel(L10n.text("send.parcel.itemType.label"))
+            sectionLabel(kindLabelText ?? L10n.text("send.parcel.itemType.label"))
 
             FlowLayout(spacing: AppSpacing.sm) {
                 ForEach(Self.kindRaws, id: \.self) { raw in
