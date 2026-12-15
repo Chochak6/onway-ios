@@ -1259,13 +1259,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Carrying restrictions"
+            "value": "Review and publish"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "承运限制"
+            "value": "复核并发布"
           }
         }
       }

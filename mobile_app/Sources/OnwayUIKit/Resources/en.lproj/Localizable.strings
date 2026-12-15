@@ -279,7 +279,7 @@
 	<key>carry.restrictions.smallCargo</key>
 	<string>Small cargo</string>
 	<key>carry.restrictions.subtitle</key>
-	<string>Carrying restrictions</string>
+	<string>Review and publish</string>
 	<key>carry.restrictions.title</key>
 	<string>Restrictions</string>
 	<key>carry.route.address.placeholder</key>
