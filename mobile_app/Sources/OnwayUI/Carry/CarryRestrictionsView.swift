@@ -242,6 +242,10 @@ public struct CarryRestrictionsContent: View {
     @Binding private var draft: CarryRestrictionsDraft
     private let isPublishing: Bool
     private let summary: CarryPublishSummary?
+
+    /// 发布失败提示（T579）：装配层回填，非 nil 时留页展示错误横幅。
+    /// 成功横幅只在成功后出现；失败不锁死按钮，用户改完可再点重试。
+    private let publishErrorMessage: String?
     private let onPublish: (CarryRestrictionsDraft) -> Void
 
     /// 本页是否已经成功发布过（T558）。
@@ -281,11 +285,13 @@ public struct CarryRestrictionsContent: View {
         isPublishing: Bool = false,
         summary: CarryPublishSummary? = nil,
         publishSucceeded: Binding<Bool>? = nil,
+        errorMessage: String? = nil,
         onPublish: @escaping (CarryRestrictionsDraft) -> Void = { _ in }
     ) {
         self._draft = draft
         self.isPublishing = isPublishing
         self.summary = summary
+        self.publishErrorMessage = errorMessage
         self.externalSucceeded = publishSucceeded
         self.onPublish = onPublish
     }
@@ -295,6 +301,7 @@ public struct CarryRestrictionsContent: View {
         isPublishing: Bool = false,
         summary: CarryPublishSummary? = nil,
         publishSucceeded: Binding<Bool>? = nil,
+        errorMessage: String? = nil,
         onPublish: @escaping (CarryRestrictionsDraft) -> Void = { _ in }
     ) {
         self.init(
@@ -302,6 +309,7 @@ public struct CarryRestrictionsContent: View {
             isPublishing: isPublishing,
             summary: summary,
             publishSucceeded: publishSucceeded,
+            errorMessage: errorMessage,
             onPublish: onPublish
         )
     }
@@ -319,6 +327,7 @@ public struct CarryRestrictionsContent: View {
             sharedDeliveryToggle
             capacityLine
             successBanner
+            errorBanner
             publishButton
         }
     }
@@ -402,6 +411,29 @@ public struct CarryRestrictionsContent: View {
             }
             .padding(AppSpacing.md)
             .background(AppColor.successBg, in: RoundedRectangle(cornerRadius: AppRadius.card))
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    // MARK: - 失败反馈（T579）
+
+    /// 发布失败横幅：留页展示原因，按钮保持可用可重试。
+    ///
+    /// 与成功横幅互斥显示（失败时不显示成功）。文案由装配层回填具体原因
+    /// （坐标缺失 / 无效时间 / 发布失败等），本层只负责把字显示出来。
+    @ViewBuilder
+    private var errorBanner: some View {
+        if let message = publishErrorMessage, !message.isEmpty {
+            HStack(spacing: AppSpacing.xs) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(AppColor.danger)
+                Text(message)
+                    .font(AppFont.callout)
+                    .foregroundStyle(AppColor.textPrimary)
+                Spacer()
+            }
+            .padding(AppSpacing.md)
+            .background(AppColor.dangerBg, in: RoundedRectangle(cornerRadius: AppRadius.card))
             .accessibilityElement(children: .combine)
         }
     }
@@ -522,7 +554,8 @@ public struct CarryRestrictionsContent: View {
             // 第一道闸是下面的 .disabled —— 但 `isPublishing` 由装配层异步置真，
             // 两次点击可能都落在它变真之前，所以这里必须再挡一次。
             guard !publishSucceeded, !isPublishing else { return }
-            markSucceeded()
+            // 不在这里先置成功：真发布是异步的，乐观置位后失败就锁死按钮了。
+            // 成败由装配层回填（publishSucceeded 绑定 / errorMessage）。
             onPublish(draft)
         }
         .disabled(publishSucceeded || isPublishing || draft.validate() != nil)
@@ -536,17 +569,23 @@ public struct CarryRestrictionsView: View {
     @State private var draft: CarryRestrictionsDraft
     private let isPublishing: Bool
     private let summary: CarryPublishSummary?
+    private let publishSucceededBinding: Binding<Bool>?
+    private let publishErrorMessage: String?
     private let onPublish: (CarryRestrictionsDraft) -> Void
 
     public init(
         initial: CarryRestrictionsDraft = CarryRestrictionsDraft(),
         isPublishing: Bool = false,
         summary: CarryPublishSummary? = nil,
+        publishSucceeded: Binding<Bool>? = nil,
+        errorMessage: String? = nil,
         onPublish: @escaping (CarryRestrictionsDraft) -> Void = { _ in }
     ) {
         self._draft = State(initialValue: initial)
         self.isPublishing = isPublishing
         self.summary = summary
+        self.publishSucceededBinding = publishSucceeded
+        self.publishErrorMessage = errorMessage
         self.onPublish = onPublish
     }
 
@@ -559,6 +598,8 @@ public struct CarryRestrictionsView: View {
                 draft: $draft,
                 isPublishing: isPublishing,
                 summary: summary,
+                publishSucceeded: publishSucceededBinding,
+                errorMessage: publishErrorMessage,
                 onPublish: onPublish
             )
         }
