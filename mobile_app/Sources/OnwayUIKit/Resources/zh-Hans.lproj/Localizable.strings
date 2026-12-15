@@ -580,6 +580,8 @@
 	<string>当前位置暂不可用，请在地图上选点或重试。</string>
 	<key>map.picker.pickup</key>
 	<string>取件点</string>
+	<key>map.picker.place.unresolved</key>
+	<string>已选位置</string>
 	<key>map.picker.resolving</key>
 	<string>未设置</string>
 	<key>map.picker.search.hint</key>

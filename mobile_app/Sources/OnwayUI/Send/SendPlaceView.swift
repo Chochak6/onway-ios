@@ -549,10 +549,13 @@ public struct SendPlaceContent: View {
     /// `MapPickerPoint.displayText` 已经做了「有地址用地址、没有退回坐标」的兜底，
     /// 所以这里直接用它当主地名；`address` 有值时再作为详细地址的第二行。
     private func applyMapPoint(_ point: MapPickerPoint, to field: SendPlaceField) {
-        let name = point.displayText
-        // 地图点只有坐标没有反查地址时，detail 传 nil，卡片就只显示坐标一行 ——
-        // 不要再把坐标重复一遍当详细地址。
-        let detail = point.address == name ? nil : point.address
+        // T636：主名走回填语义（无地址→占位「Selected location」，不拿坐标当名）；
+        // 无地址时 detail 显示坐标串（此前传 nil、行里只剩坐标当主名，
+        // 用户真机反馈「有一些地点是数字」即此）。
+        let name = point.placeNameText
+        let detail: String? = (point.address?.isEmpty == false && point.address != name)
+            ? point.address
+            : (point.address?.isEmpty == false ? nil : point.coordinateText)
         apply(SendPlaceSelection(name: name, detail: detail), to: field)
     }
 
