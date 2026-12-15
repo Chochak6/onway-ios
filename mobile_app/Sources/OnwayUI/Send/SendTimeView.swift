@@ -199,9 +199,19 @@ public struct TimeModeContent: View {
         didAttemptSubmit ? draft.validate() : nil
     }
 
+    /// 步条步数按角色派生（T659）：寄件第 3/4 步；承运五步化后是第 4/5 步。
+    /// 与文案 key 同一真源（`role`），不另加参数——两处装配传不同 role 即可，
+    /// 寄件侧行为恒不变。
+    private var stepBar: (current: Int, total: Int) {
+        switch role {
+        case .send: return (3, 4)
+        case .carry: return (4, 5)
+        }
+    }
+
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            AppStepBar(current: 3, total: 4)
+            AppStepBar(current: stepBar.current, total: stepBar.total)
 
             // 模式切换：标签按角色取键（取货/出发），控件同一份。
             AppSegmentedControl(

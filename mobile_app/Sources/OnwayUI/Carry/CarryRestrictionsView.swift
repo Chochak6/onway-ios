@@ -169,24 +169,28 @@ public struct CarryPublishSummary: Equatable, Sendable {
     public let departure: String?
     public let arrival: String?
     public let capacity: String?
+    /// 「可带」摘要行（T659）：第 2 步草稿的已填项拼串；全空 = nil（整行不渲染）。
+    public let canCarry: String?
 
     public init(
         origin: String? = nil,
         destination: String? = nil,
         departure: String? = nil,
         arrival: String? = nil,
-        capacity: String? = nil
+        capacity: String? = nil,
+        canCarry: String? = nil
     ) {
         self.origin = origin
         self.destination = destination
         self.departure = departure
         self.arrival = arrival
         self.capacity = capacity
+        self.canCarry = canCarry
     }
 
-    /// 五条全空 = 没有可复核的内容，整块不渲染。
+    /// 六条全空 = 没有可复核的内容，整块不渲染。
     var isEmpty: Bool {
-        [origin, destination, departure, arrival, capacity]
+        [origin, destination, departure, arrival, capacity, canCarry]
             .allSatisfy { $0?.isEmpty ?? true }
     }
 }
@@ -234,6 +238,11 @@ public enum CarryRestrictionsCopy {
     /// 「已发布」成功反馈：复用订单时间线里同语义的既有键（Published / 已发布），
     /// 不新增 key —— 同一状态全站只应该有一个说法。
     public static var published: String { L10n.text("order.detail.milestone.published") }
+
+    /// 「可带」复核行标签（T659）：第 2 步草稿的声明摘要，复用第 2 步页标题键
+    /// `carry.canCarry.title`（What can you carry? / 你能带什么？）——
+    /// 与内容行（尺寸/重量/物品拼串）区分，不与「可用容量」混用。
+    public static var canCarryLabel: String { L10n.text("carry.canCarry.title") }
 }
 
 // MARK: - 内容层
@@ -332,8 +341,8 @@ public struct CarryRestrictionsContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            // T481 四步化：第 4 步复核（限制+发布）。
-            AppStepBar(current: 4, total: 4)
+            // 五步化（T659）：复核是承运第 5 步（原四步尾步顺延）。
+            AppStepBar(current: 5, total: 5)
 
             partyBlock
             reviewSection
@@ -403,6 +412,12 @@ public struct CarryRestrictionsContent: View {
                             symbol: AppIcon.Field.money,
                             label: CarryRestrictionsCopy.capacitySummary,
                             value: summary.capacity
+                        )
+                        AppFormDivider()
+                        reviewRow(
+                            symbol: AppIcon.Field.saved,
+                            label: CarryRestrictionsCopy.canCarryLabel,
+                            value: summary.canCarry
                         )
                     }
                 }
