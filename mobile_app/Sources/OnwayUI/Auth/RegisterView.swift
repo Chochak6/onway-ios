@@ -39,8 +39,6 @@ import OnwayData
 /// 若字符串直接写在 `body` 里，测试只能靠源码 grep，改一个字就漏。
 public enum RegisterCopy {
 
-    public static var title: String { L10n.text("auth.register.title") }
-
     // 表单
     public static var displayNameLabel: String { L10n.text("auth.register.displayNameLabel") }
     public static var displayNamePlaceholder: String { L10n.text("auth.register.displayNamePlaceholder") }
@@ -84,7 +82,6 @@ public enum RegisterCopy {
     /// 清单本身不表达条件——条件在 RegisterContent.showsEmailImmutableNote。
     public static var allStrings: [String] {
         [
-            title,
             emailLabel, emailPlaceholder, emailImmutableNote,
             passwordLabel, passwordPlaceholder,
             confirmPasswordLabel, confirmPasswordPlaceholder,
@@ -179,12 +176,9 @@ public struct RegisterView: View {
             title: "",
             content: {
                 VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                    // 页内标题：字号与视觉沿用大标题档位（AppFont.titleLarge）。
-                    Text(RegisterCopy.title)
-                        .font(AppFont.titleLarge)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
+                    // T649：页内大标题「Create account」整块删，改品牌头（与登录页同款）。
+                    // 品牌头仍在内容流里，键盘挤压时跟着压缩，不与导航栏叠两个标题（T611/T162）。
+                    AuthBrandHeader()
 
                     RegisterContent(
                         viewModel: viewModel,

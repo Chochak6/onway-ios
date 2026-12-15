@@ -58,6 +58,9 @@ public struct LoginContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            // T649 品牌头：图标托 + Onway（替代已删的导航大标题「Welcome back」）。
+            // 头部在内容流顶部，键盘弹起靠滚动避让，不压输入框（T162 口径）。
+            AuthBrandHeader()
             formCard
             failureSection
             createAccountRow
