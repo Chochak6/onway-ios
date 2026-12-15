@@ -180,23 +180,23 @@ public struct AppScreen<Content: View, Footer: View>: View {
         // 键盘出现时下拉收起，是全屏表单的标准手势。
         // `.interactively` 允许用户跟手拖动，比一拖就收更自然。
         .scrollDismissesKeyboard(.interactively)
-        // T640 键盘新口径：点任意**非输入的空白区**收键盘。
+        // T640/T655 键盘口径：点任意**非输入的空白区**收键盘；点输入框不收。
         //
-        // 用 `simultaneousGesture` 而不是普通 `.gesture`：子元素（Button /
-        // 可点行）的点击与它并行，照常触发、不吞操作；只有点在空白处时
-        // TapGesture 才真正落地 → resign 第一响应者。拖拽时 TapGesture
-        // 自动取消，滚动不受影响。输入框自己的点击聚焦照常（系统行为，
-        // 不走这个手势）。
-        .simultaneousGesture(
-            TapGesture().onEnded {
-                #if canImport(UIKit)
-                UIApplication.shared.sendAction(
-                    #selector(UIResponder.resignFirstResponder),
-                    to: nil, from: nil, for: nil
-                )
-                #endif
-            }
-        )
+        // T655 P0 修复（用户真机：点输入框键盘一闪即收）：T640 的
+        // `simultaneousGesture(TapGesture)` 只判「点了」不判「点在哪」，而
+        // 登录输入是 `ObservableField` 外层 `.onTapGesture { isFocused = true }`
+        // （AppTextField.swift:485）——simultaneous 下同一次点击两个 onEnded
+        // 都跑：外层先聚焦弹键盘，手势紧跟着 resign，自己刚聚焦就被自己退掉。
+        //
+        // 修法选**落点命中测试**（不用聚焦时间窗）：挂在最底层的 UIKit
+        // 点按识别器（`KeyboardDismissTapCatcher`，不拦截触摸、与一切手势
+        // 同时识别）拿到落点的 window 坐标，resign 前与当前第一响应者
+        // （输入控件）在窗口中的 bounds 比对——落点在控件内 = 点的是输入框
+        // 本身，不 resign；落点在控件外 = 空白区，resign。依据：判据是空间
+        // 关系、确定性，不依赖先后时序竞态（时间窗法在慢速点击/连点下仍会
+        // 误判）；`SpatialTapGesture` 的本地坐标在 ScrollView 里是随内容
+        // 偏移的坐标系、拿不到 contentOffset 换算到 window，故走 UIKit
+        // 识别器的 window 坐标。
         // 内容不满一屏时**不许**回弹（2026-12-12，T293）。
         //
         // 这一条关掉的，是本文件上面那段设计说明里 knowingly 接受过的那个代价：
@@ -222,6 +222,16 @@ public struct AppScreen<Content: View, Footer: View>: View {
         .background {
             AppBackdrop()
                 .ignoresSafeArea()
+        }
+        // T655 空白点按收集器（全屏 overlay 最底层）：祖先 view 的识别器能
+        // 收到落在子控件上的触摸；cancelsTouchesInView=false + 同时识别
+        // 保证不吞任何子元素操作，落点只用于「点是否在输入框内」判定。
+        .overlay {
+            #if canImport(UIKit)
+            KeyboardDismissTapCatcher()
+            #else
+            EmptyView()
+            #endif
         }
         .overlay(alignment: .bottom) {
             // T640 键盘新口径：footer **不再随键盘上浮**。
@@ -300,6 +310,31 @@ public struct AppScreen<Content: View, Footer: View>: View {
 
     // MARK: - 底栏
 
+    /// T655：落点在当前第一响应者（输入控件）bounds 内时不退键盘。
+    ///
+    /// 落点是 window 坐标（UIKit 识别器 `location(in: window)`），控件 bounds
+    /// 转到 window 后直接 `contains` 比对。无第一响应者（键盘本就没起）或
+    /// 第一响应者不是视图类时无可退、直接返回。
+    fileprivate static func dismissKeyboardIfTapIsOutsideFirstResponder(at windowPoint: CGPoint) {
+        #if canImport(UIKit)
+        guard let window = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow),
+            let responder = window.firstResponder,
+            let responderView = responder as? UIView
+        else { return }
+
+        let responderFrame = responderView.convert(responderView.bounds, to: window)
+        guard !responderFrame.contains(windowPoint) else { return }
+
+        UIApplication.shared.sendAction(
+            #selector(UIResponder.resignFirstResponder),
+            to: nil, from: nil, for: nil
+        )
+        #endif
+    }
+
     private var footerBar: some View {
         AppFooterBar { footer }
     }
@@ -368,3 +403,63 @@ extension AppScreen where Footer == EmptyView {
         )
     }
 }
+
+#if canImport(UIKit)
+private extension UIView {
+    /// 当前第一响应者（UIKit 无现成公开 API，递归问子视图）。
+    /// UIWindow 继承 UIView，本扩展一并覆盖。
+    var firstResponder: UIResponder? {
+        if isFirstResponder { return self }
+        for subview in subviews {
+            if let responder = subview.firstResponder { return responder }
+        }
+        return nil
+    }
+}
+
+/// T655 空白点按收集器（UIViewRepresentable 桥）：识别器挂在窗口根视图上，
+/// 只听、不拦截。
+///
+/// 不能挂在自身占位 `UIView` 上（真机实测收不到触摸）：本 view 在 overlay
+/// 里是 ScrollView 的子视图，触摸命中点在内容视图上、不经过它。挂到
+/// `window` 的根视图（整页的祖先）则一切触摸必经——命中测试在回调里做。
+/// `cancelsTouchesInView = false` + delegate 同时识别：子元素的 Button /
+/// 可点行 / 输入框点击全部照常被接收，本收集器只是事后拿到落点。
+private struct KeyboardDismissTapCatcher: UIViewRepresentable {
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool { true }
+
+        @objc func handleTap(_ recognizer: UITapGestureRecognizer) {
+            guard let window = recognizer.view?.window else { return }
+            let point = recognizer.location(in: window)
+            AppScreen<EmptyView, EmptyView>.dismissKeyboardIfTapIsOutsideFirstResponder(at: point)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        // 延迟到下一轮 runloop：makeUIView 时尚在 hosting 链上、window 未定；
+        // 下一轮 window 已就位时挂到 window 根视图。
+        DispatchQueue.main.async { [weak view] in
+            guard let host = view?.window?.subviews.first else { return }
+            let recognizer = UITapGestureRecognizer(
+                target: context.coordinator,
+                action: #selector(Coordinator.handleTap(_:))
+            )
+            recognizer.cancelsTouchesInView = false
+            recognizer.delegate = context.coordinator
+            host.addGestureRecognizer(recognizer)
+        }
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
+}
+#endif
