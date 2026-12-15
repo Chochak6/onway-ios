@@ -236,36 +236,36 @@ public enum CarryCapacityCopy {
 public struct CarryCapacityContent: View {
 
     @Binding private var draft: CarryCapacityDraft
-    @State private var didAttemptSubmit = false
+    /// 点过 Next 才露错误（外壳持有，T609）：footer 按钮写它、本层 blocker 读它。
+    @Binding private var didAttemptSubmit: Bool
     private let onRepeatPastRequest: () -> Void
     /// 三行入口透传（T516）：已保存路线/历史。nil 时该行保持 Coming soon 只读行，
     /// 由 HomeQuickEntries 的既有双态处理，本文件不感知路由。
     private let onSavedRoutes: (() -> Void)?
     private let onHistory: (() -> Void)?
-    private let onNext: (CarryCapacityDraft) -> Void
+    // Next 与 onNext 不在本层（T609）：按钮进了外壳 footer，回调由外壳持有。
 
     public init(
         draft: Binding<CarryCapacityDraft>,
+        didAttemptSubmit: Binding<Bool> = .constant(false),
         onRepeatPastRequest: @escaping () -> Void = {},
         onSavedRoutes: (() -> Void)? = nil,
-        onHistory: (() -> Void)? = nil,
-        onNext: @escaping (CarryCapacityDraft) -> Void = { _ in }
+        onHistory: (() -> Void)? = nil
     ) {
         self._draft = draft
+        self._didAttemptSubmit = didAttemptSubmit
         self.onRepeatPastRequest = onRepeatPastRequest
         self.onSavedRoutes = onSavedRoutes
         self.onHistory = onHistory
-        self.onNext = onNext
     }
 
     public init(
         initial: CarryCapacityDraft = CarryCapacityDraft(),
         onRepeatPastRequest: @escaping () -> Void = {},
         onSavedRoutes: (() -> Void)? = nil,
-        onHistory: (() -> Void)? = nil,
-        onNext: @escaping (CarryCapacityDraft) -> Void = { _ in }
+        onHistory: (() -> Void)? = nil
     ) {
-        self.init(draft: .constant(initial), onRepeatPastRequest: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory, onNext: onNext)
+        self.init(draft: .constant(initial), onRepeatPastRequest: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory)
     }
 
     private var blocker: String? {
@@ -289,7 +289,7 @@ public struct CarryCapacityContent: View {
             // T539：承运语境第一行换文案（改为发件、无副标题），动作不变仍进寄件 B1。
             HomeQuickEntries(onRepeat: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory, repeatTitle: HomeCopy.repeatCarryTitle, repeatSubtitle: nil)
 
-            nextButton
+            // Next 在外壳 footer（T609），不在内容流。
             blockerHint
         }
     }
@@ -408,15 +408,7 @@ public struct CarryCapacityContent: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    // MARK: - 底部按钮
-
-    private var nextButton: some View {
-        AppButton(CarryCapacityCopy.next, style: .primary) {
-            didAttemptSubmit = true
-            guard draft.validate() == nil else { return }
-            onNext(draft)
-        }
-    }
+    // 底部按钮已迁外壳 footer（T609，照 B1 #215：禁用 + 点后置 attempt + guard）。
 
     @ViewBuilder
     private var blockerHint: some View {
@@ -434,6 +426,8 @@ public struct CarryCapacityContent: View {
 public struct CarryCapacityView: View {
 
     @State private var draft: CarryCapacityDraft
+    /// 点过 Next 才露错误。外壳持有（T609）：footer 按钮写它、内容层 blocker 读它。
+    @State private var didAttemptSubmit = false
     private let onRepeatPastRequest: () -> Void
     private let onSavedRoutes: (() -> Void)?
     private let onHistory: (() -> Void)?
@@ -453,10 +447,27 @@ public struct CarryCapacityView: View {
         self.onNext = onNext
     }
 
+    /// 与按钮启用态同源（照 B1 #215 口径）：校验不过直接禁用。
+    private var isNextEnabled: Bool {
+        draft.validate() == nil
+    }
+
     public var body: some View {
-        AppScreen(title: CarryCapacityCopy.title) {
-            CarryCapacityContent(draft: $draft, onRepeatPastRequest: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory, onNext: onNext)
-        }
+        AppScreen(
+            title: CarryCapacityCopy.title,
+            content: {
+                CarryCapacityContent(draft: $draft, didAttemptSubmit: $didAttemptSubmit, onRepeatPastRequest: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory)
+            },
+            footer: {
+                // ── 主按钮固定在底栏（T609，照 B1 #215 范例）──
+                AppButton(CarryCapacityCopy.next, style: .primary, isEnabled: isNextEnabled) {
+                    didAttemptSubmit = true
+                    // 双保险：即使有人把按钮的 isEnabled 接错，也不会在非法状态下前进。
+                    guard isNextEnabled else { return }
+                    onNext(draft)
+                }
+            }
+        )
     }
 }
 

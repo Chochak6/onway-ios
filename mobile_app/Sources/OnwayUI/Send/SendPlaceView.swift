@@ -257,7 +257,8 @@ public struct SendPlaceContent: View {
     /// 全都依赖它，分开存会出现「面板开着但不知道在选哪个」的非法态。
     @State private var searchingField: SendPlaceField?
 
-    private let onNext: (SendPlaceDraft) -> Void
+    // Next 不在本层（T609）：按钮进了 AppScreen footer 底栏（照 B1 范例
+    // #215），校验启用态由外壳读同一份 $draft 算，本层不再持有 onNext。
 
     /// 定位能力。地图选点要把当前位置变成取件点，所以页面必须拿到它。
     private let locationProvider: LocationProviding
@@ -268,24 +269,20 @@ public struct SendPlaceContent: View {
 
     public init(
         draft: Binding<SendPlaceDraft>,
-        locationProvider: LocationProviding = PreviewLocationProvider(),
-        onNext: @escaping (SendPlaceDraft) -> Void = { _ in }
+        locationProvider: LocationProviding = PreviewLocationProvider()
     ) {
         self._draft = draft
         self.locationProvider = locationProvider
-        self.onNext = onNext
     }
 
     /// 无状态版本，给快照与 Preview 用。
     public init(
         initial: SendPlaceDraft = SendPlaceDraft(),
-        locationProvider: LocationProviding = PreviewLocationProvider(),
-        onNext: @escaping (SendPlaceDraft) -> Void = { _ in }
+        locationProvider: LocationProviding = PreviewLocationProvider()
     ) {
         self.init(
             draft: .constant(initial),
-            locationProvider: locationProvider,
-            onNext: onNext
+            locationProvider: locationProvider
         )
     }
 
@@ -353,8 +350,7 @@ public struct SendPlaceContent: View {
                     placeRow(.dropoff)
                 }
             }
-
-            nextButton
+            // Next 在外壳 footer（T609），不在内容流。
         }
         // 搜索面板。用 `item:` 而不是 `isPresented:` ——
         // 面板的内容依赖「在为哪个位置搜索」，用 Bool 就需要再存一份字段值，
@@ -595,32 +591,18 @@ public struct SendPlaceContent: View {
         .padding(.vertical, AppSpacing.xs)
     }
 
-    // MARK: - 底部按钮
-
-    /// 底部按钮。
-    ///
-    /// 与 Step1（`SendParcelContent.nextButton`）同构：校验不过就禁用，
-    /// 而不是允许点、点完再报错（T559）。两步同一形态，用户不用重新学一次。
-    ///
-    /// 为什么选「禁用」而不是「点了才提示」：
-    ///   · Step1 已经是「禁用 + 一条 blocker 提示」的口径，两步不一致本身
-    ///     就是这次被报的问题之一；
-    ///   · 允许点会让空表单走「点后校验」路径，那条路径会把
-    ///     同一句校验错误同时挂到 Pick up、Deliver、按钮下三处（实测 3 条）；
-    ///   · 禁用后不再走「点后校验」路径，字段级错误是唯一提示来源
-    ///     （每格一条、各说各缺的那一格），不会再出现同一句话三次。
-    /// 产品若日后要改成「点了才提示」，只需把 `isEnabled` 去掉，并同时把
-    /// 恢复成「点过才提示」，并重新安排字段级与总述的分工。
-    private var nextButton: some View {
-        AppButton(
-            SendPlaceCopy.next,
-            style: .primary,
-            isEnabled: draft.validate() == nil
-        ) {
-            guard draft.validate() == nil else { return }
-            onNext(draft)
-        }
-    }
+    // 底部按钮（T609）已迁外壳 footer，见 `SendPlaceView.body`。
+    //
+    // 与 Step1（`SendParcelContent`）同构：校验不过就禁用，
+    // 而不是允许点、点完再报错（T559）。两步同一形态，用户不用重新学一次。
+    //
+    // 为什么选「禁用」而不是「点了才提示」：
+    //   · Step1 已经是「禁用 + 一条 blocker 提示」的口径，两步不一致本身
+    //     就是这次被报的问题之一；
+    //   · 允许点会让空表单走「点后校验」路径，那条路径会把
+    //     同一句校验错误同时挂到 Pick up、Deliver、按钮下三处（实测 3 条）；
+    //   · 禁用后不再走「点后校验」路径，字段级错误是唯一提示来源
+    //     （每格一条、各说各缺的那一格），不会再出现同一句话三次。
 
     // MARK: - 行内拦截
 
@@ -665,17 +647,35 @@ public struct SendPlaceView: View {
         self.onNext = onNext
     }
 
+    /// 与按钮启用态同源：校验不过直接禁用（T559 口径，#215 迁移后位置在 footer）。
+    private var isNextEnabled: Bool {
+        draft.validate() == nil
+    }
+
     public var body: some View {
         AppScreen(
             title: SendPlaceCopy.title,
-            subtitle: SendPlaceCopy.subtitle
-        ) {
-            SendPlaceContent(
-                draft: $draft,
-                locationProvider: locationProvider,
-                onNext: onNext
-            )
-        }
+            subtitle: SendPlaceCopy.subtitle,
+            content: {
+                SendPlaceContent(
+                    draft: $draft,
+                    locationProvider: locationProvider
+                )
+            },
+            footer: {
+                // ── 主按钮固定在底栏（T609，照 B1 #215 范例）──
+                // 键盘弹起时底栏被顶到键盘上方，与键盘距离恒定；收起时回安全区。
+                AppButton(
+                    SendPlaceCopy.next,
+                    style: .primary,
+                    isEnabled: isNextEnabled
+                ) {
+                    // 双保险：即使有人把按钮的 isEnabled 接错，也不会在非法状态下前进。
+                    guard isNextEnabled else { return }
+                    onNext(draft)
+                }
+            }
+        )
     }
 }
 
