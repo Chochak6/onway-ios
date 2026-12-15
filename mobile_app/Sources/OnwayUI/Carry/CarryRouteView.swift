@@ -59,8 +59,17 @@ public struct CarryRouteDraft: Equatable, Hashable, Sendable {
 
     /// 起点地址原文。空串表示未填。
     public var origin: String
+    /// 起点坐标。经地图选点或搜索回填时存下；手输文字时为 `nil`。
+    ///
+    /// 为什么要单独存：文字地址只够给人看，`POST /routes`
+    /// 要的是经纬度（`RouteDraft.origin: GeoPoint`）。
+    /// 坐标缺失时发布必须拦下、让用户用地图重新选点，
+    /// 不许拿「0,0」或猜测坐标冒充（项目铁律：不能用 0 代表失败）。
+    public var originPoint: GeoPoint?
     /// 终点地址原文。空串表示未填。
     public var destination: String
+    /// 终点坐标，口径同 `originPoint`。
+    public var destinationPoint: GeoPoint?
     /// 出发时间。`nil` 表示未选——**不用「一个默认时刻」冒充已选**。
     public var departure: Date?
     /// 到达时间。`nil` 表示未选。
@@ -72,18 +81,36 @@ public struct CarryRouteDraft: Equatable, Hashable, Sendable {
 
     public init(
         origin: String = "",
+        originPoint: GeoPoint? = nil,
         destination: String = "",
+        destinationPoint: GeoPoint? = nil,
         departure: Date? = nil,
         arrival: Date? = nil,
         capacityWeight: String = "",
         capacityVolume: String = ""
     ) {
         self.origin = origin
+        self.originPoint = originPoint
         self.destination = destination
+        self.destinationPoint = destinationPoint
         self.departure = departure
         self.arrival = arrival
         self.capacityWeight = capacityWeight
         self.capacityVolume = capacityVolume
+    }
+
+    /// Hashable 只按文字/时间字段哈希。
+    ///
+    /// 坐标是发布时才用的附加信息（`GeoPoint` 只有 Equatable 没有
+    /// Hashable），不参与导航去重；把它加进哈希要么改 Domain 类型，
+    /// 要么用可选字段参与——这里只哈希导航关心的几项即可。
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(origin)
+        hasher.combine(destination)
+        hasher.combine(departure)
+        hasher.combine(arrival)
+        hasher.combine(capacityWeight)
+        hasher.combine(capacityVolume)
     }
 }
 
@@ -515,8 +542,12 @@ public struct CarryRouteContent: View {
     /// 不再需要按角色从两个点里挑一个。
     private func applyMapPoint(_ point: MapPickerPoint, to target: CarryEditTarget) {
         switch target {
-        case .origin: draft.origin = point.displayText
-        case .destination: draft.destination = point.displayText
+        case .origin:
+            draft.origin = point.displayText
+            draft.originPoint = point.coordinate
+        case .destination:
+            draft.destination = point.displayText
+            draft.destinationPoint = point.coordinate
         case .departure, .arrival: break
         }
     }
@@ -676,9 +707,18 @@ public struct CarryRouteContent: View {
     }
 
     private func applySearchResult(_ result: AddressSearchResult, to target: CarryEditTarget) {
+        // 坐标转换照 `MapPickerView` 现成写法：CLLocationCoordinate2D →
+        // GeoPoint（越界即 nil，不伪造）。
+        let point = result.coordinate.flatMap {
+            GeoPoint(latitude: $0.latitude, longitude: $0.longitude)
+        }
         switch target {
-        case .origin: draft.origin = result.name
-        case .destination: draft.destination = result.name
+        case .origin:
+            draft.origin = result.name
+            draft.originPoint = point
+        case .destination:
+            draft.destination = result.name
+            draft.destinationPoint = point
         case .departure, .arrival: break
         }
     }

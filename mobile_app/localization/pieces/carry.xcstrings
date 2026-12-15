@@ -2632,6 +2632,74 @@
           }
         }
       }
+    },
+    "carry.restrictions.publishError.noCoordinate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick the pickup and drop-off points on the map to publish."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在地图上重新选择起点和终点后再发布。"
+          }
+        }
+      }
+    },
+    "carry.restrictions.publishError.noTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose departure and arrival times to publish."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择出发和到达时间后再发布。"
+          }
+        }
+      }
+    },
+    "carry.restrictions.publishError.noCapacity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available capacity is missing. Go back and choose a vehicle model to publish."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用容量缺失，请返回选择车型后再发布。"
+          }
+        }
+      }
+    },
+    "carry.restrictions.publishError.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not publish this route. Check your connection and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布失败，请检查网络后重试。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

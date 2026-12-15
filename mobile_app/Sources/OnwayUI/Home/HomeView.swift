@@ -201,6 +201,20 @@ public struct HomeView: View {
     /// 不回答「哪一单」——成功后要 push 的是这单一单的详情。
     @State private var acceptingRequestId: String?
 
+    // MARK: - 承运发布状态（T579）
+
+    /// 第 4 步 Publish 正在发（`true` 时按钮转 loading、不可再点）。
+    /// 状态放宿主而不是内容层：内容层保持无状态，发布结果由这里回填。
+    @State private var carryPublishing = false
+
+    /// 本次发布已成功。成功后成功横幅停留当前页（不清栈、不闪退）；
+    /// 同时 `CarryRestrictionsView` 的连点防护读这一份，防重复发。
+    @State private var carryPublishSucceeded = false
+
+    /// 发布失败信息（4xx / 网络 / 坐标缺失等）。非 nil 时第 4 步留页展示，
+    /// 用户可改完重试；`nil` 表示无错误（初态或已成功）。
+    @State private var carryPublishError: String?
+
     /// 匹配结果（T464）。原来是**写死的样例值**，现在由仓储驱动。
     ///
     /// 初值取 `MatchesSample.filled` 而不是空态，有两条理由：
@@ -1036,9 +1050,13 @@ public struct HomeView: View {
                     capacitySummary: carryCapacity.capacityText.isEmpty
                         ? ""
                         : "\(carryCapacity.capacityText) kg"
-                )
-            ) { _ in
-                path.removeAll()
+                ),
+                isPublishing: carryPublishing,
+                summary: carryPublishSummary,
+                publishSucceeded: $carryPublishSucceeded,
+                errorMessage: carryPublishError
+            ) { draft in
+                publishCarryRoute(restrictionsDraft: draft)
             }
 
         // ── 全部订单（T382）──
@@ -1169,6 +1187,116 @@ public struct HomeView: View {
     private func nonEmpty(_ text: String) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
+    }
+
+    // MARK: - 承运发布（T579）
+
+    /// 第 4 步复核区要看的四步汇总：起终点（文字）/ 出发到达 / 容量。
+    ///
+    /// 字段取草稿实值：地址空串 → nil（整行不渲染）；时间 nil → 时段文案
+    /// 走空串；容量取型号区间文本。不造数——草稿没填的就不显示。
+    private var carryPublishSummary: CarryPublishSummary {
+        let departureText = carryRoute.departure.map { carryTimeText($0) } ?? ""
+        let arrivalText = carryRoute.arrival.map { carryTimeText($0) } ?? ""
+        return CarryPublishSummary(
+            origin: carryRoute.origin.isEmpty ? nil : carryRoute.origin,
+            destination: carryRoute.destination.isEmpty ? nil : carryRoute.destination,
+            departure: departureText.isEmpty ? nil : departureText,
+            arrival: arrivalText.isEmpty ? nil : arrivalText,
+            capacity: carryCapacity.dimensions?.volume
+        )
+    }
+
+    /// 时间窗展示文字（复核区用）。用本地化短格式，不自拼上午下午。
+    private func carryTimeText(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.dateStyle = .medium
+        f.timeStyle = .short
+        return f.string(from: date)
+    }
+
+    /// 第 4 步 Publish：组 `RouteDraft` → 真发布（Mock/Live 同一注入仓储）。
+    ///
+    /// - 坐标缺失（手输地址 / 搜索解析失败）→ 直接拦，留页给明确错误，
+    ///   让用户回上一步用地图重新选点；绝不伪造坐标。
+    /// - 成功 → 回填 `carryPublishSucceeded`（横幅停留当前页，不清栈）；
+    /// - 失败 → 留页错误态可重试（按钮不锁死，改完再点）。
+    private func publishCarryRoute(restrictionsDraft: CarryRestrictionsDraft) {
+        guard !carryPublishing, !carryPublishSucceeded else { return }
+
+        guard let origin = carryRoute.originPoint,
+              let destination = carryRoute.destinationPoint else {
+            carryPublishError = L10n.text("carry.restrictions.publishError.noCoordinate")
+            return
+        }
+        guard let departure = carryRoute.departure,
+              let arrival = carryRoute.arrival else {
+            carryPublishError = L10n.text("carry.restrictions.publishError.noTime")
+            return
+        }
+        guard let liters = carryCapacityLiters else {
+            carryPublishError = L10n.text("carry.restrictions.publishError.noCapacity")
+            return
+        }
+
+        let restrictions = restrictionsDraft.selected.compactMap { item -> String? in
+            switch item {
+            case .smallCargo: return "SMALL_CARGO"
+            case .coldChain: return "COLD_CHAIN"
+            case .noFragile: return "NO_FRAGILE"
+            case .other, .noLimit: return nil
+            }
+        }
+
+        let routeDraft = RouteDraft(
+            origin: origin,
+            destination: destination,
+            departureTime: departure,
+            arrivalWindow: DateInterval(start: departure, end: arrival),
+            transportMode: carryTransportMode,
+            capacityLiters: liters,
+            restrictions: restrictions
+        )
+
+        carryPublishing = true
+        carryPublishError = nil
+        Task {
+            do {
+                _ = try await routes.publishRoute(routeDraft)
+                carryPublishSucceeded = true
+            } catch {
+                carryPublishError = L10n.text("carry.restrictions.publishError.failed")
+            }
+            carryPublishing = false
+        }
+    }
+
+    /// 车型 → 运输方式（`RouteDraft.transportMode`）。
+    private var carryTransportMode: TransportMode {
+        switch carryCapacity.vehicle {
+        case .motorcycle: return .motorcycle
+        case .car, .small, .fourWheel, .miniVan, .van, .medium, .large, .iveco:
+            return .car
+        case .microCargo: return .bicycle
+        }
+    }
+
+    /// 容量换算：型号体积区间文本（如 "4.0–6.0m³"）→ 升取**下限**。
+    ///
+    /// 口径说明：区间下限是「至少能装这么多」，取它不会对寄件方承诺
+    /// 超过车辆实际能装的量；解析不出的任意文本返回 nil 走错误态，
+    /// 不猜。上限口径若有产品定夺再改这一处。
+    private var carryCapacityLiters: PositiveInt? {
+        guard let volume = carryCapacity.dimensions?.volume else { return nil }
+        let lower = volume
+            .components(separatedBy: "–")
+            .first?
+            .trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: "m³", with: "")
+            .replacingOccurrences(of: ",", with: "")
+        guard let lower, let value = Double(lower) else { return nil }
+        let liters = Int((value * 1000).rounded(.down))
+        return PositiveInt(liters)
     }
 
     // MARK: - 复核页数据

@@ -270,6 +270,14 @@
 	<string>Describe the restriction (e.g. no pianos)</string>
 	<key>carry.restrictions.publish</key>
 	<string>Publish route</string>
+	<key>carry.restrictions.publishError.failed</key>
+	<string>Could not publish this route. Check your connection and try again.</string>
+	<key>carry.restrictions.publishError.noCapacity</key>
+	<string>Available capacity is missing. Go back and choose a vehicle model to publish.</string>
+	<key>carry.restrictions.publishError.noCoordinate</key>
+	<string>Pick the pickup and drop-off points on the map to publish.</string>
+	<key>carry.restrictions.publishError.noTime</key>
+	<string>Choose departure and arrival times to publish.</string>
 	<key>carry.restrictions.publishing</key>
 	<string>Publishing…</string>
 	<key>carry.restrictions.selectedCount</key>
