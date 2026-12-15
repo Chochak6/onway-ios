@@ -796,7 +796,13 @@ public struct HomeView: View {
                         // append path」会让 destination 求值时读到旧值（T425 实测过的坑）。
                         onOpenRoute: { draft in
                             path.append(.carryRoute(draft))
-                        }
+                        },
+                        // HomeQuickEntries 落 CarryHome 分流层（T658 定，依据
+                        // T654 README）：三行入口本属「进向导前先分流」，不再占
+                        // 选车首屏。第一行「重复上一次」沿 T664 只读（历史列表
+                        // 未接线，无落点假可点）；另两行接真路由。
+                        onSavedRoutes: { path.append(.savedRoutes) },
+                        onHistory: { path.append(.history) }
                     )
                 },
                 // 点「发布寄件请求」→ 压入 B1。
@@ -1028,8 +1034,17 @@ public struct HomeView: View {
             }
             .id(seedDraft?.origin ?? "__new__")
         case .carryCapacity:
-            // T481 四步链第 1 步（运力）：选完车进地址步。
+            // T658 五步链第 1 步（运力）：选完车先去「可带什么」（第 2 步，
+            // 可空过），再由那页进地址步——不在选车页塞可带三段。
             CarryCapacityView(initial: carryCapacity) { draft in
+                carryCapacity = draft
+                path.append(.carryCanCarry)
+            }
+        case .carryCanCarry:
+            // T658 五步链第 2 步（可带什么）：复用同一份 carryCapacity 草稿的
+            // carry* 七字段（不新建第二份草稿类），Next 写回再进路线步。
+            // 全空放行（validateCanCarry），已填非法在页内红边拦截。
+            CarryCanCarryView(initial: carryCapacity) { draft in
                 carryCapacity = draft
                 path.append(.carryRoute(carryRoute))
             }

@@ -845,6 +845,38 @@
         }
       }
     },
+    "carry.canCarry.hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tell buyers what you can take. You can skip this step."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "告诉买家你能带什么，可跳过。"
+          }
+        }
+      }
+    },
+    "carry.canCarry.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What can you carry?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你能带什么？"
+          }
+        }
+      }
+    },
     "carry.capacity.dimensions.length": {
       "extractionState": "manual",
       "localizations": {
@@ -2922,13 +2954,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Step 2 of 4"
+            "value": "Step 3 of 5"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "第 2 步，共 4 步"
+            "value": "第 3 步，共 5 步"
           }
         }
       }

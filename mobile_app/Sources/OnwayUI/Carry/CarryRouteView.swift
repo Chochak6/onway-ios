@@ -483,7 +483,7 @@ public struct CarryRouteContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            AppStepBar(current: 2, total: 4)
+            AppStepBar(current: 3, total: 5)
 
             // T481 四步化后本步只收地址：时间独立在第 3 步（CarryTimeView，
             // 调用 T478 的 TimeModeContent），容量在第 1 步只读回显。

@@ -323,6 +323,10 @@ public struct CarryHomeContent: View {
     private let onSelectJob: () -> Void
     private let onDeliver: () -> Void
     private let onPublishRoute: () -> Void
+    /// 已保存路线三行入口（T658 落本分流层）。nil = 不接线（Coming soon 只读行）。
+    private let onSavedRoutes: (() -> Void)?
+    /// 历史三行入口（T658）。nil = 不接线（Coming soon 只读行）。
+    private let onHistory: (() -> Void)?
 
     // MARK: 初始化
 
@@ -337,13 +341,17 @@ public struct CarryHomeContent: View {
         onSelectJob: @escaping () -> Void = {},
         onDeliver: @escaping () -> Void = {},
         onPublishRoute: @escaping () -> Void = {},
-        onOpenRoute: @escaping (CarryRouteDraft) -> Void = { _ in }
+        onOpenRoute: @escaping (CarryRouteDraft) -> Void = { _ in },
+        onSavedRoutes: (() -> Void)? = nil,
+        onHistory: (() -> Void)? = nil
     ) {
         self.onEditRoute = onEditRoute
         self.onOpenRoute = onOpenRoute
         self.onSelectJob = onSelectJob
         self.onDeliver = onDeliver
         self.onPublishRoute = onPublishRoute
+        self.onSavedRoutes = onSavedRoutes
+        self.onHistory = onHistory
     }
 
     // MARK: - Body
@@ -354,6 +362,17 @@ public struct CarryHomeContent: View {
         // 区块之间 `xl`（24），与 `HomeContent` 同一节奏。
         VStack(alignment: .leading, spacing: AppSpacing.xl) {
             publishRouteCard
+            // 三行入口（T658 从选车页移来）：重复上次/已保存路线/历史。
+            // 承运语境标题走 HomeQuickEntries 的 T539 承参（副标题 nil 不占位）；
+            // 第一行只读沿 T664（历史未接线不假可点），另两行接真路由。
+            CardContainer {
+                HomeQuickEntries(
+                    onSavedRoutes: onSavedRoutes,
+                    onHistory: onHistory,
+                    repeatTitle: HomeCopy.repeatCarryTitle,
+                    repeatSubtitle: nil
+                )
+            }
             inProgressRouteSection
             nearbyJobsSection
             earningsTailRow
