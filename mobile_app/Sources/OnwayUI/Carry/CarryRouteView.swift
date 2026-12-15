@@ -421,17 +421,18 @@ public struct CarryRouteContent: View {
 
     // MARK: 状态
 
-    /// 表单草稿。整体一个 `@State` 而不是六个散字段：
+    /// 表单草稿。整体一个 Binding 而不是六个散字段：
     /// 校验函数吃的是这个结构，视图与校验共用同一份形状，不会漏字段。
-    @State private var draft: CarryRouteDraft
+    /// 状态由外壳持有（T609）：Next 要进 AppScreen 的 footer 底栏，
+    /// 外壳必须能读到同一份草稿算启用态——两处各存一份的话，footer 的
+    /// 按钮启用态与内容层的行内错误会互相矛盾（照 B1 #215 的提升口径）。
+    @Binding private var draft: CarryRouteDraft
 
-
-
-    /// 是否已经尝试点过「下一步」。
+    /// 是否已经尝试点过「下一步」（外壳持有，T609）。
     ///
     /// 用途：必填提示不能一进页面就红一片——用户还没动手，先被指责一遍。
     /// 点了按钮之后才展示行内错误。
-    @State private var hasAttemptedNext = false
+    @Binding private var hasAttemptedNext: Bool
 
     /// 正在用地图选哪一个地址字段；`nil` = 地图没开。
     ///
@@ -447,23 +448,35 @@ public struct CarryRouteContent: View {
 
     // MARK: 依赖
 
-    private let onNext: (CarryRouteDraft) -> Void
-
     /// 定位能力（M-03-02：定位是地图选点的主功能）。
     private let locationProvider: LocationProviding
 
     /// - Parameters:
-    ///   - initialDraft: 初始草稿。默认全空（真实入口路径）；
-    ///     快照测试传预填值，以便拍到「已选」形态的时间控件与已填地址行。
-    ///   - onNext: 点「下一步」→ C2。只有在 `isStepValid` 为真时才会被调用。
+    ///   - draft: 表单草稿（外壳持有，T609）。
+    ///   - hasAttemptedNext: 是否点过 Next（外壳持有，T609）。
+    // Next 与 onNext 不在本层（T609）：按钮进了外壳 footer，回调由外壳持有。
+    public init(
+        draft: Binding<CarryRouteDraft>,
+        hasAttemptedNext: Binding<Bool> = .constant(false),
+        locationProvider: LocationProviding = PreviewLocationProvider()
+    ) {
+        self._draft = draft
+        self._hasAttemptedNext = hasAttemptedNext
+        self.locationProvider = locationProvider
+    }
+
+    /// 无状态便利 init（T609 保留）：快照与预览沿用 `initialDraft:` 口径。
+    ///
+    /// - Parameter initialDraft: 初始草稿。默认全空（真实入口路径）；
+    ///   快照测试传预填值，以便拍到「已选」形态的时间控件与已填地址行。
     public init(
         initialDraft: CarryRouteDraft = CarryRouteDraft(),
-        locationProvider: LocationProviding = PreviewLocationProvider(),
-        onNext: @escaping (CarryRouteDraft) -> Void = { _ in }
+        locationProvider: LocationProviding = PreviewLocationProvider()
     ) {
-        self._draft = State(initialValue: initialDraft)
-        self.locationProvider = locationProvider
-        self.onNext = onNext
+        self.init(
+            draft: .constant(initialDraft),
+            locationProvider: locationProvider
+        )
     }
 
     // MARK: - Body
@@ -477,7 +490,7 @@ public struct CarryRouteContent: View {
             // 本步校验只回答「两处地址都填了没有」，不碰时间与容量。
             addressSection
 
-            nextButton
+            // Next 在外壳 footer（T609），不在内容流。
             blockerHint
         }
         // T481：本步无真输入框（地址走搜索面板），不再需要点空白收键盘手势。
@@ -651,20 +664,8 @@ public struct CarryRouteContent: View {
         }
     }
 
-    // MARK: - 底部按钮
-
-    private var isNextEnabled: Bool {
-        CarryRouteValidation.isAddressStepValid(draft)
-    }
-
-    private var nextButton: some View {
-        AppButton(CarryRouteCopy.nextTitle, style: .primary, isEnabled: isNextEnabled) {
-            hasAttemptedNext = true
-            // 双保险：即使有人把按钮的 isEnabled 接错，这里也不会在非法状态下前进。
-            guard isNextEnabled else { return }
-            onNext(draft)
-        }
-    }
+    // 底部按钮已迁外壳 footer（T609）：启用态 `isAddressStepValid(draft)`
+    // 与 guard 都在外壳算，本层只留 blockerHint（读同一份 hasAttemptedNext）。
 
     /// 按钮不可点时的**非颜色提示**。
     ///
@@ -829,9 +830,11 @@ public struct CarryTimeView: View {
 ///
 /// 外壳只套 AppScreen。
 ///
-/// V5 标题跳变（T422）：AppScreen 默认 `.large`，展开时间行时导航栏由大标题
-/// 折叠为居中小标题、形态跳变。本页固定 `.inline`（见 body 的 titleDisplayMode），
-/// 展开前后同一形态；其余页面默认 `.large` 不变。
+/// 标题形态（T422 V5 → T609）：旧页固定 `.inline` 防「展开时间行时大标题
+/// 折叠跳变」。但时间行早已不在本页（T481 四步化只剩地址两行，无展开行），
+/// 防跳变收益消失；而 inline 模式下 ScrollView 的底部安全区会被算在内容
+/// 之后，footer 永远贴不到底（按钮留在内容流位置，键盘顶起失效）。
+/// 故 T609 删掉该参数回默认大标题，与其余三页统一——footer 贴底的前提。
 public struct CarryRouteView: View {
 
     private let locationProvider: LocationProviding
@@ -846,25 +849,45 @@ public struct CarryRouteView: View {
         onNext: @escaping (CarryRouteDraft) -> Void = { _ in }
     ) {
         self.initialDraft = initialDraft
+        self._draft = State(initialValue: initialDraft)
         self.locationProvider = locationProvider
         self.onNext = onNext
     }
 
     private let initialDraft: CarryRouteDraft
 
+    /// 表单状态（T609：从 Content 提升到外壳，与 B1 同口径）。
+    /// initialDraft 只在 init 时种一次，与此前 Content 的 @State(initialValue:)
+    /// 时序一致；外壳成为唯一真源，footer 与内容层读到同一份。
+    @State private var draft: CarryRouteDraft
+    @State private var hasAttemptedNext = false
+
+    /// 与按钮启用态同源：两处地址都填了才可前进。
+    private var isNextEnabled: Bool {
+        CarryRouteValidation.isAddressStepValid(draft)
+    }
+
     public var body: some View {
         AppScreen(
             title: CarryRouteCopy.title,
             subtitle: CarryRouteCopy.subtitle,
-            // V5：本页固定内联标题，展开/收起时间行时标题形态不再跳变。
-            titleDisplayMode: .inline
-        ) {
-            CarryRouteContent(
-                initialDraft: initialDraft,
-                locationProvider: locationProvider,
-                onNext: onNext
-            )
-        }
+            content: {
+                CarryRouteContent(
+                    draft: $draft,
+                    hasAttemptedNext: $hasAttemptedNext,
+                    locationProvider: locationProvider
+                )
+            },
+            footer: {
+                // ── 主按钮固定在底栏（T609，照 B1 #215 范例）──
+                AppButton(CarryRouteCopy.nextTitle, style: .primary, isEnabled: isNextEnabled) {
+                    hasAttemptedNext = true
+                    // 双保险：即使有人把按钮的 isEnabled 接错，也不会在非法状态下前进。
+                    guard isNextEnabled else { return }
+                    onNext(draft)
+                }
+            }
+        )
     }
 }
 

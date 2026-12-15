@@ -123,13 +123,22 @@ public enum SendTimeCopy {
 public struct SendTimeContent: View {
 
     @Binding private var draft: SendTimeDraft
+    /// 是否点过 Next（决定错误提示是否露出）。默认恒 false（快照/预览口径，
+    /// 按钮留在内容流时 TimeModeContent 内部写它；外壳 footer 模式见下）。
+    @Binding private var didAttemptSubmit: Bool
+    /// false = Next 由外壳 footer 渲染（T609 迁移后 SendTimeView 的口径）。
+    private let showsNextButton: Bool
     private let onNext: (SendTimeDraft) -> Void
 
     public init(
         draft: Binding<SendTimeDraft>,
+        didAttemptSubmit: Binding<Bool> = .constant(false),
+        showsNextButton: Bool = true,
         onNext: @escaping (SendTimeDraft) -> Void = { _ in }
     ) {
         self._draft = draft
+        self._didAttemptSubmit = didAttemptSubmit
+        self.showsNextButton = showsNextButton
         self.onNext = onNext
     }
 
@@ -142,7 +151,13 @@ public struct SendTimeContent: View {
 
     public var body: some View {
         // T478：委托共享层 `TimeModeContent`（角色 .send），行为完全不变。
-        TimeModeContent(role: .send, draft: $draft, onNext: onNext)
+        TimeModeContent(
+            role: .send,
+            draft: $draft,
+            didAttemptSubmit: $didAttemptSubmit,
+            showsNextButton: showsNextButton,
+            onNext: onNext
+        )
     }
 }
 
@@ -157,16 +172,26 @@ public struct TimeModeContent: View {
 
     private let role: TimePickerRole
     @Binding private var draft: SendTimeDraft
-    @State private var didAttemptSubmit = false
+    /// 点过 Next 才露错误（外壳持有，T609）：footer 模式下外壳按钮写它，
+    /// 内容流模式下本层按钮写它。默认 `.constant(false)` 兼容既有调用
+    /// （测试两处 + CarryTime），那些调用的按钮在内容流、写不进也不要紧
+    /// （blocker 恒不露，与迁移前 constant 路径同义）。
+    @Binding private var didAttemptSubmit: Bool
+    /// false = Next 由外壳 footer 渲染，本层不画按钮（T609）。
+    private let showsNextButton: Bool
     private let onNext: (SendTimeDraft) -> Void
 
     public init(
         role: TimePickerRole,
         draft: Binding<SendTimeDraft>,
+        didAttemptSubmit: Binding<Bool> = .constant(false),
+        showsNextButton: Bool = true,
         onNext: @escaping (SendTimeDraft) -> Void = { _ in }
     ) {
         self.role = role
         self._draft = draft
+        self._didAttemptSubmit = didAttemptSubmit
+        self.showsNextButton = showsNextButton
         self.onNext = onNext
     }
 
@@ -199,7 +224,9 @@ public struct TimeModeContent: View {
                 }
             }
 
-            nextButton
+            if showsNextButton {
+                nextButton
+            }
             blockerHint
         }
     }
@@ -267,6 +294,9 @@ public struct TimeModeContent: View {
 public struct SendTimeView: View {
 
     @State private var draft: SendTimeDraft
+    /// 点过 Next 才露错误。外壳持有（T609）：footer 按钮要写它、
+    /// 内容层 blocker 要读它，两处必须同一份。
+    @State private var didAttemptSubmit = false
     private let onNext: (SendTimeDraft) -> Void
 
     public init(
@@ -277,13 +307,33 @@ public struct SendTimeView: View {
         self.onNext = onNext
     }
 
+    /// 与按钮启用态同源（照 B1 #215 口径）：校验不过直接禁用。
+    private var isNextEnabled: Bool {
+        draft.validate() == nil
+    }
+
     public var body: some View {
         AppScreen(
             title: SendTimeCopy.title,
-            subtitle: SendTimeCopy.subtitle
-        ) {
-            SendTimeContent(draft: $draft, onNext: onNext)
-        }
+            subtitle: SendTimeCopy.subtitle,
+            content: {
+                SendTimeContent(
+                    draft: $draft,
+                    didAttemptSubmit: $didAttemptSubmit,
+                    showsNextButton: false,
+                    onNext: onNext
+                )
+            },
+            footer: {
+                // ── 主按钮固定在底栏（T609，照 B1 #215 范例）──
+                AppButton(SendTimeCopy.next, style: .primary, isEnabled: isNextEnabled) {
+                    didAttemptSubmit = true
+                    // 双保险：即使有人把按钮的 isEnabled 接错，也不会在非法状态下前进。
+                    guard isNextEnabled else { return }
+                    onNext(draft)
+                }
+            }
+        )
     }
 }
 
