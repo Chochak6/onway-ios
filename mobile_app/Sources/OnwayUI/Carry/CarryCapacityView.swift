@@ -299,34 +299,22 @@ public struct CarryCapacityContent: View {
     @Binding private var draft: CarryCapacityDraft
     /// 点过 Next 才露错误（外壳持有，T609）：footer 按钮写它、本层 blocker 读它。
     @Binding private var didAttemptSubmit: Bool
-    private let onRepeatPastRequest: () -> Void
-    /// 三行入口透传（T516）：已保存路线/历史。nil 时该行保持 Coming soon 只读行，
-    /// 由 HomeQuickEntries 的既有双态处理，本文件不感知路由。
-    private let onSavedRoutes: (() -> Void)?
-    private let onHistory: (() -> Void)?
     // Next 与 onNext 不在本层（T609）：按钮进了外壳 footer，回调由外壳持有。
+    // T657：三行入口（onRepeat/onSavedRoutes/onHistory）与可带三组整段移交下一卡
+    // （CarryHome 分流层），本层只留选车三段，不留死参。
 
     public init(
         draft: Binding<CarryCapacityDraft>,
-        didAttemptSubmit: Binding<Bool> = .constant(false),
-        onRepeatPastRequest: @escaping () -> Void = {},
-        onSavedRoutes: (() -> Void)? = nil,
-        onHistory: (() -> Void)? = nil
+        didAttemptSubmit: Binding<Bool> = .constant(false)
     ) {
         self._draft = draft
         self._didAttemptSubmit = didAttemptSubmit
-        self.onRepeatPastRequest = onRepeatPastRequest
-        self.onSavedRoutes = onSavedRoutes
-        self.onHistory = onHistory
     }
 
     public init(
-        initial: CarryCapacityDraft = CarryCapacityDraft(),
-        onRepeatPastRequest: @escaping () -> Void = {},
-        onSavedRoutes: (() -> Void)? = nil,
-        onHistory: (() -> Void)? = nil
+        initial: CarryCapacityDraft = CarryCapacityDraft()
     ) {
-        self.init(draft: .constant(initial), onRepeatPastRequest: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory)
+        self.init(draft: .constant(initial))
     }
 
     private var blocker: String? {
@@ -337,8 +325,8 @@ public struct CarryCapacityContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            // T481 四步化：第 1 步运力。
-            AppStepBar(current: 1, total: 4)
+            // T657 五步化（T654 定版）：第 1 步选车，步条 1/5。
+            AppStepBar(current: 1, total: 5)
 
             // 两级选车（M-06-03/04）：第一层大类芯片 → 第二层具体型号下拉。
             // 方式层已删（Car/Bicycle/Walk）：步行/骑行不在 10 大类枚举内，不并入说明、不造假车型。
@@ -346,15 +334,9 @@ public struct CarryCapacityContent: View {
             specificModelPicker
             dimensionsCard
 
-            // T645：可带尺寸/重量/物品类型（承运方_declared，全部可选）。
-            // 与车型只读三维（dimensionsCard）分开存：那组是选定型号的
-            // 车本身容量，这组是承运方声明能带什么。文案走承运语境三键，
-            // 校验口径复用寄件真源（填了才红、非法挡 Next，见 draft.validate）。
-            carryOptions
-
-            // T481：三行入口搬到第一步底部（与寄件第 1 步同一份复用件）。
-            // T539：承运语境第一行换文案（改为发件、无副标题），动作不变仍进寄件 B1。
-            HomeQuickEntries(onRepeat: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory, repeatTitle: HomeCopy.repeatCarryTitle, repeatSubtitle: nil)
+            // T657：可带三组（T645 的 carryOptions）与三行入口整段移交下一卡
+            // （选车后一步 + CarryHome 分流层），本步只留选车三段，不留空壳。
+            // 草稿六字段与 validate 口径保留，下一卡直接重建渲染段。
 
             // Next 在外壳 footer（T609），不在内容流。
             blockerHint
@@ -402,58 +384,6 @@ public struct CarryCapacityContent: View {
                 }
             }
         }
-    }
-
-    // MARK: - 可带三组（T645）
-
-    /// 可带尺寸/重量/物品类型段（共用组件，承运语境文案）。
-    ///
-    /// 错误显式口径同寄件 B1：未点过 Next 且该格为空 → 不标红；填了且非法 →
-    /// 红边（`didAttemptSubmit || 非空` 才生成）。validate() 的挡 Next 与这里
-    /// 的红边同源（`ParcelValidation` 真源），只是文案粒度不同。
-    private var carryOptions: some View {
-        AppParcelOptions(
-            preset: $draft.carryPreset,
-            lengthText: $draft.carryLength,
-            widthText: $draft.carryWidth,
-            heightText: $draft.carryHeight,
-            weightText: $draft.carryWeight,
-            kindRaw: $draft.carryKindRaw,
-            otherName: $draft.carryOtherName,
-            lengthError: carryDimensionError(draft.carryLength, label: SendParcelCopy.lengthLabel),
-            widthError: carryDimensionError(draft.carryWidth, label: SendParcelCopy.widthLabel),
-            heightError: carryDimensionError(draft.carryHeight, label: SendParcelCopy.heightLabel),
-            weightError: carryWeightError,
-            otherNameError: carryOtherNameError,
-            sizeLabel: CarryCapacityCopy.carrySizeLabel,
-            weightLabel: CarryCapacityCopy.carryWeightLabel,
-            kindLabel: CarryCapacityCopy.carryItemTypeLabel
-        )
-    }
-
-    private func carryDimensionError(_ raw: String, label: String) -> String? {
-        guard didAttemptSubmit || !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return nil
-        }
-        guard let error = ParcelValidation.dimensionError(raw, label: label) else { return nil }
-        return FieldErrorText.text(for: error)
-    }
-
-    private var carryWeightError: String? {
-        guard didAttemptSubmit || !draft.carryWeight.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return nil
-        }
-        guard let error = ParcelValidation.weightError(draft.carryWeight) else { return nil }
-        return FieldErrorText.text(for: error)
-    }
-
-    private var carryOtherNameError: String? {
-        guard draft.carryKindRaw == ParcelKind.other.rawValue else { return nil }
-        guard didAttemptSubmit || !draft.carryOtherName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return nil
-        }
-        guard let error = ParcelValidation.otherNameError(draft.carryOtherName, kind: .other) else { return nil }
-        return FieldErrorText.text(for: error)
     }
 
     private func dimensionRow(_ label: String, _ value: String) -> some View {
@@ -547,22 +477,13 @@ public struct CarryCapacityView: View {
     @State private var draft: CarryCapacityDraft
     /// 点过 Next 才露错误。外壳持有（T609）：footer 按钮写它、内容层 blocker 读它。
     @State private var didAttemptSubmit = false
-    private let onRepeatPastRequest: () -> Void
-    private let onSavedRoutes: (() -> Void)?
-    private let onHistory: (() -> Void)?
     private let onNext: (CarryCapacityDraft) -> Void
 
     public init(
         initial: CarryCapacityDraft = CarryCapacityDraft(),
-        onRepeatPastRequest: @escaping () -> Void = {},
-        onSavedRoutes: (() -> Void)? = nil,
-        onHistory: (() -> Void)? = nil,
         onNext: @escaping (CarryCapacityDraft) -> Void = { _ in }
     ) {
         self._draft = State(initialValue: initial)
-        self.onRepeatPastRequest = onRepeatPastRequest
-        self.onSavedRoutes = onSavedRoutes
-        self.onHistory = onHistory
         self.onNext = onNext
     }
 
@@ -575,7 +496,7 @@ public struct CarryCapacityView: View {
         AppScreen(
             title: CarryCapacityCopy.title,
             content: {
-                CarryCapacityContent(draft: $draft, didAttemptSubmit: $didAttemptSubmit, onRepeatPastRequest: onRepeatPastRequest, onSavedRoutes: onSavedRoutes, onHistory: onHistory)
+                CarryCapacityContent(draft: $draft, didAttemptSubmit: $didAttemptSubmit)
             },
             footer: {
                 // ── 主按钮固定在底栏（T609，照 B1 #215 范例）──

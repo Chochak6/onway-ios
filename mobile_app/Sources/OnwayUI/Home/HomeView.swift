@@ -1029,12 +1029,7 @@ public struct HomeView: View {
             .id(seedDraft?.origin ?? "__new__")
         case .carryCapacity:
             // T481 四步链第 1 步（运力）：选完车进地址步。
-            CarryCapacityView(
-                initial: carryCapacity,
-                onRepeatPastRequest: { path.append(.sendParcel) },
-                onSavedRoutes: { path.append(.savedRoutes) },
-                onHistory: { path.append(.history) }
-            ) { draft in
+            CarryCapacityView(initial: carryCapacity) { draft in
                 carryCapacity = draft
                 path.append(.carryRoute(carryRoute))
             }

@@ -115,6 +115,8 @@ public struct AppParcelOptions: View {
     private let summaryText: String?
 
     private let isEnabled: Bool
+    /// 三段标题是否带必填星号（T657）。寄件默认 true；承运「可带」段传 false（全部可选）。
+    private let isRequired: Bool
 
     // T645 承运语境文案参数（可选）：nil 时用寄件语境默认键。
     // 承运容量页传 carry.capacity.* 三键（可带尺寸/可带重量/可带物品类型）；
@@ -146,6 +148,7 @@ public struct AppParcelOptions: View {
         otherNameError: String? = nil,
         summaryText: String? = nil,
         isEnabled: Bool = true,
+        isRequired: Bool = true,
         sizeLabel: String? = nil,
         weightLabel: String? = nil,
         kindLabel: String? = nil
@@ -164,6 +167,7 @@ public struct AppParcelOptions: View {
         self.otherNameError = otherNameError
         self.summaryText = summaryText
         self.isEnabled = isEnabled
+        self.isRequired = isRequired
         self.sizeLabelText = sizeLabel
         self.weightLabelText = weightLabel
         self.kindLabelText = kindLabel
@@ -214,7 +218,7 @@ public struct AppParcelOptions: View {
 
     private var sizeSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            sectionLabel(sizeLabelText ?? L10n.text("send.parcel.size.label"))
+            sectionLabel(sizeLabelText ?? L10n.text("send.parcel.size.label"), isRequired: isRequired)
 
             HStack(spacing: AppSpacing.md) {
                 ForEach(ParcelSizePreset.allCases, id: \.self) { item in
