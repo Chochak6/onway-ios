@@ -1290,14 +1290,17 @@ public struct HomeView: View {
                 visibleOrders.count
             )
         ) {
-            VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                OrdersListContent(
-                    section: ordersSection,
-                    orders: visibleOrders,
-                    onSelectSection: { ordersSection = $0 },
-                    onSelectOrder: { _ in }
-                )
-            }
+            // 与 Orders 栈同构（T660）：内容层直挂 AppScreen，不再多套一层
+            // VStack —— 实测多套一层时卡片 onTapGesture 在本栈不触发
+            // （Orders 栈同卡可点、首页卡可点，唯独这里点不动）。
+            OrdersListContent(
+                section: ordersSection,
+                orders: visibleOrders,
+                onSelectSection: { ordersSection = $0 },
+                // 点一行 → B9 详情（与 Orders 栈 `OrdersListView:984` 同口径，
+                // T660）。改之前这里是空闭包 `{ _ in }`，点下去什么都不发生。
+                onSelectOrder: { id in path.append(.orderDetail(id)) }
+            )
         }
     }
 
