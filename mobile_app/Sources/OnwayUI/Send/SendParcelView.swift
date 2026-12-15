@@ -732,6 +732,21 @@ public struct SendParcelContent: View {
                 }
             }
         }
+        // 右缘渐隐（T569，与承运侧 T560 同口径）：十个车型芯片总宽超屏，
+        // 静止态最右一项被硬截看不出「还有下一项」。在右缘加一条渐隐遮罩，
+        // 让可滚动性在静止态也可见。mask 只作用于绘制，不改命中区，
+        // 故横滑与点选行为不变。
+        .mask {
+            HStack(spacing: 0) {
+                Rectangle().fill(Color.black)
+                LinearGradient(
+                    colors: [Color.black.opacity(0.99), Color.clear],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: AppSpacing.xxl)
+            }
+        }
     }
 
     /// 切大类时同步型号：该大类有型号且当前型号不属于它才落首个；空型号大类（microCargo）恒清除不落首。
