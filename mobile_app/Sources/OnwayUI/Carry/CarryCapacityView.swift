@@ -358,6 +358,24 @@ public struct CarryCapacityContent: View {
                     }
                 }
             }
+            // 右缘渐隐（T560 可发现性）：九个芯片总宽远超屏宽，单靠
+            // 「第 5 项被切一半」不足以让人意识到右边还有内容。
+            // 打开 `showsIndicators: true` 也治不了——滚动条只在滚动时出现，
+            // 静止态仍无线索。所以在右缘加一条渐隐遮罩：内容永远在动，
+            // 渐隐只落在最右一截，让「还有下一项」在静止态也可见。
+            // 只淡右边一截，不加「更多」按钮，也不改芯片命中区
+            //（mask 只作用于绘制，不改命中测试）。
+            .mask {
+                HStack(spacing: 0) {
+                    Rectangle().fill(Color.black)
+                    LinearGradient(
+                        colors: [Color.black.opacity(0.99), Color.clear],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: AppSpacing.xxl)
+                }
+            }
         }
     }
 

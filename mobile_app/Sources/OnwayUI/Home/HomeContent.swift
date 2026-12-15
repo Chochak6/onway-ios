@@ -1032,18 +1032,33 @@ private let onSavedAddresses: () -> Void
 
             // 状态段：**每个状态都有**（用户原话「进度应该是状态」）。
             // 取消态由 `OrderStatus.showsMilestones` 判定不画，视图不判状态。
+            //
+            // PENDING 特例（T560 方案 B）：chip 已写「Pending」，
+            // 进度行第一刻度的里程碑词却是「Published」——同一状态两套词
+            // 同屏并存，用户看不懂（T506 已报）。其余五态的 milestone 词
+            // 与 chip 同词（Accepted / Picked up / …），不存在该问题。
+            // 所以只在 PENDING 时不渲染里程碑文字、只留圆点，状态含义由
+            // chip 承担。不改 `order.detail.milestone.published` 的译文：
+            // 时间线页它仍是「已发生的事件名」，与详情页设计注释一致
+            // （OrderDetailView:42-46，状态词与里程碑事件名是两套概念）。
             if order.status.showsMilestones {
                 HStack(spacing: AppSpacing.xs) {
                     milestoneDots(order.status)
 
-                    Text(L10n.text(order.status.milestoneKey))
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .lineLimit(1)
+                    if order.status != .pending {
+                        Text(L10n.text(order.status.milestoneKey))
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .lineLimit(1)
+                    }
                 }
                 .padding(.leading, Self.statusDotSize + AppSpacing.sm)
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(L10n.text(order.status.milestoneKey))
+                .accessibilityLabel(
+                    order.status == .pending
+                        ? L10n.text("order.status.pending")
+                        : L10n.text(order.status.milestoneKey)
+                )
             }
 
             // 时间行：只有带取件/预计到达时间的单才有（在途）。
