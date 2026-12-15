@@ -259,6 +259,18 @@ public struct HomeView: View {
     /// 取消失败的提示文案。非 nil 时在抽屉里显示、抽屉保持打开可重试。
     @State private var cancelError: String?
 
+    /// 任务进度推进成功后的最新状态（T586），按订单号记。
+    ///
+    /// 进度页的 `job` 来自 `OrderProgressSampleData` 样例（状态固定
+    /// `inTransit`，与仓储脱钩）——推进成功后若不覆写，返回这一页状态
+    /// 原地不动（与 T556 修的「首页列表不跟随取消」同形）。与
+    /// `cancelledIds` 同一取舍：宿主持覆写、内容层保持无状态。
+    @State private var advancedStatusByOrder: [String: OrderStatus] = [:]
+
+    /// 推进请求进行中。防连点重复提交（契约要求重复推进返回 409，
+    /// 不是幂等成功，所以前端必须拦住第二次点击）。
+    @State private var isAdvancing = false
+
     public init(
         onSendEntry: @escaping () -> Void = {},
         orders: any OrderRepository = OrderDetailSampleData.seededRepository,
@@ -495,15 +507,99 @@ public struct HomeView: View {
         confirmAccept(requestId: requestId)
     }
 
+    /// 任务进度推进（T586）：内容层本地预检通过后回调到这里，真调仓储落库。
+    ///
+    /// 链路：`OrderStateMachine.validate`（内容层已做）→ 本函数守卫连点 →
+    /// `orders.updateStatus`（Live 先拉详情再预检、Mock 同样双查）。
+    ///   成功 → 覆写 `advancedStatusByOrder`，本页按钮/状态卡随新状态变；
+    ///          详情装配的 `detail(for:)` 与时间线 `timelineEvents(for:)`
+    ///          同读这张表，返回即联动（与取消链同口径）。
+    ///   失败 → 只复位 `isAdvancing`：状态不变、按钮恢复可点、留页可重试。
+    ///          失败文案键（`carry.progress.*failed`）尚不存在（L10n 不在本卡
+    ///          边界），不在此借 `order.cancel.failed`——「无法取消」用在
+    ///          推进上是错话，缺口登记在 PR，待 Lead 补键后再挂提示位。
+    ///   409（已被别人推进）→ 走 `refreshAdvancedStatus` 拉最新状态覆写，
+    ///          不重发原请求（06-order-status 的 409 口径）。
+    private func confirmAdvance(orderNumber: String, to target: OrderStatus) {
+        guard !isAdvancing else { return }
+        isAdvancing = true
+        Task {
+            do {
+                let result = try await orders.updateStatus(id: orderNumber, to: target, remark: nil)
+                advancedStatusByOrder[orderNumber] = result.order.status
+            } catch AppError.conflict {
+                await refreshAdvancedStatus(orderNumber: orderNumber)
+            } catch {
+                // 留页可重试：不改状态、不动按钮之外的任何东西。
+            }
+            isAdvancing = false
+        }
+    }
+
+    /// 预检失败/409 时的刷新（T586）：拉仓储最新状态覆写集合。
+    ///
+    /// 拉不到（404/网络）就保持原样——这一页没有错误展示位，
+    /// 静默失败比弹一个无文案的提示更诚实；状态仍由下一次推进纠正。
+    private func refreshAdvancedStatus(orderNumber: String) async {
+        guard let fresh = try? await orders.fetchOrderDetail(id: orderNumber) else { return }
+        advancedStatusByOrder[orderNumber] = fresh.status
+    }
+
     /// 详情装配（T425）：样例详情 + 本栈的取消覆写。
     ///
     /// 取消成功后同一单详情状态变 `CANCELLED`，`canEdit` / `canCancel` /
     /// `canViewMatches` 随状态一并变 false，按钮自然消失，不另写分支。
     private func detail(for orderId: String) -> OrderDetail {
         let base = OrderDetailSampleData.detail(for: orderId)
-        return cancelledIds.contains(orderId)
-            ? OrderDetailSampleData.cancelled(base)
-            : base
+        if cancelledIds.contains(orderId) {
+            return OrderDetailSampleData.cancelled(base)
+        }
+        // T586：本栈刚推进成功的单，详情状态跟随覆写（否则推进后回详情
+        // 仍是旧状态，与进度页打架——与 `cancelledIds` 覆写同口径）。
+        // 全参重建照 `OrderDetailSampleData.cancelled(_:)` 同款写法：
+        // 逐字段搬运、只换 status，statusText 是旧状态的服务端副文案
+        // （如「Arriving today」），推进后已过期，故置 nil 不假装新鲜。
+        if let advanced = advancedStatusByOrder[orderId], advanced != base.status {
+            return OrderDetail(
+                orderId: base.orderId,
+                status: advanced,
+                statusText: nil,
+                pickupLabel: base.pickupLabel,
+                dropoffLabel: base.dropoffLabel,
+                distanceText: base.distanceText,
+                windowText: base.windowText,
+                cargoName: base.cargoName,
+                serviceType: base.serviceType,
+                weightText: base.weightText,
+                itemNote: base.itemNote,
+                carrier: base.carrier,
+                totalAmount: base.totalAmount
+            )
+        }
+        return base
+    }
+
+    /// 进度页的 job 装配（T586）：样例字段 + 本栈推进覆写后的最新状态。
+    ///
+    /// 状态只从覆写表现取，样例里的其余字段（起终点/金额/寄件人）仍是
+    /// 展示样例——真实订单数据接 `fetchOrderDetail` 是另一条链（见
+    /// `OrderDetailView` 的进页重拉），不在本卡范围。
+    private func progressJob(for orderNumber: String) -> OrderProgressJob {
+        let sample = OrderProgressSampleData.job(for: orderNumber)
+        guard let latest = advancedStatusByOrder[orderNumber], latest != sample.status else {
+            return sample
+        }
+        return OrderProgressJob(
+            orderNumber: sample.orderNumber,
+            status: latest,
+            pickup: sample.pickup,
+            dropoff: sample.dropoff,
+            parcel: sample.parcel,
+            collectCash: sample.collectCash,
+            senderName: sample.senderName,
+            senderDetail: sample.senderDetail,
+            arrivalText: sample.arrivalText
+        )
     }
 
     /// 编辑回填种子（T425）：用该单详情回填寄件三步草稿后由调用方压栈。
@@ -559,7 +655,9 @@ public struct HomeView: View {
         guard let order = OrdersListSampleData.allOrders.first(where: { $0.id == orderId }) else {
             return []
         }
-        let status: OrderStatus = cancelledIds.contains(orderId) ? .cancelled : order.status
+        let status: OrderStatus = cancelledIds.contains(orderId)
+            ? .cancelled
+            : (advancedStatusByOrder[orderId] ?? order.status)
         if let from = cancelledFrom[orderId], let reason = cancelReasons[orderId] {
             return TimelineDemoHistory.events(
                 for: status,
@@ -922,17 +1020,26 @@ public struct HomeView: View {
                 onBackToJobs: { path.removeAll() }
             )
         case .carryOrderProgress(let orderNumber):
+            // T586 真接线：`updateStatus` 的 Live+Mock 都已实现（契约
+            // `docs/backend/06-order-status.md` 无缺口），按钮启用、
+            // `onAdvance` 经 `confirmAdvance` 真调仓储：
+            //   连点守卫 `isAdvancing`、失败留页可重试、
+            //   成功覆写状态并联动详情/时间线（读同一张覆写表）。
+            //
             OrderProgressView(
-                job: OrderProgressSampleData.job(for: orderNumber),
-                // 同上的取舍：页面可达、状态可读，但「I have delivered it」**禁用**。
+                job: progressJob(for: orderNumber),
                 //
-                // ⚠️ 这一处与首页卡上那个按钮**不等价**，必须说清：
+                // ⚠️ 这一处与首页卡上那个按钮**仍不等价**，必须说清：
                 //   · 首页的 `I have delivered it` 现在可点 —— 它只是**跳转到这一页**
                 //     （跳转不需要后端，目标页存在，所以启用是对的）；
-                //   · 这一页的推进按钮要**真的把状态改成 DELIVERED 并落库**，
-                //     状态机还没有后端，所以禁用。
+                //   · 这一页的推进按钮**真的把状态写进仓储**（T586 已接线）：
+                //     点一次推进一态，终态换「Job completed」卡。
                 // 两者看起来是同名按钮，实际是「导航」与「写状态」两件事。
-                isActionAvailable: false,
+                isActionAvailable: !isAdvancing,
+                onAdvance: { confirmAdvance(orderNumber: orderNumber, to: $0) },
+                onInvalidAdvance: {
+                    Task { await refreshAdvancedStatus(orderNumber: orderNumber) }
+                },
                 onCall: {}
             )
         // ── 订单详情 B9 / 时间线 B11（T345）──
@@ -1296,4 +1403,3 @@ struct SavedRoutesLoader: View {
         }
     }
 }
-
