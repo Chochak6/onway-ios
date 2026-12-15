@@ -965,7 +965,12 @@ public struct HomeView: View {
             SendParcelView(
                 initial: SendParcelDraft(
                     cargoName: OrderDetailSampleData.detail(for: orderId).cargoName
-                )
+                ),
+                // 三行入口（T593）：已保存路线/历史在编辑链同样可用，
+                // 与新建链 `:919-920` 同口径补传——缺传时两行变 Coming soon 死行。
+                // onRepeatPastRequest 编辑语义保持现状（不传，由 B1 默认处理）。
+                onSavedRoutes: { path.append(.savedRoutes) },
+                onHistory: { path.append(.history) }
             ) { draft in
                 sendParcel = draft
                 path.append(.editPlace(orderId: orderId))
