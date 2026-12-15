@@ -6,10 +6,10 @@
 // 否则标签可见性、错误提示位置、单位后缀会逐页漂移。
 //
 // 五态（规格 §2.2.4）：
-// - default  描边 outline
+// - default  segmentTrack 灰底无描边固定框（T619 定版 ②）
 // - loading  N/A —— 字段自身不加载；提交中的只读由上层 AppButton 的 loading 承担
 // - disabled .disabled(true) + 字 textDisabled；**标签仍可见**（HIG：标签始终可见）
-// - error    描边 danger + 下方行内错误；**已填内容必须保留**
+// - error    灰底保留 + danger 1.5pt 边 + 下方行内错误；**已填内容必须保留**
 // - empty    N/A —— 空值是 default 的一种内容状态，不是组件态
 //
 // AX3：单位后缀移到输入框下方独立一行，不挤在框内（否则输入区被压到不可用）。
@@ -83,23 +83,9 @@ public struct AppTextField: View {
     /// 错误必须压住聚焦 —— 否则用户点进一个填错的框，红边框消失、看不出哪里错了。
     /// 这也是 iOS 原生控件的做法：错误态的视觉权重高于聚焦态。
     private var strokeColor: Color {
+        // 错误 > 聚焦（常态无边，见 inputRow overlay 条件）。
         if hasError { return AppColor.danger }
-        if effectiveFocused { return AppColor.primary }
-        return AppColor.outline
-    }
-
-    /// 描边粗细。
-    ///
-    /// 聚焦时 1pt → 1.5pt：iOS 原生输入框聚焦是「颜色变 + 略加粗」，
-    /// 只变颜色在浅色底上区分度不够（`outline` #E5E7EB 与 `primary` 同为浅色系边缘）。
-    /// 加 0.5pt 不会引起布局跳动（描边是 overlay，不占布局空间）。
-    private var strokeWidth: CGFloat {
-        // 错误态保持原来的 1pt：它是既有基线钉住的视觉，
-        // 加粗会让 `AppTextField_error` 基线变红，而基线不在本卡边界内。
-        // 只让聚焦态加粗 —— 那是本卡新增的反馈，没有既有基线约束。
-        if hasError { return 1 }
-        if effectiveFocused { return 1.5 }
-        return 1
+        return AppColor.primary
     }
 
     /// AX3 下单位后缀要挪到下方独立一行。
@@ -169,11 +155,18 @@ public struct AppTextField: View {
         .padding(.horizontal, AppSpacing.md + 2)
         .padding(.vertical, 11)
         .frame(minHeight: 48)
-        .background(isEnabled ? AppColor.surface : AppColor.background)
+        // T619 定版 ②（用户亲选）：常态就是固定框——segmentTrack 灰底、
+        // 无描边、r12、48 高。disabled 沿用 background 底（灰字不变）。
+        .background(
+            isEnabled ? AppColor.segmentTrack : AppColor.background
+        )
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(strokeColor, lineWidth: strokeWidth)
+            // 常态无边（灰底本身即框）；仅聚焦/错误出边，1.5pt（T619 规格）。
+            if hasError || effectiveFocused {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(strokeColor, lineWidth: 1.5)
+            }
         }
         .overlay {
             if effectiveFocused, !hasError {
@@ -347,21 +340,26 @@ struct BareInputField: View {
         // 后者也被 `AppTextField` 用，那里已经有自己的描边聚焦态，
         // 两处都画会叠成「边框 + 底色」双重反馈。
         .background {
-            // 负内边距让高亮**向外扩**，不占布局：
-            // 用 `.padding` 改布局会把 12 张含输入框的基线整体推移 6pt，
-            // 而基线不在本卡边界内。负 padding 只在绘制层外扩，布局零变化。
-            // 圆角跟随 shape（默认 .rounded 时与既有基线逐像素一致；.capsule 只在显式传入时变）。
+            // T619 定版 ②：裸出口默认带 segmentTrack 灰底（常态固定框），
+            // 使裸出口与带框版视觉一致；聚焦时在灰底上叠 primary 浅底（保留既有反馈）。
+            // 负内边距让底色**向外扩**覆盖逻辑区，不占布局：灰底与聚焦底同口径外扩，
+            // 布局零变化（既有基线只变框底色，不变尺寸）。
+            RoundedRectangle(cornerRadius: shape.radius, style: .continuous)
+                .fill(AppColor.segmentTrack.opacity(isEnabled ? 1 : 0.4))
+                .padding(.vertical, -5)
+                .padding(.horizontal, -8)
             RoundedRectangle(cornerRadius: shape.radius, style: .continuous)
                 .fill(AppColor.primary.opacity(effectiveFocused ? 0.14 : 0))
                 .padding(.vertical, -5)
                 .padding(.horizontal, -8)
         }
-        // T489 错误描边（只在显式传 errorMessage 时出现，既有调用零变化）：
+        // T489 错误描边（只在显式传 errorMessage 时出现）：
         // 裸出口不渲染错误文案行，只给红边，避免与容器文案双份。
+        // T619：错误边 1.5pt（与带框版同规格），灰底保留。
         .overlay {
             if hasError {
                 RoundedRectangle(cornerRadius: shape.radius, style: .continuous)
-                    .stroke(AppColor.danger, lineWidth: 1)
+                    .stroke(AppColor.danger, lineWidth: 1.5)
             }
         }
         .animation(.easeOut(duration: 0.15), value: isFocused)
