@@ -270,6 +270,14 @@
 	<string>请填写限制说明，如不承运钢琴</string>
 	<key>carry.restrictions.publish</key>
 	<string>发布路线</string>
+	<key>carry.restrictions.publishError.failed</key>
+	<string>发布失败，请检查网络后重试。</string>
+	<key>carry.restrictions.publishError.noCapacity</key>
+	<string>可用容量缺失，请返回选择车型后再发布。</string>
+	<key>carry.restrictions.publishError.noCoordinate</key>
+	<string>请在地图上重新选择起点和终点后再发布。</string>
+	<key>carry.restrictions.publishError.noTime</key>
+	<string>请选择出发和到达时间后再发布。</string>
 	<key>carry.restrictions.publishing</key>
 	<string>发布中…</string>
 	<key>carry.restrictions.selectedCount</key>

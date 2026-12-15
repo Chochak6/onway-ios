@@ -147,6 +147,10 @@ carry.restrictions.other	1	1
 carry.restrictions.otherNote.label	1	1
 carry.restrictions.otherNote.placeholder	1	1
 carry.restrictions.publish	1	1
+carry.restrictions.publishError.failed	1	1
+carry.restrictions.publishError.noCapacity	1	1
+carry.restrictions.publishError.noCoordinate	1	1
+carry.restrictions.publishError.noTime	1	1
 carry.restrictions.publishing	1	1
 carry.restrictions.selectedCount	1	1
 carry.restrictions.sharedDelivery	1	1
@@ -463,6 +467,8 @@ send.place.dropoff.hint	1	1
 send.place.dropoff.label	1	1
 send.place.dropoff.pasteHint	1	1
 send.place.dropoff.placeholder	1	1
+send.place.error.dropoff.required	1	1
+send.place.error.pickup.required	1	1
 send.place.error.required	1	1
 send.place.next	1	1
 send.place.pickOnMap	1	1

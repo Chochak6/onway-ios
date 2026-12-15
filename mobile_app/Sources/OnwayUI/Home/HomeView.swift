@@ -1226,16 +1226,16 @@ public struct HomeView: View {
 
         guard let origin = carryRoute.originPoint,
               let destination = carryRoute.destinationPoint else {
-            carryPublishError = L10n.text("map.picker.location.unavailable")
+            carryPublishError = L10n.text("carry.restrictions.publishError.noCoordinate")
             return
         }
         guard let departure = carryRoute.departure,
               let arrival = carryRoute.arrival else {
-            carryPublishError = L10n.text("carry.route.error.arrivalBeforeDeparture")
+            carryPublishError = L10n.text("carry.restrictions.publishError.noTime")
             return
         }
         guard let liters = carryCapacityLiters else {
-            carryPublishError = L10n.text("carry.capacity.error.mustBePositive")
+            carryPublishError = L10n.text("carry.restrictions.publishError.noCapacity")
             return
         }
 
@@ -1265,7 +1265,7 @@ public struct HomeView: View {
                 _ = try await routes.publishRoute(routeDraft)
                 carryPublishSucceeded = true
             } catch {
-                carryPublishError = L10n.text("home.error.message")
+                carryPublishError = L10n.text("carry.restrictions.publishError.failed")
             }
             carryPublishing = false
         }
