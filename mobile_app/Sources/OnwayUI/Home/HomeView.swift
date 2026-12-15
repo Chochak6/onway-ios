@@ -892,12 +892,21 @@ public struct HomeView: View {
             }
             .frame(minHeight: AppTouchTarget.minimum)
             .padding(.horizontal, AppSpacing.md)
-            .background(AppColor.surface.opacity(0.85))
+            // T643：真悬浮卡——不透明 surface 底 + 描边 + md 阴影分层。
+            // 此前 surface.opacity(0.85) 半透明，列表行滚到卡下时透出来糊字、
+            // 还盖住「View all」，用户真机亲指「要一个悬浮卡片」即此。
+            .background(AppColor.surface)
             .clipShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous)
                     .stroke(AppColor.border, lineWidth: 1)
             }
+            .shadow(
+                color: AppShadow.mdColor,
+                radius: AppShadow.mdRadius,
+                x: 0,
+                y: AppShadow.mdOffsetY
+            )
         }
         .buttonStyle(.plain)
         .padding(.horizontal, AppSpacing.pageHorizontal)
