@@ -114,6 +114,9 @@ public enum HomeCopy {
 
     public static var repeatTitle: String { L10n.text("home.quick.repeat") }
     public static var repeatSubtitle: String { L10n.text("home.quick.repeatSample") }
+    /// 第一行只读说明（T664 D1）：历史列表尚未接线时明确「暂无历史订单」，
+    /// 不再画 chevron/样例副标题冒充可点。文案走生成链（pieces/home）。
+    public static var repeatUnavailable: String { L10n.text("home.quick.repeatUnavailable") }
     /// 承运语境的第一行标题（T539）：同一个 onRepeat 动作，文案换成「改为发件」（运行验收见 PR 正文，基线图为证）。
     /// 寄件/首页仍用 repeatTitle（Repeat a previous request），组件默认行为不变。
     public static var repeatCarryTitle: String { L10n.text("home.quick.repeatCarry") }
@@ -188,7 +191,7 @@ public enum HomeCopy {
             // 已保存路线 / 历史」，原来的「已保存地址」行被用户口径里的
             // 「已保存路线」取代。`allStrings` 是**屏幕可见文案**清单，
             // 留着它就是清单在说谎。
-            repeatTitle, repeatSubtitle,
+            repeatTitle, repeatSubtitle, repeatUnavailable,
             savedRoutesTitle, historyTitle, comingSoon,
             paymentNote,
             emptyTitle, emptyMessage,
@@ -1219,6 +1222,11 @@ extension HomeContent where CarryContent == EmptyView {
 /// 底部各调一份，布局与手势只有这一份实现。
 /// 已保存路线/历史在对应页面（#175 / T480）合入主干前保持 Coming soon
 /// （无 chevron、`announcesAsButton: false`），不以空闭包冒充可用。
+///
+/// T664 D1：第一行「重复上一次请求」历史列表尚未接线，落点只是新建链，
+/// 名实不符。组件级去伪可点：去 chevron、去 onTap、右侧只读说明
+/// （`HomeCopy.repeatUnavailable`），无障碍不报按钮；三处装配一致。
+/// `onRepeat` 参数保留仅为兼容既有调用签名，不再挂到第一行手势上。
 public struct HomeQuickEntries: View {
 
     private let onRepeat: () -> Void
@@ -1250,15 +1258,16 @@ public struct HomeQuickEntries: View {
 
     public var body: some View {
         VStack(spacing: 0) {
+            // T664 D1：历史列表未接线前第一行只读——不画 chevron、不挂 onTap，
+            // 右侧说明「暂无历史订单」，读屏不报按钮（announcesAsButton: false）。
+            // 样例副标题（repeatSubtitle）不再渲染，避免暗示真有一条可重复的请求。
             AppListRow(
                 symbol: AppIcon.Field.retry,
                 title: repeatTitle,
-                subtitle: repeatSubtitle,
-                showsChevron: true
+                value: HomeCopy.repeatUnavailable,
+                announcesAsButton: false
             )
             .padding(.vertical, AppSpacing.sm)
-            .contentShape(Rectangle())
-            .onTapGesture(perform: onRepeat)
 
             AppFormDivider()
 
