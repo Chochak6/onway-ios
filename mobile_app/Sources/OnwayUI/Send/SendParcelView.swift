@@ -812,10 +812,11 @@ public struct SendParcelContent: View {
         // 每格仍带 placeholder（长/宽/高，取自既有 key）：三个紧挨的数字框若
         // 全无标注，用户无法判断哪个是长。单位 `cm` 排在最后，满足 SCREENS B1
         // 的「单位必须随数值出现，不允许裸数字」。
+        // T608：错误不再整行红字——三格各自独立判定，出错格描红边，
+        // 行级 errorMessage 不再传（整行红字不指字段，正是 T596 P2 的问题）。
         AppFormRow(
             icon: AppIcon.Field.size,
-            label: SendParcelCopy.dimensionsLabel,
-            errorMessage: dimensionsErrorText
+            label: SendParcelCopy.dimensionsLabel
         ) {
             HStack(spacing: AppSpacing.xs) {
                 // 三个输入**逐个写开**，不抽一个 `dimensionInput(...)` 辅助函数：
@@ -829,7 +830,8 @@ public struct SendParcelContent: View {
                 AppTextField.bareInput(
                     kind: .decimal,
                     text: $dimensions.length,
-                    placeholder: SendParcelCopy.lengthLabel
+                    placeholder: SendParcelCopy.lengthLabel,
+                    errorMessage: lengthFieldError
                 )
                 .monospacedDigit()
                 .accessibilityLabel(SendParcelCopy.lengthLabel)
@@ -839,7 +841,8 @@ public struct SendParcelContent: View {
                 AppTextField.bareInput(
                     kind: .decimal,
                     text: $dimensions.width,
-                    placeholder: SendParcelCopy.widthLabel
+                    placeholder: SendParcelCopy.widthLabel,
+                    errorMessage: widthFieldError
                 )
                 .monospacedDigit()
                 .accessibilityLabel(SendParcelCopy.widthLabel)
@@ -849,7 +852,8 @@ public struct SendParcelContent: View {
                 AppTextField.bareInput(
                     kind: .decimal,
                     text: $dimensions.height,
-                    placeholder: SendParcelCopy.heightLabel
+                    placeholder: SendParcelCopy.heightLabel,
+                    errorMessage: heightFieldError
                 )
                 .monospacedDigit()
                 .accessibilityLabel(SendParcelCopy.heightLabel)
@@ -913,18 +917,19 @@ public struct SendParcelContent: View {
 
     // MARK: - 行内错误
 
-    /// 尺寸行该显示的错误文案。
-    ///
-    /// 三个数字共用一行，而 `AppFormRow` 只有一个 `errorMessage` 位置 ——
-    /// 所以按 长 → 宽 → 高 的顺序取**第一条**错误。不是把三条拼起来：
-    /// 一行红字下面再叠两行，用户只会看到一片红。
-    ///
-    /// 每条错误文案里都带着字段名（`ParcelValidation.dimensionError(_:label:)`
-    /// 把 label 写进了 arguments），所以取第一条也说得清是哪一格错了。
-    private var dimensionsErrorText: String? {
+    // T608：三格各自独立的字段错误（字段级定位，照登录页 FieldErrorText 模式）。
+    // 没点过「下一步」且该格为空 → 不标红（与既有行级口径一致）；填了但非法 → 该格红边。
+    // 无错的格子不描边，三字段错时各自标。
+    private var lengthFieldError: String? {
         dimensionErrorText(dimensions.length, label: SendParcelCopy.lengthLabel)
-            ?? dimensionErrorText(dimensions.width, label: SendParcelCopy.widthLabel)
-            ?? dimensionErrorText(dimensions.height, label: SendParcelCopy.heightLabel)
+    }
+
+    private var widthFieldError: String? {
+        dimensionErrorText(dimensions.width, label: SendParcelCopy.widthLabel)
+    }
+
+    private var heightFieldError: String? {
+        dimensionErrorText(dimensions.height, label: SendParcelCopy.heightLabel)
     }
 
     /// 单格尺寸的错误文案。没点过「下一步」且这一格还是空的 → 不显示。
