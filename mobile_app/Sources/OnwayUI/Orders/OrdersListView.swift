@@ -48,6 +48,7 @@
 // 每种状态该说什么话由类型决定，新增状态时编译器会要求补一条。
 
 import SwiftUI
+import OnwayData
 import OnwayDomain
 import OnwayUIKit
 
@@ -555,6 +556,10 @@ public struct OrdersListView: View {
     /// 与 `HomeView` 同一份口径。局限见种子那份注释。后端接上后改根注入。
     private let orderRepository: any OrderRepository
 
+    /// 路线仓储（T593）：编辑链 B1「已保存路线」行取数用，与 HomeView 同口径
+    /// （默认种子仓储 `RouteRepositoryMock.seeded()`）。根注入改走 AppDependencies 时一并替换。
+    private let routes: any RouteRepository
+
     /// 定位能力，从 Environment 取（与 `HomeView` 同一契约：Tab 根必须零参
     /// 构造，见 `LocationProviderKey` 的注释）。编辑链 B2 选点需要它。
     @Environment(\.locationProvider) private var locationProvider
@@ -565,11 +570,13 @@ public struct OrdersListView: View {
     public init(
         onSearch: @escaping () -> Void = {},
         onSelectOrder: @escaping (String) -> Void = { _ in },
-        orders: any OrderRepository = OrderDetailSampleData.seededRepository
+        orders: any OrderRepository = OrderDetailSampleData.seededRepository,
+        routes: any RouteRepository = RouteRepositoryMock.seeded()
     ) {
         self.onSearch = onSearch
         self.onSelectOrder = onSelectOrder
         self.orderRepository = orders
+        self.routes = routes
     }
 
     /// 当前分段的订单（T425 + T428）：样例行打底，去掉已取消单，
@@ -667,6 +674,12 @@ public struct OrdersListView: View {
         case editTime(orderId: String)
         /// `/orders/<单号>/edit/review` —— 编辑寄件单 B4（T425，Save changes）
         case editReview(orderId: String)
+        /// 已保存路线（T479 页）：编辑链 B1「已保存路线」行的落点（T593）。
+        /// 与 Home 栈 `.savedRoutes` 同页；内容由 `SavedRoutesLoader` 按当前账号取。
+        case savedRoutes
+        /// 历史（T480 页）：编辑链 B1「历史」行的落点（T593）。
+        /// 与 Home 栈 `.history` 同页；只看已完成订单。
+        case history
     }
 
     @State private var path: [OrdersListRoute] = []
@@ -772,7 +785,12 @@ public struct OrdersListView: View {
             SendParcelView(
                 initial: SendParcelDraft(
                     cargoName: OrderDetailSampleData.detail(for: orderId).cargoName
-                )
+                ),
+                // 三行入口（T593）：已保存路线/历史在编辑链同样可用，
+                // 与 Home 栈新建/编辑链同口径补传——缺传时两行变 Coming soon 死行。
+                // onRepeatPastRequest 编辑语义保持现状（不传，由 B1 默认处理）。
+                onSavedRoutes: { path.append(.savedRoutes) },
+                onHistory: { path.append(.history) }
             ) { draft in
                 editParcelDraft = draft
                 path.append(.editPlace(orderId: orderId))
@@ -806,6 +824,13 @@ public struct OrdersListView: View {
             ) {
                 finishEdit(orderId: orderId)
             }
+        // ── 编辑链 B1 三行入口页（T593）：与 Home 栈同页、同取数口径 ──
+        case .savedRoutes:
+            // 已保存路线（T479）：与 Home 栈 `.savedRoutes` 同页，走同一取数外壳。
+            SavedRoutesLoader(repository: routes)
+        case .history:
+            // 历史（T480）：与 Home 栈 `.history` 同页，只看已完成订单。
+            HistoryView(orders: OrdersListSampleData.orders(in: .completed))
         }
     }
 

@@ -118,9 +118,9 @@ public enum HomeCopy {
     /// 寄件/首页仍用 repeatTitle（Repeat a previous request），组件默认行为不变。
     public static var repeatCarryTitle: String { L10n.text("home.quick.repeatCarry") }
 
-    /// 已保存路线（T467 新增）。本期无页面，行内标「即将上线」。
+    /// 已保存路线（T467 新增）：行接线后进 SavedRoutesView（T479/T516）。
     public static var savedRoutesTitle: String { L10n.text("home.quick.savedRoutes") }
-    /// 历史（T467 新增）。本期无页面，行内标「即将上线」。
+    /// 历史（T467 新增）：行接线后进 HistoryView（T480/T516）。
     public static var historyTitle: String { L10n.text("home.quick.history") }
     /// 「即将上线」标记。复用既有 `me.settings.comingSoon`（en/zh 已定稿），
     /// 不为这一处再造同义键。
