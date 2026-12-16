@@ -165,7 +165,25 @@ public enum HomeCopy {
     /// 反馈，用户须自己猜小卡含义。改整句后一句话说清已提交 + 等待中，
     /// 不拼两段半截词。小卡仍是会话内刚提交信号（见 `submittedOrderId`），
     /// 文案只说已提交/等待中，不编造已落库状态。
+    /// T697 起悬浮卡拆两行后此键保留作兜底（标题拆出 waiting/candidates 后
+    /// 单行整句不再直接渲染，但键与译文保留，不删）。
     public static var activeSubmitted: String { L10n.text("home.active.submitted") }
+
+    /// 悬浮卡标题·等待态（T697）：无候选时整句。无禁词（避 carrier/driver）。
+    public static var activeWaiting: String { L10n.text("home.active.waiting") }
+
+    /// 悬浮卡标题·有候选态（T697）：`%@` = 候选数，**必须传 String**
+    /// （%@ 传 Int 在部分系统版本上 SIGSEGV，见全页 %@ 规范）。
+    /// count=0 不走此键（走等待态，不编数）。
+    public static func activeCandidates(count: Int) -> String {
+        L10n.text("home.active.candidates", [String(count)])
+    }
+
+    /// 悬浮卡副行（T697）：`%@ · %@` = 单号 · 路线。无路线时调用方只传单号
+    /// 不拼此键（只显单号）；无单号时整行隐藏。
+    public static func activeMeta(orderId: String, route: String) -> String {
+        L10n.text("home.active.meta", [orderId, route])
+    }
 
     // MARK: 加载态
 
@@ -198,7 +216,7 @@ public enum HomeCopy {
             paymentNote,
             emptyTitle, emptyMessage,
             errorTitle, errorMessage, errorRetry,
-            activeSubmitted,
+            activeSubmitted, activeWaiting,
         ]
     }
 
@@ -976,11 +994,14 @@ private let onSavedAddresses: () -> Void
         }
     }
 
-    /// 分组卡里的**一条**订单：两层。
+    /// 分组卡里的**一条**订单：两层（T697 收敛）。
     ///
     /// 上行：状态点 + 单号 + 状态签 + 右侧金额 + chevron
-    /// 下行：完整起终点路线（**不截断**）
-    /// 在途单再加一条：进度条 + 百分比、以及「已取件 · 预计今天」那行
+    /// 下行：路线一句，在途时间并入本行尾部小字（不再单开时间行）
+    ///
+    /// 进度点行已删除（T697）：走到哪一步由状态签承担、里程碑词在
+    /// 详情页时间线有，不再在列表行里画点阵（原 PENDING 两套词问题
+    /// 随删除自动消失）。
     ///
     /// ── 状态点为什么同时保留状态签 ──────────────────────────────────
     /// 设计定稿两者都在：圆点给「一眼扫过去分色」，状态签给「这个词是什么」。
@@ -1022,59 +1043,26 @@ private let onSavedAddresses: () -> Void
                     .accessibilityHidden(true)
             }
 
-            // 下行：完整路线。设计定稿要求「不截断」——
+            // 下行：完整路线 + 在途时间尾字（T697）。设计定稿要求「不截断」——
             // `Pavilion KL → Mid Valley Megamall` 这条真实长度必须整条读得出来，
             // 截成 `Mid Valley Mega…` 等于把用户最需要认的那一段切掉。
             // 真遇到超长（AX 放大后）才允许换行，靠 `fixedSize` 撑高而不是省略号。
+            // 在途时间（取件·预计到达）并入本行尾部小字，不再单开一行。
             HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
                 Text("\(order.pickup) → \(order.dropoff)")
                     .font(AppFont.subheadline)
                     .foregroundStyle(AppColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+
+                if let pickedUpAt = order.pickedUpAt, let arrivingAt = order.arrivingAt {
+                    Text(L10n.text("home.card.pickedUpArriving", [pickedUpAt, arrivingAt]))
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Spacer(minLength: 0)
             }
             .padding(.leading, Self.statusDotSize + AppSpacing.sm)
-
-            // 状态段：**每个状态都有**（用户原话「进度应该是状态」）。
-            // 取消态由 `OrderStatus.showsMilestones` 判定不画，视图不判状态。
-            //
-            // PENDING 特例（T560 方案 B）：chip 已写「Pending」，
-            // 进度行第一刻度的里程碑词却是「Published」——同一状态两套词
-            // 同屏并存，用户看不懂（T506 已报）。其余五态的 milestone 词
-            // 与 chip 同词（Accepted / Picked up / …），不存在该问题。
-            // 所以只在 PENDING 时不渲染里程碑文字、只留圆点，状态含义由
-            // chip 承担。不改 `order.detail.milestone.published` 的译文：
-            // 时间线页它仍是「已发生的事件名」，与详情页设计注释一致
-            // （OrderDetailView:42-46，状态词与里程碑事件名是两套概念）。
-            if order.status.showsMilestones {
-                HStack(spacing: AppSpacing.xs) {
-                    milestoneDots(order.status)
-
-                    if order.status != .pending {
-                        Text(L10n.text(order.status.milestoneKey))
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppColor.textSecondary)
-                            .lineLimit(1)
-                    }
-                }
-                .padding(.leading, Self.statusDotSize + AppSpacing.sm)
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(
-                    order.status == .pending
-                        ? L10n.text("order.status.pending")
-                        : L10n.text(order.status.milestoneKey)
-                )
-            }
-
-            // 时间行：只有带取件/预计到达时间的单才有（在途）。
-            // 它给的是时间，不是比例 —— 与「不要百分比」并不冲突。
-            if let pickedUpAt = order.pickedUpAt, let arrivingAt = order.arrivingAt {
-                Text(L10n.text("home.card.pickedUpArriving", [pickedUpAt, arrivingAt]))
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, Self.statusDotSize + AppSpacing.sm)
-            }
         }
         .padding(.vertical, AppSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1083,41 +1071,6 @@ private let onSavedAddresses: () -> Void
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isButton)
     }
-
-    /// 四段小圆点：已过实心、当前高亮（略大）、未到空心。
-    ///
-    /// 三态靠**形状与填充**区分，不单靠颜色 —— 色觉障碍用户也要能看出
-    /// 「走到哪了」。这与 `StatusChip` 用图标形状区分状态是同一条规矩。
-    private func milestoneDots(_ status: OrderStatus) -> some View {
-        HStack(spacing: Self.milestoneDotSpacing) {
-            ForEach(0..<Self.milestoneCount, id: \.self) { index in
-                let isReached = index <= status.milestoneIndex
-                let isCurrent = index == status.milestoneIndex
-                Circle()
-                    .fill(isReached ? AppColor.primary : AppColor.surface)
-                    .overlay {
-                        Circle()
-                            .strokeBorder(
-                                isReached ? AppColor.primary : AppColor.border,
-                                lineWidth: AppStroke.hairline
-                            )
-                    }
-                    .frame(
-                        width: isCurrent ? Self.milestoneDotCurrent : Self.milestoneDotDiameter,
-                        height: isCurrent ? Self.milestoneDotCurrent : Self.milestoneDotDiameter
-                    )
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
-    /// 四段里程碑的段数。与 `OrderStatus.milestoneIndex` 的 0...3 对应。
-    private static var milestoneCount: Int { 4 }
-
-    /// 圆点直径与间距（设计定稿的细点）。组件层允许具名常量。
-    private static var milestoneDotDiameter: CGFloat { 6 }
-    private static var milestoneDotCurrent: CGFloat { 8 }
-    private static var milestoneDotSpacing: CGFloat { 4 }
 
     /// 状态点颜色。取既有语义色，不新造色值。
     ///

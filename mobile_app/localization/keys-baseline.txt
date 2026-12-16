@@ -256,6 +256,9 @@ field.password	1	1
 history.empty.body	1	1
 history.empty.title	1	1
 history.title	1	1
+home.active.candidates	1	1
+home.active.meta	1	1
+home.active.waiting	1	1
 home.active.submitted	1	1
 home.card.inProgressCount	1	1
 home.card.pickedUpArriving	1	1

@@ -869,27 +869,65 @@ public struct HomeView: View {
         #endif
     }
 
-    /// 进行中小卡：一行成功态文案（T693）+ chevron。
+    /// 匹配悬浮卡（T697 拆层）：状态标题 + 单号路线副行两行。
     ///
     /// 点卡 → 匹配列表（`.matches`）。本卡只读：不放取消/编辑按钮——
     /// 那是 T425（取消落库点）+ T417b（编辑 mode）的事，小卡上放操作按钮
     /// 定稿已否决（防误触，且取消要二次确认）。
-    /// 文案为整句「Request submitted · waiting for a carrier to accept」
-    /// （T693 升级，不再拼「In progress · Searching…」状态标签拼接）。
+    /// 标题按候选数分流：`matchResult` 为 `.candidates` 且非空 → 有候选态
+    /// （✓ 图标 + `home.active.candidates` %@ count，传 String），
+    /// 其余（空/未查/失败）→ 等待态（◷ 图标 + `home.active.waiting`），不编数。
+    /// 副行 `home.active.meta`（单号 · 路线）：无路线只显单号，无单号隐藏副行；
+    /// 长路线尾截保后半段（`.truncationMode(.head)`），卡高不随文案增长。
+    /// 单行整句键 `home.active.submitted` 保留作兜底不删（T693）。
     private var inProgressCard: some View {
-        Button {
+        let candidateCount: Int = {
+            if case .candidates(let pool) = matchResult { return pool.count }
+            return 0
+        }()
+        let hasCandidates = candidateCount > 0
+        let titleText = hasCandidates
+            ? HomeCopy.activeCandidates(count: candidateCount)
+            : HomeCopy.activeWaiting
+        let metaText: String? = {
+            guard let orderId = submittedOrderId, !orderId.isEmpty else { return nil }
+            let routeParts = [sendPlace.pickup, sendPlace.dropoff]
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+            let route = routeParts.joined(separator: " → ")
+            return route.isEmpty
+                ? orderId
+                : HomeCopy.activeMeta(orderId: orderId, route: route)
+        }()
+
+        return Button {
             path.append(.matches)
         } label: {
-            HStack(spacing: AppSpacing.sm) {
-                Circle()
-                    .fill(AppColor.primary)
-                    .frame(width: AppSpacing.sm, height: AppSpacing.sm)
+            HStack(spacing: AppSpacing.md) {
+                Image(systemName: hasCandidates ? AppIcon.Field.checkmarkCircle : AppIcon.Field.clock)
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(AppColor.primary)
+                    .frame(width: AppTile.size, height: AppTile.size)
+                    .background(
+                        AppColor.tileFill,
+                        in: RoundedRectangle(cornerRadius: AppTile.radius, style: .continuous)
+                    )
                     .accessibilityHidden(true)
 
-                Text(HomeCopy.activeSubmitted)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text(titleText)
+                        .font(AppFont.subheadline.weight(.semibold))
+                        .foregroundStyle(AppColor.textPrimary)
+                        .lineLimit(1)
+
+                    if let metaText {
+                        Text(metaText)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                    }
+                }
 
                 Spacer(minLength: AppSpacing.sm)
 
@@ -900,9 +938,8 @@ public struct HomeView: View {
             }
             .frame(minHeight: AppTouchTarget.minimum)
             .padding(.horizontal, AppSpacing.md)
+            .padding(.vertical, AppSpacing.sm)
             // T643：真悬浮卡——不透明 surface 底 + 描边 + md 阴影分层。
-            // 此前 surface.opacity(0.85) 半透明，列表行滚到卡下时透出来糊字、
-            // 还盖住「View all」，用户真机亲指「要一个悬浮卡片」即此。
             .background(AppColor.surface)
             .clipShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
             .overlay {
@@ -919,7 +956,8 @@ public struct HomeView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, AppSpacing.pageHorizontal)
         .padding(.bottom, AppSpacing.sm)
-        .accessibilityLabel(HomeCopy.activeSubmitted)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(metaText.map { "\(titleText) · \($0)" } ?? titleText)
         .accessibilityAddTraits(.isButton)
     }
 
