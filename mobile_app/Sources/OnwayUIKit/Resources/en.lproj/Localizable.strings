@@ -710,10 +710,16 @@
 	<string>Push notifications are not available in this version. Preferences are saved on this device only.</string>
 	<key>me.page.notifications.matchResults</key>
 	<string>Match results</string>
+	<key>me.page.notifications.matchResults.detail</key>
+	<string>When someone can take your parcel</string>
 	<key>me.page.notifications.orderUpdates</key>
 	<string>Order updates</string>
+	<key>me.page.notifications.orderUpdates.detail</key>
+	<string>Status changes and delivery progress</string>
 	<key>me.page.notifications.systemNotices</key>
 	<string>System notices</string>
+	<key>me.page.notifications.systemNotices.detail</key>
+	<string>Account, security and app updates</string>
 	<key>me.page.notifications.title</key>
 	<string>Notifications</string>
 	<key>me.page.payment.noCard</key>

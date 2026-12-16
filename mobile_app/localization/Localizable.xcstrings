@@ -5818,6 +5818,22 @@
         }
       }
     },
+    "me.page.notifications.matchResults.detail": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When someone can take your parcel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有人能接你的包裹时"
+          }
+        }
+      }
+    },
     "me.page.notifications.orderUpdates": {
       "localizations": {
         "en": {
@@ -5834,6 +5850,22 @@
         }
       }
     },
+    "me.page.notifications.orderUpdates.detail": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status changes and delivery progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "订单状态与配送进度"
+          }
+        }
+      }
+    },
     "me.page.notifications.systemNotices": {
       "localizations": {
         "en": {
@@ -5846,6 +5878,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "系统通知"
+          }
+        }
+      }
+    },
+    "me.page.notifications.systemNotices.detail": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account, security and app updates"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账户、安全与应用更新"
           }
         }
       }

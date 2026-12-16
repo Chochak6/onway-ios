@@ -710,10 +710,16 @@
 	<string>本版本暂不支持推送通知，以下开关仅保存在本设备。</string>
 	<key>me.page.notifications.matchResults</key>
 	<string>匹配结果</string>
+	<key>me.page.notifications.matchResults.detail</key>
+	<string>有人能接你的包裹时</string>
 	<key>me.page.notifications.orderUpdates</key>
 	<string>订单动态</string>
+	<key>me.page.notifications.orderUpdates.detail</key>
+	<string>订单状态与配送进度</string>
 	<key>me.page.notifications.systemNotices</key>
 	<string>系统通知</string>
+	<key>me.page.notifications.systemNotices.detail</key>
+	<string>账户、安全与应用更新</string>
 	<key>me.page.notifications.title</key>
 	<string>通知</string>
 	<key>me.page.payment.noCard</key>
