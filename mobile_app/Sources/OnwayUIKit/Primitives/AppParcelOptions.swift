@@ -390,7 +390,11 @@ public struct AppParcelOptions: View {
                 customWeightChip
             }
 
-            if weightCustomExpanded || weightError != nil {
+            // T682：展开条件含 isCustomWeight 本身——返回再进时组件 @State
+            // 重置为收起，但值还在（501），展开框必须随值恢复（否则值在
+            // HomeView 里、画面却看不见）。等价于 onAppear 按值种入，
+            // 且外部改值（回填）时也自愈，不依赖生命周期回调时序。
+            if weightCustomExpanded || isCustomWeight || weightError != nil {
                 customWeightField
             }
 

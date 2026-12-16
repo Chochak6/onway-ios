@@ -429,7 +429,7 @@
 	<key>carry.time.mode.window</key>
 	<string>出发时间段</string>
 	<key>carry.time.subtitle</key>
-	<string>第 3 步，共 4 步</string>
+	<string>第 4 步，共 5 步</string>
 	<key>common.actionUnavailable</key>
 	<string>该操作暂不可用。</string>
 	<key>common.loadFailed</key>
