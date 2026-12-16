@@ -511,6 +511,10 @@ private let onSavedAddresses: () -> Void
     /// 失败态点「重试」。默认空闭包：骨架期没有数据源可重拉，
     /// 但按钮**必须在**（用户要有一个「再试一次」的出口）。
     private let onRetry: () -> Void
+    /// 悬浮卡在场时内容尾多留一卡高空白（T703）：footer overlay 钉底不推开
+    /// 滚动域，首屏未滚到底时内容尾行会贴在卡后。默认 false → 全部基线
+    /// 与其它调用恒等；HomeView 按 `submittedOrderId != nil` 传真。
+    private let showsFloatingCardSpacing: Bool
 
     // MARK: 初始化
 
@@ -537,7 +541,8 @@ private let onSavedAddresses: () -> Void
         onRepeatPastRequest: @escaping () -> Void = {},
         onSavedAddresses: @escaping () -> Void = {},
         onSeeAllOrders: @escaping () -> Void = {},
-        onRetry: @escaping () -> Void = {}
+        onRetry: @escaping () -> Void = {},
+        showsFloatingCardSpacing: Bool = false
     ) {
         self.segment = segment
         self.onSelectSegment = onSelectSegment
@@ -551,6 +556,7 @@ private let onSavedAddresses: () -> Void
         self.onSavedAddresses = onSavedAddresses
         self.onSeeAllOrders = onSeeAllOrders
         self.onRetry = onRetry
+        self.showsFloatingCardSpacing = showsFloatingCardSpacing
     }
 
     // MARK: - Body
@@ -619,6 +625,15 @@ private let onSavedAddresses: () -> Void
             mainActionCard
             inProgressSection
             paymentNote
+
+            // 悬浮卡避让空白（T703）：卡在场时在滚动域内尾部多留一卡高，
+            // 说明行整体上移脱离卡后（外层 padding 只缩 frame 推不动域内
+            // 尾行，真机帧实证）。量沿 AppSpacing 组合（xl+xxl），不造数值。
+            if showsFloatingCardSpacing {
+                Color.clear
+                    .frame(height: AppSpacing.xl + AppSpacing.xxl)
+                    .accessibilityHidden(true)
+            }
         }
     }
 

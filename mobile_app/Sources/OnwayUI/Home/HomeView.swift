@@ -844,7 +844,10 @@ public struct HomeView: View {
                 // 是往下走一层，返回应回首页；切 Tab 会换掉整个栈。
                 onSeeAllOrders: {
                     path.append(.allOrders)
-                }
+                },
+                // 悬浮卡避让（T703）：卡在场时内容尾加一卡高空白（滚动域内），
+                // 只此一处生效；外层 padding 版已撤（真机帧证伪：推不动域内尾行）。
+                showsFloatingCardSpacing: submittedOrderId != nil
             )
         } footer: {
             // 进行中小卡（T424）：刚提交完一单时贴在 TabBar 上方浮一层。
