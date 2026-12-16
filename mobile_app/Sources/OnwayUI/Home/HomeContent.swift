@@ -511,6 +511,11 @@ private let onSavedAddresses: () -> Void
     /// 失败态点「重试」。默认空闭包：骨架期没有数据源可重拉，
     /// 但按钮**必须在**（用户要有一个「再试一次」的出口）。
     private let onRetry: () -> Void
+    /// 悬浮卡在场（展开大卡或左侧小窗）时，内容滚动域尾部按新卡高留白
+    /// （T710）。footer 是 overlay 钉底、不推开滚动域，尾部不避让时付款
+    /// 说明会被卡整段盖住（T707 真机帧实证）。默认 false → 全部既有基线
+    /// 与其它调用恒等；HomeView 按 `submittedOrderId != nil` 传真。
+    private let showsFloatingCardSpacing: Bool
 
     // MARK: 初始化
 
@@ -537,7 +542,8 @@ private let onSavedAddresses: () -> Void
         onRepeatPastRequest: @escaping () -> Void = {},
         onSavedAddresses: @escaping () -> Void = {},
         onSeeAllOrders: @escaping () -> Void = {},
-        onRetry: @escaping () -> Void = {}
+        onRetry: @escaping () -> Void = {},
+        showsFloatingCardSpacing: Bool = false
     ) {
         self.segment = segment
         self.onSelectSegment = onSelectSegment
@@ -551,6 +557,7 @@ private let onSavedAddresses: () -> Void
         self.onSavedAddresses = onSavedAddresses
         self.onSeeAllOrders = onSeeAllOrders
         self.onRetry = onRetry
+        self.showsFloatingCardSpacing = showsFloatingCardSpacing
     }
 
     // MARK: - Body
@@ -561,10 +568,34 @@ private let onSavedAddresses: () -> Void
         // 分段控件**在四态之外**：它切换的是「看哪一段」，与订单数据的状态无关。
         // 把它放进某个 phase 分支里，会让加载中时切换器消失、数据到了又出现 ——
         // 那是比布局跳动更糟的事（用户会以为切换器坏了）。
-        VStack(alignment: .leading, spacing: AppSpacing.xl) {
+        VStack(alignment: .leading, spacing: sectionSpacing) {
             segmentControl
             content
         }
+        // T710：卡在场时压缩后的纵向节奏平滑过渡（只在信号翻转时动）。
+        .animation(.easeInOut(duration: 0.24), value: showsFloatingCardSpacing)
+    }
+
+    // MARK: - T710 卡在场时的纵向节奏收紧
+
+    /// 悬浮卡在场时（展开大卡 94pt / 左侧小窗 60pt 两态同信号）压缩纵向间距，
+    /// 把付款说明顶到悬浮卡上方——首屏 offset 0 也要完整可见（尾留白只修
+    /// 「滚到底」，改不了 ScrollView 顶对齐的初始偏移）。
+    ///
+    /// 只在 `showsFloatingCardSpacing == true` 时生效；无卡默认走原 `xl` /
+    /// `md` / `sm`，布局与基线恒等。压缩量全部是既有 token 组合，不造数值。
+    private var sectionSpacing: CGFloat {
+        showsFloatingCardSpacing ? AppSpacing.sm : AppSpacing.xl
+    }
+
+    /// In progress 区块内「标题 → 卡片」的栈间距：卡在场时 md(12) → xs(4)。
+    private var inProgressStackSpacing: CGFloat {
+        showsFloatingCardSpacing ? AppSpacing.xs : AppSpacing.md
+    }
+
+    /// 区标题的上下 padding：卡在场时 sm(8) → xs(4)。
+    private var sectionHeaderVerticalPadding: CGFloat {
+        showsFloatingCardSpacing ? AppSpacing.xs : AppSpacing.sm
     }
 
     /// 当前分段对应的内容。
@@ -615,12 +646,21 @@ private let onSavedAddresses: () -> Void
         // T467：原底部独立的快捷入口区块（SectionHeader + 两行 AppListRow）已拆除，
         // 入口统一收进 `mainActionCard` 内部（用户原话：这类东西
         // 「全部放在下单那一块，不要全堆在快捷入口区」）。
-        VStack(alignment: .leading, spacing: AppSpacing.xl) {
+        VStack(alignment: .leading, spacing: sectionSpacing) {
             mainActionCard
             inProgressSection
             paymentNote
         }
+        // T710 付款说明避让：悬浮卡在场时（展开大卡 / 左侧小窗都算）在滚动
+        // 域尾部按**新卡高**留出避让空间，付款说明两行完整可见（此前 T707
+        // 大卡高 94pt 把说明整段盖住）。卡高实测 94pt（元素树），取 token
+        // 组合 `xxl × 3` = 96 对齐，不写裸数值；无卡时恒 0 → 既有基线恒等。
+        .padding(.bottom, showsFloatingCardSpacing ? Self.floatingCardClearance : 0)
     }
+
+    /// 悬浮卡在场时内容域尾部的避让留白（T710）：按放大后大卡实测高 94pt
+    /// 取 `AppSpacing.xxl × 3 = 96`（小窗态 60pt 更小，同一留白同时覆盖两态）。
+    private static var floatingCardClearance: CGFloat { AppSpacing.xxl * 3 }
 
     // MARK: - 2. 主操作卡
 
@@ -734,7 +774,7 @@ private let onSavedAddresses: () -> Void
         case .loading:
             // 标题行照常渲染：加载中就把标题藏起来，数据到了标题会「长出来」，
             // 下面所有内容跟着下移一截 —— 正是要避免的那种跳。
-            VStack(alignment: .leading, spacing: AppSpacing.md) {
+            VStack(alignment: .leading, spacing: inProgressStackSpacing) {
                 // 徽标在加载态**也要占位**：它只比标题高 1pt，但少这一截
                 // 会让加载完成时整页往上跳 1px（`testLoadingKeepsLowerPageLayoutStable`
                 // 要求像素差为 0）。条数用样例数据的条数 —— 骨架本来就是按
@@ -753,7 +793,7 @@ private let onSavedAddresses: () -> Void
             if activeOrders.isEmpty {
                 emptyState
             } else {
-                VStack(alignment: .leading, spacing: AppSpacing.md) {
+                VStack(alignment: .leading, spacing: inProgressStackSpacing) {
                     sectionHeader(count: activeOrders.count)
                     groupedCards(activeOrders)
                 }
@@ -807,7 +847,7 @@ private let onSavedAddresses: () -> Void
                 .onTapGesture(perform: onSeeAllOrders)
                 .accessibilityAddTraits(.isButton)
         }
-        .padding(.vertical, AppSpacing.sm)
+        .padding(.vertical, sectionHeaderVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
