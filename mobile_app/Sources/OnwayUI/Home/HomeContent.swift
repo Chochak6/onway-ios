@@ -158,12 +158,14 @@ public enum HomeCopy {
 
     // MARK: 进行中小卡（T424）
 
-    /// 进行中小卡右半文案。左半复用 `inProgressTitle`（"In progress"）。
+    /// 提交成功小卡文案（T693）：整句「已提交 · 等待承运人接单」。
     ///
-    /// 这条是**卡面定稿文案**，catalog 里原无此 key，T424 新增
-    /// `home.active.searching`（en/zh 同步）。文案本身不含身份名词，
-    /// 与 `HomeCopy` 的既有纪律一致。
-    public static var activeSearching: String { L10n.text("home.active.searching") }
+    /// 原拼接为 `inProgressTitle · activeSearching`（「In progress ·
+    /// Searching for someone…」）——复核逮到它读起来像状态标签而非成功
+    /// 反馈，用户须自己猜小卡含义。改整句后一句话说清已提交 + 等待中，
+    /// 不拼两段半截词。小卡仍是会话内刚提交信号（见 `submittedOrderId`），
+    /// 文案只说已提交/等待中，不编造已落库状态。
+    public static var activeSubmitted: String { L10n.text("home.active.submitted") }
 
     // MARK: 加载态
 
@@ -196,7 +198,7 @@ public enum HomeCopy {
             paymentNote,
             emptyTitle, emptyMessage,
             errorTitle, errorMessage, errorRetry,
-            activeSearching,
+            activeSubmitted,
         ]
     }
 

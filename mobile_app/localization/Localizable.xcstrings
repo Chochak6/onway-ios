@@ -4035,18 +4035,18 @@
         }
       }
     },
-    "home.active.searching": {
+    "home.active.submitted": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Searching for someone to take it…"
+            "value": "Request submitted · waiting to be accepted"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在寻找接单人…"
+            "value": "已提交 · 等待接单"
           }
         }
       }
