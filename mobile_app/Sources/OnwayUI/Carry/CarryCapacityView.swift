@@ -481,17 +481,27 @@ public struct CarryCapacityContent: View {
 
 public struct CarryCapacityView: View {
 
-    @State private var draft: CarryCapacityDraft
+    /// 草稿直连 HomeView 的 `carryCapacity`（T685 修，与可带页 T678 同口径）：
+    /// 本页字段变更即写回，下一页（可带页）直连改的 carry* 在返回后再
+    /// 点随意，也不被旧副本整份覆盖——原 @State 本地副本 + Next 整份写回
+    /// 正是 501 三次丢失的真根因（可带页已直连，此环残留整份覆盖）。
+    @Binding private var draft: CarryCapacityDraft
     /// 点过 Next 才露错误。外壳持有（T609）：footer 按钮写它、内容层 blocker 读它。
     @State private var didAttemptSubmit = false
-    private let onNext: (CarryCapacityDraft) -> Void
+    private let onNext: () -> Void
 
     public init(
-        initial: CarryCapacityDraft = CarryCapacityDraft(),
-        onNext: @escaping (CarryCapacityDraft) -> Void = { _ in }
+        draft: Binding<CarryCapacityDraft>,
+        onNext: @escaping () -> Void = {}
     ) {
-        self._draft = State(initialValue: initial)
+        self._draft = draft
         self.onNext = onNext
+    }
+
+    /// 预览/未知装配兜底：给一份常量草稿（不可编辑，仅渲染）。
+    public init() {
+        self._draft = .constant(CarryCapacityDraft())
+        self.onNext = {}
     }
 
     /// 与按钮启用态同源（照 B1 #215 口径）：校验不过直接禁用。
@@ -511,7 +521,7 @@ public struct CarryCapacityView: View {
                     didAttemptSubmit = true
                     // 双保险：即使有人把按钮的 isEnabled 接错，也不会在非法状态下前进。
                     guard isNextEnabled else { return }
-                    onNext(draft)
+                    onNext()
                 }
             }
         )

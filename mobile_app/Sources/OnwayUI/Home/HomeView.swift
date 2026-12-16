@@ -1036,8 +1036,9 @@ public struct HomeView: View {
         case .carryCapacity:
             // T658 五步链第 1 步（运力）：选完车先去「可带什么」（第 2 步，
             // 可空过），再由那页进地址步——不在选车页塞可带三段。
-            CarryCapacityView(initial: carryCapacity) { draft in
-                carryCapacity = draft
+            // T685：改 @Binding 直连 $carryCapacity（与可带页同口径）——
+            // 本页不再整份写回，返回再点 Next 不再盖掉可带页已写的值。
+            CarryCapacityView(draft: $carryCapacity) {
                 path.append(.carryCanCarry)
             }
         case .carryCanCarry:
