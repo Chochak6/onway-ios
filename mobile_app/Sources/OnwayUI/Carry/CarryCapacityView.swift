@@ -240,8 +240,10 @@ public struct CarryCapacityDraft: Equatable, Sendable {
 
     /// 可带段校验（T658 拆步后独立成步）：全部可选——未填放行，
     /// 已填非法挡 Next（尺寸逐项、重量、Other 品名同寄件口径）。
-    /// Step1 选车页的 `validate()` 组合它（选车页不渲染本段时 carry* 为
-    /// 上一步残留也不误挡：进选车页时草稿是新建的，本组合只是保底）。
+    /// 注意（T688 纠正）：Step1 选车页**不**组合调用本函数——选车页不渲染
+    /// 可带段，carry* 在本步是第 2 步已填的残留值；若外壳校验连带它，
+    /// 501 时选车页 Continue 必灰、用户回不去改（T658「保底」注释即错口径，
+    /// 已删）。本段的全可选校验只由可带页外壳在 Step2 调用。
     public func validateCanCarry() -> String? {
         let dimensionFields: [(String, String)] = [
             (carryLength, SendParcelCopy.lengthLabel),
@@ -324,8 +326,11 @@ public struct CarryCapacityContent: View {
         self.init(draft: .constant(initial))
     }
 
+    /// Step1 只看型号（T688）：blocker 同口径只报型号必填，
+    /// 不连带 validate() 里的可带段校验（501 残留不该挡回选车页）。
     private var blocker: String? {
-        didAttemptSubmit ? draft.validate() : nil
+        guard didAttemptSubmit, draft.specificModel == nil else { return nil }
+        return CarryCapacityCopy.errorModelRequired
     }
 
     // MARK: - Body
@@ -505,8 +510,10 @@ public struct CarryCapacityView: View {
     }
 
     /// 与按钮启用态同源（照 B1 #215 口径）：校验不过直接禁用。
+    /// Step1 只看车型型号（T688 纠正）：可带段在第 2 步填、校验在第 2 步做，
+    /// carry* 残留值（501）不该拦选车页 Continue——否则返回选车页成死路。
     private var isNextEnabled: Bool {
-        draft.validate() == nil
+        draft.specificModel != nil
     }
 
     public var body: some View {
