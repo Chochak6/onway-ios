@@ -2720,13 +2720,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Step 3 of 4"
+            "value": "Step 4 of 5"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "第 3 步，共 4 步"
+            "value": "第 4 步，共 5 步"
           }
         }
       }
