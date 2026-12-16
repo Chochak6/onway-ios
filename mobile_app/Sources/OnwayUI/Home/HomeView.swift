@@ -179,12 +179,12 @@ public struct HomeView: View {
     @State private var matchCardEntranceOn = false
     /// 入场只播一次（T714）：收窗后再点开走「回弹」，不重播入场。
     @State private var matchCardHasEntered = false
-    /// 光环呼吸相位（T714）：true = 外扩态（scale 1.05 / opacity 0.13）。
-    @State private var matchCardHaloExpanded = false
-    /// 整卡呼吸相位（T714）：1.000 ↔ 1.012。
+    /// 无框呼吸相位（T720）：true = 外扩态——整卡 1.000 ↔ 1.012，且软阴影
+    /// 半径同相位轻微脉动（不是描边，不画任何轮廓）。
     @State private var matchCardBodyBreathing = false
-    /// 点小窗展开时 halo flash 的透明度（T714）：0.25 → 0 / 240ms easeOut。
-    @State private var matchCardHaloFlash: Double = 0
+    /// 点小窗展开时的阴影 bloom（T720 无框语言，替代 halo flash）：
+    /// 1 → 0 / 240ms easeOut，阴影半径短暂 +6pt 再回落。
+    @State private var matchCardShadowBloom: Double = 0
 
     /// 系统「减弱动态效果」（T714）：true 时取消光环 / 整卡呼吸 / 过冲，
     /// 入场与收展改为 200ms crossfade（状态切换与全部功能保留）。
@@ -967,10 +967,10 @@ public struct HomeView: View {
             )
             .offset(y: reduceMotion ? 0 : (matchCardEntranceOn ? 0 : Self.matchCardEnterOffsetY))
             .opacity(matchCardEntranceOn ? 1 : 0)
-            // T714 M1 整卡呼吸：1.000 ↔ 1.012（easeInOut 1.6s autoreverse）。
+            // T720 无框呼吸：整卡轻微 scale 1.000 ↔ 1.012（easeInOut 1.6s
+            // autoreverse）；同相位的阴影半径脉动在卡身 shadow 里读
+            // `matchCardBodyBreathing`——无描边、无 overlay。
             .scaleEffect(reduceMotion ? 1 : (matchCardBodyBreathing ? Self.matchCardBreathScaleTo : 1))
-            // T714 M1 呼吸光环 + 展开 flash：在 clipShape 之后的 overlay。
-            .overlay { matchCardHalo }
             // 拖动跟手（T707）：只改 x，不动布局。
             .offset(x: matchCardDragX)
             .gesture(matchCardDragGesture)
@@ -979,33 +979,7 @@ public struct HomeView: View {
         }
     }
 
-    // MARK: - T714 M1 呼吸光环（Halo Breath）
-
-    /// 展开大卡的光环层（T714，照 T711 README §3.1）：
-    /// 与卡同形的 1.5pt `primary` 描边、inset 0；opacity .42→.13、
-    /// scale 1→1.05、2.0s easeOut repeatForever（不回放）。另有
-    /// 点小窗展开时的 flash .25→0 / 240ms。全部 `.accessibilityHidden`。
-    @ViewBuilder
-    private var matchCardHalo: some View {
-        if !reduceMotion {
-            ZStack {
-                RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous)
-                    .stroke(AppColor.primary, lineWidth: Self.matchCardHaloLineWidth)
-                    .scaleEffect(matchCardHaloExpanded ? Self.matchCardHaloScaleTo : 1)
-                    .opacity(
-                        matchCardHaloExpanded
-                            ? Self.matchCardHaloOpacityTo
-                            : Self.matchCardHaloOpacityFrom
-                    )
-
-                RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous)
-                    .stroke(AppColor.primary, lineWidth: Self.matchCardHaloLineWidth)
-                    .opacity(matchCardHaloFlash)
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
-    }
+    // MARK: - T714 M1 动效（T720 去框后：不再有 halo 描边层）
 
     /// 展开卡过渡（T714）：scale .55 anchor .leading + opacity（收窗 .34/.86、
     /// 展开 .34/.76 的 spring 自然带 1.035 级过冲）；Reduce Motion → opacity。
@@ -1048,12 +1022,8 @@ public struct HomeView: View {
             }
         }
         guard !reduceMotion else { return }
-        matchCardHaloExpanded = false
         matchCardBodyBreathing = false
         DispatchQueue.main.async {
-            withAnimation(.easeOut(duration: Self.matchCardHaloPeriod).repeatForever(autoreverses: false)) {
-                matchCardHaloExpanded = true
-            }
             withAnimation(.easeInOut(duration: Self.matchCardBodyBreathPeriod).repeatForever(autoreverses: true)) {
                 matchCardBodyBreathing = true
             }
@@ -1111,16 +1081,13 @@ public struct HomeView: View {
         .frame(minHeight: AppTouchTarget.minimum, alignment: .leading)
         .padding(.horizontal, AppSpacing.lg)
         .padding(.vertical, AppSpacing.lg)
-        // T643：真悬浮卡——不透明 surface 底 + 描边 + md 阴影分层。
+        // T720 无框语言（用户原话「悬浮卡片怎么还有框」）：不画 border 描边、
+        // 不画 halo 轮廓线——只靠不透明 surface 底 + AppShadow.md 软阴影浮起。
         .background(AppColor.surface)
         .clipShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous)
-                .stroke(AppColor.border, lineWidth: AppStroke.hairline)
-        }
         .shadow(
             color: AppShadow.mdColor,
-            radius: AppShadow.mdRadius,
+            radius: expandedMatchCardShadowRadius,
             x: 0,
             y: AppShadow.mdOffsetY
         )
@@ -1150,12 +1117,9 @@ public struct HomeView: View {
         .frame(minWidth: AppTouchTarget.minimum, minHeight: AppTouchTarget.minimum)
         .padding(.horizontal, AppSpacing.sm)
         .padding(.vertical, AppSpacing.sm)
+        // T720 无框：小窗同样不画 border 描边，只留 surface 底 + 软阴影。
         .background(AppColor.surface)
         .clipShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous)
-                .stroke(AppColor.border, lineWidth: AppStroke.hairline)
-        }
         .shadow(
             color: AppShadow.mdColor,
             radius: AppShadow.mdRadius,
@@ -1205,9 +1169,10 @@ public struct HomeView: View {
         }
     }
 
-    /// 从小窗展开回大卡（T714 M1）：spring(.34,.76) 回弹（.55→1 的 transition
-    /// 带过冲 ~1.035，anchor .leading）+ halo flash .25→0 / 240ms easeOut；
-    /// Reduce Motion → 200ms crossfade、无 flash。
+    /// 从小窗展开回大卡（T714 M1 回弹 / T720 去框）：spring(.34,.76) 回弹
+    /// （.55→1 的 transition 带过冲 ~1.035，anchor .leading）+ 阴影 bloom
+    /// （半径短暂 +6pt 后 240ms easeOut 回落，替代原 halo flash）；
+    /// Reduce Motion → 200ms crossfade、无 bloom。
     private func expandMatchCard() {
         if reduceMotion {
             withAnimation(.easeInOut(duration: Self.matchCardCrossfadeDuration)) {
@@ -1216,14 +1181,25 @@ public struct HomeView: View {
             }
             return
         }
-        matchCardHaloFlash = Self.matchCardHaloFlashOpacity
-        withAnimation(.easeOut(duration: Self.matchCardHaloFlashDuration)) {
-            matchCardHaloFlash = 0
+        matchCardShadowBloom = 1
+        withAnimation(.easeOut(duration: Self.matchCardBloomDuration)) {
+            matchCardShadowBloom = 0
         }
         withAnimation(.spring(response: 0.34, dampingFraction: 0.76)) {
             isMatchCardCollapsed = false
             matchCardDragX = 0
         }
+    }
+
+    /// 展开大卡的软阴影半径（T720 无框语言）：基础档 `AppShadow.mdRadius`
+    /// （12）；等待/有候选呼吸时随整卡 scale 同相位 +4（12→16）；点小窗展开
+    /// 的 bloom 再 +6 并 240ms 回落。Reduce Motion 恒为基础档、不动。
+    /// 只调半径、颜色始终 `AppShadow.mdColor`（同一 md 口径，不新造色）。
+    private var expandedMatchCardShadowRadius: CGFloat {
+        guard !reduceMotion else { return AppShadow.mdRadius }
+        let breath: CGFloat = matchCardBodyBreathing ? Self.matchCardShadowBreathDelta : 0
+        let bloom: CGFloat = CGFloat(matchCardShadowBloom) * Self.matchCardShadowBloomDelta
+        return AppShadow.mdRadius + breath + bloom
     }
 
     // MARK: T714 M1 动效参数（照 T711 README §3.1，全部具名）
@@ -1234,19 +1210,14 @@ public struct HomeView: View {
     /// 入场 spring(response:dampingFraction:)。
     private static var matchCardEnterResponse: Double { 0.48 }
     private static var matchCardEnterDamping: Double { 0.80 }
-    /// 呼吸光环：1.5pt primary 描边；scale 1→1.05；opacity .42→.13；
-    /// 2.0s easeOut repeatForever(autoreverses: false)。
-    private static var matchCardHaloLineWidth: CGFloat { 1.5 }
-    private static var matchCardHaloScaleTo: CGFloat { 1.05 }
-    private static var matchCardHaloOpacityFrom: Double { 0.42 }
-    private static var matchCardHaloOpacityTo: Double { 0.13 }
-    private static var matchCardHaloPeriod: Double { 2.0 }
-    /// 整卡呼吸：1.000 ↔ 1.012，easeInOut 1.6s autoreverse。
+    /// 整卡呼吸（T720 无框语言）：1.000 ↔ 1.012，easeInOut 1.6s autoreverse。
     private static var matchCardBreathScaleTo: CGFloat { 1.012 }
     private static var matchCardBodyBreathPeriod: Double { 1.6 }
-    /// 点小窗展开的 halo flash：.25→0 / 240ms easeOut。
-    private static var matchCardHaloFlashOpacity: Double { 0.25 }
-    private static var matchCardHaloFlashDuration: Double { 0.24 }
+    /// 呼吸时软阴影半径的同相位脉动增量（pt）：AppShadow.mdRadius 12 → 16。
+    private static var matchCardShadowBreathDelta: CGFloat { 4 }
+    /// 点小窗展开的阴影 bloom：半径 +6pt → 240ms easeOut 回落。
+    private static var matchCardShadowBloomDelta: CGFloat { 6 }
+    private static var matchCardBloomDuration: Double { 0.24 }
     /// Reduce Motion 的 crossfade 时长（200ms）。
     private static var matchCardCrossfadeDuration: Double { 0.2 }
 
