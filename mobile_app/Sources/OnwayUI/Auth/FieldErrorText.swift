@@ -36,6 +36,12 @@ public enum FieldErrorText {
         case .tooShort:
             return L10n.text("error.field.tooShort", args)
         case .tooLong:
+            // 重量超上限单独口径（T678）：weight 的 tooLong 讲的是 kg，不是字符长度，
+            // 走统一键会显示「Length must not exceed 500 characters.」字不对。
+            // dimension 的 tooLong 仍走原键，不动。
+            if error.field == "weight" {
+                return L10n.text("error.field.weightTooLong", args)
+            }
             return L10n.text("error.field.tooLong", args)
         case .tooLongBytes:
             return L10n.text("error.field.tooLongBytes", args)

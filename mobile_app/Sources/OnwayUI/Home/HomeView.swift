@@ -1042,10 +1042,10 @@ public struct HomeView: View {
             }
         case .carryCanCarry:
             // T658 五步链第 2 步（可带什么）：复用同一份 carryCapacity 草稿的
-            // carry* 七字段（不新建第二份草稿类），Next 写回再进路线步。
-            // 全空放行（validateCanCarry），已填非法在页内红边拦截。
-            CarryCanCarryView(initial: carryCapacity) { draft in
-                carryCapacity = draft
+            // carry* 七字段（不新建第二份草稿类）。T678 改 Binding 直连：
+            // 本页字段变更即写回 carryCapacity，返回再进不丢（原本地副本只在
+            // Next 写回，返回丢 501）。全空放行（validateCanCarry）。
+            CarryCanCarryView(draft: $carryCapacity) {
                 path.append(.carryRoute(carryRoute))
             }
         case .carryTime(let draft):

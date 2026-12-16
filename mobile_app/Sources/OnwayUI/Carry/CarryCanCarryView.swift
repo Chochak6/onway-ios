@@ -16,7 +16,9 @@
 //
 // 草稿不新建：复用 `CarryCapacityDraft` 的 carry* 七字段
 // （preset/length/width/height/weight/kindRaw/otherName），页间经
-// HomeView 的 `carryCapacity` @State 透传，Next 写回、返回不丢。
+// HomeView 的 `carryCapacity` @State 经 Binding 直连透传（T678 修）：
+// 字段变更即写回，返回再进不丢草稿（原 @State 本地副本只在点 Next 时
+// 写回，返回 pop 丢 501，终检 T677 真机逮到）。
 //
 // 结构与 C2 选车页同拆法（Content 不含导航/滚动，壳只套 AppScreen+footer）：
 // Content 可离屏拍基线，壳负责步条 2/5 与底栏主按钮。
@@ -165,16 +167,19 @@ public struct CarryCanCarryContent: View {
 /// 可带页外壳。只套 `AppScreen` 与底栏按钮，视觉全在 `CarryCanCarryContent`。
 public struct CarryCanCarryView: View {
 
-    @State private var draft: CarryCapacityDraft
+    /// 草稿直连 HomeView 的 `carryCapacity`（T678 修法 B）：字段变更即写回，
+    /// 不经本地副本——返回再进、连续 pop 都不丢（对齐 B1 草稿透传口径）。
+    /// 旧口径（@State 本地 + Next 才写回）已删：返回按返回键不触发 onNext。
+    @Binding private var draft: CarryCapacityDraft
     /// 点过 Next 才露错误。外壳持有（T609）：footer 按钮写它、内容层错误读它。
     @State private var didAttemptSubmit = false
-    private let onNext: (CarryCapacityDraft) -> Void
+    private let onNext: () -> Void
 
     public init(
-        initial: CarryCapacityDraft = CarryCapacityDraft(),
-        onNext: @escaping (CarryCapacityDraft) -> Void = { _ in }
+        draft: Binding<CarryCapacityDraft>,
+        onNext: @escaping () -> Void = {}
     ) {
-        self._draft = State(initialValue: initial)
+        self._draft = draft
         self.onNext = onNext
     }
 
@@ -196,7 +201,7 @@ public struct CarryCanCarryView: View {
                     didAttemptSubmit = true
                     // 双保险：即使有人把按钮的 isEnabled 接错，也不会在非法状态下前进。
                     guard isNextEnabled else { return }
-                    onNext(draft)
+                    onNext()
                 }
             }
         )
