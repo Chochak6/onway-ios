@@ -1412,10 +1412,11 @@ public struct HomeView: View {
 
     // MARK: - 承运发布（T579）
 
-    /// 第 4 步复核区要看的四步汇总：起终点（文字）/ 出发到达 / 容量。
+    /// 第 5 步复核区汇总：起终点（文字）/ 出发到达 / 容量 / 可带（T659）。
     ///
     /// 字段取草稿实值：地址空串 → nil（整行不渲染）；时间 nil → 时段文案
-    /// 走空串；容量取型号区间文本。不造数——草稿没填的就不显示。
+    /// 走空串；容量取型号区间文本；可带取第 2 步草稿已填项拼串（见
+    /// `carryCanCarrySummary`，全空 → nil 整行不渲染）。不造数——草稿没填的就不显示。
     private var carryPublishSummary: CarryPublishSummary {
         let departureText = carryRoute.departure.map { carryTimeText($0) } ?? ""
         let arrivalText = carryRoute.arrival.map { carryTimeText($0) } ?? ""
@@ -1424,8 +1425,44 @@ public struct HomeView: View {
             destination: carryRoute.destination.isEmpty ? nil : carryRoute.destination,
             departure: departureText.isEmpty ? nil : departureText,
             arrival: arrivalText.isEmpty ? nil : arrivalText,
-            capacity: carryCapacity.dimensions?.volume
+            capacity: carryCapacity.dimensions?.volume,
+            canCarry: carryCanCarrySummary
         )
+    }
+
+    /// 「可带」复核行拼串（T659）：读 `carryCapacity` 草稿已填项——
+    /// 尺寸（preset 档三维优先，无预设时手填非空项）、重量（kg）、物品类型
+    /// （本地化标签；Other 显示品名）。全空返回 nil（整行不渲染，不造占位）。
+    private var carryCanCarrySummary: String? {
+        var parts: [String] = []
+
+        if let preset = carryCapacity.carryPreset, let dims = preset.dimensions {
+            parts.append("\(dims.length)×\(dims.width)×\(dims.height) cm")
+        } else {
+            let filled = [carryCapacity.carryLength, carryCapacity.carryWidth, carryCapacity.carryHeight]
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+            if !filled.isEmpty {
+                parts.append(filled.joined(separator: "×") + " cm")
+            }
+        }
+
+        let weight = carryCapacity.carryWeight.trimmingCharacters(in: .whitespaces)
+        if !weight.isEmpty {
+            parts.append("\(weight) kg")
+        }
+
+        let kindRaw = carryCapacity.carryKindRaw.trimmingCharacters(in: .whitespaces)
+        if !kindRaw.isEmpty {
+            if kindRaw == ParcelKind.other.rawValue {
+                let name = carryCapacity.carryOtherName.trimmingCharacters(in: .whitespaces)
+                parts.append(name.isEmpty ? L10n.text(ParcelKind.other.titleKey) : name)
+            } else if let kind = ParcelKind(rawValue: kindRaw) {
+                parts.append(L10n.text(kind.titleKey))
+            }
+        }
+
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// 时间窗展示文字（复核区用）。用本地化短格式，不自拼上午下午。
