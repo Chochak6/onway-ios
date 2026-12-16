@@ -930,7 +930,10 @@ public struct HomeView: View {
         switch route {
         // ── 寄件流程 B1 → B2 → B3 → B4 ──
         case .sendParcel:
+            // T685：新建链把当前 sendParcel 草稿种回去——返回再进时
+            // 尺寸/重量从草稿恢复（此前恒空起步、往返全丢）。
             SendParcelView(
+                initial: sendParcel,
                 onRepeatPastRequest: { path.append(.sendParcel) },
                 onSavedRoutes: { path.append(.savedRoutes) },
                 onHistory: { path.append(.history) },
