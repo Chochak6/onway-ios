@@ -22,12 +22,11 @@
 // 设计图的实际层次（自上而下）：
 //
 //   1. 大标题 Send + 问候副标题        ← **不在本文件**，见下
-//   2. 主操作卡（图标 + 标题 + 说明 + 右箭头，整块可点，accent 淡染玻璃底）
-//   3. 区块标题 In progress + See all
+//   2. 主操作卡（图标 + 标题 + 右箭头，整块可点，accent 淡染玻璃底）
+//   3. 区块标题 In progress + 普通数字计数 + View all（纯文字，不带数）
 //   4. 进行中的订单卡（T713：单号 + 四态描边签 + 金额 + 路线，在途时间另起小字）
-//   5. 区块标题 Quick actions
-//   6. 快捷入口行（AppListRow + AppFormDivider）
-//   7. 底部边界说明（Payment is cash on delivery…）
+//   （T719 减法：第 5/6 层 Quick actions/入口早随 T481 移出；第 7 层付款长句
+//     整段移出首页常驻位——键 home.note.cashOnly 保留、B4/B9 价区既有口径未动。）
 //
 // ── 第 1 层为什么不在本文件 ───────────────────────────────────────────────
 // 大标题与副标题由外壳的 `AppScreen(title:subtitle:)` 承担（与 LoginView /
@@ -201,9 +200,14 @@ public enum HomeCopy {
     ///
     /// 注意：`loadingAccessibilityLabel` 刻意**不在**这里 —— 它不出现在屏幕上，
     /// 由 `testLoadingHasNoVisibleCopy` 单独钉住「加载态屏幕上没有字」这条。
+    ///
+    /// T719 减法（T715 方向甲）：`sendEntryBody` 与 `paymentNote` 两段说明
+    /// 不再在首页渲染 → 从本清单移出（它们仍是 L10n 属性：键不删，Help/条款
+    /// 与其它页面的口径仍可读）。清单只列**屏幕仍然可见**的文案。
+    /// `seeAllTitle`（View all）、`inProgressTitle` 与区标题计数仍在。
     public static var allStrings: [String] {
         [
-            sendEntryTitle, sendEntryBody,
+            sendEntryTitle,
             inProgressTitle, seeAllTitle,
             // T467：入口三行已并进下单主卡，`quickActionsTitle` 随底部区块一起删除
             // （区块标题不再存在）。三条死键（home.section.quickActions）不再被引用。
@@ -213,7 +217,6 @@ public enum HomeCopy {
             // 留着它就是清单在说谎。
             repeatTitle, repeatSubtitle, repeatUnavailable,
             savedRoutesTitle, historyTitle, comingSoon,
-            paymentNote,
             emptyTitle, emptyMessage,
             errorTitle, errorMessage, errorRetry,
             activeSubmitted, activeWaiting,
@@ -577,26 +580,35 @@ private let onSavedAddresses: () -> Void
         .animation(.easeInOut(duration: 0.24), value: showsFloatingCardSpacing)
     }
 
-    // MARK: - T710 卡在场时的纵向节奏收紧
+    // MARK: - 间距：T719 仅收紧 Send 段；T710 压缩仅用于悬浮卡在场
 
-    /// 悬浮卡在场时（展开大卡 94pt / 左侧小窗 60pt 两态同信号）压缩纵向间距，
-    /// 把付款说明顶到悬浮卡上方——首屏 offset 0 也要完整可见（尾留白只修
-    /// 「滚到底」，改不了 ScrollView 顶对齐的初始偏移）。
-    ///
-    /// 只在 `showsFloatingCardSpacing == true` 时生效；无卡默认走原 `xl` /
-    /// `md` / `sm`，布局与基线恒等。压缩量全部是既有 token 组合，不造数值。
+    /// 根 VStack（分段控件 → 当前段内容）的间距：**保持原值不动**
+    /// （`xl 24`；悬浮卡在场 `sm 8` 仍走 T710 的避让收缩）。这根间距是
+    /// Send 与 Carry 两段共用的，T719 边界只在 Send 段内容层 → 不能借
+    /// 收紧之名改到 Carry 段。
     private var sectionSpacing: CGFloat {
         showsFloatingCardSpacing ? AppSpacing.sm : AppSpacing.xl
     }
 
-    /// In progress 区块内「标题 → 卡片」的栈间距：卡在场时 md(12) → xs(4)。
-    private var inProgressStackSpacing: CGFloat {
-        showsFloatingCardSpacing ? AppSpacing.xs : AppSpacing.md
+    /// Send 段内容层「主卡 → 进行中」的块间距（T719 收紧）：
+    /// 原来与根共用 `xl 24`；减法后 Send 只剩「主卡 + 进行中」两块，
+    /// 收到 `lg 16` 让它们更成组。悬浮卡在场仍压到 `sm 8`（T710 口径）。
+    /// 只被 `sendContent` 使用，不牵动 Carry。
+    private var sendBlockSpacing: CGFloat {
+        showsFloatingCardSpacing ? AppSpacing.sm : AppSpacing.lg
     }
 
-    /// 区标题的上下 padding：卡在场时 sm(8) → xs(4)。
-    private var sectionHeaderVerticalPadding: CGFloat {
+    /// In progress 区块内「标题 → 卡片」的栈间距：
+    /// 无卡 `sm 8`（T719：原 md 12→sm 8）；卡在场 `xs 4`（T710 收缩）。
+    private var inProgressStackSpacing: CGFloat {
         showsFloatingCardSpacing ? AppSpacing.xs : AppSpacing.sm
+    }
+
+    /// 区标题的上下 padding：T719 起无卡也是 `xs 4`（原 `sm 8→xs 4`）；
+    /// 有卡时仍是 T710 的 `xs 4`。两态同值后不再按 `showsFloatingCardSpacing`
+    /// 分叉——收缩对卡在场的要求依然满足（xs），且无卡基线也随减发收紧。
+    private var sectionHeaderVerticalPadding: CGFloat {
+        AppSpacing.xs
     }
 
     /// 当前分段对应的内容。
@@ -647,15 +659,17 @@ private let onSavedAddresses: () -> Void
         // T467：原底部独立的快捷入口区块（SectionHeader + 两行 AppListRow）已拆除，
         // 入口统一收进 `mainActionCard` 内部（用户原话：这类东西
         // 「全部放在下单那一块，不要全堆在快捷入口区」）。
-        VStack(alignment: .leading, spacing: sectionSpacing) {
+        VStack(alignment: .leading, spacing: sendBlockSpacing) {
             mainActionCard
             inProgressSection
-            paymentNote
+            // T719：`paymentNote` 不再渲染（用户授权删提示噪音）。最后一块是订单卡。
         }
-        // T710 付款说明避让：悬浮卡在场时（展开大卡 / 左侧小窗都算）在滚动
-        // 域尾部按**新卡高**留出避让空间，付款说明两行完整可见（此前 T707
-        // 大卡高 94pt 把说明整段盖住）。卡高实测 94pt（元素树），取 token
-        // 组合 `xxl × 3` = 96 对齐，不写裸数值；无卡时恒 0 → 既有基线恒等。
+        // 悬浮卡避让（T710→T719）：T713 后卡高实测 94pt，T710 留 `xxl × 3 = 96`
+        // 的尾部空间让内容可滚到卡上方；T719 删了付款说明后最后一块变成订单卡，
+        // **仍保留这块尾部留白**：否则滚到底时悬浮大卡（94pt，贴底）会直接盖住
+        // 订单卡最后一行（GP-2588 路线/描边签）—— 不得让悬浮卡盖住任何可见文字。
+        // 96 ≥ 卡高 94，滚到底时最后一行完整露在卡顶上方。只在卡在场时生效
+        // （HomeView 按 submittedOrderId != nil 传），无卡恒 0。签名未改。
         .padding(.bottom, showsFloatingCardSpacing ? Self.floatingCardClearance : 0)
     }
 
@@ -692,7 +706,7 @@ private let onSavedAddresses: () -> Void
         }
     }
 
-    /// 路口上半：图标 + 标题 + 说明 + 箭头。
+    /// 路口上半：图标 + 标题 + 箭头（T719 起无说明，只留一件主操作）。
     ///
     /// 为什么**不内嵌 AppButton**：这一块整体就是一个可点区域，
     /// 里面再放一个按钮会出现两个触控目标重叠，读屏会念两遍。
@@ -704,17 +718,12 @@ private let onSavedAddresses: () -> Void
                 .foregroundStyle(AppColor.primary)
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                Text(HomeCopy.sendEntryTitle)
-                    .font(AppFont.headline)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Text(HomeCopy.sendEntryBody)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            // T719：主卡只留图标 + 标题 + chevron（三行说明 sendEntryBody 移除；
+            // 键与 HomeCopy.sendEntryBody 属性保留，Help/引导仍可复用）。
+            Text(HomeCopy.sendEntryTitle)
+                .font(AppFont.headline)
+                .foregroundStyle(AppColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
 
             Spacer(minLength: AppSpacing.sm)
 
@@ -808,22 +817,26 @@ private let onSavedAddresses: () -> Void
         }
     }
 
-    /// 「In progress + See all」标题行。加载与有数据两态共用同一条，
+    /// 「In progress + 计数 + View all」标题行。加载与有数据两态共用同一条，
     /// 保证两态之间标题的位置、字号、高度完全一致。
     ///
-    /// - Parameter count: 进行中订单数。有值时在标题右侧露出计数徽标
-    ///   （设计定稿 home2x.png 那枚 `3`）；加载态传 `nil` 不渲染 ——
-    ///   还不知道几单，先写个数字就是编的。
+    /// T719（T715 方向甲）：全页**唯一**的计数就是这里标题后的普通数字
+    /// （不再画胶囊徽标）；右侧 `View all` 只留文字（不带数），原组卡底部
+    /// 那行「View all N in progress」已整行删除 —— 同一屏不再出现三个「4」。
+    ///
+    /// - Parameter count: 进行中订单数。有值时在标题后显示普通数字；
+    ///   加载态传 nil 不渲染数字（还不知道几单，先写个数字就是编的）——
+    ///   标题行高度由行内文字/固定 touch 高度决定，不因数字有无而跳。
     private func sectionHeader(count: Int? = nil) -> some View {
         // 「See all」走 SectionHeader 的 trailingText：它是**纯文字**，没有动作槽位。
         // 设计图里它是可点的强调色链接，这里只能先做到视觉一致。
         // 要让它真的能点，需要 OnwayUIKit 给 SectionHeader 加 trailing action 槽
         // （归组件库，不在本卡边界），已上报 req。
         //
-        // 计数徽标为什么不塞进 SectionHeader：那个组件没有 accessory 槽位，
-        // 给它加参数属于改组件库（不在本卡边界）。这里按原语组合，字号与颜色
-        // 全部照抄 `SectionHeader` 的实现值（title / caption / textPrimary /
-        // textSecondary）——「复用不了组件」不该变成「复用不了样式」。
+        // 计数不塞进 SectionHeader：那个组件没有 accessory 槽位，
+        // 给它加参数属于改组件库（不在本卡边界）。这里按原语组合，
+        // 字号与颜色按 T715 方向甲：标题 title 20 / 数字 subheadline 15 medium
+        // textTertiary / View all subheadline 15 semibold primary。
         HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
             Text(HomeCopy.inProgressTitle)
                 .font(AppFont.title)
@@ -831,7 +844,7 @@ private let onSavedAddresses: () -> Void
                 .fixedSize(horizontal: false, vertical: true)
 
             if let count {
-                inProgressBadge(count)
+                inProgressCount(count)
             }
 
             Spacer(minLength: AppSpacing.sm)
@@ -839,32 +852,37 @@ private let onSavedAddresses: () -> Void
             // 页面层禁原生 `Button`（G-14）。本文件其它可点区域一律
             // `contentShape` + `onTapGesture`（主操作卡 / 订单行 / 快捷行），
             // 这里保持同一种做法，不为一处链接破例。
+            // T719：主操作卡说明已删、组卡底部 View all 已删，这里成为全页
+            // 唯一的「看全部」入口 → 用品牌色 + subheadline semibold 承担次级强调；
+            // 只留文字（不带数字）。44pt 命中区用行高撑满（见下 frame）。
             Text(HomeCopy.seeAllTitle)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
+                .font(AppFont.subheadline.weight(.semibold))
+                .foregroundStyle(AppColor.primary)
                 .lineLimit(1)
-                // 44pt 触摸底线：只扩命中区，不参与布局（同 SectionHeader 的做法）。
+                // 44pt 触摸底线：只扩命中区，不参与布局。
                 .contentShape(Rectangle().inset(by: -14))
                 .onTapGesture(perform: onSeeAllOrders)
                 .accessibilityAddTraits(.isButton)
         }
         .padding(.vertical, sectionHeaderVerticalPadding)
+        // 不用 `.frame(minHeight:)` 撑高：那会让加载态（.redacted 灰块的字体
+        // 度量与真实字形差 ~2pt）与有数据态标题行高不一致，
+        // `testLoadingKeepsLowerPageLayoutStable` 会报下半区整体位移 2px。
+        // 命中区仍按原做法由「View all」自己的 `contentShape` 负 inset 扩大。
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
-    /// 「In progress」旁的计数徽标。
+    /// 「In progress」旁的计数（T719）：普通数字，**不画胶囊/底色**。
     ///
-    /// 取色沿用 `StatusChip` 的同一套（`tileFill` 底 + `primary` 前景），
-    /// 不新造配色。读屏念「3 in progress」而不是孤零零一个「3」。
-    private func inProgressBadge(_ count: Int) -> some View {
+    /// 整页只在区标题后出现这一个数字。字号/颜色按 T715 方向甲
+    /// （subheadline 15 medium，`textTertiary`）；等宽数字不跳。
+    /// 读屏念「4 in progress」而不是孤零零一个「4」。
+    private func inProgressCount(_ count: Int) -> some View {
         Text("\(count)")
-            .font(AppFont.caption)
-            .foregroundStyle(AppColor.primary)
+            .font(AppFont.subheadline.weight(.medium))
+            .foregroundStyle(AppColor.textTertiary)
             .monospacedDigit()
-            .padding(.vertical, AppSpacing.xs)
-            .padding(.horizontal, AppSpacing.sm)
-            .background(Capsule(style: .continuous).fill(AppColor.tileFill))
             .accessibilityLabel(L10n.text("home.card.inProgressCount", [String(count)]))
     }
 
@@ -1003,7 +1021,9 @@ private let onSavedAddresses: () -> Void
     }
 
     /// 进行中订单的**一张分组卡**：多条订单收进同一个 `CardContainer`，
-    /// 条目之间用发丝线分隔，底部一行「View all N in progress」。
+    /// 条目之间用发丝线分隔。T719 起**没有底部「View all N in progress」行**
+    /// （连同它上方那条分隔线一起删）：同一屏不重复计数，看全部只由区标题
+    /// 右侧唯一的 `View all` 承担。行间发丝线、底行整行不再有。
     ///
     /// ── 为什么不再一单一张浮卡（T459）────────────────────────────────
     /// 上一版每单一个 `CardContainer`，栈间距 `md` 把三张卡撑成三块独立玻璃；
@@ -1011,10 +1031,8 @@ private let onSavedAddresses: () -> Void
     /// 三个玻璃块在浅色底上会各自投影、各自描边，读起来像三条互不相关的通知；
     /// 一整块才表达「这些都属于 In progress 这一组」。
     ///
-    /// ── 为什么底部那行在卡内而不是卡外 ────────────────────────────────
-    /// 它是这一组的**次级出口**（看全部），不是页面的第五个区块。
-    /// 放进卡里、贴在最后一条下面、上方一条发丝线，读起来就是
-    /// 「以上是 N 单，全都看这里」；放卡外会与「Quick actions」抢层级。
+    /// T719：骨架复用同一份 `groupedCards`（loadingCards 整块 `.redacted`），
+    /// 底行删掉后骨架里也不再有那行灰条 → 两态仍同源同高。
     private func groupedCards(_ orders: [HomeSampleOrder]) -> some View {
         CardContainer {
             VStack(alignment: .leading, spacing: 0) {
@@ -1024,23 +1042,6 @@ private let onSavedAddresses: () -> Void
                     }
                     orderRow(order)
                 }
-
-                AppFormDivider()
-
-                HStack(spacing: AppSpacing.xs) {
-                    Text(L10n.text("home.card.viewAllInProgress", [String(orders.count)]))
-                        .font(AppFont.subheadline.weight(.semibold))
-                        .foregroundStyle(AppColor.primary)
-                    Image(systemName: AppIcon.Nav.forward)
-                        .font(AppFont.captionSmall)
-                        .foregroundStyle(AppColor.primary)
-                        .accessibilityHidden(true)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, AppSpacing.sm)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onSeeAllOrders)
-                .accessibilityAddTraits(.isButton)
             }
         }
     }
@@ -1174,26 +1175,11 @@ private let onSavedAddresses: () -> Void
     /// 它不改任何可见外观（骨架本来就是灰块），只把两块的高度对齐。
     private static var skeletonHeightCompensation: CGFloat { 1 }
 
-    // MARK: - 7. 底部边界说明
-
-    /// 本期只支持货到付款的说明。
-    ///
-    /// 用 `textSecondary` 而不是设计图里更浅的那档：
-    /// 设计图这一行在浅色下对比度已经接近 AA 边缘，再浅一层就不可读了。
-    /// 「形态一致」不该以牺牲可读性为代价。
-    private var paymentNote: some View {
-        HStack(alignment: .top, spacing: AppSpacing.xs) {
-            Image(systemName: AppIcon.Field.info)
-                .font(AppFont.captionSmall)
-                .accessibilityHidden(true)
-            Text(HomeCopy.paymentNote)
-                .font(AppFont.caption)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .foregroundStyle(AppColor.textSecondary)
-        .padding(.horizontal, AppSpacing.xs)
-        .accessibilityElement(children: .combine)
-    }
+    // T719：原第 7 层 `paymentNote`（ⓘ + 付款长句）整段移除。
+    // 键 `home.note.cashOnly` 与 `HomeCopy.paymentNote` 保留（Help/条款、
+    // AccountSubpages 仍引用）；B4 复核价区与 B9 详情价区既有付款口径不动。
+    // 用户原话：「Payment is cash on delivery. Onway does not process payments.
+    // 像这些没有意义的提示词 给我移除」。
 }
 
 // MARK: - 无承运内容的构造（快照 / Preview / 旧调用方）

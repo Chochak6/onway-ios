@@ -137,21 +137,26 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         // 新增「已保存路线」「历史」「即将上线」3 条。15 - 2 + 3 = 16。
         // T664：第一行改只读后新增「暂无历史订单」说明 1 条。16 + 1 = 17。
         // T697：悬浮卡拆层新增等待态标题 1 条。17 + 1 = 18。
-        XCTAssertEqual(strings.count, 18, "文案条数变了：新增或删除层都要同步更新这条断言")
+        // T719（T715 方向甲减法）：主操作卡三行说明 sendEntryBody 与底部
+        // 付款长句 paymentNote 两段提示不再在首页渲染 → 从 HomeCopy.allStrings
+        // 移出。18 − 2 = 16。两段文案的 L10n 键（home.send.entry.body /
+        // home.note.cashOnly）与 HomeCopy 属性都保留（Help/条款、B4/B9 价区
+        // 仍用），只是不出现在首页屏幕上 → 本清单（屏幕可见文案）不再列它们。
+        XCTAssertEqual(strings.count, 16, "文案条数变了：新增或删除层都要同步更新这条断言")
 
-        // 2. 主操作卡
+        // 2. 主操作卡（T719：只剩图标 + 标题 + chevron，无说明）
         XCTAssertTrue(strings.contains(HomeCopy.sendEntryTitle), "缺主操作卡标题")
-        XCTAssertTrue(strings.contains(HomeCopy.sendEntryBody), "缺主操作卡说明")
-        // 3. 区块标题
+        XCTAssertFalse(strings.contains(HomeCopy.sendEntryBody), "T719：主操作卡说明已从首页移除，不应再出现在可见文案清单")
+        // 3. 区块标题 + 唯一计数（T719）
         XCTAssertTrue(strings.contains(HomeCopy.inProgressTitle), "缺 In progress 区块标题")
-        XCTAssertTrue(strings.contains(HomeCopy.seeAllTitle), "缺 See all")
+        XCTAssertTrue(strings.contains(HomeCopy.seeAllTitle), "缺 View all")
         // 5 + 6. 下单主卡内的入口三行（T467：原底部独立快捷入口区块已并入这里）
         XCTAssertTrue(strings.contains(HomeCopy.repeatTitle), "缺 Repeat a past request")
         XCTAssertTrue(strings.contains(HomeCopy.savedRoutesTitle), "缺 Saved routes")
         XCTAssertTrue(strings.contains(HomeCopy.historyTitle), "缺 History")
         XCTAssertTrue(strings.contains(HomeCopy.comingSoon), "缺「即将上线」标记")
-        // 7. 底部边界说明
-        XCTAssertTrue(strings.contains(HomeCopy.paymentNote), "缺货到付款说明")
+        // 7. 底部付款长句：T719 起首页 0 处（键仍保留，见 testPaymentNote…）
+        XCTAssertFalse(strings.contains(HomeCopy.paymentNote), "T719：付款长句已从首页移除，不应再出现在可见文案清单")
     }
 
     /// 首页文案不得出现身份语义。
