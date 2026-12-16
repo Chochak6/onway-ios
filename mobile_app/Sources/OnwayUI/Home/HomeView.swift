@@ -172,6 +172,24 @@ public struct HomeView: View {
     /// 松手时过阈值收成小窗，没过阈值弹回 0（见 `matchCardDragGesture`）。
     @State private var matchCardDragX: CGFloat = 0
 
+    // MARK: T714 M1 呼吸光环动效状态
+
+    /// 入场驱动位（T714）：首次出现时由 onAppear 置 true，驱动
+    /// spring(.48,.80) 的 scale 0.94→1（anchor .bottom）/ y +18→0 / opacity 0→1。
+    @State private var matchCardEntranceOn = false
+    /// 入场只播一次（T714）：收窗后再点开走「回弹」，不重播入场。
+    @State private var matchCardHasEntered = false
+    /// 光环呼吸相位（T714）：true = 外扩态（scale 1.05 / opacity 0.13）。
+    @State private var matchCardHaloExpanded = false
+    /// 整卡呼吸相位（T714）：1.000 ↔ 1.012。
+    @State private var matchCardBodyBreathing = false
+    /// 点小窗展开时 halo flash 的透明度（T714）：0.25 → 0 / 240ms easeOut。
+    @State private var matchCardHaloFlash: Double = 0
+
+    /// 系统「减弱动态效果」（T714）：true 时取消光环 / 整卡呼吸 / 过冲，
+    /// 入场与收展改为 200ms crossfade（状态切换与全部功能保留）。
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     /// 订单仓储（T425）：取消真接线的调用对象，不再只关抽屉。
     ///
     /// 默认值是与样例单号对齐的种子仓储（`OrderDetailSampleData.seededRepository`）：
@@ -941,13 +959,104 @@ public struct HomeView: View {
                 metaText: metaText,
                 label: fullLabel
             )
+            // T714 M1 入场：spring(.48,.80) scale .94→1（anchor .bottom）
+            // / y +18→0 / opacity 0→1。Reduce Motion → 只走 opacity 200ms。
+            .scaleEffect(
+                reduceMotion ? 1 : (matchCardEntranceOn ? 1 : Self.matchCardEnterScaleFrom),
+                anchor: .bottom
+            )
+            .offset(y: reduceMotion ? 0 : (matchCardEntranceOn ? 0 : Self.matchCardEnterOffsetY))
+            .opacity(matchCardEntranceOn ? 1 : 0)
+            // T714 M1 整卡呼吸：1.000 ↔ 1.012（easeInOut 1.6s autoreverse）。
+            .scaleEffect(reduceMotion ? 1 : (matchCardBodyBreathing ? Self.matchCardBreathScaleTo : 1))
+            // T714 M1 呼吸光环 + 展开 flash：在 clipShape 之后的 overlay。
+            .overlay { matchCardHalo }
+            // 拖动跟手（T707）：只改 x，不动布局。
             .offset(x: matchCardDragX)
             .gesture(matchCardDragGesture)
-            .transition(.asymmetric(
-                insertion: .opacity,
-                removal: .scale(scale: Self.matchCardCollapseScale, anchor: .leading)
-                    .combined(with: .opacity)
-            ))
+            .transition(expandedMatchCardTransition)
+            .onAppear { matchCardDidAppear() }
+        }
+    }
+
+    // MARK: - T714 M1 呼吸光环（Halo Breath）
+
+    /// 展开大卡的光环层（T714，照 T711 README §3.1）：
+    /// 与卡同形的 1.5pt `primary` 描边、inset 0；opacity .42→.13、
+    /// scale 1→1.05、2.0s easeOut repeatForever（不回放）。另有
+    /// 点小窗展开时的 flash .25→0 / 240ms。全部 `.accessibilityHidden`。
+    @ViewBuilder
+    private var matchCardHalo: some View {
+        if !reduceMotion {
+            ZStack {
+                RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous)
+                    .stroke(AppColor.primary, lineWidth: Self.matchCardHaloLineWidth)
+                    .scaleEffect(matchCardHaloExpanded ? Self.matchCardHaloScaleTo : 1)
+                    .opacity(
+                        matchCardHaloExpanded
+                            ? Self.matchCardHaloOpacityTo
+                            : Self.matchCardHaloOpacityFrom
+                    )
+
+                RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous)
+                    .stroke(AppColor.primary, lineWidth: Self.matchCardHaloLineWidth)
+                    .opacity(matchCardHaloFlash)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    /// 展开卡过渡（T714）：scale .55 anchor .leading + opacity（收窗 .34/.86、
+    /// 展开 .34/.76 的 spring 自然带 1.035 级过冲）；Reduce Motion → opacity。
+    private var expandedMatchCardTransition: AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .scale(scale: Self.matchCardCollapseScale, anchor: .leading)
+                .combined(with: .opacity),
+            removal: .scale(scale: Self.matchCardCollapseScale, anchor: .leading)
+                .combined(with: .opacity)
+        )
+    }
+
+    /// 小窗过渡（T714）：与展开卡对称；Reduce Motion → opacity。
+    private var collapsedMatchCardTransition: AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .scale(scale: Self.matchCardCollapseScale, anchor: .leading)
+                .combined(with: .opacity),
+            removal: .opacity
+        )
+    }
+
+    /// 展开卡出现（T714）：首次播入场 spring；每次出现都重启呼吸光环
+    /// （repeatForever 需重新置位才会重新起转）。
+    private func matchCardDidAppear() {
+        if !matchCardHasEntered {
+            matchCardHasEntered = true
+            if reduceMotion {
+                withAnimation(.easeInOut(duration: Self.matchCardCrossfadeDuration)) {
+                    matchCardEntranceOn = true
+                }
+            } else {
+                withAnimation(.spring(
+                    response: Self.matchCardEnterResponse,
+                    dampingFraction: Self.matchCardEnterDamping
+                )) {
+                    matchCardEntranceOn = true
+                }
+            }
+        }
+        guard !reduceMotion else { return }
+        matchCardHaloExpanded = false
+        matchCardBodyBreathing = false
+        DispatchQueue.main.async {
+            withAnimation(.easeOut(duration: Self.matchCardHaloPeriod).repeatForever(autoreverses: false)) {
+                matchCardHaloExpanded = true
+            }
+            withAnimation(.easeInOut(duration: Self.matchCardBodyBreathPeriod).repeatForever(autoreverses: true)) {
+                matchCardBodyBreathing = true
+            }
         }
     }
 
@@ -1004,9 +1113,9 @@ public struct HomeView: View {
         .padding(.vertical, AppSpacing.lg)
         // T643：真悬浮卡——不透明 surface 底 + 描边 + md 阴影分层。
         .background(AppColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous)
+            RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous)
                 .stroke(AppColor.border, lineWidth: AppStroke.hairline)
         }
         .shadow(
@@ -1015,7 +1124,7 @@ public struct HomeView: View {
             x: 0,
             y: AppShadow.mdOffsetY
         )
-        .contentShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
         .onTapGesture {
             // 展开态轻点仍进匹配列表（T424 原口径）；拖动在
             // DragGesture(minimumDistance:) 处被拿走，不会走到这里。
@@ -1042,9 +1151,9 @@ public struct HomeView: View {
         .padding(.horizontal, AppSpacing.sm)
         .padding(.vertical, AppSpacing.sm)
         .background(AppColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous)
+            RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous)
                 .stroke(AppColor.border, lineWidth: AppStroke.hairline)
         }
         .shadow(
@@ -1053,7 +1162,7 @@ public struct HomeView: View {
             x: 0,
             y: AppShadow.mdOffsetY
         )
-        .contentShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
         .onTapGesture { expandMatchCard() }
         .padding(.bottom, AppSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1061,11 +1170,7 @@ public struct HomeView: View {
         .accessibilityLabel(label)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { expandMatchCard() }
-        .transition(.asymmetric(
-            insertion: .scale(scale: Self.matchCardCollapseScale, anchor: .leading)
-                .combined(with: .opacity),
-            removal: .opacity
-        ))
+        .transition(collapsedMatchCardTransition)
     }
 
     /// 左拖收窗手势（T707）：只认向左的位移；松手过阈值收成小窗，否则回弹。
@@ -1085,21 +1190,65 @@ public struct HomeView: View {
             }
     }
 
-    /// 收成左侧小窗（T707）。
+    /// 收成左侧小窗（T707）：spring(.34,.86)；Reduce Motion → 200ms crossfade。
     private func collapseMatchCard() {
+        if reduceMotion {
+            withAnimation(.easeInOut(duration: Self.matchCardCrossfadeDuration)) {
+                isMatchCardCollapsed = true
+                matchCardDragX = 0
+            }
+            return
+        }
         withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
             isMatchCardCollapsed = true
             matchCardDragX = 0
         }
     }
 
-    /// 从小窗展开回大卡（T707）。
+    /// 从小窗展开回大卡（T714 M1）：spring(.34,.76) 回弹（.55→1 的 transition
+    /// 带过冲 ~1.035，anchor .leading）+ halo flash .25→0 / 240ms easeOut；
+    /// Reduce Motion → 200ms crossfade、无 flash。
     private func expandMatchCard() {
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+        if reduceMotion {
+            withAnimation(.easeInOut(duration: Self.matchCardCrossfadeDuration)) {
+                isMatchCardCollapsed = false
+                matchCardDragX = 0
+            }
+            return
+        }
+        matchCardHaloFlash = Self.matchCardHaloFlashOpacity
+        withAnimation(.easeOut(duration: Self.matchCardHaloFlashDuration)) {
+            matchCardHaloFlash = 0
+        }
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.76)) {
             isMatchCardCollapsed = false
             matchCardDragX = 0
         }
     }
+
+    // MARK: T714 M1 动效参数（照 T711 README §3.1，全部具名）
+
+    /// 入场起始 scale / 下移量。
+    private static var matchCardEnterScaleFrom: CGFloat { 0.94 }
+    private static var matchCardEnterOffsetY: CGFloat { 18 }
+    /// 入场 spring(response:dampingFraction:)。
+    private static var matchCardEnterResponse: Double { 0.48 }
+    private static var matchCardEnterDamping: Double { 0.80 }
+    /// 呼吸光环：1.5pt primary 描边；scale 1→1.05；opacity .42→.13；
+    /// 2.0s easeOut repeatForever(autoreverses: false)。
+    private static var matchCardHaloLineWidth: CGFloat { 1.5 }
+    private static var matchCardHaloScaleTo: CGFloat { 1.05 }
+    private static var matchCardHaloOpacityFrom: Double { 0.42 }
+    private static var matchCardHaloOpacityTo: Double { 0.13 }
+    private static var matchCardHaloPeriod: Double { 2.0 }
+    /// 整卡呼吸：1.000 ↔ 1.012，easeInOut 1.6s autoreverse。
+    private static var matchCardBreathScaleTo: CGFloat { 1.012 }
+    private static var matchCardBodyBreathPeriod: Double { 1.6 }
+    /// 点小窗展开的 halo flash：.25→0 / 240ms easeOut。
+    private static var matchCardHaloFlashOpacity: Double { 0.25 }
+    private static var matchCardHaloFlashDuration: Double { 0.24 }
+    /// Reduce Motion 的 crossfade 时长（200ms）。
+    private static var matchCardCrossfadeDuration: Double { 0.2 }
 
     /// 左拖收窗的位移阈值（pt）：xxl×2 = 64，过此松手才收成小窗。
     private static var matchCardCollapseThreshold: CGFloat { AppSpacing.xxl * 2 }
