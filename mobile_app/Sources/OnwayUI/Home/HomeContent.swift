@@ -24,7 +24,7 @@
 //   1. 大标题 Send + 问候副标题        ← **不在本文件**，见下
 //   2. 主操作卡（图标 + 标题 + 说明 + 右箭头，整块可点，accent 淡染玻璃底）
 //   3. 区块标题 In progress + See all
-//   4. 进行中的订单卡（状态胶囊 + 单号 + 货物/重量/价格 + 起终点）
+//   4. 进行中的订单卡（T706：单号 + 金额 + 路线；无状态签/状态点）
 //   5. 区块标题 Quick actions
 //   6. 快捷入口行（AppListRow + AppFormDivider）
 //   7. 底部边界说明（Payment is cash on delivery…）
@@ -55,7 +55,7 @@
 //
 //   G-13 页面不得自绘样式：本文件不出现裸 Button / TextField / Color( / Font.system(size:)，
 //        一切视觉部件都从 OnwayUIKit 取（CardContainer / AppListRow / AppFormDivider /
-//        SectionHeader / StatusChip）。「整块可点」也不自己造按钮样式，交给
+//        SectionHeader）。「整块可点」也不自己造按钮样式，交给
 //        CardContainer(isInteractive:) + onTapGesture（与 OrderCard 同一做法）。
 //
 //   G-14 不写裸数值：间距只走 AppSpacing.*，圆角只走 AppRadius.*，
@@ -298,9 +298,9 @@ public struct HomeSampleOrder: Identifiable, Equatable {
     ///
     /// `Identifiable` 要求 `id` 与协议同可见性，所以它不能是 internal。
     public let id: String
-    /// 六值状态，直接喂给 `StatusChip`
+    /// 六值状态（T706：In progress 区按 `status.listSection` 过滤非终态）。
     let status: OrderStatus
-    /// 是否有候选（只对 PENDING 生效，见 StatusChip）
+    /// 是否有候选（只对 PENDING 生效；T706 起行内不再渲染状态签，字段保留给样例数据）
     let hasCandidates: Bool
     /// 货物类型
     let cargo: String
@@ -745,14 +745,17 @@ private let onSavedAddresses: () -> Void
             }
 
         case .loaded(let orders):
-            // 空数组按空态处理：`.loaded([])` 与 `.empty` 在视觉上必须同义，
-            // 否则调用方传空数组过来会得到一块空白（没有卡片也没有说明）。
-            if orders.isEmpty {
+            // T706：In progress 只显示进行中订单——终态（Delivered/Cancelled）
+            // 即使混在 loaded 数据里也不得出现。过滤走 Domain 的
+            // `OrderStatus.listSection`（非终态 = .active），不写死单号、
+            // 不在页面层写状态字符串。过滤后为空按空态处理，与 `.empty` 同义。
+            let activeOrders = Self.activeOrders(from: orders)
+            if activeOrders.isEmpty {
                 emptyState
             } else {
                 VStack(alignment: .leading, spacing: AppSpacing.md) {
-                    sectionHeader(count: orders.count)
-                    groupedCards(orders)
+                    sectionHeader(count: activeOrders.count)
+                    groupedCards(activeOrders)
                 }
             }
 
@@ -869,7 +872,7 @@ private let onSavedAddresses: () -> Void
         // 上一版是「幽灵层 + 另画的占位层」两层 ZStack，靠调 padding 对齐；
         // 实测 .redacted 的灰块与真实字形有 1pt 级度量差，调来调去总会
         // 剩下 1px 位移。不再对着数字调，直接让两者成为同一份视图。
-        groupedCards(HomeSampleData.activeOrders)
+        groupedCards(Self.activeOrders(from: HomeSampleData.activeOrders))
             .redacted(reason: .placeholder)
         // 骨架不可点：点一张灰卡去「打开订单详情」没有任何意义
         .allowsHitTesting(false)
@@ -951,6 +954,13 @@ private let onSavedAddresses: () -> Void
         )
     }
 
+    /// T706：In progress 区只认非终态订单（Pending/Accepted/Picked up/In transit）。
+    /// 归属判定走 Domain 的 `OrderStatus.listSection`（非终态 = `.active`），
+    /// 与订单列表 Active 段同一口径；不写死单号、不写裸状态字符串。
+    private static func activeOrders(from orders: [HomeSampleOrder]) -> [HomeSampleOrder] {
+        orders.filter { $0.status.listSection == .active }
+    }
+
     /// 进行中订单的**一张分组卡**：多条订单收进同一个 `CardContainer`，
     /// 条目之间用发丝线分隔，底部一行「View all N in progress」。
     ///
@@ -994,39 +1004,30 @@ private let onSavedAddresses: () -> Void
         }
     }
 
-    /// 分组卡里的**一条**订单：两层（T697 收敛）。
+    /// 分组卡里的**一条**订单：两层，墨色克制（T706 收敛）。
     ///
-    /// 上行：状态点 + 单号 + 状态签 + 右侧金额 + chevron
-    /// 下行：路线一句，在途时间并入本行尾部小字（不再单开时间行）
+    /// 上行：单号 + 右侧金额 + chevron
+    /// 下行：路线一句，在途时间并入本行尾部小字
     ///
-    /// 进度点行已删除（T697）：走到哪一步由状态签承担、里程碑词在
-    /// 详情页时间线有，不再在列表行里画点阵（原 PENDING 两套词问题
-    /// 随删除自动消失）。
+    /// ── 为什么删掉状态签与彩色状态点（T706）──────────────────────────
+    /// 用户原话：「进行中那些感觉颜色很多……你根本不需要什么标签，
+    /// 因为它就是进行中，只要显示进行中就好了。」这一组的区标题已经
+    /// 表明「In progress」，每行再挂一枚六色状态签 + 同色圆点，是在同一块
+    /// 里重复同一条信息，还把整块染成六种颜色。现在状态由**区归属**表达
+    /// （终态订单在进列表前就按 `OrderStatus.listSection` 过滤掉），
+    /// 行内只说「哪一单、多少钱、从哪到哪」。
     ///
-    /// ── 状态点为什么同时保留状态签 ──────────────────────────────────
-    /// 设计定稿两者都在：圆点给「一眼扫过去分色」，状态签给「这个词是什么」。
-    /// 只留圆点则色觉障碍用户无法区分（项目已有「状态靠形状不靠颜色」的规矩，
-    /// 状态签正是那条规矩的产物），只留签则一列列表扫不出快慢。
+    /// 色彩只剩墨色（`textPrimary` / `textSecondary` / `textTertiary`）+
+    /// 单一品牌色由区标题徽标与底部「View all」承担，行内不再有语义色。
+    /// 可点进详情 / 无障碍按钮 trait / 44pt 命中区全部不变。
     private func orderRow(_ order: HomeSampleOrder) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
-                Circle()
-                    .fill(statusDotFill(order.status))
-                    .frame(width: Self.statusDotSize, height: Self.statusDotSize)
-                    .accessibilityHidden(true)
-
                 Text(order.id)
                     .font(AppFont.body.weight(.semibold))
                     .foregroundStyle(AppColor.textPrimary)
                     .monospacedDigit()
                     // 单号不许被挤断：`GP-2614` 断成两行等于认不出这单。
-                    .fixedSize()
-
-                StatusChip(status: order.status, hasCandidates: order.hasCandidates)
-                    // 状态签也不许换行：真机实测「In transit」会被金额挤成
-                    // 「In / transit」两行，整行高度翻倍（基线图里看不出，
-                    // 因为基线是 393pt 宽）。宁可让它自己缩，也不拆词。
-                    .lineLimit(1)
                     .fixedSize()
 
                 Spacer(minLength: AppSpacing.sm)
@@ -1062,7 +1063,6 @@ private let onSavedAddresses: () -> Void
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.leading, Self.statusDotSize + AppSpacing.sm)
         }
         .padding(.vertical, AppSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1071,25 +1071,6 @@ private let onSavedAddresses: () -> Void
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isButton)
     }
-
-    /// 状态点颜色。取既有语义色，不新造色值。
-    ///
-    /// 与 `StatusChip` 的六态一一对应 —— 两处颜色若各写一套，
-    /// 同一条订单上「点」和「签」就会不同色，比不画这个点更糟。
-    private func statusDotFill(_ status: OrderStatus) -> some ShapeStyle {
-        switch status {
-        case .pending:   return AppColor.progress
-        case .accepted:  return AppColor.info
-        case .pickedUp:  return AppColor.progress
-        case .inTransit: return AppColor.primary
-        case .delivered: return AppColor.success
-        case .cancelled: return AppColor.textDisabled
-        }
-    }
-
-    /// 状态点直径。组件层允许具名常量（页面层禁裸数值）；
-    /// 8pt 取自设计定稿 home2x.png 的圆点。
-    private static var statusDotSize: CGFloat { 8 }
 
     /// `.redacted` 灰块相对真实字形的高度补偿（pt）。
     ///
