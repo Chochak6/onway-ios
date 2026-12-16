@@ -494,8 +494,8 @@
 	<string>No completed orders yet</string>
 	<key>history.title</key>
 	<string>History</string>
-	<key>home.active.searching</key>
-	<string>Searching for someone to take it…</string>
+	<key>home.active.submitted</key>
+	<string>Request submitted · waiting to be accepted</string>
 	<key>home.card.inProgressCount</key>
 	<string>%@ in progress</string>
 	<key>home.card.pickedUpArriving</key>

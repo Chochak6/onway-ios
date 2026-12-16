@@ -869,11 +869,13 @@ public struct HomeView: View {
         #endif
     }
 
-    /// 进行中小卡：一行「In progress · Searching for a carrier…」+ chevron。
+    /// 进行中小卡：一行成功态文案（T693）+ chevron。
     ///
     /// 点卡 → 匹配列表（`.matches`）。本卡只读：不放取消/编辑按钮——
     /// 那是 T425（取消落库点）+ T417b（编辑 mode）的事，小卡上放操作按钮
     /// 定稿已否决（防误触，且取消要二次确认）。
+    /// 文案为整句「Request submitted · waiting for a carrier to accept」
+    /// （T693 升级，不再拼「In progress · Searching…」状态标签拼接）。
     private var inProgressCard: some View {
         Button {
             path.append(.matches)
@@ -884,7 +886,7 @@ public struct HomeView: View {
                     .frame(width: AppSpacing.sm, height: AppSpacing.sm)
                     .accessibilityHidden(true)
 
-                Text("\(HomeCopy.inProgressTitle) · \(HomeCopy.activeSearching)")
+                Text(HomeCopy.activeSubmitted)
                     .font(AppFont.subheadline)
                     .foregroundStyle(AppColor.textPrimary)
                     .lineLimit(1)
@@ -917,7 +919,7 @@ public struct HomeView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, AppSpacing.pageHorizontal)
         .padding(.bottom, AppSpacing.sm)
-        .accessibilityLabel("\(HomeCopy.inProgressTitle) · \(HomeCopy.activeSearching)")
+        .accessibilityLabel(HomeCopy.activeSubmitted)
         .accessibilityAddTraits(.isButton)
     }
 
