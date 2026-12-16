@@ -140,15 +140,25 @@ public struct SendParcelDraft: Equatable, Sendable {
     /// 具体型号（T426）。`microCargo` 无具体型号时恒为 `nil`（占位不可选，不自动落首）。
     public var specificModel: CarrySpecificModel?
 
+    /// 尺寸三维（T685 进契约）：新建链往返回填。默认全空 = 未填，
+    /// 编辑链详情无结构化尺寸源时仍为空串（无源留空，不伪造）。
+    public var dimensions: ParcelDimensions
+    /// 重量文本（正整数 kg 字符串，校验口径不变）。默认空串 = 未填。
+    public var weightText: String
+
     public init(
         kind: ParcelKind = .parcel,
         parcelName: String = "",
         vehicleClass: CarryVehicleClass? = nil,
-        specificModel: CarrySpecificModel? = nil
+        specificModel: CarrySpecificModel? = nil,
+        dimensions: ParcelDimensions = ParcelDimensions(),
+        weightText: String = ""
     ) {
         self.kind = kind
         self.parcelName = parcelName
         self.vehicleClass = vehicleClass
+        self.dimensions = dimensions
+        self.weightText = weightText
         // 型号必须属于大类；错配或空型号大类（microCargo）一律归 `nil`，不造假型号。
         if let specificModel, specificModel.vehicleClass == vehicleClass {
             self.specificModel = specificModel
@@ -541,8 +551,9 @@ public struct SendParcelContent: View {
     private let onNext: (SendParcelDraft) -> Void
 
     /// - Parameter initial: 编辑回填种子（T425）。默认空草稿 = 新建寄件的原行为。
-    ///   只种 kind / 品名 / 车型三项；尺寸与重量不在 `SendParcelDraft` 里，
-    ///   无源留空由用户重填（重量文本如 `1.2 kg` 也补不进：B1 校验是正整数 kg）。
+    ///   尺寸/重量自 T685 进草稿契约：新建链经 HomeView 的 sendParcel
+    ///   回填恢复（往返不丢）；编辑链详情只有标签级货物名、无结构化
+    ///   尺寸重量源时 initial 里仍为空，无源留空重填（不伪造）。
     ///
     /// 只在 init 时种一次：压栈时机的正确性由调用方保证（编辑链在
     /// destination 里按单号现算 initial，不读点击瞬间的 @State 快照；
@@ -846,8 +857,9 @@ public struct SendParcelView: View {
     private let onHistory: (() -> Void)?
 
     /// - Parameter initial: 编辑回填种子（T425）。默认空草稿 = 新建寄件的原行为。
-    ///   只种 kind / 品名 / 车型三项；尺寸与重量不在 `SendParcelDraft` 里，
-    ///   无源留空由用户重填（重量文本如 `1.2 kg` 也补不进：B1 校验是正整数 kg）。
+    ///   尺寸/重量自 T685 进草稿契约：新建链经 HomeView 的 sendParcel
+    ///   回填恢复（往返不丢）；编辑链详情只有标签级货物名、无结构化
+    ///   尺寸重量源时 initial 里仍为空，无源留空重填（不伪造）。
     public init(
         initial: SendParcelDraft = SendParcelDraft(),
         onRepeatPastRequest: @escaping () -> Void = {},
@@ -860,6 +872,8 @@ public struct SendParcelView: View {
         self.onSavedRoutes = onSavedRoutes
         self.onHistory = onHistory
         self.initial = initial
+        self._dimensions = State(initialValue: initial.dimensions)
+        self._weight = State(initialValue: initial.weightText)
         self._kind = State(initialValue: initial.kind)
         self._otherName = State(initialValue: initial.effectiveParcelName)
         self._vehicleClass = State(initialValue: initial.vehicleClass)
@@ -925,7 +939,9 @@ public struct SendParcelView: View {
                         kind: kind,
                         parcelName: otherName,
                         vehicleClass: vehicleClass,
-                        specificModel: specificModel
+                        specificModel: specificModel,
+                        dimensions: dimensions,
+                        weightText: weight
                     ))
                 }
             }
