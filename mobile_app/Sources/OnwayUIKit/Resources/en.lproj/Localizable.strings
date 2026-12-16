@@ -494,8 +494,14 @@
 	<string>No completed orders yet</string>
 	<key>history.title</key>
 	<string>History</string>
+	<key>home.active.candidates</key>
+	<string>%@ people can take it</string>
+	<key>home.active.meta</key>
+	<string>%@ · %@</string>
 	<key>home.active.submitted</key>
 	<string>Request submitted · waiting to be accepted</string>
+	<key>home.active.waiting</key>
+	<string>Waiting to be accepted</string>
 	<key>home.card.inProgressCount</key>
 	<string>%@ in progress</string>
 	<key>home.card.pickedUpArriving</key>

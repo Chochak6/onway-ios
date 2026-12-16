@@ -136,7 +136,8 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         // 删掉「已保存地址」1 条（屏幕上的那一行换成了「已保存路线」），
         // 新增「已保存路线」「历史」「即将上线」3 条。15 - 2 + 3 = 16。
         // T664：第一行改只读后新增「暂无历史订单」说明 1 条。16 + 1 = 17。
-        XCTAssertEqual(strings.count, 17, "文案条数变了：新增或删除层都要同步更新这条断言")
+        // T697：悬浮卡拆层新增等待态标题 1 条。17 + 1 = 18。
+        XCTAssertEqual(strings.count, 18, "文案条数变了：新增或删除层都要同步更新这条断言")
 
         // 2. 主操作卡
         XCTAssertTrue(strings.contains(HomeCopy.sendEntryTitle), "缺主操作卡标题")

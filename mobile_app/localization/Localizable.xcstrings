@@ -4035,6 +4035,38 @@
         }
       }
     },
+    "home.active.candidates": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ people can take it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 人可以接这单"
+          }
+        }
+      }
+    },
+    "home.active.meta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@"
+          }
+        }
+      }
+    },
     "home.active.submitted": {
       "localizations": {
         "en": {
@@ -4047,6 +4079,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "已提交 · 等待接单"
+          }
+        }
+      }
+    },
+    "home.active.waiting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting to be accepted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待被接单"
           }
         }
       }

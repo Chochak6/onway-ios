@@ -494,8 +494,14 @@
 	<string>暂无已完成订单</string>
 	<key>history.title</key>
 	<string>历史</string>
+	<key>home.active.candidates</key>
+	<string>%@ 人可以接这单</string>
+	<key>home.active.meta</key>
+	<string>%@ · %@</string>
 	<key>home.active.submitted</key>
 	<string>已提交 · 等待接单</string>
+	<key>home.active.waiting</key>
+	<string>等待被接单</string>
 	<key>home.card.inProgressCount</key>
 	<string>%@ 单进行中</string>
 	<key>home.card.pickedUpArriving</key>
