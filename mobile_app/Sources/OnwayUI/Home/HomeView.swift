@@ -161,6 +161,17 @@ public struct HomeView: View {
     /// 重启后小卡消失——后端接上后由服务端状态驱动（见 T424 卡面边界）。
     @State private var submittedOrderId: String?
 
+    /// 匹配悬浮卡是否收成了左侧小窗（T707）。
+    ///
+    /// 用户原话：「如果左滑它，就拉到左边，然后出现一个小窗口，一点击又拉大」。
+    /// 只活在本会话里（与 submittedOrderId 同寿命）：再次提交新单时回展开态
+    /// （见 `.onChange(of: submittedOrderId)`），不落盘、不引新路由。
+    @State private var isMatchCardCollapsed = false
+
+    /// 左拖悬浮卡的实时位移（pt，≤0 = 向左，仅跟手反馈）。
+    /// 松手时过阈值收成小窗，没过阈值弹回 0（见 `matchCardDragGesture`）。
+    @State private var matchCardDragX: CGFloat = 0
+
     /// 订单仓储（T425）：取消真接线的调用对象，不再只关抽屉。
     ///
     /// 默认值是与样例单号对齐的种子仓储（`OrderDetailSampleData.seededRepository`）：
@@ -341,6 +352,8 @@ public struct HomeView: View {
                 .onChange(of: submittedOrderId) { _, newValue in
                     if newValue != nil {
                         path.removeAll()
+                        // T707：新单从展开大卡起步（上一单收成的小窗不复用）。
+                        isMatchCardCollapsed = false
                     }
                 }
         }
@@ -869,7 +882,7 @@ public struct HomeView: View {
         #endif
     }
 
-    /// 匹配悬浮卡（T697 拆层）：状态标题 + 单号路线副行两行。
+    /// 匹配悬浮卡（T697 拆层，T707 放大/可收窗）：状态标题 + 单号路线副行。
     ///
     /// 点卡 → 匹配列表（`.matches`）。本卡只读：不放取消/编辑按钮——
     /// 那是 T425（取消落库点）+ T417b（编辑 mode）的事，小卡上放操作按钮
@@ -877,9 +890,24 @@ public struct HomeView: View {
     /// 标题按候选数分流：`matchResult` 为 `.candidates` 且非空 → 有候选态
     /// （✓ 图标 + `home.active.candidates` %@ count，传 String），
     /// 其余（空/未查/失败）→ 等待态（◷ 图标 + `home.active.waiting`），不编数。
-    /// 副行 `home.active.meta`（单号 · 路线）：无路线只显单号，无单号隐藏副行；
-    /// 长路线尾截保后半段（`.truncationMode(.head)`），卡高不随文案增长。
+    /// 副行 `home.active.meta`（单号 · 路线）：无路线只显单号，无单号隐藏副行。
     /// 单行整句键 `home.active.submitted` 保留作兜底不删（T693）。
+    ///
+    /// T707（用户亲口）：卡片放大一点、路线名要完整显示、左滑收成左侧小窗
+    /// 点击展开。实现口径：
+    ///   · 展开态：标题 body semibold、副行 subheadline 并允许折两行完整显示
+    ///     取送地（不再 `.truncationMode(.head)`）；内边距 lg、去掉了本卡
+    ///     自带的一圈横向 padding（AppFooterBar 已给 pageHorizontal），
+    ///     卡面更宽更高；
+    ///   · 左拖：`matchCardDragX` 跟手（只许向左），松手位移过
+    ///     `matchCardCollapseThreshold` 收成左侧小窗，未过阈值弹回；
+    ///     `DragGesture(minimumDistance:)` 确保轻点不会被认成拖动；
+    ///   · 小窗：仍是同一图标态（clock / checkmark.circle）+ chevron，
+    ///     贴左（footer 槽内 leading），点按区 ≥ `AppTouchTarget.minimum`，
+    ///     点它 → withAnimation 展开回大卡；不消失、不走路由；
+    ///   · 展开态轻点仍 `path.append(.matches)`；无障碍 label 都读全量
+    ///     （标题 + 完整副行，不读被截断的视觉片段）。
+    @ViewBuilder
     private var inProgressCard: some View {
         let candidateCount: Int = {
             if case .candidates(let pool) = matchResult { return pool.count }
@@ -899,67 +927,185 @@ public struct HomeView: View {
                 ? orderId
                 : HomeCopy.activeMeta(orderId: orderId, route: route)
         }()
+        let fullLabel = metaText.map { "\(titleText) · \($0)" } ?? titleText
 
-        return Button {
-            path.append(.matches)
-        } label: {
-            HStack(spacing: AppSpacing.md) {
-                Image(systemName: hasCandidates ? AppIcon.Field.checkmarkCircle : AppIcon.Field.clock)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.primary)
-                    .frame(width: AppTile.size, height: AppTile.size)
-                    .background(
-                        AppColor.tileFill,
-                        in: RoundedRectangle(cornerRadius: AppTile.radius, style: .continuous)
-                    )
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                    Text(titleText)
-                        .font(AppFont.subheadline.weight(.semibold))
-                        .foregroundStyle(AppColor.textPrimary)
-                        .lineLimit(1)
-
-                    if let metaText {
-                        Text(metaText)
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppColor.textSecondary)
-                            .lineLimit(1)
-                            .truncationMode(.head)
-                    }
-                }
-
-                Spacer(minLength: AppSpacing.sm)
-
-                Image(systemName: AppIcon.Nav.forward)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textDisabled)
-                    .accessibilityHidden(true)
-            }
-            .frame(minHeight: AppTouchTarget.minimum)
-            .padding(.horizontal, AppSpacing.md)
-            .padding(.vertical, AppSpacing.sm)
-            // T643：真悬浮卡——不透明 surface 底 + 描边 + md 阴影分层。
-            .background(AppColor.surface)
-            .clipShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous)
-                    .stroke(AppColor.border, lineWidth: 1)
-            }
-            .shadow(
-                color: AppShadow.mdColor,
-                radius: AppShadow.mdRadius,
-                x: 0,
-                y: AppShadow.mdOffsetY
+        if isMatchCardCollapsed {
+            collapsedMatchCard(hasCandidates: hasCandidates, label: fullLabel)
+        } else {
+            expandedMatchCard(
+                hasCandidates: hasCandidates,
+                titleText: titleText,
+                metaText: metaText,
+                label: fullLabel
             )
+            .offset(x: matchCardDragX)
+            .gesture(matchCardDragGesture)
+            .transition(.asymmetric(
+                insertion: .opacity,
+                removal: .scale(scale: Self.matchCardCollapseScale, anchor: .leading)
+                    .combined(with: .opacity)
+            ))
         }
-        .buttonStyle(.plain)
-        .padding(.horizontal, AppSpacing.pageHorizontal)
+    }
+
+    // MARK: - T707 悬浮卡两态（展开大卡 / 左侧小窗）
+
+    /// 悬浮卡图标托（两态共用）：有候选 ✓ / 等待 ◷，主色 16pt 档、28pt 托。
+    private func matchCardIcon(hasCandidates: Bool) -> some View {
+        Image(systemName: hasCandidates ? AppIcon.Field.checkmarkCircle : AppIcon.Field.clock)
+            .font(AppFont.body)
+            .foregroundStyle(AppColor.primary)
+            .frame(width: AppTile.size, height: AppTile.size)
+            .background(
+                AppColor.tileFill,
+                in: RoundedRectangle(cornerRadius: AppTile.radius, style: .continuous)
+            )
+            .accessibilityHidden(true)
+    }
+
+    /// 展开大卡（T707）：标题 + 完整副行（最多两行，不截断）。
+    private func expandedMatchCard(
+        hasCandidates: Bool,
+        titleText: String,
+        metaText: String?,
+        label: String
+    ) -> some View {
+        HStack(alignment: .top, spacing: AppSpacing.md) {
+            matchCardIcon(hasCandidates: hasCandidates)
+
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                Text(titleText)
+                    .font(AppFont.body.weight(.semibold))
+                    .foregroundStyle(AppColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if let metaText {
+                    Text(metaText)
+                        .font(AppFont.subheadline)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                }
+            }
+
+            Spacer(minLength: AppSpacing.xs)
+
+            Image(systemName: AppIcon.Nav.forward)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textDisabled)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: AppTouchTarget.minimum, alignment: .leading)
+        .padding(.horizontal, AppSpacing.lg)
+        .padding(.vertical, AppSpacing.lg)
+        // T643：真悬浮卡——不透明 surface 底 + 描边 + md 阴影分层。
+        .background(AppColor.surface)
+        .clipShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous)
+                .stroke(AppColor.border, lineWidth: AppStroke.hairline)
+        }
+        .shadow(
+            color: AppShadow.mdColor,
+            radius: AppShadow.mdRadius,
+            x: 0,
+            y: AppShadow.mdOffsetY
+        )
+        .contentShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
+        .onTapGesture {
+            // 展开态轻点仍进匹配列表（T424 原口径）；拖动在
+            // DragGesture(minimumDistance:) 处被拿走，不会走到这里。
+            path.append(.matches)
+        }
         .padding(.bottom, AppSpacing.sm)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(metaText.map { "\(titleText) · \($0)" } ?? titleText)
+        .accessibilityLabel(label)
         .accessibilityAddTraits(.isButton)
     }
+
+    /// 左侧小窗（T707）：收窗后贴左的胶囊，图标态 + chevron 保留点击入口。
+    /// 点它 → 展开回大卡（不进 Matches）。
+    private func collapsedMatchCard(hasCandidates: Bool, label: String) -> some View {
+        HStack(spacing: AppSpacing.xs) {
+            matchCardIcon(hasCandidates: hasCandidates)
+
+            Image(systemName: AppIcon.Nav.forward)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textDisabled)
+                .accessibilityHidden(true)
+        }
+        .frame(minWidth: AppTouchTarget.minimum, minHeight: AppTouchTarget.minimum)
+        .padding(.horizontal, AppSpacing.sm)
+        .padding(.vertical, AppSpacing.sm)
+        .background(AppColor.surface)
+        .clipShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous)
+                .stroke(AppColor.border, lineWidth: AppStroke.hairline)
+        }
+        .shadow(
+            color: AppShadow.mdColor,
+            radius: AppShadow.mdRadius,
+            x: 0,
+            y: AppShadow.mdOffsetY
+        )
+        .contentShape(RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous))
+        .onTapGesture { expandMatchCard() }
+        .padding(.bottom, AppSpacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { expandMatchCard() }
+        .transition(.asymmetric(
+            insertion: .scale(scale: Self.matchCardCollapseScale, anchor: .leading)
+                .combined(with: .opacity),
+            removal: .opacity
+        ))
+    }
+
+    /// 左拖收窗手势（T707）：只认向左的位移；松手过阈值收成小窗，否则回弹。
+    private var matchCardDragGesture: some Gesture {
+        DragGesture(minimumDistance: Self.matchCardDragMinimum)
+            .onChanged { value in
+                matchCardDragX = min(0, value.translation.width)
+            }
+            .onEnded { value in
+                if value.translation.width <= -Self.matchCardCollapseThreshold {
+                    collapseMatchCard()
+                } else {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) {
+                        matchCardDragX = 0
+                    }
+                }
+            }
+    }
+
+    /// 收成左侧小窗（T707）。
+    private func collapseMatchCard() {
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+            isMatchCardCollapsed = true
+            matchCardDragX = 0
+        }
+    }
+
+    /// 从小窗展开回大卡（T707）。
+    private func expandMatchCard() {
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+            isMatchCardCollapsed = false
+            matchCardDragX = 0
+        }
+    }
+
+    /// 左拖收窗的位移阈值（pt）：xxl×2 = 64，过此松手才收成小窗。
+    private static var matchCardCollapseThreshold: CGFloat { AppSpacing.xxl * 2 }
+
+    /// 拖动手势最小位移（pt）：轻点低于此值不启动拖动（避免轻点被认成拖）。
+    private static var matchCardDragMinimum: CGFloat { AppSpacing.lg }
+
+    /// 收/展过渡的缩放起点（小窗 ↔ 大卡的形变幅度）。
+    private static var matchCardCollapseScale: CGFloat { 0.55 }
 
     // 路由表 `HomeRoute` 在同目录 `HomeRoute.swift`（T355 抽出）：
     // 加页面改那个文件，改装配改这里，两者互不挡。本文件只留装配。
