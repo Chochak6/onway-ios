@@ -24,7 +24,7 @@
 //   1. 大标题 Send + 问候副标题        ← **不在本文件**，见下
 //   2. 主操作卡（图标 + 标题 + 说明 + 右箭头，整块可点，accent 淡染玻璃底）
 //   3. 区块标题 In progress + See all
-//   4. 进行中的订单卡（T706：单号 + 金额 + 路线；无状态签/状态点）
+//   4. 进行中的订单卡（T713：单号 + 四态描边签 + 金额 + 路线，在途时间另起小字）
 //   5. 区块标题 Quick actions
 //   6. 快捷入口行（AppListRow + AppFormDivider）
 //   7. 底部边界说明（Payment is cash on delivery…）
@@ -298,9 +298,10 @@ public struct HomeSampleOrder: Identifiable, Equatable {
     ///
     /// `Identifiable` 要求 `id` 与协议同可见性，所以它不能是 internal。
     public let id: String
-    /// 六值状态（T706：In progress 区按 `status.listSection` 过滤非终态）。
+    /// 六值状态（T713：In progress 区既按 `status.listSection` 过滤非终态，
+    /// 又在行内用无色的描边签显示状态词语义）。
     let status: OrderStatus
-    /// 是否有候选（只对 PENDING 生效；T706 起行内不再渲染状态签，字段保留给样例数据）
+    /// 是否有候选（只对 PENDING 生效；T713 行内不渲染候选圆点，字段保留给样例数据）
     let hasCandidates: Bool
     /// 货物类型
     let cargo: String
@@ -1044,31 +1045,40 @@ private let onSavedAddresses: () -> Void
         }
     }
 
-    /// 分组卡里的**一条**订单：两层，墨色克制（T706 收敛）。
+    /// 分组卡里的**一条**订单：四态描边签 + 墨色文案（T713，T711 变体 A 定版）。
     ///
-    /// 上行：单号 + 右侧金额 + chevron
-    /// 下行：路线一句，在途时间并入本行尾部小字
+    /// 三层结构（正常与骨架共用同一份 `orderRow`，高度同源）：
+    ///   · 第一层：单号（17 semibold）+ 描边签（图标 + 状态词）+ 金额 + chevron
+    ///   · 第二层：路线完整一句（subheadline，`fixedSize` 撑高不省略）
+    ///   · 第三层（仅 In transit 有值）：取件/预计到达时间另起 caption 小字（墨色）
     ///
-    /// ── 为什么删掉状态签与彩色状态点（T706）──────────────────────────
-    /// 用户原话：「进行中那些感觉颜色很多……你根本不需要什么标签，
-    /// 因为它就是进行中，只要显示进行中就好了。」这一组的区标题已经
-    /// 表明「In progress」，每行再挂一枚六色状态签 + 同色圆点，是在同一块
-    /// 里重复同一条信息，还把整块染成六种颜色。现在状态由**区归属**表达
-    /// （终态订单在进列表前就按 `OrderStatus.listSection` 过滤掉），
-    /// 行内只说「哪一单、多少钱、从哪到哪」。
+    /// ── 为什么是描边签而不是 T706 的无语义行（T713）────────────────────
+    /// T706 把状态签与状态点整组删光后，行内只剩单号/金额/路线；「进行中」
+    /// 是区归属，但四态之间（等接单 / 已接 / 已取 / 在途）的差别也随之消失。
+    /// T711 定版选「描边签」变体 A：只恢复**语义**，不再恢复颜色——
+    /// 四态同一套透明底 + `AppColor.outline` 1px 描边 + `textSecondary`
+    /// 统一前景 + caption 12 semibold 状态词，图标只用形状区分
+    /// （clock / checkmark.circle / shippingbox / box.truck，沿 AppIcon 的
+    /// OrderStatus 真名 `AppIcon.symbol(for:)`）。零状态色相：不再有
+    /// 多色圆点、不再有多色胶囊；旧 `statusDotFill` / `StatusChip` 填充态
+    /// 都不回到本区。
     ///
-    /// 色彩只剩墨色（`textPrimary` / `textSecondary` / `textTertiary`）+
-    /// 单一品牌色由区标题徽标与底部「View all」承担，行内不再有语义色。
-    /// 可点进详情 / 无障碍按钮 trait / 44pt 命中区全部不变。
+    /// 状态词走既有 `OrderDetailCopy.statusTitle` 真源（en/zh 同一张表），
+    /// 本文件不造新文案键。终态订单在进列表前已按 `listSection == .active`
+    /// 过滤掉，所以这里不会渲染 Delivered / Cancelled 的签。
     private func orderRow(_ order: HomeSampleOrder) -> some View {
-        VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            // 第一层：单号 + 状态描边签 + 金额 + chevron。居中对齐让 23pt 的签
+            // 与 22pt 的单号/金额同一中线（设计稿 .row1 align-items:center）。
+            HStack(alignment: .center, spacing: AppSpacing.sm) {
                 Text(order.id)
                     .font(AppFont.body.weight(.semibold))
                     .foregroundStyle(AppColor.textPrimary)
                     .monospacedDigit()
                     // 单号不许被挤断：`GP-2614` 断成两行等于认不出这单。
                     .fixedSize()
+
+                statusOutlineTag(for: order.status)
 
                 Spacer(minLength: AppSpacing.sm)
 
@@ -1084,32 +1094,77 @@ private let onSavedAddresses: () -> Void
                     .accessibilityHidden(true)
             }
 
-            // 下行：完整路线 + 在途时间尾字（T697）。设计定稿要求「不截断」——
-            // `Pavilion KL → Mid Valley Megamall` 这条真实长度必须整条读得出来，
-            // 截成 `Mid Valley Mega…` 等于把用户最需要认的那一段切掉。
-            // 真遇到超长（AX 放大后）才允许换行，靠 `fixedSize` 撑高而不是省略号。
-            // 在途时间（取件·预计到达）并入本行尾部小字，不再单开一行。
-            HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-                Text("\(order.pickup) → \(order.dropoff)")
-                    .font(AppFont.subheadline)
+            // 第二层：路线完整一句。`fixedSize(horizontal: false, vertical: true)`
+            // 允许超长/AX 大字号换行而不截断——绝不能出现首尾省略号。
+            Text("\(order.pickup) → \(order.dropoff)")
+                .font(AppFont.subheadline)
+                .foregroundStyle(AppColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            // 第三层：在途时间从路线行尾挪出来，另起 caption 小字（墨色
+            // `textSecondary`，沿设计稿 .rowtime）。只有既有 pickedUpAt +
+            // arrivingAt 的订单（目前仅 inTransit 样例）才有这一行。
+            if let pickedUpAt = order.pickedUpAt, let arrivingAt = order.arrivingAt {
+                Text(L10n.text("home.card.pickedUpArriving", [pickedUpAt, arrivingAt]))
+                    .font(AppFont.caption)
                     .foregroundStyle(AppColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-
-                if let pickedUpAt = order.pickedUpAt, let arrivingAt = order.arrivingAt {
-                    Text(L10n.text("home.card.pickedUpArriving", [pickedUpAt, arrivingAt]))
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
             }
         }
         .padding(.vertical, AppSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .onTapGesture { onSelectOrder(order.id) }
-        .accessibilityElement(children: .contain)
+        // T713：整行合成一个朗读单元并显式带状态词（此前 `.contain` 分散成
+        // 多个子元素，加签后读屏虽能逐项念出，但按钮本身没有完整句子）。
+        // 顺序＝视觉顺序：单号 → 状态词 → 金额 → 路线 → 在途时间。
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(rowAccessibilityLabel(for: order))
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// 四态描边签（T713 · T711 变体 A）：统一透明底 + 1px `outline` 胶囊 +
+    /// 统一 `caption` semibold 状态词 + 统一 `textSecondary` 前景 + 小图标。
+    ///
+    /// 没有填充、没有任何状态色相；图标只承担形状差异，词是最终确认。
+    /// 采用既有 `AppSpacing xs/sm` 与 `AppStroke.hairline`，不写裸数值。
+    /// 用不截断的 `.fixedSize()`：状态词是语义本体，宁可挤金额也不缩/断词。
+    private func statusOutlineTag(for status: OrderStatus) -> some View {
+        let word = OrderDetailCopy.statusTitle(status)
+        return HStack(spacing: AppSpacing.xs) {
+            Image(systemName: AppIcon.symbol(for: status))
+                .font(AppFont.caption.weight(AppIcon.weightSmall))
+                .accessibilityHidden(true)
+
+            Text(word)
+                .font(AppFont.caption.weight(.semibold))
+                .lineLimit(1)
+        }
+        .foregroundStyle(AppColor.textSecondary)
+        .padding(.horizontal, AppSpacing.sm)
+        .padding(.vertical, AppSpacing.xs)
+        .fixedSize()
+        .overlay {
+            // 同一透明底、同一 1px outline；不填 tileFill/语义色。
+            Capsule(style: .continuous)
+                .stroke(AppColor.outline, lineWidth: AppStroke.hairline)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(word)
+    }
+
+    /// 行级 VoiceOver 文案：按视觉顺序把状态词（T713 必读）与其余关键信息读出。
+    private func rowAccessibilityLabel(for order: HomeSampleOrder) -> String {
+        var parts: [String] = [
+            order.id,
+            OrderDetailCopy.statusTitle(order.status),
+            order.price,
+            "\(order.pickup) → \(order.dropoff)",
+        ]
+        if let pickedUpAt = order.pickedUpAt, let arrivingAt = order.arrivingAt {
+            parts.append(L10n.text("home.card.pickedUpArriving", [pickedUpAt, arrivingAt]))
+        }
+        return parts.joined(separator: ", ")
     }
 
     /// `.redacted` 灰块相对真实字形的高度补偿（pt）。
