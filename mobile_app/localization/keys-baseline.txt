@@ -364,8 +364,11 @@ me.page.help.faq4.q	1	1
 me.page.help.title	1	1
 me.page.notifications.intro	1	1
 me.page.notifications.matchResults	1	1
+me.page.notifications.matchResults.detail	1	1
 me.page.notifications.orderUpdates	1	1
+me.page.notifications.orderUpdates.detail	1	1
 me.page.notifications.systemNotices	1	1
+me.page.notifications.systemNotices.detail	1	1
 me.page.notifications.title	1	1
 me.page.payment.noCard	1	1
 me.page.payment.title	1	1

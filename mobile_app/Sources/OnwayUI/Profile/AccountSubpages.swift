@@ -60,8 +60,11 @@ enum AccountSubpageCopy {
     static var notificationsTitle: String { L10n.text("me.page.notifications.title") }
     static var notificationsIntro: String { L10n.text("me.page.notifications.intro") }
     static var notificationsOrderUpdates: String { L10n.text("me.page.notifications.orderUpdates") }
+    static var notificationsOrderUpdatesDetail: String { L10n.text("me.page.notifications.orderUpdates.detail") }
     static var notificationsMatchResults: String { L10n.text("me.page.notifications.matchResults") }
+    static var notificationsMatchResultsDetail: String { L10n.text("me.page.notifications.matchResults.detail") }
     static var notificationsSystemNotices: String { L10n.text("me.page.notifications.systemNotices") }
+    static var notificationsSystemNoticesDetail: String { L10n.text("me.page.notifications.systemNotices.detail") }
 
     // MARK: 帮助（FAQ）
 
@@ -232,18 +235,24 @@ public struct NotificationsPage: View {
 
                 CardContainer {
                     VStack(alignment: .leading, spacing: 0) {
-                        AppToggle(
+                        // T698：三行各加副标题（T696 第二稿定版）。页内 VStack 组合
+                        // AppToggle + 副标题小字，不动 AppToggle 签名；开关关时
+                        // 副标题仍显（说明它关了什么），不靠颜色区分开关状态。
+                        notificationRow(
                             label: AccountSubpageCopy.notificationsOrderUpdates,
+                            detail: AccountSubpageCopy.notificationsOrderUpdatesDetail,
                             isOn: $orderUpdates
                         )
                         AppFormDivider()
-                        AppToggle(
+                        notificationRow(
                             label: AccountSubpageCopy.notificationsMatchResults,
+                            detail: AccountSubpageCopy.notificationsMatchResultsDetail,
                             isOn: $matchResults
                         )
                         AppFormDivider()
-                        AppToggle(
+                        notificationRow(
                             label: AccountSubpageCopy.notificationsSystemNotices,
+                            detail: AccountSubpageCopy.notificationsSystemNoticesDetail,
                             isOn: $systemNotices
                         )
                     }
@@ -252,6 +261,19 @@ public struct NotificationsPage: View {
                 Spacer(minLength: 0)
             }
         }
+    }
+
+    /// 一行通知开关 + 副标题（T698）：副标题在开关行下方，整行无障碍读整句。
+    private func notificationRow(label: String, detail: String, isOn: Binding<Bool>) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            AppToggle(label: label, isOn: isOn)
+            Text(detail)
+                .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(label + ". " + detail)
     }
 }
 
