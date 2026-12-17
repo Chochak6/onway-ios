@@ -416,14 +416,25 @@ final class SendParcelStructureTests: XCTestCase {
             lines.contains { $0.contains(".overlay(alignment: .bottom)") && $0.contains("footerBar") },
             "footer 不得再走 overlay(alignment:.bottom) —— 它不参与布局，会压住内容"
         )
-        // 键盘口径两条必须在（T640 footer 不上浮 / T655 点按收集器）。
+        // 键盘口径（T640 footer 不上浮）必须在。
         XCTAssertTrue(
             lines.contains { $0.contains(".ignoresSafeArea(.keyboard") },
             "T640 键盘口径（footer 不随键盘上浮）不能因改 footer 实现而丢"
         )
+        // T749：点按收集器已从 AppScreen 的 overlay 提到**窗口层**（RootView），
+        // 因此这里反过来断言：AppScreen 不再自己挂收集器（避免双 recognizer），
+        // 而全窗口规则装在 RootView 上。判据跟着实现搬，不是放宽。
+        // AppScreen 的 body 不得再出现「overlay 里挂收集器」的旧写法；
+        // 收集器类型本身仍在文件内（它是全窗口实现的一部分），所以判据钉
+        // 「body 里那层 overlay 挂载」而不是类型名。
+        XCTAssertFalse(
+            lines.contains { $0.contains(".overlay {") && $0.contains("KeyboardDismissTapCatcher") },
+            "T749：AppScreen 不得再在 overlay 里挂收集器（已统一到 RootView）"
+        )
+        let app = try codeLines(of: "OnwayApp/OnwayApp.swift")
         XCTAssertTrue(
-            lines.contains { $0.contains("KeyboardDismissTapCatcher()") },
-            "T655 点输入框不退焦的收集器不能丢"
+            app.contains { $0.contains(".keyboardDismissOnOutsideTap()") },
+            "T749：全窗口键盘收起规则必须装在 RootView"
         )
     }
 

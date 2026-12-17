@@ -110,6 +110,18 @@ struct RootView: View {
             }
             }
         }
+        // T749：全窗口键盘收起规则（只在这里装一次）。
+        //
+        // 规则：点任一可编辑输入控件（SwiftUI TextField / SecureField、
+        // ObservableField 的原生输入、AppSheet 抽屉里的输入）→ 不收键盘，
+        // 让该控件正常聚焦/切焦点；点其它任何地方（页面空白、按钮、非输入控件、
+        // 抽屉/弹窗里也一样）→ 收键盘，且**不拦截**该次点击。
+        //
+        // 为什么装在窗口层而不是每个页面：原来挂在 `AppScreen` 的 overlay 上，
+        // 于是 AppSheet 抽屉、弹窗、任何 overlay 里的点按都不在覆盖范围；
+        // 且判定只看「当前第一响应者」，切换输入框会被误判成落在外面而收键盘。
+        // 挂在 RootView（窗口根）后，所有页面与所有弹层共用同一套规则。
+        .keyboardDismissOnOutsideTap()
         .task {
             // T557：仅在 DEBUG + 带 `-uitest-autologin` 时生效；
             // 其余情况这里什么都不做（`bootstrapUITestSessionIfRequested` 第一行就返回）。
