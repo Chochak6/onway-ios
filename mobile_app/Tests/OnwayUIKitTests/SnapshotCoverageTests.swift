@@ -393,6 +393,90 @@ final class SnapshotCoverageTests: XCTestCase {
         )
     }
 
+    // MARK: - T745 Note 可点态（传 onTapNote：只读文本 + 占位，不再内嵌输入）
+
+    /// 未填：占位「Add a note (optional)」+ 气泡图标 + 右侧 chevron（可点暗示）。
+    @MainActor
+    func testAppParcelOptionsNoteTapTargetEmpty() throws {
+        try SnapshotHarness.assert(
+            stage(AppParcelOptions(
+                preset: .constant(.medium),
+                lengthText: .constant("40"),
+                widthText: .constant("30"),
+                heightText: .constant("20"),
+                weightText: .constant("3"),
+                kindRaw: .constant("parcel"),
+                otherName: .constant(""),
+                quantity: .constant(1),
+                note: .constant(""),
+                onTapNote: {}
+            )),
+            name: "AppParcelOptions_noteTap_empty",
+            size: CGSize(width: width, height: 640)
+        )
+    }
+
+    /// 已填：显示当前备注文本（单行 tail 截断，不撑破 48 高）。
+    @MainActor
+    func testAppParcelOptionsNoteTapFilled() throws {
+        try SnapshotHarness.assert(
+            stage(AppParcelOptions(
+                preset: .constant(.medium),
+                lengthText: .constant("40"),
+                widthText: .constant("30"),
+                heightText: .constant("20"),
+                weightText: .constant("3"),
+                kindRaw: .constant("parcel"),
+                otherName: .constant(""),
+                quantity: .constant(2),
+                note: .constant("Handle with care — glass inside, keep upright, do not stack")
+            )),
+            name: "AppParcelOptions_noteTap_filled",
+            size: CGSize(width: width, height: 640)
+        )
+    }
+
+    @MainActor
+    func testAppParcelOptionsNoteTapEmptyDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppParcelOptions(
+                preset: .constant(.medium),
+                lengthText: .constant("40"),
+                widthText: .constant("30"),
+                heightText: .constant("20"),
+                weightText: .constant("3"),
+                kindRaw: .constant("parcel"),
+                otherName: .constant(""),
+                quantity: .constant(1),
+                note: .constant(""),
+                onTapNote: {}
+            )),
+            name: "AppParcelOptions_noteTap_empty_dark",
+            size: CGSize(width: width, height: 640),
+            scheme: .dark
+        )
+    }
+
+    @MainActor
+    func testAppParcelOptionsNoteTapFilledDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppParcelOptions(
+                preset: .constant(.medium),
+                lengthText: .constant("40"),
+                widthText: .constant("30"),
+                heightText: .constant("20"),
+                weightText: .constant("3"),
+                kindRaw: .constant("parcel"),
+                otherName: .constant(""),
+                quantity: .constant(2),
+                note: .constant("Handle with care — glass inside, keep upright, do not stack")
+            )),
+            name: "AppParcelOptions_noteTap_filled_dark",
+            size: CGSize(width: width, height: 640),
+            scheme: .dark
+        )
+    }
+
     /// 整组禁用：`isEnabled: false` 时新增两段也要走现有禁用 token（灰字 / 降不透明度），
     /// 不能看起来还点得动。
     @MainActor

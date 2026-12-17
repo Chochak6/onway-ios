@@ -136,6 +136,10 @@ public struct AppParcelOptions: View {
     private let quantity: Binding<Int>?
     /// Note 备注绑定。nil = 不渲染 Note 输入段。
     private let note: Binding<String>?
+    /// Note 段的点击回调（T745）。非 nil 时 Note 段渲染成**只读可点**的虚线框
+    /// （未填显示占位、已填显示当前文本），点击交给调用方弹 sheet 输入；
+    /// nil 时保持 T731 的内嵌输入行为 —— Carry 等旧调用与旧基线零变化。
+    private let onTapNote: (() -> Void)?
     /// Note 输入框焦点（走 `ObservableField` 的自绘/原生两层切换，与 bareInput 同机制）。
     @FocusState private var isNoteFocused: Bool
 
@@ -181,6 +185,7 @@ public struct AppParcelOptions: View {
         kindLabel: String? = nil,
         quantity: Binding<Int>? = nil,
         note: Binding<String>? = nil,
+        onTapNote: (() -> Void)? = nil,
         sectionOrder: [SectionOrder]? = nil,
         kindOrder: [String]? = nil
     ) {
@@ -204,6 +209,7 @@ public struct AppParcelOptions: View {
         self.kindLabelText = kindLabel
         self.quantity = quantity
         self.note = note
+        self.onTapNote = onTapNote
         self.sectionOrder = sectionOrder
         self.kindOrder = kindOrder
     }
@@ -315,44 +321,110 @@ public struct AppParcelOptions: View {
         min(maxQuantity, max(minQuantity, value))
     }
 
-    // MARK: - Note（T731 可选段）
+    // MARK: - Note（T731 可选段；T745 支持弹窗输入）
 
-    /// 备注段：虚线圆角框（14pt 圆角 / 1.5pt 虚线 / 约 48 高）+ 气泡图标 + 主色输入。
-    /// 输入层复用 `ObservableField`（AppTextField 的同款输入基座），不自造 TextField ——
-    /// 离屏快照与真机焦点行为才与全站输入框一致。不传 `note` 时整段不存在。
+    /// 备注段：虚线圆角框（14pt 圆角 / 1.5pt 虚线 / 约 48 高）+ 气泡图标 + 主色文本。
+    ///
+    /// 两种形态（由 `onTapNote` 是否传决定，旧调用零变）：
+    ///   · **无回调**（T731 旧行为）：内嵌 `ObservableField` 输入，就地打字；
+    ///   · **有回调**（T745）：只读可点 —— 未填显示占位、已填显示当前备注文本
+    ///     （单行截断），点击整段交给调用方弹 `AppSheet`。输入控件不在这里，
+    ///     键盘避让由 sheet 自己负责。
+    @ViewBuilder
     private func noteSection(_ note: Binding<String>) -> some View {
-        HStack(spacing: AppSpacing.sm) {
-            Image(systemName: "text.bubble")
-                .font(AppFont.subheadline)
-                .foregroundStyle(isEnabled ? AppColor.primary : AppColor.textDisabled)
-                .accessibilityHidden(true)
+        if let onTapNote {
+            noteTapTarget(note, action: onTapNote)
+        } else {
+            noteInlineField(note)
+        }
+    }
 
-            ObservableField(
-                kind: .plain,
-                text: note,
-                placeholder: L10n.text("send.parcel.note.placeholder"),
-                isFocused: $isNoteFocused,
-                isEnabled: isEnabled,
-                font: AppFont.body.weight(.semibold),
-                textColor: isEnabled ? AppColor.primary : AppColor.textDisabled,
-                placeholderColor: isEnabled ? AppColor.primary : AppColor.textDisabled
-            )
-            .accessibilityLabel(L10n.text("send.parcel.note.label"))
-        }
-        .padding(.horizontal, AppSpacing.lg)
-        .padding(.vertical, 11)
-        .frame(minHeight: 48)
-        .background {
-            RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
-                .fill(AppColor.surface)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
-                .stroke(
-                    AppColor.primary.opacity(isEnabled ? 0.55 : 0.25),
-                    style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 4])
+    /// T731 旧形态：内嵌输入（Carry 等不传 `onTapNote` 的调用保持原样）。
+    private func noteInlineField(_ note: Binding<String>) -> some View {
+        noteChrome {
+            HStack(spacing: AppSpacing.sm) {
+                Image(systemName: "text.bubble")
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(isEnabled ? AppColor.primary : AppColor.textDisabled)
+                    .accessibilityHidden(true)
+
+                ObservableField(
+                    kind: .plain,
+                    text: note,
+                    placeholder: L10n.text("send.parcel.note.placeholder"),
+                    isFocused: $isNoteFocused,
+                    isEnabled: isEnabled,
+                    font: AppFont.body.weight(.semibold),
+                    textColor: isEnabled ? AppColor.primary : AppColor.textDisabled,
+                    placeholderColor: isEnabled ? AppColor.primary : AppColor.textDisabled
                 )
+                .accessibilityLabel(L10n.text("send.parcel.note.label"))
+            }
         }
+    }
+
+    /// T745 新形态：只读可点（未填 = 占位；已填 = 当前文本，单行 tail 截断）。
+    ///
+    /// 为什么单行截断：这一格在表单里固定 ~48 高，备注可能很长；让它换行会把
+    /// Weight/Quantity 与下面的 Next 一起往下推，滚动位置随备注长度跳动。
+    /// 完整内容在弹窗里看/改，这里只表达「有没有备注、大概写了什么」。
+    private func noteTapTarget(_ note: Binding<String>, action: @escaping () -> Void) -> some View {
+        let text = note.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isPlaceholder = text.isEmpty
+        return noteChrome {
+            HStack(spacing: AppSpacing.sm) {
+                Image(systemName: "text.bubble")
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(isEnabled ? AppColor.primary : AppColor.textDisabled)
+                    .accessibilityHidden(true)
+
+                Text(isPlaceholder ? L10n.text("send.parcel.note.placeholder") : text)
+                    .font(AppFont.body.weight(.semibold))
+                    .foregroundStyle(isEnabled ? AppColor.primary : AppColor.textDisabled)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
+
+                Image(systemName: AppIcon.Nav.forward)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textDisabled)
+                    .accessibilityHidden(true)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous))
+        .onTapGesture {
+            guard isEnabled else { return }
+            action()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isEnabled ? [.isButton] : [])
+        .accessibilityLabel(noteAccessibilityLabel(isPlaceholder: isPlaceholder, text: text))
+    }
+
+    /// 读屏文案：说清「这是什么、现在有没有内容、点了会怎样」。
+    private func noteAccessibilityLabel(isPlaceholder: Bool, text: String) -> String {
+        let label = L10n.text("send.parcel.note.label")
+        return isPlaceholder ? label : "\(label), \(text)"
+    }
+
+    /// 虚线框外观（两种形态共用一份，避免两处各画一遍导致圆角/虚线漂移）。
+    private func noteChrome<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        content()
+            .padding(.horizontal, AppSpacing.lg)
+            .padding(.vertical, 11)
+            .frame(minHeight: 48)
+            .background {
+                RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
+                    .fill(AppColor.surface)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
+                    .stroke(
+                        AppColor.primary.opacity(isEnabled ? 0.55 : 0.25),
+                        style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 4])
+                    )
+            }
     }
 
     // MARK: - Size

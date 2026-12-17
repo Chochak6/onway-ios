@@ -484,8 +484,12 @@ send.parcel.kind.label	1	1
 send.parcel.kind.other	1	1
 send.parcel.kind.parcel	1	1
 send.parcel.next	1	1
+send.parcel.note.cancel	1	1
 send.parcel.note.label	1	1
 send.parcel.note.placeholder	1	1
+send.parcel.note.sheetSubtitle	1	1
+send.parcel.note.sheetTitle	1	1
+send.parcel.note.tooLong	1	1
 send.parcel.otherName.label	1	1
 send.parcel.otherName.placeholder	1	1
 send.parcel.otherName.required	1	1

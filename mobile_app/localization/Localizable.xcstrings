@@ -7759,6 +7759,23 @@
         }
       }
     },
+    "send.parcel.note.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消"
+          }
+        }
+      }
+    },
     "send.parcel.note.label": {
       "extractionState": "manual",
       "localizations": {
@@ -7789,6 +7806,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "添加备注（可选）"
+          }
+        }
+      }
+    },
+    "send.parcel.note.sheetSubtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anything the person carrying your parcel should know."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让送件的人知道该注意什么。"
+          }
+        }
+      }
+    },
+    "send.parcel.note.sheetTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a note"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加备注"
+          }
+        }
+      }
+    },
+    "send.parcel.note.tooLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note is too long (500 characters max)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备注太长（最多 500 字）。"
           }
         }
       }

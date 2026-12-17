@@ -418,6 +418,8 @@ public struct SendParcelContent: View {
     @Binding private var quantity: Int
     /// 备注（T732，可选）：默认空串。走共用 `AppParcelOptions` 的 Note 虚线框段。
     @Binding private var note: String
+    /// 点 Note 段 → 外壳弹备注 sheet（T745）。nil 时 Note 段保持内嵌输入（旧调用）。
+    private let onTapNote: (() -> Void)?
     /// 是否已经尝试点过「下一步」。
     ///
     /// 用途：必填提示不能一进页面就红一片——用户还没动手，先被指责一遍。
@@ -462,6 +464,7 @@ public struct SendParcelContent: View {
         otherName: Binding<String>,
         quantity: Binding<Int>,
         note: Binding<String>,
+        onTapNote: (() -> Void)? = nil,
         hasAttemptedNext: Binding<Bool>,
         onRepeatPastRequest: @escaping () -> Void = {},
         onSavedRoutes: (() -> Void)? = nil,
@@ -474,6 +477,7 @@ public struct SendParcelContent: View {
         self._otherName = otherName
         self._quantity = quantity
         self._note = note
+        self.onTapNote = onTapNote
         self._hasAttemptedNext = hasAttemptedNext
         self.onRepeatPastRequest = onRepeatPastRequest
         self.onSavedRoutes = onSavedRoutes
@@ -527,6 +531,9 @@ public struct SendParcelContent: View {
             otherNameError: otherNameErrorText,
             quantity: $quantity,
             note: $note,
+            // T745：有回调时 Note 段渲染成只读可点（点开备注 sheet），
+            // 不再内嵌输入框；不传则保持旧内嵌输入（其它调用零变）。
+            onTapNote: onTapNote,
             // T732 定稿 02/11 帧：段序 Size → Item type → Weight → Quantity → Note；
             // Item type 胶囊 Documents / Parcel / Fragile / Box / Other。
             // 仅本页传覆盖值；Carry 等旧调用不传 → 组件默认旧序与旧基线零变化。
@@ -661,6 +668,10 @@ public struct SendParcelView: View {
     @State private var quantity = 1
     /// 备注（T732，可选）：默认空串；复核页 Order details 的 Note 行来源。
     @State private var note = ""
+    /// 备注 sheet 是否打开（T745）。Note 段现在只读可点，输入在 sheet 里。
+    @State private var isNoteSheetPresented = false
+    /// 备注 sheet 内的编辑副本：只有 Save 才写回 `note`，Cancel/下滑丢弃（T745）。
+    @State private var noteDraft = ""
     @State private var hasAttemptedNext = false
 
     /// 与按钮启用态同源（SCREENS B1 S3）：校验不过直接禁用，不点了才报错。
@@ -682,6 +693,11 @@ public struct SendParcelView: View {
                     otherName: $otherName,
                     quantity: $quantity,
                     note: $note,
+                    onTapNote: {
+                        // 打开时把当前备注带进编辑副本（Cancel 不写回，所以不能直接编辑 note）。
+                        noteDraft = note
+                        isNoteSheetPresented = true
+                    },
                     hasAttemptedNext: $hasAttemptedNext,
                     onRepeatPastRequest: onRepeatPastRequest,
                     onSavedRoutes: onSavedRoutes,
@@ -713,6 +729,86 @@ public struct SendParcelView: View {
                 }
             }
         )
+        // T745：备注弹窗（与 Home 的 Sender/Recipient details 同一 AppSheet 体验）。
+        // 下滑/关闭 = Cancel（不写回）；Save 才把 trim 后的文本写回 `note`。
+        .appSheet(
+            isPresented: $isNoteSheetPresented,
+            config: AppSheetConfig(
+                title: L10n.text("send.parcel.note.sheetTitle"),
+                detents: [.medium, .large],
+                showsCloseButton: false
+            ),
+            onClose: {
+                // 下滑关闭等同取消：丢弃编辑副本，不动 note。
+                isNoteSheetPresented = false
+            }
+        ) {
+            SendParcelNoteSheet(
+                note: $noteDraft,
+                onSave: {
+                    // 空串保存 = 清空备注（回到占位态）；两侧空白不保留。
+                    note = noteDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                    isNoteSheetPresented = false
+                },
+                onCancel: {
+                    isNoteSheetPresented = false
+                }
+            )
+        }
+    }
+}
+
+/// 备注 sheet 内容（T745）。
+///
+/// 复用既有 `AppTextField(boxStyle: .outlined)`（与 Home 联系人 sheet 同款白底描边）
+/// + `AppButton`：不自造输入框、不自造按钮。上限 500 字符与后端 `otherNote` 同口径
+/// （本地拦，超限时禁用 Save 并给可读提示，不发非法数据）。
+private struct SendParcelNoteSheet: View {
+    @Binding var note: String
+    let onSave: () -> Void
+    let onCancel: () -> Void
+
+    /// 备注上限：与 `docs/backend/02-delivery-create.md` 的 `otherNote` ≤500 同口径
+    /// （备注是自由文本，服务端没有更严的约束）。
+    private static let maxLength = 500
+
+    private var trimmed: String {
+        note.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    private var isTooLong: Bool { trimmed.count > Self.maxLength }
+    private var canSave: Bool { !isTooLong }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            Text(L10n.text("send.parcel.note.sheetSubtitle"))
+                .font(AppFont.body)
+                .foregroundStyle(AppColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            AppTextField(
+                label: L10n.text("send.parcel.note.label"),
+                text: $note,
+                kind: .plain,
+                boxStyle: .outlined,
+                placeholder: L10n.text("send.parcel.note.placeholder")
+            )
+
+            if isTooLong {
+                Text(L10n.text("send.parcel.note.tooLong"))
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            AppButton(L10n.text("send.contact.save"), style: .primary, isEnabled: canSave) {
+                onSave()
+            }
+
+            AppButton(L10n.text("send.parcel.note.cancel"), style: .secondary) {
+                onCancel()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

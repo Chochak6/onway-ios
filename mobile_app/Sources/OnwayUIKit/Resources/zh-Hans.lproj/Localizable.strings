@@ -944,10 +944,18 @@
 	<string>包裹</string>
 	<key>send.parcel.next</key>
 	<string>下一步</string>
+	<key>send.parcel.note.cancel</key>
+	<string>取消</string>
 	<key>send.parcel.note.label</key>
 	<string>备注</string>
 	<key>send.parcel.note.placeholder</key>
 	<string>添加备注（可选）</string>
+	<key>send.parcel.note.sheetSubtitle</key>
+	<string>让送件的人知道该注意什么。</string>
+	<key>send.parcel.note.sheetTitle</key>
+	<string>添加备注</string>
+	<key>send.parcel.note.tooLong</key>
+	<string>备注太长（最多 500 字）。</string>
 	<key>send.parcel.otherName.label</key>
 	<string>品名</string>
 	<key>send.parcel.otherName.placeholder</key>
