@@ -1066,6 +1066,16 @@
 	<string>Send as</string>
 	<key>send.review.submit</key>
 	<string>Submit request</string>
+	<key>send.review.submitFailed</key>
+	<string>Couldn't send your request. Please try again.</string>
+	<key>send.review.submitIncomplete</key>
+	<string>Some parcel details are missing or invalid. Please go back and check them.</string>
+	<key>send.review.submitNeedMapPin</key>
+	<string>Pick the pickup and drop-off on the map first.</string>
+	<key>send.review.submitNeedSignIn</key>
+	<string>Please sign in again to send your request.</string>
+	<key>send.review.submitOffline</key>
+	<string>You're offline. Check your connection and try again.</string>
 	<key>send.review.submitting</key>
 	<string>Submitting…</string>
 	<key>send.review.subtitle</key>
