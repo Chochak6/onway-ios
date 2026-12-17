@@ -350,6 +350,129 @@ final class SnapshotCoverageTests: XCTestCase {
         )
     }
 
+    // MARK: - T731 可选 Quantity / Note 段（旧调用不传时不存在，以上六张基线保持原样）
+
+    /// Quantity（2）+ Note（有值）浅色：步进器胶囊内 44pt 圆钮、虚线备注框。
+    @MainActor
+    func testAppParcelOptionsQuantityNote() throws {
+        try SnapshotHarness.assert(
+            stage(AppParcelOptions(
+                preset: .constant(.medium),
+                lengthText: .constant("40"),
+                widthText: .constant("30"),
+                heightText: .constant("20"),
+                weightText: .constant("3"),
+                kindRaw: .constant("parcel"),
+                otherName: .constant(""),
+                quantity: .constant(2),
+                note: .constant("Handle with care — glass inside")
+            )),
+            name: "AppParcelOptions_quantityNote",
+            size: CGSize(width: width, height: 640)
+        )
+    }
+
+    /// 深色 + 边界：Quantity=1（− 到边界禁用）、Note 为空（占位「Add a note (optional)」）。
+    @MainActor
+    func testAppParcelOptionsQuantityNoteDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppParcelOptions(
+                preset: .constant(.medium),
+                lengthText: .constant("40"),
+                widthText: .constant("30"),
+                heightText: .constant("20"),
+                weightText: .constant("3"),
+                kindRaw: .constant("parcel"),
+                otherName: .constant(""),
+                quantity: .constant(1),
+                note: .constant("")
+            )),
+            name: "AppParcelOptions_quantityNote_dark",
+            size: CGSize(width: width, height: 640),
+            scheme: .dark
+        )
+    }
+
+    /// 整组禁用：`isEnabled: false` 时新增两段也要走现有禁用 token（灰字 / 降不透明度），
+    /// 不能看起来还点得动。
+    @MainActor
+    func testAppParcelOptionsQuantityNoteDisabled() throws {
+        try SnapshotHarness.assert(
+            stage(AppParcelOptions(
+                preset: .constant(.medium),
+                lengthText: .constant("40"),
+                widthText: .constant("30"),
+                heightText: .constant("20"),
+                weightText: .constant("3"),
+                kindRaw: .constant("parcel"),
+                otherName: .constant(""),
+                isEnabled: false,
+                quantity: .constant(2),
+                note: .constant("Handle with care — glass inside")
+            )),
+            name: "AppParcelOptions_quantityNote_disabled",
+            size: CGSize(width: width, height: 640)
+        )
+    }
+
+    // MARK: - AppStepper（T731 44pt 圆钮步进器；Quantity 与 Review 金额共用）
+
+    /// 金额态（浅色）：铺满卡片宽度 → 两圆钮贴边、金额居中（Review 的用法）。
+    @MainActor
+    func testAppStepperAmount() throws {
+        try SnapshotHarness.assert(
+            stage(AppStepper(
+                valueText: "RM 20",
+                valueFont: AppFont.display.weight(.bold),
+                decreaseLabel: "Decrease amount",
+                increaseLabel: "Increase amount",
+                onDecrease: {},
+                onIncrease: {}
+            )),
+            name: "AppStepper_amount",
+            size: CGSize(width: width, height: 120)
+        )
+    }
+
+    /// 金额态（深色）：+ 到上限禁用（`canIncrease: false`）—— 圆钮灰化但不消失。
+    @MainActor
+    func testAppStepperAmountDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppStepper(
+                valueText: "RM 25",
+                valueFont: AppFont.display.weight(.bold),
+                decreaseLabel: "Decrease amount",
+                increaseLabel: "Increase amount",
+                canIncrease: false,
+                onDecrease: {},
+                onIncrease: {}
+            )),
+            name: "AppStepper_amount_dark",
+            size: CGSize(width: width, height: 120),
+            scheme: .dark
+        )
+    }
+
+    /// 整组禁用（无推荐金额）：值显示 `—`、两圆钮与值都不可点/灰化，不编数字。
+    @MainActor
+    func testAppStepperDisabled() throws {
+        try SnapshotHarness.assert(
+            stage(AppStepper(
+                valueText: "—",
+                valueFont: AppFont.display.weight(.bold),
+                decreaseLabel: "Decrease amount",
+                increaseLabel: "Increase amount",
+                canDecrease: false,
+                canIncrease: false,
+                isEnabled: false,
+                onDecrease: {},
+                onIncrease: {}
+            )),
+            name: "AppStepper_disabled",
+            size: CGSize(width: width, height: 120)
+        )
+    }
+
     @MainActor
     func testAppTextFieldDefault() throws {
         try SnapshotHarness.assert(
