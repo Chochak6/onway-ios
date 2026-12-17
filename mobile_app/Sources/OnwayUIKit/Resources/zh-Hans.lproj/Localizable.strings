@@ -514,10 +514,6 @@
 	<string>填写目的地与可用空间后，同路线包裹即可预约。</string>
 	<key>home.carry.entry.title</key>
 	<string>顺路承运</string>
-	<key>home.empty.message</key>
-	<string>寄出第一个包裹后，相关记录将显示在此处。</string>
-	<key>home.empty.title</key>
-	<string>暂无行程</string>
 	<key>home.entry.sendSomething</key>
 	<string>寄件</string>
 	<key>home.entry.sendSomethingBody</key>
@@ -552,19 +548,11 @@
 	<string>已保存路线</string>
 	<key>home.section.inProgress</key>
 	<string>进行中</string>
-	<key>home.section.quickActions</key>
-	<string>快捷操作</string>
-	<key>home.section.seeAll</key>
-	<string>查看全部</string>
 	<key>home.segment.carry</key>
 	<string>承运</string>
 	<key>home.segment.send</key>
 	<string>寄件</string>
 	<key>home.send.entry.action</key>
-	<string>发布寄件请求</string>
-	<key>home.send.entry.body</key>
-	<string>填写所寄物品与目的地后，同路线的人即可接单。</string>
-	<key>home.send.entry.title</key>
 	<string>发布寄件请求</string>
 	<key>home.send.next</key>
 	<string>下一步</string>

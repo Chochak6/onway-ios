@@ -75,14 +75,11 @@ import OnwayUIKit
 /// 快照测试与 `allStrings` 比对的就是它。这样「不得出现身份语义文案」
 /// 这条禁止项可以被机器断言，而不是靠 review 时人眼扫一遍。
 ///
-/// ⚠ 为什么这里有一半是字面量而不是 `L10n.text(...)`：
-/// `localization/Localizable.xcstrings` 不在本卡 allowed_files 内，新增 key
-/// 会改到别人的边界。已上报（req new）要求补 `home.*` 新 key。
-/// 补 key 之后**只需把这里的字面量换成 `L10n.text(...)`**，视图一行都不用动 ——
-/// 这正是把文案集中在这里的理由。
+/// 本类型的成员一律走 `L10n.text(...)`，不写字面量：key 是 catalog 的权威值。
 ///
-/// 已经存在的 key（`home.send.entry.title` / `.body`）继续走 L10n，
-/// 不重复写字面量：那两条是既有 catalog 的权威值。
+/// T733 减法：旧 Send 段专用的 `home.send.entry.*`、`home.section.seeAll`、
+/// `home.empty.*`、`home.section.quickActions` 六条已随首页重做从 catalog 删除
+/// （pieces → merge → gen-strings → keys-baseline 链路，基线留删除履历）。
 public enum HomeCopy {
 
     // MARK: Sender v3 首页 Send 段（T733）
@@ -324,7 +321,9 @@ public struct HomeContent<CarryContent: View>: View {
             options: HomeSegment.allCases.map {
                 AppSegmentedControl<HomeSegment>.Option(
                     id: $0,
-                    label: L10n.text($0.labelKey)
+                    label: L10n.text($0.labelKey),
+                    // 定稿 01 帧：Send = 包裹、Carry = 货车（AppIcon 既有登记名，不裸写符号）。
+                    icon: $0 == .send ? AppIcon.Cargo.box : AppIcon.Vehicle.van
                 )
             },
             selection: segment,
@@ -552,7 +551,12 @@ public struct HomeContent<CarryContent: View>: View {
 
             AppSegmentedControl(
                 options: SendServiceMode.allCases.map {
-                    AppSegmentedControl<SendServiceMode>.Option(id: $0, label: $0.title)
+                    AppSegmentedControl<SendServiceMode>.Option(
+                        id: $0,
+                        label: $0.title,
+                        // 定稿 01 帧：Pooled = 包裹、Charter = 货车（与 Send/Carry 同图标语言）。
+                        icon: $0 == .pooled ? AppIcon.Cargo.box : AppIcon.Vehicle.van
+                    )
                 },
                 selection: serviceMode,
                 onSelect: onSelectServiceMode

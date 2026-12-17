@@ -218,6 +218,9 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         // 分段控件仍在：Send/Carry（沿用 T731 之前的 HomeSegment）+ Send as 走 SendServiceMode
         XCTAssertTrue(body.contains("options: HomeSegment.allCases.map"))
         XCTAssertTrue(body.contains("options: SendServiceMode.allCases.map"))
+        // T733 复审：两处分段都带图标（定稿 01 帧：包裹 / 货车），走 AppIcon 既有登记名
+        XCTAssertTrue(body.contains("icon: $0 == .send ? AppIcon.Cargo.box : AppIcon.Vehicle.van"))
+        XCTAssertTrue(body.contains("icon: $0 == .pooled ? AppIcon.Cargo.box : AppIcon.Vehicle.van"))
         // 幂等：sendContent 只有地址卡 + Next 两个子视图（无第三个块）
         let sendSlice = try slice(lines, from: "private var sendContent: some View", to: "private var addressCard: some View")
         let sendText = sendSlice.joined(separator: "\n")

@@ -234,8 +234,6 @@ public enum SendReviewCopy {
     // 金额卡
     public static var amountDecrease: String { L10n.text("send.review.amount.decrease") }
     public static var amountIncrease: String { L10n.text("send.review.amount.increase") }
-    /// `Suggested %@`（%@ 填 `RM 20`）。
-    public static var amountSuggestedFormat: String { L10n.text("send.review.amount.suggested") }
     /// `You can adjust the amount`
     public static var amountAdjust: String { L10n.text("send.review.amount.adjust") }
     /// `Paid in cash on delivery`（T732 新增键；替换旧 priceNote）
