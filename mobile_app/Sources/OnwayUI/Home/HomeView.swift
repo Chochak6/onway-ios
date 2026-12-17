@@ -2067,16 +2067,36 @@ public struct HomeView: View {
         time: SendTimeDraft,
         offeredPrice: Money?
     ) -> Result<RequestDraft, SendRequestValidationError> {
-        // 包裹名（spec：trim 后 1–80）。
+        // 包裹名（spec：trim 后 **1–80**）与「其他」说明（≤500）是**两个字段、两套口径**。
         //
-        // `.other` → 用户手输品名；其余类型 → 类型标签本身（`Documents` / `Parcel` …）。
-        // 不能用 `effectiveParcelName`：它对非 `.other` 一律返回空串（那是 B1 输入框
-        // 的显隐口径，不是提交口径），直接用会把这四类全部拦成本地错误。
-        let parcelName = parcel.kind == .other
-            ? parcel.parcelName.trimmingCharacters(in: .whitespacesAndNewlines)
-            : L10n.text(parcel.kind.titleKey)
-        guard !parcelName.isEmpty else {
+        // T743 返修（T744 复审发现的真缺陷）：此前 `.other` 把用户手输品名同时当作
+        // `parcelName` 与 `otherNote`，而 `parcelName` 只实现了下界（非空）、没有 80 上界 ——
+        // 输入 81–500 字符会一路成功发出，切 `.live` 后后端按 1–80 拒（400），
+        // 用户在界面上只看到通用失败。
+        //
+        // 现在按 spec 的分工收敛（方案 A）：
+        //   · `parcelName` = **包裹名称**，恒取本地化品类标签（`Documents` / `Parcel` / … / `Other`），
+        //     天然落在 1–80；不再让用户手输的长文本挤进这个字段。
+        //   · `otherNote` = 「其他」的**手输说明**（≤500），只在 `.other` 时有值。
+        // 这样「其他」既满足 `parcelName` 的 1–80，又让 `otherNote` 真正发挥 ≤500 的作用；
+        // 也不会出现「500 字符说明被 80 上界拦掉」的自相矛盾。
+        let typedName = parcel.parcelName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parcelName = L10n.text(parcel.kind.titleKey)
+        guard Self.isValidParcelName(parcelName) else {
+            // 标签本身异常（空/超 80）说明文案表坏了 —— 不发请求，避免把脏值推到后端。
             return .failure(SendRequestValidationError(message: L10n.text("send.review.submitIncomplete")))
+        }
+
+        // 「其他」的手输说明（U-3 定稿）：只在 `.other` 时随请求发出，
+        // 其余类型整字段不出现。空白 → 本地拦（不编造、不发空串）；>500 → 本地拦。
+        let otherNote: String?
+        if parcel.kind == .other {
+            guard Self.isValidOtherNote(typedName) else {
+                return .failure(SendRequestValidationError(message: L10n.text("send.review.submitIncomplete")))
+            }
+            otherNote = typedName
+        } else {
+            otherNote = nil
         }
 
         guard let weight = Int(parcel.weightText.trimmingCharacters(in: .whitespaces)),
@@ -2102,15 +2122,61 @@ public struct HomeView: View {
         return .success(
             RequestDraft(
                 parcelName: parcelName,
-                parcelType: parcel.kind.rawValue,
+                parcelType: Self.parcelType(for: parcel.kind),
                 weightKg: weightKg,
                 dimensions: dimensions,
                 pickup: pickupPoint,
                 destination: dropoffPoint,
                 expectedPickupWindow: expectedPickupWindow(from: time),
-                userOfferedPrice: offeredPrice
+                userOfferedPrice: offeredPrice,
+                otherNote: otherNote
             )
         )
+    }
+
+    /// 客户端品类 → 服务端 `parcelType` 的**显式映射表**（T743）。
+    ///
+    /// 依据 `docs/backend/02-delivery-create.md` §「创建寄件请求」：
+    /// `parcelType` 是**封闭五枚举** `DOCUMENT` / `ELECTRONICS` / `FOOD` / `APPAREL` / `GENERAL`
+    /// （大小写敏感），枚举外值后端一律 400。所以 UI 的五个品类不能直接 `rawValue` 上去
+    /// （`parcel` / `box` / `fragile` / `other` 都不是合法值）。
+    ///
+    /// | UI 品类 | `parcelType` | 理由 |
+    /// |---|---|---|
+    /// | `.documents` | `DOCUMENT` | 语义一一对应 |
+    /// | `.parcel` | `GENERAL` | spec 无「包裹」品类；UI 的 parcel 是包装形态，归通用件 |
+    /// | `.box` | `GENERAL` | 同上（箱子是包装，不是货物类别） |
+    /// | `.fragile` | `GENERAL` | spec 无「易碎」品类；易碎是处理要求，不是货物类别 |
+    /// | `.other` | `GENERAL` | 不新增 `OTHER` 枚举；「其他」的语义由 `otherNote` 文本承载 |
+    ///
+    /// `ELECTRONICS` / `FOOD` / `APPAREL` 本期 UI 不提供对应品类，故不产生这三个值 ——
+    /// 不是漏映射，是产品上没有入口。
+    static func parcelType(for kind: ParcelKind) -> String {
+        switch kind {
+        case .documents: return "DOCUMENT"
+        case .parcel, .box, .fragile, .other: return "GENERAL"
+        }
+    }
+
+    /// 「其他」说明的长度上限（`docs/backend/10-data-dictionary.md` §6.1：≤500 字符）。
+    static let maxOtherNoteLength = 500
+
+    /// 包裹名称的长度上限（`docs/backend/02-delivery-create.md`：`parcelName` trim 后 1–80）。
+    ///
+    /// 与 `otherNote` 的 500 是**两个字段各自的约束**，不要合并成一个上限：
+    /// 名称进 `parcelName`，说明进 `otherNote`，混用会一边越界、一边浪费额度。
+    static let maxParcelNameLength = 80
+
+    /// `parcelName` 是否合法：trim 后 1...80。
+    static func isValidParcelName(_ raw: String) -> Bool {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed.count <= maxParcelNameLength
+    }
+
+    /// 「其他」说明是否合法：trim 后 1...500。
+    static func isValidOtherNote(_ raw: String) -> Bool {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed.count <= maxOtherNoteLength
     }
 
     /// B3 时间草稿 → 期望取件窗口（纯函数，同口径可单测）。

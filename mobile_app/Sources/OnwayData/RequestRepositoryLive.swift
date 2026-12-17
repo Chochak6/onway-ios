@@ -152,6 +152,9 @@ struct CreateRequestBody: Encodable, Sendable {
 
     let parcelName: String
     let parcelType: String
+    /// 「其他」手输说明（U-3）。**仅非 nil 时编码**：spec 要求未选「其他」时
+    /// 整字段不出现（不传 null、不传空串），所以这里用 `encodeIfPresent`。
+    let otherNote: String?
     let weightKg: Int
     /// 三边尺寸（spec §7.3 必填）。`RequestDraft.dimensions` 已保证
     /// 每一维在 1...300，这里直接展开即可，不需要再校验。
@@ -163,13 +166,33 @@ struct CreateRequestBody: Encodable, Sendable {
     let userOfferedPrice: MoneyBody?
 
     init(draft: RequestDraft) {
-        self.parcelName = draft.parcelName
+        // 包裹名称（spec：trim 后 1–80）。装配层 `HomeView.makeRequestDraft` 已校验，
+        // 这里**对称兜底**：编码层是发请求前的最后一道，超长值发上去只会换回 400
+        // 与一条通用失败提示。做法与 `otherNote` 一致 —— **降级为空串**而不是截断：
+        // 截断会静默改写用户数据（81 字符砍成 80 条「看起来成功」的请求），
+        // 而空串会让后端按 §7.3 明确报 `parcelName` 必填失败，错误位置仍然正确。
+        // 合法值原样通过，不受影响。
+        let trimmedName = draft.parcelName.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.parcelName = (1...80).contains(trimmedName.count) ? trimmedName : ""
         // spec 的枚举是大写（`DOCUMENT`）。`RequestDraft.parcelType` 是自由 String，
         // 这里只做大写化，**不做枚举校验**：认不出就让它原样发上去，
         // 由后端按 §7.3 回 400 并指明该字段 —— 客户端自己拦会拦成
-        // 「本地报错、后端其实接受」的分叉（B1 的四种包裹类型与 spec 的
-        // 五种 cargoType 就不是一一对应，收敛是另一张卡的事）。
+        // 「本地报错、后端其实接受」的分叉。
+        //
+        // kind → parcelType 的收敛（T743）在装配层 `HomeView.makeRequestDraft` 用
+        // 显式映射表完成（documents→DOCUMENT，parcel/box/fragile/other→GENERAL），
+        // 这里保持「自由 String + 大写化」不变：编码层不猜业务分类。
         self.parcelType = draft.parcelType.uppercased()
+        // 「其他」说明：只透传非空且 ≤500 的值（spec §6.1 上限）。
+        // 装配层已拦过一道，这里再守一次：编码层是发请求前的最后一道，
+        // 超过 500 会被后端 400，本地先降级成「不带该字段」比发非法值好。
+        if let note = draft.otherNote,
+           !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           note.count <= 500 {
+            self.otherNote = note
+        } else {
+            self.otherNote = nil
+        }
         self.weightKg = draft.weightKg.value
         self.dimensionsCm = DimensionsBody(draft.dimensions)
         self.specialHandling = []
