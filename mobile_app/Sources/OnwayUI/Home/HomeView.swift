@@ -74,6 +74,91 @@ public extension EnvironmentValues {
     }
 }
 
+// MARK: - 首页 Send 段：联系人抽屉 / 地图选点目标（T733）
+
+/// 首页 Send 段地址卡打开中的联系人抽屉。
+enum HomeContactTarget: String, Identifiable, Equatable {
+    /// P 行 → Sender details（预填当前寄件联系人 = 账号本人姓名电话）。
+    case sender
+    /// D 行 → Recipient details（未填时两栏空白、Save 禁用）。
+    case recipient
+    var id: String { rawValue }
+}
+
+/// 首页 Send 段地图选点目标（P / D 右侧地图圆钮）。
+enum HomeMapTarget: String, Identifiable, Equatable {
+    case pickup
+    case dropoff
+    var id: String { rawValue }
+}
+
+/// Sender details / Recipient details 抽屉内容（T733）。
+///
+/// 在既有 `AppSheet`（标题 + grabber）+ `AppTextField`（Full name* / Phone number*）
+/// + `AppButton.primary`（Save）上组装：副标题说明句 → 两个必填输入 → Save。
+/// 两栏去空白后均非空才可点；预填值由 `HomeView` 传入，Save 回调写回地址卡联系人。
+private struct HomeContactSheet: View {
+    let subtitle: String
+    let isRecipient: Bool
+    let onSave: (String, String) -> Void
+
+    @State private var name: String
+    @State private var phone: String
+
+    init(
+        subtitle: String,
+        isRecipient: Bool,
+        initialName: String,
+        initialPhone: String,
+        onSave: @escaping (String, String) -> Void
+    ) {
+        self.subtitle = subtitle
+        self.isRecipient = isRecipient
+        self.onSave = onSave
+        _name = State(initialValue: initialName)
+        _phone = State(initialValue: initialPhone)
+    }
+
+    private var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    private var trimmedPhone: String {
+        phone.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    private var canSave: Bool {
+        !trimmedName.isEmpty && !trimmedPhone.isEmpty
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            Text(subtitle)
+                .font(AppFont.body)
+                .foregroundStyle(AppColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            AppTextField(
+                label: "\(HomeCopy.fullNameLabel) *",
+                text: $name,
+                kind: .plain,
+                placeholder: isRecipient ? HomeCopy.recipientNamePlaceholder : ""
+            )
+
+            AppTextField(
+                label: "\(HomeCopy.phoneLabel) *",
+                text: $phone,
+                kind: .plain,
+                placeholder: HomeCopy.phonePlaceholder
+            )
+
+            AppButton(HomeCopy.contactSave, style: .primary, isEnabled: canSave) {
+                onSave(trimmedName, trimmedPhone)
+            }
+            .padding(.top, AppSpacing.xs)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 public struct HomeView: View {
 
     // MARK: 依赖
@@ -106,24 +191,42 @@ public struct HomeView: View {
     /// 全部订单页的分段（Active / Completed…）。由该页自己的分段控件驱动。
     @State private var ordersSection: OrdersListSection = .active
     @State private var segmentState: HomeSegment = .send
-    /// 首页「In progress」区的四态。
+
+    // MARK: - 首页 Send 段：地址卡 / 联系人 / 服务方式 / 出价（T733 · Sender v3）
+
+    /// 首页 Send 段地址卡 P 行（定稿 01/08/13 帧）。
     ///
-    /// ── 为什么必须在这里显式传（T459）────────────────────────────────
-    /// 不传时 `HomeContent` 走默认参数 `.loaded(HomeSampleData.activeOrders)`，
-    /// 看起来也能出数据 —— 但那意味着**页面数据来自库里的默认值**而不是
-    /// 宿主决定：真接接口后这里要换成请求结果，默认参数那条路会悄悄继续
-    /// 用样例值，症状是「接口回来了但首页还是旧单」。显式传，数据来源一处。
-    @State private var homePhase: HomePhase = .loaded(HomeSampleData.activeOrders)
+    /// 初始值＝设计稿样例：账号本人联系人预填（Meng Gzuze · +60 12-345 6789）。
+    /// 真实账号 / 地址簿接入后换数据源。点整块改姓名/电话（Sender details 抽屉），
+    /// 点右侧地图钮走 `MapPickerView` 选点回填地名。
+    @State private var pickupAddress: HomeSendAddress = .samplePickup
+    /// 首页 Send 段地址卡 D 行。联系人未填（`contactName/contactPhone == nil`）时
+    /// 卡面显示「+ Add recipient details *」；填了显示联系人行（定稿 13 帧）。
+    @State private var dropoffAddress: HomeSendAddress = .sampleDropoff
+    /// Send as 选择（T732 `SendServiceMode`）：Pooled / Charter。
+    @State private var sendServiceMode: SendServiceMode = .pooled
+    /// 打开中的联系人抽屉：Sender details / Recipient details（`AppSheet`）。
+    @State private var contactSheetTarget: HomeContactTarget?
+    /// 打开中的地图选点：复用既有 `MapPickerView` 单字段入口。
+    @State private var mapPickerTarget: HomeMapTarget?
+    /// 复核页 `onAmountChange` 回传整数 RM 换算出的出价。
+    /// 走 `SendReviewAmount.offeredPriceMoney` → 既有 `RequestDraft.userOfferedPrice`
+    /// 的 `Money(cents: RM×100, "MYR")` 口径（T732 契约；不另造价格类型）。
+    @State private var userOfferedPrice: Money?
 
     // MARK: - 寄件流程草稿
     //
-    // 四步的输入沿流程往后传，所以状态提在本页持有。
+    // 输入沿流程往后传，所以状态提在本页持有。
     // 每一步的 `onNext` 把当前草稿改掉再 push 下一页 —— 不用
-    // `@Observable` 模型类：四个值类型已经够表达，多一层对象只会
+    // `@Observable` 模型类：值类型已经够表达，多一层对象只会
     // 让「这一页的数据从哪来」变难追。
+    //
+    // T733：新建链起终点/联系人在上面的地址卡（不再经 B2 `.sendPlace`）；
+    // `sendPlace` 只留给编辑链（B2 编辑页 `SendPlaceView`）与旧编辑回显。
     @State private var sendPlace: SendPlaceDraft = SendPlaceDraft()
     @State private var sendTime: SendTimeDraft = SendTimeDraft()
-    /// B1 草稿（T423）：类型 + 自定义品名（仅「其他」时有值）。复核页 cargo 段回显。
+    /// B1 草稿（T423）：类型 + 自定义品名（仅「其他」时有值）+ 数量/备注（T732）。
+    /// 复核页 Order details 回显。
     @State private var sendParcel: SendParcelDraft = SendParcelDraft()
 
     // MARK: - 承运流程草稿
@@ -331,16 +434,66 @@ public struct HomeView: View {
         self.routes = routes
     }
 
-    // MARK: - 问候语
+    // MARK: - Send 段·联系人抽屉 / 地图选点（T733）
 
-    /// 副标题：「Good afternoon, Meng」。
-    ///
-    /// 用户名本期还没有真实会话（`RootView` 的登录态只有一个布尔），
-    /// 所以先不拼名字 —— 与其显示 "Good afternoon, " 后面空着、
-    /// 或者写死一个假名字，不如只显示问候语。
-    /// 接上真实用户后，这里改成 `L10n.text(key, [displayName])` 即可。
-    private var greetingSubtitle: String {
-        L10n.text(GreetingPeriod(date: Date()).greetingKey)
+    /// 联系人抽屉配置（`AppSheet`）：标题按当前目标切换；定稿 10/12 帧无关闭叉（只有 grabber）。
+    private var contactSheetConfig: AppSheetConfig {
+        let isSender = (contactSheetTarget ?? .sender) == .sender
+        return AppSheetConfig(
+            title: isSender ? HomeCopy.senderSheetTitle : HomeCopy.recipientSheetTitle,
+            detents: [.medium, .large],
+            showsCloseButton: false
+        )
+    }
+
+    /// 联系人抽屉内容：预填/空白取当前地址行，Save 写回（去空白后姓名/电话均非空才可点）。
+    @ViewBuilder
+    private var contactSheetContent: some View {
+        let target = contactSheetTarget ?? .sender
+        let isSender = target == .sender
+        let address = isSender ? pickupAddress : dropoffAddress
+        HomeContactSheet(
+            subtitle: isSender ? HomeCopy.senderSheetSubtitle : HomeCopy.recipientSheetSubtitle,
+            isRecipient: !isSender,
+            initialName: address.contactName ?? "",
+            initialPhone: address.contactPhone ?? "",
+            onSave: { name, phone in
+                if isSender {
+                    pickupAddress.contactName = name
+                    pickupAddress.contactPhone = phone
+                } else {
+                    dropoffAddress.contactName = name
+                    dropoffAddress.contactPhone = phone
+                }
+                contactSheetTarget = nil
+            }
+        )
+        .id(target)
+    }
+
+    /// 地图选点（复用既有 `MapPickerView` 单字段入口：`lockedRole` + `onConfirmSingle`）：
+    /// 确认后把 `point.displayText`（有反查地址用地址，否则坐标串）回填地名，区域清空
+    /// （新地点没有区域数据，不保留旧地点的区域造成错配）。
+    private func mapPickerSheet(for target: HomeMapTarget) -> some View {
+        MapPickerView(
+            locationProvider: locationProvider,
+            lockedRole: target == .pickup ? .pickup : .dropoff,
+            onConfirmSingle: { point in
+                let name = point.displayText
+                if target == .pickup {
+                    pickupAddress.name = name
+                    pickupAddress.region = ""
+                } else {
+                    dropoffAddress.name = name
+                    dropoffAddress.region = ""
+                }
+                mapPickerTarget = nil
+            },
+            onBack: {
+                mapPickerTarget = nil
+            }
+        )
+        .ignoresSafeArea(edges: .bottom)
     }
 
     // MARK: - Body
@@ -401,6 +554,21 @@ public struct HomeView: View {
             message: L10n.text("common.loadFailed"),
             tone: .info
         )
+        // T733：地图选点（复用既有 MapPickerView，单字段锁 P 或 D）。
+        .sheet(item: $mapPickerTarget) { target in
+            mapPickerSheet(for: target)
+        }
+        // T733：联系人抽屉（Sender details / Recipient details，走既有 AppSheet）。
+        .appSheet(
+            isPresented: Binding(
+                get: { contactSheetTarget != nil },
+                set: { if !$0 { contactSheetTarget = nil } }
+            ),
+            config: contactSheetConfig,
+            onClose: { contactSheetTarget = nil }
+        ) {
+            contactSheetContent
+        }
     }
 
     /// 当前是否停在匹配页（`.matches` 或 `.orderMatches`）。
@@ -498,13 +666,6 @@ public struct HomeView: View {
                 cancelledFrom[orderId] = fromStatus
                 cancelReasons[orderId] = selected
                 cancelledIds.insert(orderId)
-                // T556：首页「In progress」卡列表的数据也住在本视图（homePhase），
-                // 取消成功必须同步摘掉该单——否则返回首页仍看到它的 Accepted 卡，
-                // 与详情 Cancelled、Orders 页已移出三处互相打架。
-                // 只动 `.loaded` 分支（loading/empty/failed 没有列表可筛）。
-                if case .loaded(let active) = homePhase {
-                    homePhase = .loaded(active.filter { $0.id != orderId })
-                }
                 cancellingOrderId = nil
             } catch {
                 cancelError = L10n.text("order.cancel.failed")
@@ -748,7 +909,8 @@ public struct HomeView: View {
         //
         // 问候语（`greetingSubtitle`）保留：它是走 `subtitle` 的内容行，
         // 不是栏标题，与导航栏无关，不在本卡要去掉的范围里。
-        AppScreen(title: "", subtitle: greetingSubtitle, titleDisplayMode: .inline) {
+        // T733：问候语副标题按 Sender v3 定稿 01/08/13 帧去掉（首页顶部只有 Send/Carry 分段）。
+        AppScreen(title: "", subtitle: nil, titleDisplayMode: .inline) {
             // ─────────────────────────────────────────────────────────────
             // ⚠ 与 T170 的交接契约（本卡先按目标形态写，见下）
             // ─────────────────────────────────────────────────────────────
@@ -775,28 +937,9 @@ public struct HomeView: View {
             // 两边同时改同一个文件必然互相覆盖。
             HomeContent(
                 segment: segmentState,
-                // 选中态归本视图持有（`@State`），HomeContent 只是按传入的段渲染。
-                // 这样内容层是纯函数式的，能离屏渲染、能单独拍四态基线。
-                //
-                // 直接赋值而不是走旧版的 `HomeSegmentState.select(_:)`：
-                // 那个状态机已在 T168 随分段一起删掉，现在只有一个枚举值。
-                // 「点当前段不回调」这条防重算的规则由 `AppSegmentedControl`
-                // 自己做掉了（见原语里 `guard !isSelected else { return }`），
-                // 视图层不需要再兜一遍。
                 onSelectSegment: { selected in
                     segmentState = selected
                 },
-                // 四态由本视图给（见 `homePhase` 的注释）：不传就走库里的默认值。
-                phase: homePhase,
-                // 承运段的内容由本文件组装 —— HomeContent 不认识 CarryHomeContent
-                // 这个类型（理由见 HomeContent 类型注释「承运内容怎么进来」）。
-                //
-                // `onEditRoute` 必须接（T337）：撤掉 Carry Tab 之后，
-                // **这里是承运流程唯一的入口**。不接的话那个「Edit」按钮
-                // 拿到的是默认空闭包 —— 点了没反应，而用户从别处再也进不去 C1，
-                // 整条 C1 → C2 → C3「发布承运路线」就断了。
-                // 路由用本栈自己的 `.carryRoute`（`HomeRoute` 里已有），
-                // 所以返回时会回到首页，与分段的位置一致。
                 carryContent: {
                     CarryHomeContent(
                         // 行内 Edit 与整行点击统一走「带草稿回填」。
@@ -836,49 +979,29 @@ public struct HomeView: View {
                         onHistory: { path.append(.history) }
                     )
                 },
-                // 点「发布寄件请求」→ 压入 B1。
-                //
-                // 外部回调（onSendEntry）与内部导航**都执行**：
-                // 外部回调给宿主一个 hook（将来接深链或埋点），
-                // 内部 push 才是真正的页面跳转。只调外部回调的话，
-                // 默认传空闭包的调用方那里按钮就是死的。
-                onSendEntry: {
+                // ── T733（Sender v3 · 3/3）：地址卡数据 + 接线 ──
+                pickup: pickupAddress,
+                dropoff: dropoffAddress,
+                serviceMode: sendServiceMode,
+                onTapPickup: { contactSheetTarget = .sender },
+                onTapDropoff: { contactSheetTarget = .recipient },
+                onPickupMap: { mapPickerTarget = .pickup },
+                onDropoffMap: { mapPickerTarget = .dropoff },
+                onSwap: {
+                    // 互换圆钮（定稿 01 帧）：P/D 两行整组对调（地名/区域/联系人）。
+                    let previousPickup = pickupAddress
+                    pickupAddress = dropoffAddress
+                    dropoffAddress = previousPickup
+                },
+                onSelectServiceMode: { mode in
+                    sendServiceMode = mode
+                },
+                // Next（地址卡下方约 16pt）：保留外部回调 hook，然后压入 B1。
+                // 外部回调（onSendEntry）与内部导航都执行（同旧主操作卡口径）。
+                onNext: {
                     onSendEntry()
                     path.append(.sendParcel)
-                },
-                // 点订单卡 → B9 详情（T345）。
-                //
-                // 改之前这里没传，`HomeContent` 用的是默认空闭包 —— 卡片上有
-                // 手型反馈、点下去什么都不发生。`OrdersListView:507` 同样的
-                // `.onTapGesture { onSelectOrder(order.id) }` 也是死的。
-                onSelectOrder: { id in
-                    path.append(.orderDetail(id))
-                },
-                // 「重复上一次请求」（T467）：这行原来没接线，`HomeContent` 拿到的是
-                // 默认空闭包 —— 卡内那行看着可点、点了什么都不发生（死行）。
-                // 本期没有「历史 → 选一条重发」的页面，所以它的语义只能落到
-                // 「照旧下单（B1）」：把用户送进下单链，让他在链路里填这一次的内容。
-                // 不读样例数据、不预填上一单 —— 那会是假数据（样例不等于用户的上一单）。
-                // 「已保存路线」（T479）：push 到本 Tab 的已保存路线页。
-                onSavedRoutes: {
-                    path.append(.savedRoutes)
-                },
-                // 「历史」（T480 页，T516 接线）：push 到本 Tab 的历史页。
-                onHistory: {
-                    path.append(.history)
-                },
-                onRepeatPastRequest: {
-                    path.append(.sendParcel)
-                },
-                // 「See all」→ 全部订单（T382）。用户原话：「还有那个『查看全部的
-                // 订单列表』」。用本栈 push 而不是切 Tab：语义上「从首页看全部」
-                // 是往下走一层，返回应回首页；切 Tab 会换掉整个栈。
-                onSeeAllOrders: {
-                    path.append(.allOrders)
-                },
-                // T710 付款说明避让：悬浮卡在场（展开大卡/小窗两态同信号）时
-                // 内容层尾部按新卡高留白；无卡（nil）则 0、基线恒等。
-                showsFloatingCardSpacing: submittedOrderId != nil
+                }
             )
         } footer: {
             // 进行中小卡（T424）：刚提交完一单时贴在 TabBar 上方浮一层。
@@ -940,7 +1063,7 @@ public struct HomeView: View {
             : HomeCopy.activeWaiting
         let metaText: String? = {
             guard let orderId = submittedOrderId, !orderId.isEmpty else { return nil }
-            let routeParts = [sendPlace.pickup, sendPlace.dropoff]
+            let routeParts = [pickupAddress.name, dropoffAddress.name]
                 .map { $0.trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty }
             let route = routeParts.joined(separator: " → ")
@@ -1241,18 +1364,12 @@ public struct HomeView: View {
         case .sendParcel:
             // T685：新建链把当前 sendParcel 草稿种回去——返回再进时
             // 尺寸/重量从草稿恢复（此前恒空起步、往返全丢）。
+            // T733：旧三行入口参数已废（T732 起 B1 不再渲染 HomeQuickEntries），清掉 call site；
+            // B1 的 Next 直接进 B3 `.sendTime`（新建链跳过旧 B2 `.sendPlace`，该 case 已删）。
             SendParcelView(
-                initial: sendParcel,
-                onRepeatPastRequest: { path.append(.sendParcel) },
-                onSavedRoutes: { path.append(.savedRoutes) },
-                onHistory: { path.append(.history) },
-                onNext: { draft in
+                initial: sendParcel
+            ) { draft in
                 sendParcel = draft
-                path.append(.sendPlace)
-            })
-        case .sendPlace:
-            SendPlaceView(initial: sendPlace, locationProvider: locationProvider) { draft in
-                sendPlace = draft
                 path.append(.sendTime)
             }
         case .sendTime:
@@ -1263,7 +1380,10 @@ public struct HomeView: View {
         case .sendReview:
             SendReviewView(
                 draft: reviewDraft(),
-                suggestedPrice: suggestedPrice
+                onAmountChange: { amountRM in
+                    // T733：金额步进回调（整数 RM）→ 既有 userOfferedPrice（Money，分=RM×100）。
+                    userOfferedPrice = SendReviewAmount.offeredPriceMoney(amountRM)
+                }
             ) {
                 // 提交后回主页（T424）。T346 时这里是 `path.append(.matches)` 直达
                 // 匹配列表；用户定稿推翻了它：**发单即回主页，无下一页落点**，
@@ -1293,12 +1413,7 @@ public struct HomeView: View {
             SendParcelView(
                 initial: SendParcelDraft(
                     cargoName: OrderDetailSampleData.detail(for: orderId).cargoName
-                ),
-                // 三行入口（T593）：已保存路线/历史在编辑链同样可用，
-                // 与新建链 `:919-920` 同口径补传——缺传时两行变 Coming soon 死行。
-                // onRepeatPastRequest 编辑语义保持现状（不传，由 B1 默认处理）。
-                onSavedRoutes: { path.append(.savedRoutes) },
-                onHistory: { path.append(.history) }
+                )
             ) { draft in
                 sendParcel = draft
                 path.append(.editPlace(orderId: orderId))
@@ -1326,8 +1441,7 @@ public struct HomeView: View {
             }
         case .editReview(let orderId):
             SendReviewView(
-                draft: reviewDraft(),
-                suggestedPrice: suggestedPrice,
+                draft: editReviewDraft(),
                 mode: .edit
             ) {
                 finishEdit(orderId: orderId)
@@ -1509,8 +1623,8 @@ public struct HomeView: View {
                 // 这两个是 `String` 不是对象（`SendPlaceDraft.pickup/dropoff: String`），
                 // 空串要传 nil —— `MatchesContent` 的约定是「任一为空就不渲染那一行」，
                 // 传 "" 会渲染出一行空白，比不显示更难看。
-                pickupName: nonEmpty(sendPlace.pickup),
-                dropoffName: nonEmpty(sendPlace.dropoff),
+                pickupName: nonEmpty(pickupAddress.name),
+                dropoffName: nonEmpty(dropoffAddress.name),
                 // T464：首次进页盖骨架，查回来再替换正文。
                 isLoading: isLoadingMatches,
                 // T464 真接线：下拉重新问一次仓储（不是空闭包）。
@@ -1656,8 +1770,9 @@ public struct HomeView: View {
     /// 是种子实现。等真实单号落地，把这里换成那串即可，其余一行不用动。
     private var effectiveMatchRequestId: String {
         if !matchRequestId.isEmpty { return matchRequestId }
-        let hasDraft = !sendPlace.pickup.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || !sendPlace.dropoff.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        // T733：新建链草稿在首页地址卡（不再走 `sendPlace`）。
+        let hasDraft = !pickupAddress.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !dropoffAddress.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return hasDraft ? "REQ-SEED-2" : "REQ-SEED-1"
     }
 
@@ -1706,7 +1821,7 @@ public struct HomeView: View {
     /// （`CandidateDetailContent` 的约定就是「有内容才渲染那一行」。）
     private func candidateContext() -> CandidateDetailContext {
         CandidateDetailContext(
-            pickupName: nonEmpty(sendPlace.pickup),
+            pickupName: nonEmpty(pickupAddress.name),
             tripDistance: nil,
             yourWindow: nil,
             carrierRun: nil
@@ -1870,76 +1985,143 @@ public struct HomeView: View {
         return PositiveInt(liters)
     }
 
-    // MARK: - 复核页数据
-    /// 把前三步的草稿拼成 B4 要的汇总行。
+    // MARK: - 复核页数据（T733 接线）
+
+    /// 推荐金额（整数 RM）。设计稿 06 帧样例值 RM 20；本期没有真实计价
+    /// （M-08 未实现），计价接口就绪后换数据源。下限/步进/夹值/无推荐值
+    /// 的口径全在 `SendReviewAmount`（T732）。
+    private static let sampleRecommendedAmountRM = 20
+
+    /// 复核页数据装配（T733 · 新建链）：把首页 Send 段（地址卡、Send as）+ B1
+    /// （Parcel 尺寸/重量/类型/数量/备注）+ B3（取件时间）的草稿拼成 B4 `SendReviewDraft`
+    /// （T732 新字段全部接上）。
     ///
-    /// 文案用本地化 key 对应的值：复核页展示的是「用户刚才填了什么」，
-    /// 标签走 L10n、值直接取草稿原文。
+    ///   · Address 卡：`pickupAddress/dropoffAddress` 的 name + region（`SendReviewItem.detail`
+    ///     渲染为区域小字）；联系人行 `contactLine` → `senderContact/recipientContact`
+    ///   · Order details：Item（类型 · 尺寸档 · 重量 kg；数量 >1 由 `SendReviewContent`
+    ///     自动追加 ` × n`）、Note（`sendParcel.note`）、Send as（`sendServiceMode.title`）、
+    ///     Pickup（B3 时间）
+    ///   · Recommended amount：`sampleRecommendedAmountRM`（用户步进调整经 `onAmountChange`
+    ///     回传 → `userOfferedPrice`）
     private func reviewDraft() -> SendReviewDraft {
         var route: [SendReviewItem] = []
-        if !sendPlace.pickup.trimmingCharacters(in: .whitespaces).isEmpty {
+        if let name = nonEmpty(pickupAddress.name) {
             route.append(.init(
                 id: "pickup",
                 label: L10n.text("send.review.pickup"),
-                value: sendPlace.pickup,
-                icon: AppIcon.Field.pickup
+                value: name,
+                icon: AppIcon.Field.pickup,
+                detail: nonEmpty(pickupAddress.region)
             ))
         }
-        if !sendPlace.dropoff.trimmingCharacters(in: .whitespaces).isEmpty {
+        if let name = nonEmpty(dropoffAddress.name) {
             route.append(.init(
                 id: "dropoff",
                 label: L10n.text("send.review.dropoff"),
-                value: sendPlace.dropoff,
+                value: name,
+                icon: AppIcon.Field.dropoff,
+                detail: nonEmpty(dropoffAddress.region)
+            ))
+        }
+
+        return SendReviewDraft(
+            route: route,
+            when: [pickupTimeItem()],
+            cargo: parcelCargoItems(),
+            senderContact: pickupAddress.contactLine,
+            recipientContact: dropoffAddress.contactLine,
+            serviceMode: sendServiceMode,
+            quantity: sendParcel.quantity,
+            note: sendParcel.note,
+            recommendedAmount: Self.sampleRecommendedAmountRM
+        )
+    }
+
+    /// 编辑链复核回显（旧口径保留）：编辑链草稿仍住 `sendPlace/sendTime/sendParcel`
+    /// （`seedEditDrafts` 与编辑链各页 onNext 写入），不读首页新建链的地址卡状态。
+    /// 金额未接推荐值（`recommendedAmount: nil` → 金额区显示 `—`、步进禁用）。
+    private func editReviewDraft() -> SendReviewDraft {
+        var route: [SendReviewItem] = []
+        if let pickup = nonEmpty(sendPlace.pickup) {
+            route.append(.init(
+                id: "pickup",
+                label: L10n.text("send.review.pickup"),
+                value: pickup,
+                icon: AppIcon.Field.pickup
+            ))
+        }
+        if let dropoff = nonEmpty(sendPlace.dropoff) {
+            route.append(.init(
+                id: "dropoff",
+                label: L10n.text("send.review.dropoff"),
+                value: dropoff,
                 icon: AppIcon.Field.dropoff
             ))
         }
 
-        var when: [SendReviewItem] = []
+        return SendReviewDraft(
+            route: route,
+            when: [pickupTimeItem()],
+            cargo: parcelCargoItems(),
+            quantity: sendParcel.quantity,
+            note: sendParcel.note
+        )
+    }
+
+    /// B3 取件时间 → 复核 Pickup 行（`dd MMM yyyy, HH:mm`，Asia/Kuala_Lumpur 时区）。
+    /// `.window` 合并成单个 `最早 – 最晚` 值（复核页 Pickup 只读 `when` 首值）。
+    private func pickupTimeItem() -> SendReviewItem {
         let formatter = DateFormatter()
         formatter.dateFormat = "dd MMM yyyy, HH:mm"
         formatter.timeZone = TimeZone(identifier: "Asia/Kuala_Lumpur")
-        if sendTime.mode == .exact {
-            when.append(.init(
-                id: "exact",
-                label: L10n.text("send.time.mode.exact"),
-                value: formatter.string(from: sendTime.exact),
-                icon: AppIcon.Field.clock
-            ))
-        } else {
-            when.append(.init(
-                id: "earliest",
-                label: L10n.text("send.time.earliest"),
-                value: formatter.string(from: sendTime.earliest),
-                icon: AppIcon.Field.clock
-            ))
-            when.append(.init(
-                id: "latest",
-                label: L10n.text("send.time.latest"),
-                value: formatter.string(from: sendTime.latest),
-                icon: AppIcon.Field.clock
-            ))
+        let value: String
+        switch sendTime.mode {
+        case .exact:
+            value = formatter.string(from: sendTime.exact)
+        case .window:
+            value = "\(formatter.string(from: sendTime.earliest)) – \(formatter.string(from: sendTime.latest))"
         }
-
-        // 货物段（T423）：B1 回传类型+品名后只回显品名一项（选「其他」时）。
-        // 尺寸/重量仍是 B1 本地 @State、未回传草稿——不在本卡补，空则该段隐藏。
-        var cargo: [SendReviewItem] = []
-        let parcelName = sendParcel.effectiveParcelName
-        if !parcelName.isEmpty {
-            cargo.append(.init(
-                id: "parcelName",
-                label: L10n.text("send.parcel.otherName.label"),
-                value: parcelName,
-                icon: AppIcon.Field.parcel
-            ))
-        }
-        return SendReviewDraft(route: route, when: when, cargo: cargo)
+        return .init(
+            id: "pickupTime",
+            label: L10n.text("send.review.pickup"),
+            value: value,
+            icon: AppIcon.Field.clock
+        )
     }
 
-    /// 建议价。本期没有真实计价（M-08 未实现），显示占位。
-    ///
-    /// 为什么不写「RM 0」：0 会被读成「免费」，而 Onway 是现金线下结算 ——
-    /// 一个假的 0 比一个明确的占位更误导。
-    private var suggestedPrice: String { "—" }
+    /// B1 草稿 → 复核 Item 行（`Parcel · M · 3 kg`）：类型名 · 尺寸档字母 · 重量。
+    /// 尺寸档按预设三边（`ParcelSizePreset.dimensions`）对回推短码；三边合法但不对应
+    /// 任何预设 → `Custom`；尺寸未填齐不拼这一段。重量空不拼（不编数字）。
+    private func parcelCargoItems() -> [SendReviewItem] {
+        var parts: [String] = [L10n.text(sendParcel.kind.titleKey)]
+        if let size = sizeLabel(for: sendParcel.dimensions) {
+            parts.append(size)
+        }
+        let weight = sendParcel.weightText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !weight.isEmpty {
+            parts.append("\(weight) kg")
+        }
+        return [.init(
+            id: "item",
+            label: L10n.text("send.review.item"),
+            value: parts.joined(separator: " · "),
+            icon: AppIcon.Field.parcel
+        )]
+    }
+
+    /// 草稿尺寸 → 预设短码（S/M/L）/ `Custom`；三边不齐或非法 → nil。
+    private func sizeLabel(for dimensions: ParcelDimensions) -> String? {
+        guard let parsed = dimensions.parsed else { return nil }
+        for preset in ParcelSizePreset.allCases {
+            if let dims = preset.dimensions,
+               dims.length == String(parsed.length),
+               dims.width == String(parsed.width),
+               dims.height == String(parsed.height) {
+                return preset.shortLabel
+            }
+        }
+        return "Custom"
+    }
 }
 
 // MARK: - Previews

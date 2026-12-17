@@ -85,333 +85,71 @@ import OnwayUIKit
 /// 不重复写字面量：那两条是既有 catalog 的权威值。
 public enum HomeCopy {
 
-    // MARK: 主操作卡
+    // MARK: Sender v3 首页 Send 段（T733）
 
-    /// 主操作卡标题。
-    ///
-    /// 设计图写的是 `Send something`，catalog 里既有的是 `Send a parcel`。
-    /// 取既有值：它在 catalog 里已有译文，且语义与设计图一致（发起一次寄件）。
-    public static var sendEntryTitle: String { L10n.text("home.send.entry.title") }
+    /// 地址卡正下方主按钮（定稿 01/08/13 帧）：`Next`（T731 落库键）。
+    public static var nextTitle: String { L10n.text("home.send.next") }
+    /// D 行未填联系人时的动作行：`Add recipient details`（定稿 01 帧的 `+ Add recipient details *`；
+    /// `+` 图标与 `*` 必填标由视图排出）。
+    public static var addRecipient: String { L10n.text("home.send.recipient.add") }
+    /// `Send as` 行标签（T731 落库键 `send.mode.label`）。
+    public static var sendAsLabel: String { L10n.text("send.mode.label") }
 
-    /// 主操作卡说明。
-    ///
-    /// 设计图原文是 `Find a carrier already heading that way`，**不能照抄** ——
-    /// `carrier` 是 IA-FLOW §3.1 / §3.2 明令禁止的身份名词（同一个 User 账号的
-    /// 两种工作流，不是账号属性）。既有 catalog 里这条已经是被批准的措辞，
-    /// 直接用。
-    public static var sendEntryBody: String { L10n.text("home.send.entry.body") }
+    // 联系人抽屉（Sender details / Recipient details）：T731 落库的 send.contact.* 键
 
-    // MARK: 区块标题
+    public static var senderSheetTitle: String { L10n.text("send.contact.sender.title") }
+    public static var senderSheetSubtitle: String { L10n.text("send.contact.sender.subtitle") }
+    public static var recipientSheetTitle: String { L10n.text("send.contact.recipient.title") }
+    public static var recipientSheetSubtitle: String { L10n.text("send.contact.recipient.subtitle") }
+    public static var fullNameLabel: String { L10n.text("send.contact.fullName") }
+    public static var phoneLabel: String { L10n.text("send.contact.phoneNumber") }
+    public static var phonePlaceholder: String { L10n.text("send.contact.phonePlaceholder") }
+    public static var recipientNamePlaceholder: String { L10n.text("send.contact.recipient.namePlaceholder") }
+    public static var contactSave: String { L10n.text("send.contact.save") }
 
-    public static var inProgressTitle: String { L10n.text("home.section.inProgress") }
-    public static var seeAllTitle: String { L10n.text("home.section.seeAll") }
-
-    // MARK: 下单路口卡内的入口行（T467）
-    //
-    // 这三行原属底部独立的「快捷入口」区块，T467 收进下单主卡内部。
-    // 用户原话：「像保存路线这种，全部放在下单路口里面」。
+    // MARK: 复用组件（CarryHomeView / HomeQuickEntries）仍在使用
 
     public static var repeatTitle: String { L10n.text("home.quick.repeat") }
     public static var repeatSubtitle: String { L10n.text("home.quick.repeatSample") }
-    /// 第一行只读说明（T664 D1）：历史列表尚未接线时明确「暂无历史订单」，
-    /// 不再画 chevron/样例副标题冒充可点。文案走生成链（pieces/home）。
     public static var repeatUnavailable: String { L10n.text("home.quick.repeatUnavailable") }
-    /// 承运语境的第一行标题（T539）：同一个 onRepeat 动作，文案换成「改为发件」（运行验收见 PR 正文，基线图为证）。
-    /// 寄件/首页仍用 repeatTitle（Repeat a previous request），组件默认行为不变。
     public static var repeatCarryTitle: String { L10n.text("home.quick.repeatCarry") }
-
-    /// 已保存路线（T467 新增）：行接线后进 SavedRoutesView（T479/T516）。
     public static var savedRoutesTitle: String { L10n.text("home.quick.savedRoutes") }
-    /// 历史（T467 新增）：行接线后进 HistoryView（T480/T516）。
     public static var historyTitle: String { L10n.text("home.quick.history") }
-    /// 「即将上线」标记。复用既有 `me.settings.comingSoon`（en/zh 已定稿），
-    /// 不为这一处再造同义键。
     public static var comingSoon: String { L10n.text("me.settings.comingSoon") }
 
-    // MARK: 底部边界说明
-
-    /// 本期只支持货到付款。这是**产品边界**，不是免责声明 ——
-    /// 用户必须知道平台不经手资金，否则会以为钱走平台担保。
+    /// 底部边界说明（账户子页 `AccountSubpages` 仍引用 `paymentNote`）。
     public static var paymentNote: String { L10n.text("home.note.cashOnly") }
 
-    // MARK: 空态（你还没有订单）
+    // MARK: 悬浮小卡（HomeView 在用）
 
-    /// 空态标题。**说的是「还没有」，不是「出错了」。**
-    ///
-    /// 这两个措辞的差别不是文风问题：新用户第一次进首页就是空态，
-    /// 用错误措辞会让他以为 App 坏了、去点重试，而重试也变不出订单。
-    /// 所以空态与失败态各自一套文案，谁也不许复用谁的。
-    public static var emptyTitle: String { L10n.text("home.empty.title") }
-    public static var emptyMessage: String { L10n.text("home.empty.message") }
-
-    // MARK: 失败态（这次没加载出来）
-
-    public static var errorTitle: String { L10n.text("home.error.title") }
-    public static var errorMessage: String { L10n.text("home.error.message") }
-
-    /// 失败态的重试入口文案。空态**没有**这个按钮 ——
-    /// 重试一个「确实没有订单」的列表不会变出订单，只会让用户白点。
-    public static var errorRetry: String { L10n.text("home.error.retry") }
-
-    // MARK: 加载态
-
-    // MARK: 进行中小卡（T424）
-
-    /// 提交成功小卡文案（T693）：整句「已提交 · 等待承运人接单」。
-    ///
-    /// 原拼接为 `inProgressTitle · activeSearching`（「In progress ·
-    /// Searching for someone…」）——复核逮到它读起来像状态标签而非成功
-    /// 反馈，用户须自己猜小卡含义。改整句后一句话说清已提交 + 等待中，
-    /// 不拼两段半截词。小卡仍是会话内刚提交信号（见 `submittedOrderId`），
-    /// 文案只说已提交/等待中，不编造已落库状态。
-    /// T697 起悬浮卡拆两行后此键保留作兜底（标题拆出 waiting/candidates 后
-    /// 单行整句不再直接渲染，但键与译文保留，不删）。
     public static var activeSubmitted: String { L10n.text("home.active.submitted") }
-
-    /// 悬浮卡标题·等待态（T697）：无候选时整句。无禁词（避 carrier/driver）。
     public static var activeWaiting: String { L10n.text("home.active.waiting") }
-
-    /// 悬浮卡标题·有候选态（T697）：`%@` = 候选数，**必须传 String**
-    /// （%@ 传 Int 在部分系统版本上 SIGSEGV，见全页 %@ 规范）。
-    /// count=0 不走此键（走等待态，不编数）。
+    /// `%@` = 候选数，必须传 String。
     public static func activeCandidates(count: Int) -> String {
         L10n.text("home.active.candidates", [String(count)])
     }
-
-    /// 悬浮卡副行（T697）：`%@ · %@` = 单号 · 路线。无路线时调用方只传单号
-    /// 不拼此键（只显单号）；无单号时整行隐藏。
+    /// `%@ · %@` = 单号 · 路线。
     public static func activeMeta(orderId: String, route: String) -> String {
         L10n.text("home.active.meta", [orderId, route])
     }
 
-    // MARK: 加载态
+    // MARK: 失败态（SavedRoutesLoader / HomeView 在用）
 
-    /// 加载态的无障碍朗读文案（页面上**不显示**任何字，见文件头「加载态」一节）。
-    ///
-    /// 视觉上只有骨架块，但读屏用户必须知道「正在加载」而不是「页面是空的」，
-    /// 所以这一条只进 `accessibilityLabel`，不进 `allStrings` ——
-    /// 后者是「屏幕上看得到的文案」的清单，混进来会让那条断言的含义变模糊。
-    public static var loadingAccessibilityLabel: String { L10n.text("a11y.list.loading") }
-
-    /// 本页所有可见文案。渲染顺序即清单顺序。
-    ///
-    /// 供测试逐一断言「不含身份字样」。新增文案必须同时加进来，
-    /// 否则那条断言就有漏网的位置。
-    ///
-    /// 注意：`loadingAccessibilityLabel` 刻意**不在**这里 —— 它不出现在屏幕上，
-    /// 由 `testLoadingHasNoVisibleCopy` 单独钉住「加载态屏幕上没有字」这条。
-    ///
-    /// T719 减法（T715 方向甲）：`sendEntryBody` 与 `paymentNote` 两段说明
-    /// 不再在首页渲染 → 从本清单移出（它们仍是 L10n 属性：键不删，Help/条款
-    /// 与其它页面的口径仍可读）。清单只列**屏幕仍然可见**的文案。
-    /// `seeAllTitle`（View all）、`inProgressTitle` 与区标题计数仍在。
-    public static var allStrings: [String] {
-        [
-            sendEntryTitle,
-            inProgressTitle, seeAllTitle,
-            // T467：入口三行已并进下单主卡，`quickActionsTitle` 随底部区块一起删除
-            // （区块标题不再存在）。三条死键（home.section.quickActions）不再被引用。
-            // `savedAddressesTitle` 也不在屏幕上了：入口三行换成「重复上一单 /
-            // 已保存路线 / 历史」，原来的「已保存地址」行被用户口径里的
-            // 「已保存路线」取代。`allStrings` 是**屏幕可见文案**清单，
-            // 留着它就是清单在说谎。
-            repeatTitle, repeatSubtitle, repeatUnavailable,
-            savedRoutesTitle, historyTitle, comingSoon,
-            emptyTitle, emptyMessage,
-            errorTitle, errorMessage, errorRetry,
-            activeSubmitted, activeWaiting,
-        ]
-    }
+    public static var errorTitle: String { L10n.text("home.error.title") }
+    public static var errorMessage: String { L10n.text("home.error.message") }
+    public static var errorRetry: String { L10n.text("home.error.retry") }
 
     /// 出现即违规的身份语义片段（大小写不敏感）。
     ///
-    /// 为什么是这几个词：
-    ///   · sender / carrier —— 名词，听起来像账号身份。本项目明确规定
-    ///     「同一个 User 账号的两种工作流，不是账号属性」（IA-FLOW §3.1）。
-    ///   · 「切换身份 / 切换模式」—— IA-FLOW §3.2 第 2 条禁止项。
-    ///   · 「当前身份 / 当前模式」—— 同上，任何「当前模式」指示器都不许有。
-    ///   · 「你好承运方」—— 把工作流当身份打招呼的典型错法。
-    ///
-    /// 中文侧注意：允许出现「承运」这个词本身（它是业务关系名词，
-    /// 例如「承运路线」），禁止的是把它当作**人的身份**来称呼。
-    /// 所以这里只钉「你好承运方」「承运方」这类**称呼**，而不是「承运」二字。
+    /// 为什么是这几个词：sender / carrier 听起来像账号身份，而本项目明确规定
+    /// 「同一个 User 账号的两种工作流，不是账号属性」（IA-FLOW §3.1）。
+    /// 中文侧允许「承运」这个词本身（业务关系名词），钉的是把它当**称呼**的用法。
+    /// 注：设计稿指定的联系人抽屉标题 `Sender details` / `Recipient details`
+    /// 是 T731 已落库的正式文案（自身即 "sender" 字样），不在此清单口径内。
     public static let forbiddenIdentityPhrases: [String] = [
         "sender", "carrier",
         "切换身份", "切换模式", "当前身份", "当前模式",
         "你好承运方", "你好，承运方", "承运方",
-    ]
-}
-
-// MARK: - 首页样例数据（骨架展示数据，接真接口时替换）
-
-// MARK: - 页面状态
-
-/// 首页的四种形态。
-///
-/// ── 为什么必须是穷尽 enum，而不是几个 Bool ─────────────────────────────
-/// `isLoading` + `isEmpty` + `hasError` 三个 Bool 有 8 种组合，其中 4 种是
-/// **不可能也不该存在**的状态（「正在加载且已出错」「已出错且列表为空」…）。
-/// 每多写一个分支，就得猜一次这些矛盾组合该渲染成什么，猜错的形态没人测。
-///
-/// 用 enum 之后矛盾组合**在类型层面构造不出来**：同一时刻只有一个 case，
-/// 编译器的穷尽性检查逼着每个 case 都被渲染。这与 `AppError` / `OrderStatus`
-/// 同一取舍 —— 本项目反复用的是「用类型把错法堵死」，不是「用注释提醒别写错」。
-///
-/// ── 四种形态各自的语义 ────────────────────────────────────────────────
-///   · loading  还没有结果，**不是**「没有数据」。骨架块 + 无文字
-///   · loaded   有结果。**列表可能非空**，这就是现在的默认形态
-///   · empty    请求成功了，但确实一条都没有。说「你还没有订单」，不给重试
-///   · failed   请求没成功。说「加载失败」，**给**重试
-///
-/// `empty` 与 `failed` 必须分开：把它们合成一个「没内容」会把新用户第一次进
-/// 首页看到的正常空列表，显示成一处需要点重试的故障。
-public enum HomePhase: Equatable {
-    /// 加载中。页面上不出现任何文字，只出现骨架块（见 `HomeContent` 文件头）。
-    case loading
-
-    /// 加载完成，带本次结果。空数组按「没有进行中的订单」处理，
-    /// 走与 `.empty` 相同的渲染 —— 见 `HomeContent.inProgressSection`。
-    case loaded([HomeSampleOrder])
-
-    /// 加载成功但没有任何订单。
-    case empty
-
-    /// 加载失败。`message` 是给用户看的原因摘要（已经过 `ErrorMapper` 转义），
-    /// 不是原始 HTTP 错误 —— 门禁 G-05 禁止 UI 层碰状态码。
-    case failed(message: String)
-
-    /// 进度性：只有 `.loaded` 拿到结果。四处的骨架/空/失败判断都从这里读，
-    /// 不在视图里各自 `if case` 一遍。
-    public var isLoaded: Bool {
-        if case .loaded = self { return true }
-        return false
-    }
-}
-
-/// 进行中订单的一行展示数据。
-///
-/// `public` 是被 `HomePhase.loaded([HomeSampleOrder])` 需要的：公开 enum 的
-/// 关联值不能用 internal 类型。
-///
-/// 只开放「读」：`id` 必须是 public（`Identifiable` 的公开要求），其余字段与
-/// 构造器保持 internal。外面的模块拿得到这个类型，但**造不出一条假订单** ——
-/// 「本期没有数据源」这条边界因此落在类型层面，而不是靠注释提醒。
-public struct HomeSampleOrder: Identifiable, Equatable {
-    /// 单号，设计图右上角。
-    ///
-    /// `Identifiable` 要求 `id` 与协议同可见性，所以它不能是 internal。
-    public let id: String
-    /// 六值状态（T713：In progress 区既按 `status.listSection` 过滤非终态，
-    /// 又在行内用无色的描边签显示状态词语义）。
-    let status: OrderStatus
-    /// 是否有候选（只对 PENDING 生效；T713 行内不渲染候选圆点，字段保留给样例数据）
-    let hasCandidates: Bool
-    /// 货物类型
-    let cargo: String
-    /// 重量文案（含单位）
-    let weight: String
-    /// 价格文案（含币种）
-    let price: String
-    /// 取件地
-    let pickup: String
-    /// 送达地
-    let dropoff: String
-    /// 已取件时间文案（如 `15:42`）。仅 `inTransit` 有值。
-    let pickedUpAt: String?
-    /// 预计今天送达时间文案（如 `16:20`）。仅 `inTransit` 有值。
-    let arrivingAt: String?
-
-    init(
-        id: String,
-        status: OrderStatus,
-        hasCandidates: Bool,
-        cargo: String,
-        weight: String,
-        price: String,
-        pickup: String,
-        dropoff: String,
-        pickedUpAt: String? = nil,
-        arrivingAt: String? = nil
-    ) {
-        self.id = id
-        self.status = status
-        self.hasCandidates = hasCandidates
-        self.cargo = cargo
-        self.weight = weight
-        self.price = price
-        self.pickup = pickup
-        self.dropoff = dropoff
-        self.pickedUpAt = pickedUpAt
-        self.arrivingAt = arrivingAt
-    }
-}
-
-/// 首页的静态样例值。数值与 `04-send-home.png` 逐项一致。
-///
-/// **这是 SDK 骨架的展示数据，接真接口时替换。**
-/// 刻意不做成 Repository：见文件头「订单数据为什么是静态样例」。
-///
-/// `public` 是因为它出现在 `HomeContent.init` 的**默认参数**里，
-/// 而默认参数在公开 API 上只能用公开符号。数据本身仍是静态常量，
-/// 没有任何读网络/读文件的路径。
-public enum HomeSampleData {
-
-    /// 进行中的订单：四条，与订单列表的 Active 段一一对应
-    /// （GP-2614/2609/2603/2588，见 `OrdersListSampleData.allOrders`）。
-    ///
-    /// ── 为什么从 2 条扩到 4 条（T459）────────────────────────────────
-    /// 上一版只给 2 条并注释「多给一条会让只展示 2 条无处可验」。但设计定稿
-    /// 要求这一块显示**全部**进行中订单（徽标写 `3`、底行写 `View all 3`，
-    /// 用户真机看到的是「订单页 4 单、首页只显 1 单」）—— 数据只有 2 条时，
-    /// 「漏单」这个 bug 在首页根本照不出来。所以这里必须与订单列表等量，
-    /// 才能让「4 单全渲染」这条验收可验。
-    ///
-    /// 单号/金额/货物/路线全部照 `OrdersListSampleData` 抄，不另编一套值：
-    /// 同一个单号在首页与订单页写出不同金额，是比漏单更难查的错。
-    public static let activeOrders: [HomeSampleOrder] = [
-        HomeSampleOrder(
-            id: "GP-2614",
-            status: .inTransit,
-            hasCandidates: false,
-            cargo: "Small parcel",
-            weight: "2 kg",
-            price: "RM 18.00",
-            pickup: "Pavilion KL",
-            dropoff: "Mid Valley Megamall",
-            // 在途：15:42 取件、16:20 到（时间是真值形态；进度改用状态段，不写百分比）。
-            pickedUpAt: "15:42",
-            arrivingAt: "16:20"
-        ),
-        HomeSampleOrder(
-            id: "GP-2609",
-            status: .accepted,
-            hasCandidates: false,
-            cargo: "Documents",
-            weight: "0.5 kg",
-            price: "RM 12.00",
-            pickup: "KL Sentral",
-            dropoff: "Bangsar South"
-        ),
-        HomeSampleOrder(
-            id: "GP-2603",
-            status: .pending,
-            hasCandidates: false,
-            cargo: "Small parcel",
-            weight: "1.2 kg",
-            price: "RM 15.00",
-            pickup: "Pavilion KL",
-            dropoff: "Mid Valley Megamall"
-        ),
-        HomeSampleOrder(
-            id: "GP-2588",
-            status: .pickedUp,
-            hasCandidates: false,
-            cargo: "Box",
-            weight: "4 kg",
-            price: "RM 24.00",
-            pickup: "Sunway Pyramid",
-            dropoff: "Subang Jaya"
-        ),
     ]
 }
 
@@ -451,187 +189,138 @@ public enum HomeSegment: Hashable, Sendable, CaseIterable {
     }
 }
 
+// MARK: - 首页 Send 段地址数据（T733）
+
+/// 首页 Send 段地址卡一侧（P / D）的数据（Sender v3 定稿 01/08/13 帧）。
+///
+/// 状态由外壳 `HomeView` 持有（与 `segmentState` 同口径）；内容层只按传入值渲染，
+/// 可离屏渲染、可拍快照。
+public struct HomeSendAddress: Equatable, Sendable {
+
+    /// 地名（大号主行，如 `Pavilion Kuala Lumpur`）。
+    public var name: String
+    /// 区域小字（如 `Bukit Bintang, Kuala Lumpur`）；空串 = 不渲染该行。
+    public var region: String
+    /// 联系人姓名（Full name）；nil / 空 = 未填。
+    public var contactName: String?
+    /// 联系人电话（Phone number）；nil / 空 = 未填。
+    public var contactPhone: String?
+
+    public init(
+        name: String,
+        region: String = "",
+        contactName: String? = nil,
+        contactPhone: String? = nil
+    ) {
+        self.name = name
+        self.region = region
+        self.contactName = contactName
+        self.contactPhone = contactPhone
+    }
+
+    /// 地址卡联系人行（`姓名 · 电话`）。姓名或电话任一为空 → nil（不造假行）。
+    public var contactLine: String? {
+        let name = contactName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let phone = contactPhone?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !name.isEmpty, !phone.isEmpty else { return nil }
+        return "\(name) · \(phone)"
+    }
+
+    /// 定稿 01 帧默认样例：P = Pavilion Kuala Lumpur + 账号本人联系人预填；
+    /// D = Mid Valley Megamall，联系人未填（D 行显示 `+ Add recipient details *`）。
+    public static let samplePickup = HomeSendAddress(
+        name: "Pavilion Kuala Lumpur",
+        region: "Bukit Bintang, Kuala Lumpur",
+        contactName: "Meng Gzuze",
+        contactPhone: "+60 12-345 6789"
+    )
+    public static let sampleDropoff = HomeSendAddress(
+        name: "Mid Valley Megamall",
+        region: "Lingkaran Syed Putra, Kuala Lumpur"
+    )
+}
+
 // MARK: - 首页内容
 
-/// 首页（Tab 1）的全部视觉内容。**不含任何导航或滚动容器。**
+/// 首页（Tab 1 · Send）的全部视觉内容。**不含任何导航或滚动容器。**
 ///
-/// 层次见文件头。四层交互各自一个回调，全部带默认值 ——
-/// 默认空闭包的意义是「骨架期点下去没有去处」，不是「忘了接」：
-/// 后续卡接真路由时只改 `HomeView` 的传参，本文件不动。
+/// Sender v3 定稿（T733，帧 `01-home-send` / `08` / `13`）：
+///   · 顶部 Send / Carry 分段（沿用 `AppSegmentedControl`，选中态由外壳持有）
+///   · Send 段只留一张 **地址卡**（`CardContainer` 内组合，不新增公共组件）：
+///       P 行（圆标 + 地名 + 区域小字 + 联系人行 + 右侧地图钮）
+///       → 左侧竖向点线 + 水平居中的互换圆钮（`AppIcon.Field.swap`）
+///       → D 行（未填联系人时 `+ Add recipient details *`；已填时联系人行；右侧地图钮）
+///       → 发丝分隔线 → 卡底内嵌 `Send as [Pooled | Charter]`
+///   · 地址卡正下方约 16pt：`Next` 全宽主按钮（深底胶囊，`AppButton.primary`）。
+///     **不再沉底**（T733 用户反馈），也不再有问候语 / 旧入口卡 / 进行中订单列表。
+///   · Carry 段原样由调用方传入 `CarryHomeContent()`（本文件不认识该类型）。
 ///
-/// ── 承运内容怎么进来（T191 的设计选择）──────────────────────────────
-/// `CarryHomeContent` 住在 `Carry/CarryHomeView.swift`，本卡不许改那个文件、
-/// 也不许把它的代码搬过来。两条路：
-///
-///   A. 本文件 import 并直接构造 `CarryHomeContent()` —— 依赖方向成立
-///      （同在 OnwayUI 模块内），但会让「HomeContent 认识承运页」变成硬编码，
-///      将来承运页换成别的实现就得回来改这里。
-///   B. 承运内容作为**参数**传进来（`@ViewBuilder` 闭包），本文件不认识
-///      `CarryHomeContent` 这个类型，由 `HomeView` 在外层组装。
-///
-/// **选了 B。** 理由：
-///   1. 本文件已经 730 行，是一个纯「寄件首页」的内容层。让它 import 承运页，
-///      等于把两页耦在一个文件里 —— 而这正是 T168 当初拆开它们要避免的。
-///   2. B 让「承运段渲染什么」变成调用方的决定。将来承运内容改版（换页、换参数、
-///      加回调），本文件一行不用动；A 则每次都要回来改。
-///   3. B 天然支持快照：测试可以传一个占位视图进来，单独验分段控件与寄件段，
-///      不必连带渲染 607 行的承运页。
-///
-/// 代价：默认值得给一个「讲清楚为什么空」的占位，不能悄悄渲染空白。
+/// 文本边界（plan §4）：地名 / 区域 `lineLimit(2)` + 纵向 `fixedSize`；联系人行
+/// `lineLimit(1)` + `.truncationMode(.tail)` + `.layoutPriority(1)`；圆标 28pt
+/// （`AppTile.size`）与地图钮 44pt（`AppTouchTarget.minimum`）定宽不压缩。
 public struct HomeContent<CarryContent: View>: View {
 
-    // MARK: 依赖
+    // MARK: 依赖（全部由 HomeView 装配；默认值＝定稿样例，便于预览与快照）
 
-    /// 当前分段。默认 `.send` —— 与加分段之前**完全一致**，
-    /// 这是本卡硬约束：现有 `HomeContent_redesign_default(_dark)` 必须仍然通过。
     private let segment: HomeSegment
-
-    /// 点另一个分段。默认空闭包 = 分段控件可点但由外部持有状态；
-    /// 不传时 `HomeView` 之外的地方（快照、Preview）仍能正常渲染。
     private let onSelectSegment: (HomeSegment) -> Void
-
-    /// 承运段的内容。由调用方组装（见类型注释「承运内容怎么进来」）。
     private let carryContent: CarryContent
 
-    /// 当前处于四态里的哪一种。默认 `.loaded(样例数据)` —— 与加状态之前**完全一致**，
-    /// 这是本卡的硬约束：现有 `HomeContent_redesign_default(_dark)` 基线必须仍然通过。
-    private let phase: HomePhase
+    // 地址卡数据（T733）
+    private let pickup: HomeSendAddress
+    private let dropoff: HomeSendAddress
+    private let serviceMode: SendServiceMode
 
-    /// 点主操作卡 → B1 包裹信息
-    private let onSendEntry: () -> Void
-    /// 点进行中的订单卡 → 订单详情（本期无详情页，见下）
-    private let onSelectOrder: (String) -> Void
-    /// 点「Repeat a past request」
-    private let onSavedRoutes: () -> Void
-    /// 历史（T516）：推 `.history`。默认空闭包保持旧调用可编译；
-    /// HomeView 装配传真 push，预览/测试不传时该行点击无操作（与 onSavedRoutes 同取舍）。
-    private let onHistory: () -> Void
+    // 回调（T733）：来源由 HomeView 接线（sheet / 地图 / 互换 / Next）
+    private let onTapPickup: () -> Void
+    private let onTapDropoff: () -> Void
+    private let onPickupMap: () -> Void
+    private let onDropoffMap: () -> Void
+    private let onSwap: () -> Void
+    private let onSelectServiceMode: (SendServiceMode) -> Void
+    private let onNext: () -> Void
 
-    private let onRepeatPastRequest: () -> Void
-    /// 点「Saved addresses」
-private let onSavedAddresses: () -> Void
-    /// 点「See all」→ 看全部订单（T382）。
-    private let onSeeAllOrders: () -> Void
-    /// 失败态点「重试」。默认空闭包：骨架期没有数据源可重拉，
-    /// 但按钮**必须在**（用户要有一个「再试一次」的出口）。
-    private let onRetry: () -> Void
-    /// 悬浮卡在场（展开大卡或左侧小窗）时，内容滚动域尾部按新卡高留白
-    /// （T710）。footer 是 overlay 钉底、不推开滚动域，尾部不避让时付款
-    /// 说明会被卡整段盖住（T707 真机帧实证）。默认 false → 全部既有基线
-    /// 与其它调用恒等；HomeView 按 `submittedOrderId != nil` 传真。
-    private let showsFloatingCardSpacing: Bool
-
-    // MARK: 初始化
-
-    /// - Parameters:
-    ///   - segment: 当前分段。不传就是 `.send`，与加分段前行为相同
-    ///   - onSelectSegment: 点了另一个分段。选中态归调用方持有，本视图不存状态
-    ///   - phase: 四态。不传就是 `.loaded(样例数据)`，与加状态前的行为相同
-    ///   - carryContent: 承运段的内容，由调用方组装（本视图不认识承运页的类型）
-    ///   - onSendEntry: 点主操作卡。`HomeView` 传进来的那个会 push B1
-    ///   - onSelectOrder: 点订单卡，参数是单号。本期无详情页路由，
-    ///     `HomeView` 暂时传空闭包（与 B2/C2 未实现时的取舍一致：空回调比假提示诚实）
-    ///   - onRepeatPastRequest: 点「重复上一次请求」。本期无历史列表路由
-    ///   - onSavedAddresses: 点「已保存地址」。本期无地址簿路由
-    ///   - onRetry: 失败态点重试。本期无数据源，空闭包
     public init(
         segment: HomeSegment = .send,
         onSelectSegment: @escaping (HomeSegment) -> Void = { _ in },
-        phase: HomePhase = .loaded(HomeSampleData.activeOrders),
         @ViewBuilder carryContent: () -> CarryContent,
-        onSendEntry: @escaping () -> Void = {},
-        onSelectOrder: @escaping (String) -> Void = { _ in },
-        onSavedRoutes: @escaping () -> Void = {},
-        onHistory: @escaping () -> Void = {},
-        onRepeatPastRequest: @escaping () -> Void = {},
-        onSavedAddresses: @escaping () -> Void = {},
-        onSeeAllOrders: @escaping () -> Void = {},
-        onRetry: @escaping () -> Void = {},
-        showsFloatingCardSpacing: Bool = false
+        pickup: HomeSendAddress = .samplePickup,
+        dropoff: HomeSendAddress = .sampleDropoff,
+        serviceMode: SendServiceMode = .pooled,
+        onTapPickup: @escaping () -> Void = {},
+        onTapDropoff: @escaping () -> Void = {},
+        onPickupMap: @escaping () -> Void = {},
+        onDropoffMap: @escaping () -> Void = {},
+        onSwap: @escaping () -> Void = {},
+        onSelectServiceMode: @escaping (SendServiceMode) -> Void = { _ in },
+        onNext: @escaping () -> Void = {}
     ) {
         self.segment = segment
         self.onSelectSegment = onSelectSegment
-        self.phase = phase
         self.carryContent = carryContent()
-        self.onSendEntry = onSendEntry
-        self.onSelectOrder = onSelectOrder
-        self.onSavedRoutes = onSavedRoutes
-        self.onHistory = onHistory
-        self.onRepeatPastRequest = onRepeatPastRequest
-        self.onSavedAddresses = onSavedAddresses
-        self.onSeeAllOrders = onSeeAllOrders
-        self.onRetry = onRetry
-        self.showsFloatingCardSpacing = showsFloatingCardSpacing
+        self.pickup = pickup
+        self.dropoff = dropoff
+        self.serviceMode = serviceMode
+        self.onTapPickup = onTapPickup
+        self.onTapDropoff = onTapDropoff
+        self.onPickupMap = onPickupMap
+        self.onDropoffMap = onDropoffMap
+        self.onSwap = onSwap
+        self.onSelectServiceMode = onSelectServiceMode
+        self.onNext = onNext
     }
 
-    // MARK: - Body
-
     public var body: some View {
-        // 分段控件与内容之间用 `xl`，与区块之间同一节奏。
-        //
-        // 分段控件**在四态之外**：它切换的是「看哪一段」，与订单数据的状态无关。
-        // 把它放进某个 phase 分支里，会让加载中时切换器消失、数据到了又出现 ——
-        // 那是比布局跳动更糟的事（用户会以为切换器坏了）。
-        VStack(alignment: .leading, spacing: sectionSpacing) {
+        VStack(alignment: .leading, spacing: AppSpacing.xl) {
             segmentControl
             content
         }
-        // T710：卡在场时压缩后的纵向节奏平滑过渡（只在信号翻转时动）。
-        .animation(.easeInOut(duration: 0.24), value: showsFloatingCardSpacing)
     }
 
-    // MARK: - 间距：T719 仅收紧 Send 段；T710 压缩仅用于悬浮卡在场
-
-    /// 根 VStack（分段控件 → 当前段内容）的间距：**保持原值不动**
-    /// （`xl 24`；悬浮卡在场 `sm 8` 仍走 T710 的避让收缩）。这根间距是
-    /// Send 与 Carry 两段共用的，T719 边界只在 Send 段内容层 → 不能借
-    /// 收紧之名改到 Carry 段。
-    private var sectionSpacing: CGFloat {
-        showsFloatingCardSpacing ? AppSpacing.sm : AppSpacing.xl
-    }
-
-    /// Send 段内容层「主卡 → 进行中」的块间距（T719 收紧）：
-    /// 原来与根共用 `xl 24`；减法后 Send 只剩「主卡 + 进行中」两块，
-    /// 收到 `lg 16` 让它们更成组。悬浮卡在场仍压到 `sm 8`（T710 口径）。
-    /// 只被 `sendContent` 使用，不牵动 Carry。
-    private var sendBlockSpacing: CGFloat {
-        showsFloatingCardSpacing ? AppSpacing.sm : AppSpacing.lg
-    }
-
-    /// In progress 区块内「标题 → 卡片」的栈间距：
-    /// 无卡 `sm 8`（T719：原 md 12→sm 8）；卡在场 `xs 4`（T710 收缩）。
-    private var inProgressStackSpacing: CGFloat {
-        showsFloatingCardSpacing ? AppSpacing.xs : AppSpacing.sm
-    }
-
-    /// 区标题的上下 padding：T719 起无卡也是 `xs 4`（原 `sm 8→xs 4`）；
-    /// 有卡时仍是 T710 的 `xs 4`。两态同值后不再按 `showsFloatingCardSpacing`
-    /// 分叉——收缩对卡在场的要求依然满足（xs），且无卡基线也随减发收紧。
-    private var sectionHeaderVerticalPadding: CGFloat {
-        AppSpacing.xs
-    }
-
-    /// 当前分段对应的内容。
-    ///
-    /// 用 `switch` 而不是 `if segment == .send`：将来加第三段时编译器会报错，
-    /// 逼着人回来把那一支补上；`if/else` 会让第三段静默落进 else 分支。
-    @ViewBuilder
-    private var content: some View {
-        switch segment {
-        case .send:
-            sendContent
-        case .carry:
-            carryContent
-        }
-    }
-
-    // MARK: - 分段控件
+    // MARK: - 分段 / 段内容
 
     private var segmentControl: some View {
         AppSegmentedControl(
-            // options 由 `HomeSegment.allCases` 生成：「有哪些分段」只有一处权威。
-            // 标签走既有 key（home.segment.send / home.segment.carry），
-            // 值就是动词 Send / Carry —— 名词 Sender / Carrier 在这里构造不出来。
             options: HomeSegment.allCases.map {
                 AppSegmentedControl<HomeSegment>.Option(
                     id: $0,
@@ -641,594 +330,284 @@ private let onSavedAddresses: () -> Void
             selection: segment,
             onSelect: onSelectSegment
         )
-        // 两段等宽由原语负责（每段 `.frame(maxWidth: .infinity)`），
-        // 这里再撑满一次是为了让分段控件在页面里占满内容宽度，不按文案长短收缩。
-        .frame(maxWidth: .infinity)
     }
-
-    // MARK: - 寄件段内容
-
-    /// 寄件首页的全部内容（设计图的 7 层里第 2–7 层）。
-    private var sendContent: some View {
-        // 区块之间 `xl`（24），区块内标题与内容之间靠 `SectionHeader` 自带的
-        // 纵向 `sm` 留白 + 这里 `md` 的栈间距。全部走 token，不写裸数值。
-        //
-        // 主操作卡与入口行**四态都渲染**：它们不依赖订单列表，
-        // 加载中把它们藏起来反而会造成「加载完了页面突然长出一大截」的跳动。
-        //
-        // T467：原底部独立的快捷入口区块（SectionHeader + 两行 AppListRow）已拆除，
-        // 入口统一收进 `mainActionCard` 内部（用户原话：这类东西
-        // 「全部放在下单那一块，不要全堆在快捷入口区」）。
-        VStack(alignment: .leading, spacing: sendBlockSpacing) {
-            mainActionCard
-            inProgressSection
-            // T719：`paymentNote` 不再渲染（用户授权删提示噪音）。最后一块是订单卡。
-        }
-        // 悬浮卡避让（T710→T719）：T713 后卡高实测 94pt，T710 留 `xxl × 3 = 96`
-        // 的尾部空间让内容可滚到卡上方；T719 删了付款说明后最后一块变成订单卡，
-        // **仍保留这块尾部留白**：否则滚到底时悬浮大卡（94pt，贴底）会直接盖住
-        // 订单卡最后一行（GP-2588 路线/描边签）—— 不得让悬浮卡盖住任何可见文字。
-        // 96 ≥ 卡高 94，滚到底时最后一行完整露在卡顶上方。只在卡在场时生效
-        // （HomeView 按 submittedOrderId != nil 传），无卡恒 0。签名未改。
-        .padding(.bottom, showsFloatingCardSpacing ? Self.floatingCardClearance : 0)
-    }
-
-    /// 悬浮卡在场时内容域尾部的避让留白（T710）：按放大后大卡实测高 94pt
-    /// 取 `AppSpacing.xxl × 3 = 96`（小窗态 60pt 更小，同一留白同时覆盖两态）。
-    private static var floatingCardClearance: CGFloat { AppSpacing.xxl * 3 }
-
-    // MARK: - 2. 主操作卡
-
-    /// 整块可点的主操作卡。
-    ///
-    /// 为什么**不内嵌 AppButton**：设计图里这块整体就是一个可点区域，
-    /// 里面再放一个按钮会出现两个触控目标重叠，读屏会念两遍
-    /// （「Send something」+「Create a send request」），用户点哪个都只是猜。
-    ///
-    /// 可点的做法与 `OrderCard` 完全一致：`CardContainer(isInteractive:)`
-    /// 负责把内部元素合成一个朗读单元，`contentShape` + `onTapGesture` 负责触控。
-    private var mainActionCard: some View {
-        CardContainer {
-            VStack(spacing: 0) {
-                // 上半：整块可点的「去下单」路口（只有这一件事）。
-                // 单独包一层 `onTapGesture` 而不是挂在外层卡片上 ——
-                // 卡片现在里面有独立可点的入口行，外层再挂点击会把
-                // 行的点击一起吃掉（点「历史」变成进下单页）。
-                sendEntryHeader
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: onSendEntry)
-                    .accessibilityAddTraits(.isButton)
-
-                // T481：三行入口（重复上次/已保存路线/历史）已移出首页入口卡，
-                // 改由寄件第 1 步、承运第 1 步底部的 `HomeQuickEntries` 承载。
-                // 首页入口卡只负责「点进去下单」这一件事。
-            }
-        }
-    }
-
-    /// 路口上半：图标 + 标题 + 箭头（T719 起无说明，只留一件主操作）。
-    ///
-    /// 为什么**不内嵌 AppButton**：这一块整体就是一个可点区域，
-    /// 里面再放一个按钮会出现两个触控目标重叠，读屏会念两遍。
-    private var sendEntryHeader: some View {
-        HStack(spacing: AppSpacing.md) {
-            Image(systemName: AppIcon.Cargo.box)
-                .font(AppFont.titleLarge)
-                .fontWeight(AppIcon.weightLarge)
-                .foregroundStyle(AppColor.primary)
-                .accessibilityHidden(true)
-
-            // T719：主卡只留图标 + 标题 + chevron（三行说明 sendEntryBody 移除；
-            // 键与 HomeCopy.sendEntryBody 属性保留，Help/引导仍可复用）。
-            Text(HomeCopy.sendEntryTitle)
-                .font(AppFont.headline)
-                .foregroundStyle(AppColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer(minLength: AppSpacing.sm)
-
-            Image(systemName: AppIcon.Nav.forward)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textDisabled)
-                .accessibilityHidden(true)
-        }
-        .padding(.vertical, AppSpacing.xs)
-        // accent 淡染：四边负内边距撑满整张卡片，与 `CarryHomeView` 同一写法
-        //（圆角靠 CardContainer 自身 clipShape 裁，不另画一套）。
-        //
-        // 历史（T467→T505）：原是「只向上/左/右扩、底边不外扩」的变体——
-        // 当时 header 下面紧跟入口三行，底扩会盖住第一行标题。T481 把三行
-        // 搬走后卡里只剩 header，底边便露出卡片 surface 深蓝，成了用户截图
-        // 里的蓝带。改回四边铺满，与承运卡一致；Ungeven 只给上两角的形状
-        // 一并删掉（卡里再无下方内容，整卡一色收口）。
-        .background {
-            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                .fill(AppColor.primaryContainer.opacity(0.7))
-                .padding(-AppSpacing.cardPadding)
-        }
-    }
-
-    /// 卡内入口三行（T467 → T481 搬出首页）。
-    ///
-    /// 每行自己带 `onTapGesture`，与外层路口互不干扰（外层手势只挂在
-    /// `sendEntryHeader` 上，不挂整张卡）—— 这正是「行独立可点、不冒泡到整卡」。
-    ///
-    /// 三条入口的本期落地情况：
-    ///   · 重复上一单 → **已接**：走 `onRepeatPastRequest`（HomeView 接到 `.sendParcel`）
-    ///   · 已保存路线 → **已接**：走 `onSavedRoutes`（HomeView 接到 `.savedRoutes`，T479）
-    ///   · 历史       → 未接：见 T480（页面已建，入口接线待补）
-    ///
-    /// T481：布局与手势不再写在这里，三行收进复用组件 `HomeQuickEntries`。
-    /// 本属性只为兼容既有调用点保留，转交回调，不复制布局。
-    private var entryRows: some View {
-        HomeQuickEntries(
-            onRepeat: onRepeatPastRequest,
-            onSavedRoutes: onSavedRoutes,
-            onHistory: onHistory
-        )
-    }
-
-    // MARK: - 3 + 4. 进行中（四态在这里分发）
-    //
-    // 这一块是**整页唯一依赖订单数据的区域**。主操作卡、快捷入口、底部说明
-    // 都与数据无关，四态都照常渲染 —— 所以「加载完成会不会跳」这个问题，
-    // 答案就落在这个函数里：只要这里四种形态的**高度**一致，页面就不会跳。
-    //
-    // 具体做法见 `loadingCards` 的注释：骨架不是另画一套方块，
-    // 而是复用真实卡片本身（`.redacted` 盖成灰块）—— 高度不是在两个地方
-    // 各调一次调平的，而是**同一份布局**算出来的，改一处两边一起变。
 
     @ViewBuilder
-    private var inProgressSection: some View {
-        switch phase {
-        case .loading:
-            // 标题行照常渲染：加载中就把标题藏起来，数据到了标题会「长出来」，
-            // 下面所有内容跟着下移一截 —— 正是要避免的那种跳。
-            VStack(alignment: .leading, spacing: inProgressStackSpacing) {
-                // 徽标在加载态**也要占位**：它只比标题高 1pt，但少这一截
-                // 会让加载完成时整页往上跳 1px（`testLoadingKeepsLowerPageLayoutStable`
-                // 要求像素差为 0）。条数用样例数据的条数 —— 骨架本来就是按
-                // 同样的条数铺的，两者必须一致。
-                sectionHeader(count: HomeSampleData.activeOrders.count)
-                    .redacted(reason: .placeholder)
-                loadingCards
-            }
-
-        case .loaded(let orders):
-            // T706：In progress 只显示进行中订单——终态（Delivered/Cancelled）
-            // 即使混在 loaded 数据里也不得出现。过滤走 Domain 的
-            // `OrderStatus.listSection`（非终态 = .active），不写死单号、
-            // 不在页面层写状态字符串。过滤后为空按空态处理，与 `.empty` 同义。
-            let activeOrders = Self.activeOrders(from: orders)
-            if activeOrders.isEmpty {
-                emptyState
-            } else {
-                VStack(alignment: .leading, spacing: inProgressStackSpacing) {
-                    sectionHeader(count: activeOrders.count)
-                    groupedCards(activeOrders)
-                }
-            }
-
-        case .empty:
-            emptyState
-
-        case .failed(let message):
-            failedState(message)
+    private var content: some View {
+        switch segment {
+        case .send: sendContent
+        case .carry: carryContent
         }
     }
 
-    /// 「In progress + 计数 + View all」标题行。加载与有数据两态共用同一条，
-    /// 保证两态之间标题的位置、字号、高度完全一致。
-    ///
-    /// T719（T715 方向甲）：全页**唯一**的计数就是这里标题后的普通数字
-    /// （不再画胶囊徽标）；右侧 `View all` 只留文字（不带数），原组卡底部
-    /// 那行「View all N in progress」已整行删除 —— 同一屏不再出现三个「4」。
-    ///
-    /// - Parameter count: 进行中订单数。有值时在标题后显示普通数字；
-    ///   加载态传 nil 不渲染数字（还不知道几单，先写个数字就是编的）——
-    ///   标题行高度由行内文字/固定 touch 高度决定，不因数字有无而跳。
-    private func sectionHeader(count: Int? = nil) -> some View {
-        // 「See all」走 SectionHeader 的 trailingText：它是**纯文字**，没有动作槽位。
-        // 设计图里它是可点的强调色链接，这里只能先做到视觉一致。
-        // 要让它真的能点，需要 OnwayUIKit 给 SectionHeader 加 trailing action 槽
-        // （归组件库，不在本卡边界），已上报 req。
-        //
-        // 计数不塞进 SectionHeader：那个组件没有 accessory 槽位，
-        // 给它加参数属于改组件库（不在本卡边界）。这里按原语组合，
-        // 字号与颜色按 T715 方向甲：标题 title 20 / 数字 subheadline 15 medium
-        // textTertiary / View all subheadline 15 semibold primary。
-        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
-            Text(HomeCopy.inProgressTitle)
-                .font(AppFont.title)
-                .foregroundStyle(AppColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
+    // MARK: - Send 段（T733）
 
-            if let count {
-                inProgressCount(count)
-            }
-
-            Spacer(minLength: AppSpacing.sm)
-
-            // 页面层禁原生 `Button`（G-14）。本文件其它可点区域一律
-            // `contentShape` + `onTapGesture`（主操作卡 / 订单行 / 快捷行），
-            // 这里保持同一种做法，不为一处链接破例。
-            // T719：主操作卡说明已删、组卡底部 View all 已删，这里成为全页
-            // 唯一的「看全部」入口 → 用品牌色 + subheadline semibold 承担次级强调；
-            // 只留文字（不带数字）。44pt 命中区用行高撑满（见下 frame）。
-            Text(HomeCopy.seeAllTitle)
-                .font(AppFont.subheadline.weight(.semibold))
-                .foregroundStyle(AppColor.primary)
-                .lineLimit(1)
-                // 44pt 触摸底线：只扩命中区，不参与布局。
-                .contentShape(Rectangle().inset(by: -14))
-                .onTapGesture(perform: onSeeAllOrders)
-                .accessibilityAddTraits(.isButton)
+    private var sendContent: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            addressCard
+            nextButton
         }
-        .padding(.vertical, sectionHeaderVerticalPadding)
-        // 不用 `.frame(minHeight:)` 撑高：那会让加载态（.redacted 灰块的字体
-        // 度量与真实字形差 ~2pt）与有数据态标题行高不一致，
-        // `testLoadingKeepsLowerPageLayoutStable` 会报下半区整体位移 2px。
-        // 命中区仍按原做法由「View all」自己的 `contentShape` 负 inset 扩大。
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 
-    /// 「In progress」旁的计数（T719）：普通数字，**不画胶囊/底色**。
-    ///
-    /// 整页只在区标题后出现这一个数字。字号/颜色按 T715 方向甲
-    /// （subheadline 15 medium，`textTertiary`）；等宽数字不跳。
-    /// 读屏念「4 in progress」而不是孤零零一个「4」。
-    private func inProgressCount(_ count: Int) -> some View {
-        Text("\(count)")
-            .font(AppFont.subheadline.weight(.medium))
-            .foregroundStyle(AppColor.textTertiary)
-            .monospacedDigit()
-            .accessibilityLabel(L10n.text("home.card.inProgressCount", [String(count)]))
-    }
-
-    // MARK: 加载态
-
-    /// 加载态的订单区：两张与真实卡**同构同高**的骨架卡。
-    ///
-    /// ── 为什么不用一个居中 spinner / 一排手画的灰方块 ────────────────────
-    /// 首页这一块是「两张订单卡」，每张 3 行（状态+单号 / 货物+价格 / 起终点）。
-    /// 如果加载时画一个 80pt 高的 spinner，加载完成时这块会从 80pt 变成两张卡
-    /// 的高度（约 200pt），**页面下方所有内容整体下移** —— 用户看到的是
-    /// 「刚才那页不是这个」，会以为自己点错了。这正是本卡要消除的跳动。
-    ///
-    /// ── 为什么骨架复用 `orderCard` 而不是另写一套占位块 ──────────────────
-    /// 另写一套就得靠人把两边的内边距、行高、行间距调成一样，而人会忘：
-    /// 以后有人给订单卡加一行（比如「预计送达」），骨架不会跟着变，
-    /// 跳动就悄悄回来了，且没有任何测试会红。
-    ///
-    /// ── 为什么还要叠加一层「只参与布局」的幽灵卡 ─────────────────────────
-    /// `.redacted(reason: .placeholder)` 用灰块替换文字与图标、**基本**保留布局，
-    /// 但实测灰块的度量与字形不完全一致：每张卡比真实卡矮 1pt
-    /// （实测 99 vs 100，两张累积 2pt 位移 —— `testLoadingKeepsLowerPageLayoutStable`
-    /// 第一版就是这么红的）。
-    ///
-    /// 「差 1pt 忍一下」不行：这个差值随卡片行数与字号漂移，大字号下会放大，
-    /// 而且没人会记得它存在。所以这里把高度**钉死**：
-    ///
-    ///   · 第一层：真实卡片，`opacity(0)` —— 只参与布局，不画
-    ///   · 第二层：同一张卡 + `.redacted` —— 画出来给人看
-    ///
-    /// ZStack 取两者高度的较大值，于是「骨架高度 == 真实卡高度」是
-    /// **同一份布局算出来的结果**，不是两个地方各调一次调平的。
-    private var loadingCards: some View {
-        // 骨架也用**同一张分组卡**：真实态是一整块，骨架若还是两张浮卡，
-        // 加载完成时这一块会整块变形（卡与卡之间的缝并掉、底行冒出来）。
-        //
-        // 条数取 `HomeSampleData.activeOrders.count` 而不是写死：加载态与
-        // 有数据态的高度差必须为 0（`testLoadingKeepsLowerPageLayoutStable`
-        // 钉的就是这条），写死数字后真实数据一加一条，页面就会在加载完成
-        // 那一刻整体下移 —— 而没人会记得回来改这里。
-        // **同一份 `groupedCards`，同一份数据**，只是整块盖 `.redacted`：
-        // 布局不再有第二套，加载态与有数据态的高度来自同一段代码，
-        // 因此「加载完成后下方内容跳动」在结构上不可能发生
-        // （`testLoadingKeepsLowerPageLayoutStable` 要求像素差为 0）。
-        //
-        // 上一版是「幽灵层 + 另画的占位层」两层 ZStack，靠调 padding 对齐；
-        // 实测 .redacted 的灰块与真实字形有 1pt 级度量差，调来调去总会
-        // 剩下 1px 位移。不再对着数字调，直接让两者成为同一份视图。
-        groupedCards(Self.activeOrders(from: HomeSampleData.activeOrders))
-            .redacted(reason: .placeholder)
-        // 骨架不可点：点一张灰卡去「打开订单详情」没有任何意义
-        .allowsHitTesting(false)
-        // 骨架里的文字对读屏是噪音（念出来是占位文案），整块合成一句「正在加载」
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(HomeCopy.loadingAccessibilityLabel)
-        .accessibilityAddTraits(.updatesFrequently)
-    }
-
-    /// 撑骨架用的占位行。
-    ///
-    /// **不是样例数据**：它的文字一个像素都不会显示出来（整块被 `.redacted` 盖住）。
-    /// 放在视图里而不是 `HomeSampleData` 里，是因为它表达的是**布局形状**
-    /// （一张订单卡有几行、每行什么结构），与「示例订单是什么」是两件事。
-    /// 混进样例数据会让人以为加载态要读数据。
-    ///
-    /// ⚠️ 必须是 `static var`（计算属性）而不是 `static let`：
-    /// T191 把 `HomeContent` 改成了泛型（承运内容作为参数进来），
-    /// 而 Swift **不允许泛型类型有静态存储属性**（每个泛型实参都得有一份，
-    /// 编译器拒绝为此分配）。写成计算属性即可 —— 它每次构造一个新值，
-    /// 但 `HomeSampleOrder` 是轻量值类型，且这段只在加载态被调用。
-    /// 一条占位订单：**结构照抄 `template`**（有没有在途行、单号长短、
-    /// 路线长短都一致），文字换成占位串。
-    ///
-    /// 为什么不写死一条 `skeletonOrder` 复制 N 次：真实那 4 条里第 1 条多一行
-    /// 在途进度，复制同一条会让骨架与真实态差一整行 ——
-    /// `testLoadingKeepsLowerPageLayoutStable` 0.49% 的位移就是这么来的。
-    /// 骨架要「同构」不只是「同数量」，是每条都对得上。
-    private static func skeletonOrder(for template: HomeSampleOrder) -> HomeSampleOrder {
-        HomeSampleOrder(
-            id: "GP-0000",
-            status: template.status,
-            hasCandidates: false,
-            cargo: "Placeholder cargo",
-            weight: "0 kg",
-            price: "RM 0.00",
-            pickup: "Pickup point",
-            dropoff: "Drop-off point",
-            // 时间行只在模板有时才有，且长度一致。
-            pickedUpAt: template.pickedUpAt.map { _ in "00:00" },
-            arrivingAt: template.arrivingAt.map { _ in "00:00" }
-        )
-    }
-
-    // MARK: 空态
-
-    /// 空态：请求成功、但一条进行中的订单都没有。
-    ///
-    /// 用 `.noData` 而**不是** `.routeFailure`：后者会带一个「重试」按钮，
-    /// 而这里重试不会变出订单 —— 新用户第一次进首页就会看到一个按了没用的按钮。
-    /// 文案走 `home.empty.*`（「你还没有订单」），不是「出错了」。
-    private var emptyState: some View {
-        EmptyStateView(
-            variant: .noData,
-            title: HomeCopy.emptyTitle,
-            message: HomeCopy.emptyMessage
-        )
-    }
-
-    // MARK: 失败态
-
-    /// 失败态：这次没加载出来。
-    ///
-    /// 与空态的差别只有两处，两处都必须是**语义**差别而不是配色差别：
-    ///   1. 变体是 `.routeFailure`（「没算出来，可重试」），不是 `.noData`
-    ///   2. **带重试按钮** —— 失败是有出口的，空列表没有
-    ///
-    /// `message` 优先用调用方给的具体原因（已经过 `ErrorMapper` 转义，
-    /// 不带 HTTP 状态码，见门禁 G-05）；没给就退回通用文案。
-    private func failedState(_ message: String) -> some View {
-        EmptyStateView(
-            variant: .routeFailure,
-            title: HomeCopy.errorTitle,
-            message: message.isEmpty ? HomeCopy.errorMessage : message,
-            primaryAction: EmptyAction(
-                title: HomeCopy.errorRetry,
-                handler: onRetry
-            )
-        )
-    }
-
-    /// T706：In progress 区只认非终态订单（Pending/Accepted/Picked up/In transit）。
-    /// 归属判定走 Domain 的 `OrderStatus.listSection`（非终态 = `.active`），
-    /// 与订单列表 Active 段同一口径；不写死单号、不写裸状态字符串。
-    private static func activeOrders(from orders: [HomeSampleOrder]) -> [HomeSampleOrder] {
-        orders.filter { $0.status.listSection == .active }
-    }
-
-    /// 进行中订单的**一张分组卡**：多条订单收进同一个 `CardContainer`，
-    /// 条目之间用发丝线分隔。T719 起**没有底部「View all N in progress」行**
-    /// （连同它上方那条分隔线一起删）：同一屏不重复计数，看全部只由区标题
-    /// 右侧唯一的 `View all` 承担。行间发丝线、底行整行不再有。
-    ///
-    /// ── 为什么不再一单一张浮卡（T459）────────────────────────────────
-    /// 上一版每单一个 `CardContainer`，栈间距 `md` 把三张卡撑成三块独立玻璃；
-    /// 设计定稿给的是一整块，条目之间只有一条发丝线。差的不只是好看：
-    /// 三个玻璃块在浅色底上会各自投影、各自描边，读起来像三条互不相关的通知；
-    /// 一整块才表达「这些都属于 In progress 这一组」。
-    ///
-    /// T719：骨架复用同一份 `groupedCards`（loadingCards 整块 `.redacted`），
-    /// 底行删掉后骨架里也不再有那行灰条 → 两态仍同源同高。
-    private func groupedCards(_ orders: [HomeSampleOrder]) -> some View {
+    /// 地址卡：`CardContainer`（16pt 内边距）内组合 P/D 行 + 连接器 + 内嵌 Send as。
+    private var addressCard: some View {
         CardContainer {
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(orders.enumerated()), id: \.element.id) { index, order in
-                    if index > 0 {
-                        AppFormDivider()
-                    }
-                    orderRow(order)
-                }
+                addressTile(
+                    letter: "P",
+                    address: pickup,
+                    isPickup: true,
+                    onTapRow: onTapPickup,
+                    onTapMap: onPickupMap
+                )
+
+                connector
+
+                addressTile(
+                    letter: "D",
+                    address: dropoff,
+                    isPickup: false,
+                    onTapRow: onTapDropoff,
+                    onTapMap: onDropoffMap
+                )
+
+                // 卡内发丝分隔线（内容宽；走 token，不写裸数值）。
+                Rectangle()
+                    .fill(AppColor.hairline)
+                    .frame(height: AppStroke.hairline)
+                    .padding(.top, AppSpacing.md)
+
+                sendAsRow
             }
         }
     }
 
-    /// 分组卡里的**一条**订单：四态描边签 + 墨色文案（T713，T711 变体 A 定版）。
-    ///
-    /// 三层结构（正常与骨架共用同一份 `orderRow`，高度同源）：
-    ///   · 第一层：单号（17 semibold）+ 描边签（图标 + 状态词）+ 金额 + chevron
-    ///   · 第二层：路线完整一句（subheadline，`fixedSize` 撑高不省略）
-    ///   · 第三层（仅 In transit 有值）：取件/预计到达时间另起 caption 小字（墨色）
-    ///
-    /// ── 为什么是描边签而不是 T706 的无语义行（T713）────────────────────
-    /// T706 把状态签与状态点整组删光后，行内只剩单号/金额/路线；「进行中」
-    /// 是区归属，但四态之间（等接单 / 已接 / 已取 / 在途）的差别也随之消失。
-    /// T711 定版选「描边签」变体 A：只恢复**语义**，不再恢复颜色——
-    /// 四态同一套透明底 + `AppColor.outline` 1px 描边 + `textSecondary`
-    /// 统一前景 + caption 12 semibold 状态词，图标只用形状区分
-    /// （clock / checkmark.circle / shippingbox / box.truck，沿 AppIcon 的
-    /// OrderStatus 真名 `AppIcon.symbol(for:)`）。零状态色相：不再有
-    /// 多色圆点、不再有多色胶囊；旧 `statusDotFill` / `StatusChip` 填充态
-    /// 都不回到本区。
-    ///
-    /// 状态词走既有 `OrderDetailCopy.statusTitle` 真源（en/zh 同一张表），
-    /// 本文件不造新文案键。终态订单在进列表前已按 `listSection == .active`
-    /// 过滤掉，所以这里不会渲染 Delivered / Cancelled 的签。
-    private func orderRow(_ order: HomeSampleOrder) -> some View {
-        VStack(alignment: .leading, spacing: AppSpacing.xs) {
-            // 第一层：单号 + 状态描边签 + 金额 + chevron。居中对齐让 23pt 的签
-            // 与 22pt 的单号/金额同一中线（设计稿 .row1 align-items:center）。
-            HStack(alignment: .center, spacing: AppSpacing.sm) {
-                Text(order.id)
-                    .font(AppFont.body.weight(.semibold))
-                    .foregroundStyle(AppColor.textPrimary)
-                    .monospacedDigit()
-                    // 单号不许被挤断：`GP-2614` 断成两行等于认不出这单。
+    /// 一侧地址行：左圆标 + 地名 / 区域 / 联系人（或「+ Add recipient details *」）+ 右地图钮。
+    /// 浅灰圆角底（`AppColor.tileFill`）。整块（除地图钮）可点 → 打开对应联系人 sheet。
+    private func addressTile(
+        letter: String,
+        address: HomeSendAddress,
+        isPickup: Bool,
+        onTapRow: @escaping () -> Void,
+        onTapMap: @escaping () -> Void
+    ) -> some View {
+        HStack(alignment: .top, spacing: AppSpacing.md) {
+            HStack(alignment: .top, spacing: AppSpacing.md) {
+                addressBadge(letter: letter, isPickup: isPickup)
                     .fixedSize()
+                    .layoutPriority(0)
 
-                statusOutlineTag(for: order.status)
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text(address.name)
+                        .font(AppFont.title.weight(.semibold))
+                        .foregroundStyle(AppColor.textPrimary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
 
-                Spacer(minLength: AppSpacing.sm)
+                    if let region = trimmed(address.region) {
+                        Text(region)
+                            .font(AppFont.subheadline)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.leading)
+                    }
 
-                Text(order.price)
-                    .font(AppFont.body.weight(.semibold))
-                    .foregroundStyle(AppColor.textPrimary)
-                    .monospacedDigit()
-                    .fixedSize()
-
-                Image(systemName: AppIcon.Nav.forward)
-                    .font(AppFont.captionSmall)
-                    .foregroundStyle(AppColor.textDisabled)
-                    .accessibilityHidden(true)
+                    contactRow(for: address, isPickup: isPickup)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .layoutPriority(1)
             }
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onTapRow)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
 
-            // 第二层：路线完整一句。`fixedSize(horizontal: false, vertical: true)`
-            // 允许超长/AX 大字号换行而不截断——绝不能出现首尾省略号。
-            Text("\(order.pickup) → \(order.dropoff)")
-                .font(AppFont.subheadline)
-                .foregroundStyle(AppColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            mapButton(action: onTapMap)
+        }
+        .padding(AppSpacing.md)
+        .background {
+            RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
+                .fill(AppColor.tileFill)
+        }
+    }
 
-            // 第三层：在途时间从路线行尾挪出来，另起 caption 小字（墨色
-            // `textSecondary`，沿设计稿 .rowtime）。只有既有 pickedUpAt +
-            // arrivingAt 的订单（目前仅 inTransit 样例）才有这一行。
-            if let pickedUpAt = order.pickedUpAt, let arrivingAt = order.arrivingAt {
-                Text(L10n.text("home.card.pickedUpArriving", [pickedUpAt, arrivingAt]))
+    /// 28pt 圆标：P = `primaryContainer` 浅底 + `primary` 字；D = `primary` 实底 + `onPrimary` 字（定稿 01）。
+    private func addressBadge(letter: String, isPickup: Bool) -> some View {
+        Text(letter)
+            .font(AppFont.subheadline.weight(.semibold))
+            .foregroundStyle(isPickup ? AppColor.primary : AppColor.onPrimary)
+            .frame(width: AppTile.size, height: AppTile.size)
+            .background {
+                Circle().fill(isPickup ? AppColor.primaryContainer : AppColor.primary)
+            }
+            .accessibilityHidden(true)
+    }
+
+    /// 联系人行（`姓名 · 电话`，1 行 tail 截断、`layoutPriority(1)`、不被地图钮/圆标压缩）；
+    /// D 行未填时显示 `+ Add recipient details *`（主色动作行，不编姓名）。
+    @ViewBuilder
+    private func contactRow(for address: HomeSendAddress, isPickup: Bool) -> some View {
+        if let line = address.contactLine {
+            HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+                Image(systemName: AppIcon.Field.person)
                     .font(AppFont.caption)
                     .foregroundStyle(AppColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
+                Text(line)
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .layoutPriority(1)
             }
+        } else if !isPickup {
+            HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+                Image(systemName: AppIcon.Nav.add)
+                    .font(AppFont.subheadline.weight(.semibold))
+                    .foregroundStyle(AppColor.primary)
+                    .accessibilityHidden(true)
+                Text("\(HomeCopy.addRecipient) *")
+                    .font(AppFont.subheadline.weight(.semibold))
+                    .foregroundStyle(AppColor.primary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(HomeCopy.addRecipient) *")
         }
-        .padding(.vertical, AppSpacing.sm)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .onTapGesture { onSelectOrder(order.id) }
-        // T713：整行合成一个朗读单元并显式带状态词（此前 `.contain` 分散成
-        // 多个子元素，加签后读屏虽能逐项念出，但按钮本身没有完整句子）。
-        // 顺序＝视觉顺序：单号 → 状态词 → 金额 → 路线 → 在途时间。
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(rowAccessibilityLabel(for: order))
-        .accessibilityAddTraits(.isButton)
     }
 
-    /// 四态描边签（T713 · T711 变体 A）：统一透明底 + 1px `outline` 胶囊 +
-    /// 统一 `caption` semibold 状态词 + 统一 `textSecondary` 前景 + 小图标。
-    ///
-    /// 没有填充、没有任何状态色相；图标只承担形状差异，词是最终确认。
-    /// 采用既有 `AppSpacing xs/sm` 与 `AppStroke.hairline`，不写裸数值。
-    /// 用不截断的 `.fixedSize()`：状态词是语义本体，宁可挤金额也不缩/断词。
-    private func statusOutlineTag(for status: OrderStatus) -> some View {
-        let word = OrderDetailCopy.statusTitle(status)
-        return HStack(spacing: AppSpacing.xs) {
-            Image(systemName: AppIcon.symbol(for: status))
-                .font(AppFont.caption.weight(AppIcon.weightSmall))
-                .accessibilityHidden(true)
-
-            Text(word)
-                .font(AppFont.caption.weight(.semibold))
-                .lineLimit(1)
+    /// 行右侧地图钮：44pt 定宽不压缩，白底圆角 + 发丝描边 + 主色 `map` 图标（沿用 SendPlaceView 同款图标）。
+    private func mapButton(action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+        } label: {
+            Image(systemName: "map")
+                .font(AppFont.body.weight(.semibold))
+                .foregroundStyle(AppColor.primary)
+                .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
+                .background {
+                    RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
+                        .fill(AppColor.surface)
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
+                        .strokeBorder(AppColor.outline, lineWidth: AppStroke.hairline)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous))
         }
-        .foregroundStyle(AppColor.textSecondary)
-        .padding(.horizontal, AppSpacing.sm)
-        .padding(.vertical, AppSpacing.xs)
+        .buttonStyle(.plain)
         .fixedSize()
-        .overlay {
-            // 同一透明底、同一 1px outline；不填 tileFill/语义色。
-            Capsule(style: .continuous)
-                .stroke(AppColor.outline, lineWidth: AppStroke.hairline)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(word)
+        .layoutPriority(0)
+        .accessibilityLabel(L10n.text("send.place.pickOnMap"))
     }
 
-    /// 行级 VoiceOver 文案：按视觉顺序把状态词（T713 必读）与其余关键信息读出。
-    private func rowAccessibilityLabel(for order: HomeSampleOrder) -> String {
-        var parts: [String] = [
-            order.id,
-            OrderDetailCopy.statusTitle(order.status),
-            order.price,
-            "\(order.pickup) → \(order.dropoff)",
-        ]
-        if let pickedUpAt = order.pickedUpAt, let arrivingAt = order.arrivingAt {
-            parts.append(L10n.text("home.card.pickedUpArriving", [pickedUpAt, arrivingAt]))
+    /// P / D 两行之间：左侧沿圆标中心的竖向点线 + 水平居中的互换圆钮（44pt，白色 + 描边）。
+    private var connector: some View {
+        ZStack {
+            HStack(spacing: 0) {
+                VStack(spacing: AppSpacing.xs) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        Circle()
+                            .fill(AppColor.outline)
+                            .frame(width: AppSpacing.xs / 2, height: AppSpacing.xs / 2)
+                    }
+                }
+                .frame(width: AppTile.size)
+                .padding(.leading, AppSpacing.md)
+                Spacer(minLength: 0)
+            }
+            swapButton
         }
-        return parts.joined(separator: ", ")
+        .frame(height: AppSpacing.xl)
     }
 
-    /// `.redacted` 灰块相对真实字形的高度补偿（pt）。
-    ///
-    /// 这是**渲染层实测值**，不是设计值：`ImageRenderer` 下红acted 文字比
-    /// 真文字矮 1pt，不补就会让加载态整块矮 1px、下方页面在加载完成时上移。
-    /// 它不改任何可见外观（骨架本来就是灰块），只把两块的高度对齐。
-    private static var skeletonHeightCompensation: CGFloat { 1 }
+    private var swapButton: some View {
+        Image(systemName: AppIcon.Field.swap)
+            .font(AppFont.subheadline.weight(.semibold))
+            .foregroundStyle(AppColor.primary)
+            .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
+            .background {
+                Circle().fill(AppColor.surface)
+            }
+            .overlay {
+                Circle().strokeBorder(AppColor.outline, lineWidth: AppStroke.hairline)
+            }
+            .contentShape(Circle())
+            .onTapGesture(perform: onSwap)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(L10n.text("send.place.swap"))
+    }
 
-    // T719：原第 7 层 `paymentNote`（ⓘ + 付款长句）整段移除。
-    // 键 `home.note.cashOnly` 与 `HomeCopy.paymentNote` 保留（Help/条款、
-    // AccountSubpages 仍引用）；B4 复核价区与 B9 详情价区既有付款口径不动。
-    // 用户原话：「Payment is cash on delivery. Onway does not process payments.
-    // 像这些没有意义的提示词 给我移除」。
+    /// 卡底内嵌 `Send as [Pooled | Charter]`：复用 `AppSegmentedControl` + `SendServiceMode`（T732）。
+    private var sendAsRow: some View {
+        HStack(alignment: .center, spacing: AppSpacing.sm) {
+            Text(HomeCopy.sendAsLabel)
+                .font(AppFont.body.weight(.semibold))
+                .foregroundStyle(AppColor.textPrimary)
+                .fixedSize(horizontal: true, vertical: false)
+
+            AppSegmentedControl(
+                options: SendServiceMode.allCases.map {
+                    AppSegmentedControl<SendServiceMode>.Option(id: $0, label: $0.title)
+                },
+                selection: serviceMode,
+                onSelect: onSelectServiceMode
+            )
+            .frame(maxWidth: .infinity)
+        }
+        .padding(.top, AppSpacing.md)
+        .padding(.bottom, AppSpacing.xs)
+    }
+
+    /// 紧贴地址卡下方约 16pt 的 `Next`（全宽深底胶囊；`AppScreen` 内容槽可滚，不沉底）。
+    private var nextButton: some View {
+        AppButton(HomeCopy.nextTitle, style: .primary) {
+            onNext()
+        }
+    }
+
+    private func trimmed(_ raw: String) -> String? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
+    }
 }
 
-// MARK: - 无承运内容的构造（快照 / Preview / 旧调用方）
+// MARK: - 无承运内容的构造（快照 / Preview / 测试）
 
 extension HomeContent where CarryContent == EmptyView {
-
-    /// 不传承运内容时的构造。
-    ///
-    /// ── 为什么需要这个重载 ──────────────────────────────────────────────
-    /// 主 init 要求调用方把承运段内容传进来（`HomeView` 会传真的
-    /// `CarryHomeContent()`）。但另外两处调用方传不了、也不该传：
-    ///
-    ///   · **快照测试**：`HomeContentRedesignSnapshotTests` 拍的是寄件段的四态，
-    ///     它不该为了拍一张寄件页面而去渲染 607 行的承运页。而且那个测试文件
-    ///     不在本卡的 `allowed_files` 里 —— 主 init 若强制传参，测试当场编不过。
-    ///   · **Preview**：只关心寄件形态时，传一个假承运页没有意义。
-    ///
-    /// 把 `CarryContent == EmptyView` 收成一个条件重载，而不是给主 init 加
-    /// 默认参数：Swift 无法从默认参数推出泛型实参（会报
-    /// `generic parameter 'CarryContent' could not be inferred`），
-    /// 那种写法的错误信息离根因很远，下一个人会在这里耗很久。
-    ///
-    /// ⚠️ 用这个重载构造出来的视图，`.carry` 段是**空的**。这不是 bug，
-    /// 是「调用方没给承运内容」的直接结果。真页面必须走 `HomeView`
-    /// 那个传了 `CarryHomeContent()` 的构造。
+    /// 不传承运段（Carry 段渲染空白）；Send 段参数与主构造一致，全部带默认值。
     public init(
         segment: HomeSegment = .send,
         onSelectSegment: @escaping (HomeSegment) -> Void = { _ in },
-        phase: HomePhase = .loaded(HomeSampleData.activeOrders),
-        onSendEntry: @escaping () -> Void = {},
-        onSelectOrder: @escaping (String) -> Void = { _ in },
-        onSavedRoutes: @escaping () -> Void = {},
-        onHistory: @escaping () -> Void = {},
-        onRepeatPastRequest: @escaping () -> Void = {},
-        onSavedAddresses: @escaping () -> Void = {},
-        onRetry: @escaping () -> Void = {}
+        pickup: HomeSendAddress = .samplePickup,
+        dropoff: HomeSendAddress = .sampleDropoff,
+        serviceMode: SendServiceMode = .pooled,
+        onTapPickup: @escaping () -> Void = {},
+        onTapDropoff: @escaping () -> Void = {},
+        onPickupMap: @escaping () -> Void = {},
+        onDropoffMap: @escaping () -> Void = {},
+        onSwap: @escaping () -> Void = {},
+        onSelectServiceMode: @escaping (SendServiceMode) -> Void = { _ in },
+        onNext: @escaping () -> Void = {}
     ) {
         self.init(
             segment: segment,
             onSelectSegment: onSelectSegment,
-            phase: phase,
             carryContent: { EmptyView() },
-            onSendEntry: onSendEntry,
-            onSelectOrder: onSelectOrder,
-            onSavedRoutes: onSavedRoutes,
-            onHistory: onHistory,
-            onRepeatPastRequest: onRepeatPastRequest,
-            onSavedAddresses: onSavedAddresses,
-            onRetry: onRetry
+            pickup: pickup,
+            dropoff: dropoff,
+            serviceMode: serviceMode,
+            onTapPickup: onTapPickup,
+            onTapDropoff: onTapDropoff,
+            onPickupMap: onPickupMap,
+            onDropoffMap: onDropoffMap,
+            onSwap: onSwap,
+            onSelectServiceMode: onSelectServiceMode,
+            onNext: onNext
         )
     }
 }

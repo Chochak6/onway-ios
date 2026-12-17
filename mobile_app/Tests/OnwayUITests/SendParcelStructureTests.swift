@@ -318,7 +318,7 @@ final class SendParcelStructureTests: XCTestCase {
         )
         XCTAssertTrue(
             lines.contains { $0.contains("path.append(.sendParcel)") },
-            "onSendEntry 必须真的 append，否则入口卡点了还是没去处"
+            "首页 Next 的 onNext 必须真的 append(.sendParcel)，否则点了没去处"
         )
         XCTAssertTrue(
             lines.contains { $0.contains("SendParcelView(") },
@@ -350,12 +350,13 @@ final class SendParcelStructureTests: XCTestCase {
         //
         // 改成配平花括号之后，锚点变成「这个闭包自己」，与周围参数无关。
         // 以后再增删参数，这条测试不会跟着坏。
-        guard let start = lines.firstIndex(where: { $0.contains("onSendEntry: {") }) else {
-            XCTFail("HomeView 里找不到 onSendEntry: { 闭包——入口卡没接导航？")
+        guard let start = lines.firstIndex(where: { $0.contains("onNext: {") }) else {
+            XCTFail("HomeView 里找不到 onNext: { 闭包——首页 Next 没接导航？")
             return
         }
 
-        // 从 `onSendEntry: {` 所在行开始，数花括号直到配平。
+        // T733：首页 Send 段 Next 的 onNext 闭包（原主操作卡 onSendEntry 闭包已随重做移除）。
+        // 从 `onNext: {` 所在行开始，数花括号直到配平。
         // 起始深度为 0，逐行累加 `{` 与 `}` 的差值，第一次回到 0 即为闭包结束。
         var depth = 0
         var end = start
@@ -371,7 +372,7 @@ final class SendParcelStructureTests: XCTestCase {
         }
 
         guard opened, depth == 0 else {
-            XCTFail("onSendEntry 闭包的花括号没有配平——源码结构可能被改坏了")
+            XCTFail("onNext 闭包的花括号没有配平——源码结构可能被改坏了")
             return
         }
 
@@ -380,7 +381,7 @@ final class SendParcelStructureTests: XCTestCase {
 
         XCTAssertTrue(
             block.contains { $0.contains("onSendEntry()") },
-            "闭包内必须调用外部回调 onSendEntry()，否则宿主钩子失效。实际内容：\(block)"
+            "闭包内必须调用外部回调 onSendEntry()（T733 保留局部变量名），否则宿主钩子失效。实际内容：\(block)"
         )
         XCTAssertTrue(
             block.contains { $0.contains("path.append(.sendParcel)") },

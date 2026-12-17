@@ -21,9 +21,11 @@ import Foundation
 ///   删掉这个 case 就等于关掉「修改路线」这条路。
 enum HomeRoute: Hashable {
     /// `/send/parcel` —— B1 包裹信息（T163）
+    ///
+    /// T733 · Sender v3：新建寄件链的起终点/联系人/服务方式都在首页 Send 段地址卡，
+    /// 旧 `.sendPlace`（B2 取件地与送达地）已从新建链移除；B1 的 Next 直接进 `.sendTime`。
+    /// 编辑链的 `.editPlace` 仍保留（`SendPlaceView` 继续承载编辑页）。
     case sendParcel
-    /// `/send/place` —— B2 取件地与送达地
-    case sendPlace
     /// `/send/time` —— B3 取件时间
     case sendTime
     /// `/send/review` —— B4 核对与提交
