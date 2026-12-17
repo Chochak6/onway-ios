@@ -18,6 +18,11 @@
 // 状态对齐 T639 六组中的组件本体部分：聚焦（灰底+品牌边，沿 AppTextField
 // bareInput 五态）、输入中/清空、错误、禁用（isEnabled=false 时整组灰字
 // 且控件不可点）、选中。键盘顶 Next 与提交中 loading 由页面外壳负责。
+//
+// T731（Sender v3 定稿）：追加两个**可选**段，默认 nil 不渲染（旧调用与既有基线零变化）：
+//   · Quantity：− n + 步进器（1...99），复用本文件 AppStepper；
+//   · Note：虚线框备注输入（占位「Add a note (optional)」）。
+// 金额步进（Review）也走同一个 AppStepper（44pt 圆钮），不另造第二套视觉。
 
 import SwiftUI
 
@@ -125,6 +130,15 @@ public struct AppParcelOptions: View {
     private let weightLabelText: String?
     private let kindLabelText: String?
 
+    // MARK: T731 可选扩展段（默认 nil：不传就不渲染，旧调用与旧基线零变化）
+
+    /// Quantity 绑定（1...99；默认 1 由调用方种入）。nil = 不渲染 Quantity 段。
+    private let quantity: Binding<Int>?
+    /// Note 备注绑定。nil = 不渲染 Note 输入段。
+    private let note: Binding<String>?
+    /// Note 输入框焦点（走 `ObservableField` 的自绘/原生两层切换，与 bareInput 同机制）。
+    @FocusState private var isNoteFocused: Bool
+
     /// - Parameters:
     ///   - preset: 当前尺寸档；nil = 未选。s/m/l 选中时三维文本由组件写回预设值；
     ///     extraLarge 选中展开自定义三框，绑同一组 length/width/height。
@@ -151,7 +165,9 @@ public struct AppParcelOptions: View {
         isRequired: Bool = true,
         sizeLabel: String? = nil,
         weightLabel: String? = nil,
-        kindLabel: String? = nil
+        kindLabel: String? = nil,
+        quantity: Binding<Int>? = nil,
+        note: Binding<String>? = nil
     ) {
         _preset = preset
         _lengthText = lengthText
@@ -171,6 +187,8 @@ public struct AppParcelOptions: View {
         self.sizeLabelText = sizeLabel
         self.weightLabelText = weightLabel
         self.kindLabelText = kindLabel
+        self.quantity = quantity
+        self.note = note
     }
 
     public var body: some View {
@@ -178,6 +196,12 @@ public struct AppParcelOptions: View {
             sizeSection
             weightSection
             kindSection
+            if let quantity {
+                quantitySection(quantity)
+            }
+            if let note {
+                noteSection(note)
+            }
 
             if let summaryText, !summaryText.isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
@@ -212,6 +236,96 @@ public struct AppParcelOptions: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(isRequired ? "\(title) *" : title)
+    }
+
+    // MARK: - Quantity（T731 可选段）
+
+    /// 数量段：左「Quantity」标签 + 右侧胶囊步进器（− n +）。
+    /// 不传 `quantity` 时整段不存在（旧调用不渲染）。
+    private func quantitySection(_ quantity: Binding<Int>) -> some View {
+        let current = quantity.wrappedValue
+        let label = L10n.text("send.parcel.quantity.label")
+        return HStack(alignment: .center, spacing: AppSpacing.lg) {
+            sectionLabel(label, isRequired: false)
+
+            AppStepper(
+                valueText: "\(current)",
+                decreaseLabel: L10n.text("send.parcel.quantity.decrease"),
+                increaseLabel: L10n.text("send.parcel.quantity.increase"),
+                canDecrease: current > Self.minQuantity,
+                canIncrease: current < Self.maxQuantity,
+                isEnabled: isEnabled,
+                // 点按回调读绑定的**实时**值（不捕获渲染期快照 `current`）：
+                // 连点两下时第一下已写入，第二下必须基于新值再走一步，不能丢步。
+                onDecrease: {
+                    quantity.wrappedValue = Self.clampedQuantity(quantity.wrappedValue - 1)
+                },
+                onIncrease: {
+                    quantity.wrappedValue = Self.clampedQuantity(quantity.wrappedValue + 1)
+                }
+            )
+            // 胶囊按内容收紧：两个 44pt 圆钮 + 数字，不占满整行（Review 金额步进才铺满）。
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(AppSpacing.xs)
+            .background {
+                Capsule(style: .continuous)
+                    .fill(AppColor.surface)
+                    .overlay {
+                        Capsule(style: .continuous)
+                            .stroke(AppColor.outline, lineWidth: AppStroke.hairline)
+                    }
+            }
+        }
+    }
+
+    /// Quantity 的合法区间（1...99）。
+    static let minQuantity = 1
+    static let maxQuantity = 99
+
+    /// 步进落值统一夹在 1...99：外部种入 0 / 150 这类越界值时，一次点按就回到合法区间，
+    /// 不把越界值继续写回去。
+    static func clampedQuantity(_ value: Int) -> Int {
+        min(maxQuantity, max(minQuantity, value))
+    }
+
+    // MARK: - Note（T731 可选段）
+
+    /// 备注段：虚线圆角框（14pt 圆角 / 1.5pt 虚线 / 约 48 高）+ 气泡图标 + 主色输入。
+    /// 输入层复用 `ObservableField`（AppTextField 的同款输入基座），不自造 TextField ——
+    /// 离屏快照与真机焦点行为才与全站输入框一致。不传 `note` 时整段不存在。
+    private func noteSection(_ note: Binding<String>) -> some View {
+        HStack(spacing: AppSpacing.sm) {
+            Image(systemName: "text.bubble")
+                .font(AppFont.subheadline)
+                .foregroundStyle(isEnabled ? AppColor.primary : AppColor.textDisabled)
+                .accessibilityHidden(true)
+
+            ObservableField(
+                kind: .plain,
+                text: note,
+                placeholder: L10n.text("send.parcel.note.placeholder"),
+                isFocused: $isNoteFocused,
+                isEnabled: isEnabled,
+                font: AppFont.body.weight(.semibold),
+                textColor: isEnabled ? AppColor.primary : AppColor.textDisabled,
+                placeholderColor: isEnabled ? AppColor.primary : AppColor.textDisabled
+            )
+            .accessibilityLabel(L10n.text("send.parcel.note.label"))
+        }
+        .padding(.horizontal, AppSpacing.lg)
+        .padding(.vertical, 11)
+        .frame(minHeight: 48)
+        .background {
+            RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
+                .fill(AppColor.surface)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
+                .stroke(
+                    AppColor.primary.opacity(isEnabled ? 0.55 : 0.25),
+                    style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 4])
+                )
+        }
     }
 
     // MARK: - Size
@@ -508,6 +622,10 @@ public struct AppParcelOptions: View {
 
     // MARK: - Item type
 
+    // 顺序维持 T645 旧版（documents/parcel/box/fragile/other）。Sender v3 定稿 02/11 帧的
+    // 胶囊顺序是 Documents/Parcel/Fragile/Box/Other —— 改这个常量会连带 CarryCanCarry
+    // （承运第 1 步，共用本组件）与 SendParcel 共 5 张 OnwayUITests 基线重录（不在 T731 边界），
+    // 故保留旧顺序，已向 Lead 报备，待后续扩界卡统一调整。
     private static let kindRaws: [String] = ["documents", "parcel", "box", "fragile", "other"]
 
     private var kindSection: some View {
@@ -564,5 +682,125 @@ public struct AppParcelOptions: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - 44pt 圆钮步进器（T731 共用）
+
+/// 44pt 圆钮步进器：`−` 值 `+`。
+///
+/// 一处定义、两处使用，不另造第二套视觉：
+///   · `AppParcelOptions` 的 Quantity 段（胶囊内紧凑态：`.fixedSize(horizontal: true, vertical: false)`）；
+///   · T732 Review 的金额步进（卡片内铺满：不给宽度约束，两圆钮贴边、金额居中）。
+///
+/// 颜色 / 尺寸只用既有 token：圆底 `AppColor.segmentTrack`、图标 `AppColor.textPrimary`、
+/// 禁用 `AppColor.textDisabled`；圆钮边长 44pt（`AppTouchTarget.minimum`，HIG 底线）。
+/// 组件不持有值：回调只发事件，值由调用方 Binding 写。
+///
+/// T732 Review 金额卡用法示例（不给宽度约束 → 铺满卡片：圆钮贴边、金额居中）：
+///
+///     AppStepper(
+///         valueText: "RM 20",                          // 已格式化金额（无推荐值显示 "—"）
+///         valueFont: AppFont.display.weight(.bold),    // 大号金额
+///         decreaseLabel: L10n.text("send.review.amount.decrease"),
+///         increaseLabel: L10n.text("send.review.amount.increase"),
+///         canDecrease: amount > 1,
+///         canIncrease: amount < 999,
+///         isEnabled: suggested != nil,
+///         onDecrease: { amount -= 1 },
+///         onIncrease: { amount += 1 }
+///     )
+public struct AppStepper: View {
+
+    private let valueText: String
+    private let valueFont: Font
+    private let decreaseLabel: String
+    private let increaseLabel: String
+    private let canDecrease: Bool
+    private let canIncrease: Bool
+    private let isEnabled: Bool
+    private let onDecrease: () -> Void
+    private let onIncrease: () -> Void
+
+    /// - Parameters:
+    ///   - valueText: 中间显示的当前值（已格式化，如 `2` / `RM 20` / `—`）。
+    ///   - valueFont: 中间值字体（默认 20pt bold，对齐 Quantity 数字；Review 金额传大号 token）。
+    ///   - decreaseLabel / increaseLabel: 两个圆钮的无障碍标签（本地化文案由调用方给）。
+    ///   - canDecrease / canIncrease: 边界禁用（如 Quantity=1 时 − 不可点）。
+    ///   - isEnabled: 整组禁用（如金额无推荐值时整组灰掉、不编数字）。
+    ///   - onDecrease / onIncrease: 点按回调。
+    public init(
+        valueText: String,
+        valueFont: Font = AppFont.title.weight(.bold),
+        decreaseLabel: String,
+        increaseLabel: String,
+        canDecrease: Bool = true,
+        canIncrease: Bool = true,
+        isEnabled: Bool = true,
+        onDecrease: @escaping () -> Void,
+        onIncrease: @escaping () -> Void
+    ) {
+        self.valueText = valueText
+        self.valueFont = valueFont
+        self.decreaseLabel = decreaseLabel
+        self.increaseLabel = increaseLabel
+        self.canDecrease = canDecrease
+        self.canIncrease = canIncrease
+        self.isEnabled = isEnabled
+        self.onDecrease = onDecrease
+        self.onIncrease = onIncrease
+    }
+
+    public var body: some View {
+        HStack(spacing: 0) {
+            stepButton(
+                symbol: "minus",
+                label: decreaseLabel,
+                isActive: isEnabled && canDecrease,
+                action: onDecrease
+            )
+
+            Spacer(minLength: AppSpacing.sm)
+
+            Text(valueText)
+                .font(valueFont)
+                .monospacedDigit()
+                .foregroundStyle(isEnabled ? AppColor.textPrimary : AppColor.textDisabled)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+
+            Spacer(minLength: AppSpacing.sm)
+
+            stepButton(
+                symbol: "plus",
+                label: increaseLabel,
+                isActive: isEnabled && canIncrease,
+                action: onIncrease
+            )
+        }
+    }
+
+    /// 44pt 圆形按钮。禁用时图标降为 `textDisabled`、圆底减淡，同时 `.disabled(true)`
+    /// 真正挡住点击（不靠颜色单独表意；无障碍标签保留，说明它是什么）。
+    private func stepButton(
+        symbol: String,
+        label: String,
+        isActive: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(AppFont.body.weight(.semibold))
+                .foregroundStyle(isActive ? AppColor.textPrimary : AppColor.textDisabled)
+                .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
+                .background {
+                    Circle()
+                        .fill(AppColor.segmentTrack.opacity(isActive ? 1 : 0.4))
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isActive)
+        .accessibilityLabel(label)
     }
 }

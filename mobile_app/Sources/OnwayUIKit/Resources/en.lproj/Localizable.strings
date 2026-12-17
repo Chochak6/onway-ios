@@ -566,6 +566,10 @@
 	<string>Enter what is being sent and the destination. Someone travelling the same route can accept it.</string>
 	<key>home.send.entry.title</key>
 	<string>Send a parcel</string>
+	<key>home.send.next</key>
+	<string>Next</string>
+	<key>home.send.recipient.add</key>
+	<string>Add recipient details</string>
 	<key>home.tab.carry</key>
 	<string>Carry</string>
 	<key>home.tab.home</key>
@@ -894,12 +898,40 @@
 	<string>No saved routes yet</string>
 	<key>savedRoutes.title</key>
 	<string>Saved routes</string>
+	<key>send.contact.fullName</key>
+	<string>Full name</string>
+	<key>send.contact.phoneNumber</key>
+	<string>Phone number</string>
+	<key>send.contact.phonePlaceholder</key>
+	<string>+60 12-345 6789</string>
+	<key>send.contact.recipient.namePlaceholder</key>
+	<string>Enter recipient's name</string>
+	<key>send.contact.recipient.subtitle</key>
+	<string>So the person delivering knows who to hand the parcel to.</string>
+	<key>send.contact.recipient.title</key>
+	<string>Recipient details</string>
+	<key>send.contact.save</key>
+	<string>Save</string>
+	<key>send.contact.saved</key>
+	<string>Saved</string>
+	<key>send.contact.sender.subtitle</key>
+	<string>So the person carrying your parcel knows who to contact.</string>
+	<key>send.contact.sender.title</key>
+	<string>Sender details</string>
+	<key>send.mode.charter</key>
+	<string>Charter</string>
+	<key>send.mode.label</key>
+	<string>Send as</string>
+	<key>send.mode.pooled</key>
+	<string>Pooled</string>
 	<key>send.parcel.blocker.dimensions</key>
 	<string>Enter all three dimensions and the weight to continue.</string>
 	<key>send.parcel.blocker.otherName</key>
 	<string>Enter the parcel name to continue.</string>
 	<key>send.parcel.blocker.weight</key>
 	<string>Enter a valid weight to continue.</string>
+	<key>send.parcel.caption</key>
+	<string>These details help us match the right vehicle for your parcel.</string>
 	<key>send.parcel.dimension.height</key>
 	<string>Height</string>
 	<key>send.parcel.dimension.length</key>
@@ -924,12 +956,22 @@
 	<string>Parcel</string>
 	<key>send.parcel.next</key>
 	<string>Next</string>
+	<key>send.parcel.note.label</key>
+	<string>Note</string>
+	<key>send.parcel.note.placeholder</key>
+	<string>Add a note (optional)</string>
 	<key>send.parcel.otherName.label</key>
 	<string>Parcel name</string>
 	<key>send.parcel.otherName.placeholder</key>
 	<string>e.g. Furniture, document box</string>
 	<key>send.parcel.otherName.required</key>
 	<string>Enter the parcel name</string>
+	<key>send.parcel.quantity.decrease</key>
+	<string>Decrease quantity</string>
+	<key>send.parcel.quantity.increase</key>
+	<string>Increase quantity</string>
+	<key>send.parcel.quantity.label</key>
+	<string>Quantity</string>
 	<key>send.parcel.size.extraLarge.caption</key>
 	<string>&gt;80cm</string>
 	<key>send.parcel.size.extraLarge.echo</key>
@@ -947,7 +989,7 @@
 	<key>send.parcel.size.unselected.echo</key>
 	<string>Select a size after selection, the preset dimensions (30 × 20 × 10 cm) will be shown</string>
 	<key>send.parcel.subtitle</key>
-	<string>Step 1 of 4</string>
+	<string>Step 1 of 3</string>
 	<key>send.parcel.title</key>
 	<string>Parcel</string>
 	<key>send.parcel.unit.cm</key>
@@ -1016,8 +1058,20 @@
 	<string>Swap pickup and drop-off</string>
 	<key>send.place.title</key>
 	<string>Places</string>
+	<key>send.review.amount.adjust</key>
+	<string>You can adjust the amount</string>
+	<key>send.review.amount.decrease</key>
+	<string>Decrease amount</string>
+	<key>send.review.amount.increase</key>
+	<string>Increase amount</string>
+	<key>send.review.amount.suggested</key>
+	<string>Suggested %@</string>
 	<key>send.review.dropoff</key>
 	<string>Drop-off</string>
+	<key>send.review.item</key>
+	<string>Item</string>
+	<key>send.review.note</key>
+	<string>Note</string>
 	<key>send.review.pickup</key>
 	<string>Pickup</string>
 	<key>send.review.priceLabel</key>
@@ -1026,18 +1080,26 @@
 	<string>Paid in cash on delivery</string>
 	<key>send.review.saveChanges</key>
 	<string>Save changes</string>
+	<key>send.review.sectionAddress</key>
+	<string>Address</string>
+	<key>send.review.sectionAmount</key>
+	<string>Recommended amount</string>
 	<key>send.review.sectionCargo</key>
 	<string>Cargo</string>
+	<key>send.review.sectionOrder</key>
+	<string>Order details</string>
 	<key>send.review.sectionRoute</key>
 	<string>Route</string>
 	<key>send.review.sectionWhen</key>
 	<string>When</string>
+	<key>send.review.sendAs</key>
+	<string>Send as</string>
 	<key>send.review.submit</key>
 	<string>Submit request</string>
 	<key>send.review.submitting</key>
 	<string>Submitting…</string>
 	<key>send.review.subtitle</key>
-	<string>Step 4 of 4</string>
+	<string>Step 3 of 3</string>
 	<key>send.review.title</key>
 	<string>Review</string>
 	<key>send.time.date</key>
@@ -1055,7 +1117,7 @@
 	<key>send.time.next</key>
 	<string>Continue</string>
 	<key>send.time.subtitle</key>
-	<string>Step 3 of 4</string>
+	<string>Step 2 of 3</string>
 	<key>send.time.title</key>
 	<string>Schedule</string>
 	<key>vehicle.label.access</key>

@@ -566,6 +566,10 @@
 	<string>填写所寄物品与目的地后，同路线的人即可接单。</string>
 	<key>home.send.entry.title</key>
 	<string>发布寄件请求</string>
+	<key>home.send.next</key>
+	<string>下一步</string>
+	<key>home.send.recipient.add</key>
+	<string>添加收件人信息</string>
 	<key>home.tab.carry</key>
 	<string>顺路带</string>
 	<key>home.tab.home</key>
@@ -894,12 +898,40 @@
 	<string>暂无已保存路线</string>
 	<key>savedRoutes.title</key>
 	<string>已保存路线</string>
+	<key>send.contact.fullName</key>
+	<string>姓名</string>
+	<key>send.contact.phoneNumber</key>
+	<string>电话号码</string>
+	<key>send.contact.phonePlaceholder</key>
+	<string>+60 12-345 6789</string>
+	<key>send.contact.recipient.namePlaceholder</key>
+	<string>请输入收件人姓名</string>
+	<key>send.contact.recipient.subtitle</key>
+	<string>让派送包裹的人知道该把包裹交给谁。</string>
+	<key>send.contact.recipient.title</key>
+	<string>收件人信息</string>
+	<key>send.contact.save</key>
+	<string>保存</string>
+	<key>send.contact.saved</key>
+	<string>已保存</string>
+	<key>send.contact.sender.subtitle</key>
+	<string>让帮您带包裹的人知道该联系谁。</string>
+	<key>send.contact.sender.title</key>
+	<string>寄件人信息</string>
+	<key>send.mode.charter</key>
+	<string>包车</string>
+	<key>send.mode.label</key>
+	<string>寄送方式</string>
+	<key>send.mode.pooled</key>
+	<string>拼单</string>
 	<key>send.parcel.blocker.dimensions</key>
 	<string>请填写完整的长宽高与重量后继续。</string>
 	<key>send.parcel.blocker.otherName</key>
 	<string>请填写品名后继续。</string>
 	<key>send.parcel.blocker.weight</key>
 	<string>请填写有效的重量后继续。</string>
+	<key>send.parcel.caption</key>
+	<string>这些信息有助于我们为您的包裹匹配合适的车辆。</string>
 	<key>send.parcel.dimension.height</key>
 	<string>高</string>
 	<key>send.parcel.dimension.length</key>
@@ -924,12 +956,22 @@
 	<string>包裹</string>
 	<key>send.parcel.next</key>
 	<string>下一步</string>
+	<key>send.parcel.note.label</key>
+	<string>备注</string>
+	<key>send.parcel.note.placeholder</key>
+	<string>添加备注（可选）</string>
 	<key>send.parcel.otherName.label</key>
 	<string>品名</string>
 	<key>send.parcel.otherName.placeholder</key>
 	<string>如家具、文件箱</string>
 	<key>send.parcel.otherName.required</key>
 	<string>请填写品名</string>
+	<key>send.parcel.quantity.decrease</key>
+	<string>减少数量</string>
+	<key>send.parcel.quantity.increase</key>
+	<string>增加数量</string>
+	<key>send.parcel.quantity.label</key>
+	<string>数量</string>
 	<key>send.parcel.size.extraLarge.caption</key>
 	<string>&gt;80cm</string>
 	<key>send.parcel.size.extraLarge.echo</key>
@@ -947,7 +989,7 @@
 	<key>send.parcel.size.unselected.echo</key>
 	<string>选中后回显预设尺寸（30 × 20 × 10 cm）</string>
 	<key>send.parcel.subtitle</key>
-	<string>第 1 步，共 4 步</string>
+	<string>第 1 步，共 3 步</string>
 	<key>send.parcel.title</key>
 	<string>包裹</string>
 	<key>send.parcel.unit.cm</key>
@@ -1016,8 +1058,20 @@
 	<string>对调取件地与送达地</string>
 	<key>send.place.title</key>
 	<string>地点</string>
+	<key>send.review.amount.adjust</key>
+	<string>您可以调整金额</string>
+	<key>send.review.amount.decrease</key>
+	<string>减少金额</string>
+	<key>send.review.amount.increase</key>
+	<string>增加金额</string>
+	<key>send.review.amount.suggested</key>
+	<string>建议 %@</string>
 	<key>send.review.dropoff</key>
 	<string>送达</string>
+	<key>send.review.item</key>
+	<string>物品</string>
+	<key>send.review.note</key>
+	<string>备注</string>
 	<key>send.review.pickup</key>
 	<string>取件</string>
 	<key>send.review.priceLabel</key>
@@ -1026,18 +1080,26 @@
 	<string>线下现金结算</string>
 	<key>send.review.saveChanges</key>
 	<string>保存修改</string>
+	<key>send.review.sectionAddress</key>
+	<string>地址</string>
+	<key>send.review.sectionAmount</key>
+	<string>推荐金额</string>
 	<key>send.review.sectionCargo</key>
 	<string>货物</string>
+	<key>send.review.sectionOrder</key>
+	<string>订单详情</string>
 	<key>send.review.sectionRoute</key>
 	<string>路线</string>
 	<key>send.review.sectionWhen</key>
 	<string>时间</string>
+	<key>send.review.sendAs</key>
+	<string>寄送方式</string>
 	<key>send.review.submit</key>
 	<string>提交请求</string>
 	<key>send.review.submitting</key>
 	<string>提交中…</string>
 	<key>send.review.subtitle</key>
-	<string>第 4 步 / 共 4 步</string>
+	<string>第 3 步 / 共 3 步</string>
 	<key>send.review.title</key>
 	<string>核对</string>
 	<key>send.time.date</key>
@@ -1055,7 +1117,7 @@
 	<key>send.time.next</key>
 	<string>继续</string>
 	<key>send.time.subtitle</key>
-	<string>第 3 步 / 共 4 步</string>
+	<string>第 2 步 / 共 3 步</string>
 	<key>send.time.title</key>
 	<string>时间</string>
 	<key>vehicle.label.access</key>
