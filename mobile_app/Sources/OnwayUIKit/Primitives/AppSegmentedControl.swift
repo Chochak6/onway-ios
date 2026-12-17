@@ -52,10 +52,17 @@ public struct AppSegmentedControl<ID: Hashable & Sendable>: View {
     public struct Option: Identifiable, Sendable {
         public let id: ID
         public let label: String
+        /// 可选前置图标（SF Symbol 名）。`nil` = 只渲染文字 —— 旧调用与旧基线零变化。
+        ///
+        /// T733（Sender v3 定稿 01/08/13 帧）：首页 `Send / Carry` 与
+        /// `Pooled / Charter` 两处分段带图标（包裹 / 货车）。
+        /// 颜色由调用处的 `foregroundStyle` 统一决定，与本段文字同色（选中/未选中一致）。
+        public let icon: String?
 
-        public init(id: ID, label: String) {
+        public init(id: ID, label: String, icon: String? = nil) {
             self.id = id
             self.label = label
+            self.icon = icon
         }
     }
 
@@ -128,12 +135,20 @@ public struct AppSegmentedControl<ID: Hashable & Sendable>: View {
             guard !isSelected else { return }
             onSelect(option.id)
         } label: {
-            Text(option.label)
-                .font(AppFont.caption.weight(isSelected ? .medium : .regular))
-                .foregroundStyle(isSelected ? AppColor.textPrimary : AppColor.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity)
+            // 有图标时「图标 + 文字」并排；无图标（nil）时与旧版逐像素相同。
+            HStack(spacing: AppSpacing.xs) {
+                if let icon = option.icon {
+                    Image(systemName: icon)
+                        .font(AppFont.caption)
+                        .accessibilityHidden(true)
+                }
+                Text(option.label)
+                    .font(AppFont.caption.weight(isSelected ? .medium : .regular))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(isSelected ? AppColor.textPrimary : AppColor.textSecondary)
+            .frame(maxWidth: .infinity)
                 .padding(.vertical, AppSpacing.xs)
                 .background(
                     // HTML v3：浮起 active 胶囊 = surface + 微阴影。拒绝真·阴影模糊：

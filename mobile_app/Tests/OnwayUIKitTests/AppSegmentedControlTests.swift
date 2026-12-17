@@ -205,4 +205,52 @@ final class AppSegmentedControlTests: XCTestCase {
             "空列表也要安全返回 0"
         )
     }
+
+    // MARK: - 可选图标（T733）
+
+    /// 图标是**可选**参数：旧调用 `Option(id:label:)` 仍编译，且 `icon == nil`
+    /// 表示只渲染文字 —— 既有 76 张基线（含本文件 3 张）逐像素零变的前提。
+    func testOptionIconDefaultsToNil() {
+        let legacy = AppSegmentedControl<Seg>.Option(id: .send, label: "Send")
+        XCTAssertNil(legacy.icon, "不传 icon 时必须为 nil（只渲染文字，旧调用零变）")
+        XCTAssertEqual(legacy.label, "Send")
+
+        let withIcon = AppSegmentedControl<Seg>.Option(
+            id: .carry,
+            label: "Carry",
+            icon: "box.truck"
+        )
+        XCTAssertEqual(withIcon.icon, "box.truck")
+        XCTAssertEqual(withIcon.id, .carry)
+        XCTAssertEqual(withIcon.label, "Carry")
+    }
+
+    /// 带图标的两段渲染与无图标不同（图标真的画出来了），且不影响数量校验。
+    @MainActor
+    func testIconOptionsRenderDifferently() throws {
+        let plain = AppSegmentedControl(
+            options: twoSegments,
+            selection: .send,
+            onSelect: { _ in }
+        )
+        let withIcons = AppSegmentedControl(
+            options: [
+                .init(id: Seg.send, label: "Send", icon: "shippingbox"),
+                .init(id: Seg.carry, label: "Carry", icon: "box.truck"),
+            ],
+            selection: .send,
+            onSelect: { _ in }
+        )
+        let plainImage = try XCTUnwrap(SnapshotHarness.render(
+            plain.background(AppColor.background).padding(),
+            size: size
+        ))
+        let iconImage = try XCTUnwrap(SnapshotHarness.render(
+            withIcons.background(AppColor.background).padding(),
+            size: size
+        ))
+        let ratio = SnapshotHarness.pixelDifferenceRatio(plainImage, iconImage)
+        XCTAssertGreaterThan(ratio, 0, "带图标的渲染必须与纯文字不同（否则图标没画出来）")
+        XCTAssertTrue(AppSegmentedControl<Seg>.isValidOptionCount(2))
+    }
 }

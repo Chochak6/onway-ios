@@ -269,8 +269,6 @@ home.card.viewAllInProgress	1	1
 home.carry.entry.action	1	1
 home.carry.entry.body	1	1
 home.carry.entry.title	1	1
-home.empty.message	1	1
-home.empty.title	1	1
 home.entry.sendSomething	1	1
 home.entry.sendSomethingBody	1	1
 home.error.message	1	1
@@ -288,13 +286,9 @@ home.quick.repeatUnavailable	1	1
 home.quick.savedAddresses	1	1
 home.quick.savedRoutes	1	1
 home.section.inProgress	1	1
-home.section.quickActions	1	1
-home.section.seeAll	1	1
 home.segment.carry	1	1
 home.segment.send	1	1
 home.send.entry.action	1	1
-home.send.entry.body	1	1
-home.send.entry.title	1	1
 home.send.next	1	1
 home.send.recipient.add	1	1
 home.tab.carry	1	1
@@ -580,3 +574,9 @@ vehicle.label.volume	1	1
 # removed 2026-12-17 send.review.sectionCargo
 # removed 2026-12-17 send.review.sectionRoute
 # removed 2026-12-17 send.review.sectionWhen
+# removed 2026-12-17 home.empty.message
+# removed 2026-12-17 home.empty.title
+# removed 2026-12-17 home.section.quickActions
+# removed 2026-12-17 home.section.seeAll
+# removed 2026-12-17 home.send.entry.body
+# removed 2026-12-17 home.send.entry.title

@@ -514,10 +514,6 @@
 	<string>Publish the destination and available space. Parcels along the route can then be booked.</string>
 	<key>home.carry.entry.title</key>
 	<string>Carry along this route</string>
-	<key>home.empty.message</key>
-	<string>The first sent parcel will appear here.</string>
-	<key>home.empty.title</key>
-	<string>No trips yet</string>
 	<key>home.entry.sendSomething</key>
 	<string>Send a parcel</string>
 	<key>home.entry.sendSomethingBody</key>
@@ -552,20 +548,12 @@
 	<string>Saved routes</string>
 	<key>home.section.inProgress</key>
 	<string>In progress</string>
-	<key>home.section.quickActions</key>
-	<string>Quick actions</string>
-	<key>home.section.seeAll</key>
-	<string>View all</string>
 	<key>home.segment.carry</key>
 	<string>Carry</string>
 	<key>home.segment.send</key>
 	<string>Send</string>
 	<key>home.send.entry.action</key>
 	<string>Create a send request</string>
-	<key>home.send.entry.body</key>
-	<string>Enter what is being sent and the destination. Someone travelling the same route can accept it.</string>
-	<key>home.send.entry.title</key>
-	<string>Send a parcel</string>
 	<key>home.send.next</key>
 	<string>Next</string>
 	<key>home.send.recipient.add</key>

@@ -4195,40 +4195,6 @@
         }
       }
     },
-    "home.empty.message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The first sent parcel will appear here."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "寄出第一个包裹后，相关记录将显示在此处。"
-          }
-        }
-      }
-    },
-    "home.empty.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No trips yet"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂无行程"
-          }
-        }
-      }
-    },
     "home.entry.sendSomething": {
       "localizations": {
         "en": {
@@ -4504,38 +4470,6 @@
         }
       }
     },
-    "home.section.quickActions": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quick actions"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "快捷操作"
-          }
-        }
-      }
-    },
-    "home.section.seeAll": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View all"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看全部"
-          }
-        }
-      }
-    },
     "home.segment.carry": {
       "localizations": {
         "en": {
@@ -4574,38 +4508,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Create a send request"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "发布寄件请求"
-          }
-        }
-      }
-    },
-    "home.send.entry.body": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter what is being sent and the destination. Someone travelling the same route can accept it."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "填写所寄物品与目的地后，同路线的人即可接单。"
-          }
-        }
-      }
-    },
-    "home.send.entry.title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send a parcel"
           }
         },
         "zh-Hans": {
