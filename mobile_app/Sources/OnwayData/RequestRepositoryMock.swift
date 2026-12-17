@@ -25,6 +25,10 @@ public final class RequestRepositoryMock: RequestRepository, @unchecked Sendable
     private var recordedDrafts: [RequestDraft] = []
 
     /// 最近一次建单的草稿；从没建过单时为 nil。
+    ///
+    /// T743：`RequestDraft` 自带 `otherNote`，整份草稿原样记下来即可断言
+    /// 「选『其他』时 otherNote 是不是手输品名」——Mock 不需要单独存一份字段，
+    /// 也不做二次改写（改写了就不再是「UI 实际发出去的东西」）。
     public var lastCreatedDraft: RequestDraft? {
         lock.lock()
         defer { lock.unlock() }

@@ -229,6 +229,25 @@
 
 校验口径（推荐定稿）：`parcelType` 为「其他」、且 `otherNote` 缺失/空白/超 500 → `400 VALIDATION_FAILED`，`fieldErrors[].field = "otherNote"`；未选「其他」却传了 `otherNote` → **静默忽略**（不落库、不回显）。
 
+**客户端口径（T743 落地）**：iOS 的 B1 品类只有五项（Documents / Parcel / Box / Fragile / Other），
+与 `parcelType` 五枚举**不是一一对应**，所以客户端用一张显式映射表收敛，
+**不把 UI 的 `rawValue` 直接发上去**（`parcel` / `box` / `fragile` / `other` 都不是合法值，会 400）：
+
+| UI 品类 | 发出的 `parcelType` | 理由 |
+|---|---|---|
+| Documents | `DOCUMENT` | 语义一一对应 |
+| Parcel | `GENERAL` | 契约无「包裹」品类；parcel 是包装形态，归通用件 |
+| Box | `GENERAL` | 同上（箱子是包装，不是货物类别） |
+| Fragile | `GENERAL` | 契约无「易碎」品类；易碎是处理要求（见 `specialHandling`），不是货物类别 |
+| Other | `GENERAL` | 枚举保持封闭、不新增 `OTHER`；「其他」的语义由 `otherNote` 承载 |
+
+`ELECTRONICS` / `FOOD` / `APPAREL` 本期 UI 没有对应入口，因此客户端不会产出这三个值（不是漏映射）。
+`otherNote` 的传值口径：仅当用户选「Other」时，把 B1 手输品名（trim 后、≤ 500 字符）作为
+`otherNote` 一并发出；**其余四类整字段不出现**（客户端用 `encodeIfPresent` 保证不传 `null`/空串，
+而不是依赖服务端的静默忽略）。手输品名为空或超 500 时在客户端本地拦下，不发请求。
+实现位置：`HomeView.makeRequestDraft`（映射表 `HomeView.parcelType(for:)`）、
+`RequestRepositoryLive.CreateRequestBody`（编码）。
+
 **U-2 同单编辑：本期无编辑接口（定稿）**。产品 M-05-04 要求「仅 `PENDING` 可编辑、已接单后入口消失」，但权威契约只有创建，**没有** `PATCH`/`PUT /delivery-requests/{id}`。本卡按**无编辑接口**定稿，不新增端点：
 
 | 维度 | 定稿 |

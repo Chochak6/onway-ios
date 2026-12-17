@@ -55,7 +55,8 @@ final class SendSubmitTests: XCTestCase {
         ).get()
 
         XCTAssertEqual(draft.parcelName, "Parcel")
-        XCTAssertEqual(draft.parcelType, "parcel", "parcelType 取 ParcelKind.rawValue（CreateRequestBody 负责 uppercased）")
+        XCTAssertEqual(draft.parcelType, "GENERAL", "`.parcel` 映射到 spec 的 GENERAL（T743 显式映射表）")
+        XCTAssertNil(draft.otherNote, "非「其他」不带 otherNote（整字段不出现）")
         XCTAssertEqual(draft.weightKg.value, 3)
         XCTAssertEqual(draft.dimensions.length, 40)
         XCTAssertEqual(draft.dimensions.width, 30)
@@ -93,7 +94,135 @@ final class SendSubmitTests: XCTestCase {
             offeredPrice: nil
         ).get()
         XCTAssertEqual(draft.parcelName, "Wooden crate")
-        XCTAssertEqual(draft.parcelType, "other")
+        XCTAssertEqual(draft.parcelType, "GENERAL", "「其他」不新增 OTHER 枚举，落 GENERAL")
+        XCTAssertEqual(draft.otherNote, "Wooden crate", "「其他」的手输品名同时作为 otherNote 发出")
+    }
+
+    // MARK: - 1b. parcelType 映射表（T743，spec 五枚举封闭）
+
+    /// 五种 UI 品类 → 服务端 `parcelType` 的完整映射：
+    /// `.documents → DOCUMENT`；`.parcel/.box/.fragile/.other → GENERAL`。
+    ///
+    /// 断言的是**每个 kind 的具体值**（不是「非空」）——枚举外值会被真实后端 400，
+    /// 所以这里逐值钉死：出现 `PARCEL` / `BOX` / `FRAGILE` / `OTHER` / `DOCUMENTS`
+    /// 这类枚举外拼写，或漏了大写，都会红。
+    func testMakeRequestDraftMapsEveryKindToSpecParcelType() throws {
+        let expected: [(ParcelKind, String)] = [
+            (.documents, "DOCUMENT"),
+            (.parcel, "GENERAL"),
+            (.box, "GENERAL"),
+            (.fragile, "GENERAL"),
+            (.other, "GENERAL"),
+        ]
+        // spec 五枚举（BACKEND-SPEC / 02-delivery-create.md），客户端只应产出其中两个。
+        let specEnum: Set<String> = ["DOCUMENT", "ELECTRONICS", "FOOD", "APPAREL", "GENERAL"]
+
+        for (kind, expectedType) in expected {
+            let parcel = SendParcelDraft(
+                kind: kind,
+                parcelName: kind == .other ? "Wooden crate" : "",
+                dimensions: ParcelDimensions(length: "30", width: "20", height: "10"),
+                weightText: "1"
+            )
+            let draft = try HomeView.makeRequestDraft(
+                parcel: parcel,
+                pickup: address(name: "A", coordinate: pickupPoint),
+                dropoff: address(name: "B", coordinate: dropoffPoint),
+                time: SendTimeDraft(),
+                offeredPrice: nil
+            ).get()
+
+            XCTAssertEqual(draft.parcelType, expectedType, "\(kind) 应映射为 \(expectedType)")
+            XCTAssertTrue(
+                specEnum.contains(draft.parcelType),
+                "\(kind) 产出了 spec 枚举外的值 \(draft.parcelType) —— 真实后端会 400"
+            )
+        }
+    }
+
+    /// 非「其他」四类：`otherNote` 必须为 nil（编码层据此整字段不出现）。
+    func testMakeRequestDraftHasNoOtherNoteForNonOtherKinds() throws {
+        for kind in [ParcelKind.documents, .parcel, .box, .fragile] {
+            let parcel = SendParcelDraft(
+                kind: kind,
+                dimensions: ParcelDimensions(length: "30", width: "20", height: "10"),
+                weightText: "1"
+            )
+            let draft = try HomeView.makeRequestDraft(
+                parcel: parcel,
+                pickup: address(name: "A", coordinate: pickupPoint),
+                dropoff: address(name: "B", coordinate: dropoffPoint),
+                time: SendTimeDraft(),
+                offeredPrice: nil
+            ).get()
+            XCTAssertNil(draft.otherNote, "\(kind) 不该带 otherNote")
+        }
+    }
+
+    /// 「其他」但品名为空 → 本地拦（不编造 otherNote、不发请求）。
+    func testMakeRequestDraftRejectsEmptyOtherNote() {
+        let parcel = SendParcelDraft(
+            kind: .other,
+            parcelName: "   ",
+            dimensions: ParcelDimensions(length: "30", width: "20", height: "10"),
+            weightText: "1"
+        )
+        let result = HomeView.makeRequestDraft(
+            parcel: parcel,
+            pickup: address(name: "A", coordinate: pickupPoint),
+            dropoff: address(name: "B", coordinate: dropoffPoint),
+            time: SendTimeDraft(),
+            offeredPrice: nil
+        )
+        switch result {
+        case .success:
+            XCTFail("「其他」品名为空必须本地拦下，不能发空 otherNote")
+        case .failure(let error):
+            XCTAssertEqual(error.message, L10n.text("send.review.submitIncomplete"))
+        }
+    }
+
+    /// 「其他」品名超过 500 字符 → 本地拦（spec §6.1 上限）。
+    func testMakeRequestDraftRejectsTooLongOtherNote() {
+        let parcel = SendParcelDraft(
+            kind: .other,
+            parcelName: String(repeating: "a", count: HomeView.maxOtherNoteLength + 1),
+            dimensions: ParcelDimensions(length: "30", width: "20", height: "10"),
+            weightText: "1"
+        )
+        let result = HomeView.makeRequestDraft(
+            parcel: parcel,
+            pickup: address(name: "A", coordinate: pickupPoint),
+            dropoff: address(name: "B", coordinate: dropoffPoint),
+            time: SendTimeDraft(),
+            offeredPrice: nil
+        )
+        switch result {
+        case .success:
+            XCTFail("超过 500 字符必须本地拦下")
+        case .failure(let error):
+            XCTAssertEqual(error.message, L10n.text("send.review.submitIncomplete"))
+        }
+    }
+
+    /// 恰好 500 字符 → 放行（边界值不能误拦）。
+    func testMakeRequestDraftAcceptsOtherNoteAtLimit() throws {
+        let name = String(repeating: "b", count: HomeView.maxOtherNoteLength)
+        let parcel = SendParcelDraft(
+            kind: .other,
+            parcelName: name,
+            dimensions: ParcelDimensions(length: "30", width: "20", height: "10"),
+            weightText: "1"
+        )
+        let draft = try HomeView.makeRequestDraft(
+            parcel: parcel,
+            pickup: address(name: "A", coordinate: pickupPoint),
+            dropoff: address(name: "B", coordinate: dropoffPoint),
+            time: SendTimeDraft(),
+            offeredPrice: nil
+        ).get()
+        XCTAssertEqual(draft.otherNote?.count, HomeView.maxOtherNoteLength)
+        XCTAssertEqual(draft.parcelType, "GENERAL")
     }
 
     /// 缺坐标（样例地址没有 coordinate）→ 本地拦下并给「先去地图选点」的文案，
@@ -206,7 +335,7 @@ final class SendSubmitTests: XCTestCase {
         XCTAssertFalse(summary.orderId.hasPrefix("GP-"), "不得再用随机 GP- 占位单号")
         XCTAssertEqual(summary.status, .pending)
         XCTAssertEqual(mock.lastCreatedDraft?.userOfferedPrice, Money(cents: 2000))
-        XCTAssertEqual(mock.lastCreatedDraft?.parcelType, "parcel")
+        XCTAssertEqual(mock.lastCreatedDraft?.parcelType, "GENERAL", "Mock 收到的也是映射后的 spec 值")
     }
 
     /// 失败仓储：`createRequest` 抛错 → 调用方拿不到单号，UI 分支不写 `submittedOrderId`。

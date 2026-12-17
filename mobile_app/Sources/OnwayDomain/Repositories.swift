@@ -329,6 +329,13 @@ public struct PackageDimensions: Equatable, Sendable {
 public struct RequestDraft: Equatable, Sendable {
     public var parcelName: String
     public var parcelType: String
+    /// 「其他」品类的手输说明（U-3 定稿，`docs/backend/10-data-dictionary.md` §6.1）。
+    ///
+    /// **只在 `parcelType == "GENERAL"` 且用户确实选了「其他」时有值**；
+    /// 其余情况为 nil —— 编码层据此整字段不出现（不传 null、不传空串，
+    /// 因为 spec 对「未选其他却传 otherNote」是静默忽略，发出去只是噪声）。
+    /// ≤500 字符由装配层（`HomeView.makeRequestDraft`）与编码层各守一道。
+    public var otherNote: String?
     public var weightKg: PositiveInt
     /// 三边尺寸。**必填**（权威 §7.3），不是可选 ——
     /// 缺它请求体不合法，后端会 400。
@@ -346,10 +353,12 @@ public struct RequestDraft: Equatable, Sendable {
         pickup: GeoPoint,
         destination: GeoPoint,
         expectedPickupWindow: DateInterval,
-        userOfferedPrice: Money? = nil
+        userOfferedPrice: Money? = nil,
+        otherNote: String? = nil
     ) {
         self.parcelName = parcelName
         self.parcelType = parcelType
+        self.otherNote = otherNote
         self.weightKg = weightKg
         self.dimensions = dimensions
         self.pickup = pickup

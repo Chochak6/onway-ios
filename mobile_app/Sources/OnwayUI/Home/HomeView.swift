@@ -2072,11 +2072,24 @@ public struct HomeView: View {
         // `.other` → 用户手输品名；其余类型 → 类型标签本身（`Documents` / `Parcel` …）。
         // 不能用 `effectiveParcelName`：它对非 `.other` 一律返回空串（那是 B1 输入框
         // 的显隐口径，不是提交口径），直接用会把这四类全部拦成本地错误。
+        let typedName = parcel.parcelName.trimmingCharacters(in: .whitespacesAndNewlines)
         let parcelName = parcel.kind == .other
-            ? parcel.parcelName.trimmingCharacters(in: .whitespacesAndNewlines)
+            ? typedName
             : L10n.text(parcel.kind.titleKey)
         guard !parcelName.isEmpty else {
             return .failure(SendRequestValidationError(message: L10n.text("send.review.submitIncomplete")))
+        }
+
+        // 「其他」的手输说明（U-3 定稿）：只在 `.other` 时随请求发出，
+        // 其余类型整字段不出现。空白 → 本地拦（不编造、不发空串）。
+        let otherNote: String?
+        if parcel.kind == .other {
+            guard !typedName.isEmpty, typedName.count <= Self.maxOtherNoteLength else {
+                return .failure(SendRequestValidationError(message: L10n.text("send.review.submitIncomplete")))
+            }
+            otherNote = typedName
+        } else {
+            otherNote = nil
         }
 
         guard let weight = Int(parcel.weightText.trimmingCharacters(in: .whitespaces)),
@@ -2102,16 +2115,44 @@ public struct HomeView: View {
         return .success(
             RequestDraft(
                 parcelName: parcelName,
-                parcelType: parcel.kind.rawValue,
+                parcelType: Self.parcelType(for: parcel.kind),
                 weightKg: weightKg,
                 dimensions: dimensions,
                 pickup: pickupPoint,
                 destination: dropoffPoint,
                 expectedPickupWindow: expectedPickupWindow(from: time),
-                userOfferedPrice: offeredPrice
+                userOfferedPrice: offeredPrice,
+                otherNote: otherNote
             )
         )
     }
+
+    /// 客户端品类 → 服务端 `parcelType` 的**显式映射表**（T743）。
+    ///
+    /// 依据 `docs/backend/02-delivery-create.md` §「创建寄件请求」：
+    /// `parcelType` 是**封闭五枚举** `DOCUMENT` / `ELECTRONICS` / `FOOD` / `APPAREL` / `GENERAL`
+    /// （大小写敏感），枚举外值后端一律 400。所以 UI 的五个品类不能直接 `rawValue` 上去
+    /// （`parcel` / `box` / `fragile` / `other` 都不是合法值）。
+    ///
+    /// | UI 品类 | `parcelType` | 理由 |
+    /// |---|---|---|
+    /// | `.documents` | `DOCUMENT` | 语义一一对应 |
+    /// | `.parcel` | `GENERAL` | spec 无「包裹」品类；UI 的 parcel 是包装形态，归通用件 |
+    /// | `.box` | `GENERAL` | 同上（箱子是包装，不是货物类别） |
+    /// | `.fragile` | `GENERAL` | spec 无「易碎」品类；易碎是处理要求，不是货物类别 |
+    /// | `.other` | `GENERAL` | 不新增 `OTHER` 枚举；「其他」的语义由 `otherNote` 文本承载 |
+    ///
+    /// `ELECTRONICS` / `FOOD` / `APPAREL` 本期 UI 不提供对应品类，故不产生这三个值 ——
+    /// 不是漏映射，是产品上没有入口。
+    static func parcelType(for kind: ParcelKind) -> String {
+        switch kind {
+        case .documents: return "DOCUMENT"
+        case .parcel, .box, .fragile, .other: return "GENERAL"
+        }
+    }
+
+    /// 「其他」说明的长度上限（`docs/backend/10-data-dictionary.md` §6.1：≤500 字符）。
+    static let maxOtherNoteLength = 500
 
     /// B3 时间草稿 → 期望取件窗口（纯函数，同口径可单测）。
     ///
