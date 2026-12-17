@@ -996,16 +996,6 @@
 	<string>厘米</string>
 	<key>send.parcel.unit.kg</key>
 	<string>千克</string>
-	<key>send.parcel.vehicle.label</key>
-	<string>车型</string>
-	<key>send.parcel.vehicle.modelLabel</key>
-	<string>具体型号</string>
-	<key>send.parcel.vehicle.noModel</key>
-	<string>该大类暂无可选型号，请选择其他大类。</string>
-	<key>send.parcel.vehicle.sizeHint</key>
-	<string>参考尺寸</string>
-	<key>send.parcel.vehicle.sizeWarning</key>
-	<string>该包裹大于此型号参考尺寸，仍可提交。</string>
 	<key>send.parcel.weight.custom</key>
 	<string>自定义</string>
 	<key>send.parcel.weight.custom.echo</key>
@@ -1060,6 +1050,8 @@
 	<string>地点</string>
 	<key>send.review.amount.adjust</key>
 	<string>您可以调整金额</string>
+	<key>send.review.amount.cashNote</key>
+	<string>线下现金结算</string>
 	<key>send.review.amount.decrease</key>
 	<string>减少金额</string>
 	<key>send.review.amount.increase</key>
@@ -1074,24 +1066,14 @@
 	<string>备注</string>
 	<key>send.review.pickup</key>
 	<string>取件</string>
-	<key>send.review.priceLabel</key>
-	<string>建议价</string>
-	<key>send.review.priceNote</key>
-	<string>线下现金结算</string>
 	<key>send.review.saveChanges</key>
 	<string>保存修改</string>
 	<key>send.review.sectionAddress</key>
 	<string>地址</string>
 	<key>send.review.sectionAmount</key>
 	<string>推荐金额</string>
-	<key>send.review.sectionCargo</key>
-	<string>货物</string>
 	<key>send.review.sectionOrder</key>
 	<string>订单详情</string>
-	<key>send.review.sectionRoute</key>
-	<string>路线</string>
-	<key>send.review.sectionWhen</key>
-	<string>时间</string>
 	<key>send.review.sendAs</key>
 	<string>寄送方式</string>
 	<key>send.review.submit</key>

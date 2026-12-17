@@ -139,6 +139,19 @@ public struct AppParcelOptions: View {
     /// Note 输入框焦点（走 `ObservableField` 的自绘/原生两层切换，与 bareInput 同机制）。
     @FocusState private var isNoteFocused: Bool
 
+    // MARK: T732 可选顺序参数（默认 nil = 既有旧序，Carry/旧调用/旧基线零变化）
+
+    /// 三段纵向顺序。`nil` = 旧序 size → weight → kind（Carry 等既有调用保持）；
+    /// 寄件 v3 定稿 02/11 帧为 Size → Item type → Weight，传 `[.size, .kind, .weight]`。
+    public enum SectionOrder: String, Sendable, Hashable {
+        case size, weight, kind
+    }
+
+    /// 三段纵向顺序覆盖；nil = 旧序。不传时行为与 T731 前逐字一致。
+    private let sectionOrder: [SectionOrder]?
+    /// Item type 胶囊顺序覆盖（rawValue 列表）；nil = 旧序 documents/parcel/box/fragile/other。
+    private let kindOrder: [String]?
+
     /// - Parameters:
     ///   - preset: 当前尺寸档；nil = 未选。s/m/l 选中时三维文本由组件写回预设值；
     ///     extraLarge 选中展开自定义三框，绑同一组 length/width/height。
@@ -167,7 +180,9 @@ public struct AppParcelOptions: View {
         weightLabel: String? = nil,
         kindLabel: String? = nil,
         quantity: Binding<Int>? = nil,
-        note: Binding<String>? = nil
+        note: Binding<String>? = nil,
+        sectionOrder: [SectionOrder]? = nil,
+        kindOrder: [String]? = nil
     ) {
         _preset = preset
         _lengthText = lengthText
@@ -189,13 +204,25 @@ public struct AppParcelOptions: View {
         self.kindLabelText = kindLabel
         self.quantity = quantity
         self.note = note
+        self.sectionOrder = sectionOrder
+        self.kindOrder = kindOrder
+    }
+
+    /// 实际段序：nil = 既有旧序（size → weight → kind，Carry 等旧调用不变）。
+    private var orderedSections: [SectionOrder] {
+        sectionOrder ?? [.size, .weight, .kind]
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            sizeSection
-            weightSection
-            kindSection
+            // T732：可选段序。nil 时按旧序 [.size, .weight, .kind] 渲染，与 T731 前逐字同布局。
+            ForEach(orderedSections, id: \.self) { section in
+                switch section {
+                case .size:   sizeSection
+                case .weight: weightSection
+                case .kind:   kindSection
+                }
+            }
             if let quantity {
                 quantitySection(quantity)
             }
@@ -622,18 +649,22 @@ public struct AppParcelOptions: View {
 
     // MARK: - Item type
 
-    // 顺序维持 T645 旧版（documents/parcel/box/fragile/other）。Sender v3 定稿 02/11 帧的
-    // 胶囊顺序是 Documents/Parcel/Fragile/Box/Other —— 改这个常量会连带 CarryCanCarry
-    // （承运第 1 步，共用本组件）与 SendParcel 共 5 张 OnwayUITests 基线重录（不在 T731 边界），
-    // 故保留旧顺序，已向 Lead 报备，待后续扩界卡统一调整。
+    // 默认旧序（documents/parcel/box/fragile/other，T645 起）——CarryCanCarry 等旧调用不受影响。
+    // T732：寄件 v3 定稿 02/11 帧的胶囊顺序是 Documents/Parcel/Fragile/Box/Other，
+    // 由 SendParcelView 经可选 `kindOrder` 传入；这里默认值保持旧序、旧基线零变化。
     private static let kindRaws: [String] = ["documents", "parcel", "box", "fragile", "other"]
+
+    /// 当前生效的 Item type 胶囊顺序：`kindOrder` 未传时即旧序。
+    private var effectiveKindRaws: [String] {
+        kindOrder ?? Self.kindRaws
+    }
 
     private var kindSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             sectionLabel(kindLabelText ?? L10n.text("send.parcel.itemType.label"), isRequired: isRequired)
 
             FlowLayout(spacing: AppSpacing.sm) {
-                ForEach(Self.kindRaws, id: \.self) { raw in
+                ForEach(effectiveKindRaws, id: \.self) { raw in
                     kindChip(raw)
                 }
             }

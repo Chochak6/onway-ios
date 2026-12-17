@@ -42,15 +42,19 @@ final class SendParcelStructureTests: XCTestCase {
 
     // MARK: - 页面要素（SCREENS B1 逐条）
 
-    /// 顶部必须有 `AppStepBar(current: 1, total: 4)`。
+    /// 顶部必须有 `AppStepBar(current: 1, total: 3)`（T732：Sender v3 三步流程）。
     ///
-    /// 这是 B1 在四步流程里的位置标记。`current: 1` 写错成别的数字
+    /// 这是 B1 在寄件流程里的位置标记。`total` 写错成 4（旧四步流程）
     /// 不会截断编译，只会让用户看到错误的进度。
     func testPageHasStepBarAtStepOne() throws {
         let lines = try codeLines(of: pagePath)
         XCTAssertTrue(
+            lines.contains { $0.contains("AppStepBar(current: 1, total: 3)") },
+            "B1 是三步流程第一步，必须是 AppStepBar(current: 1, total: 3)"
+        )
+        XCTAssertFalse(
             lines.contains { $0.contains("AppStepBar(current: 1, total: 4)") },
-            "B1 是四步流程第一步，必须是 AppStepBar(current: 1, total: 4)"
+            "T732：Sender v3 三步流程，不得残留 total: 4"
         )
     }
 
@@ -237,6 +241,49 @@ final class SendParcelStructureTests: XCTestCase {
         }
     }
 
+    // MARK: - T732 Sender v3 结构断言
+
+    /// 顶部说明句走 `send.parcel.caption`（定稿 02/11），且页面不再有选车型痕迹。
+    func testCaptionAndNoVehicleSelectionRemain() throws {
+        let lines = try codeLines(of: pagePath)
+        XCTAssertTrue(
+            lines.contains { $0.contains("send.parcel.caption") },
+            "顶部说明句必须用 T731 落库的 send.parcel.caption"
+        )
+        for token in ["vehicleClass", "specificModel", "vehicleSection", "vehicleReferenceHint", "send.parcel.vehicle"] {
+            XCTAssertFalse(
+                lines.contains { $0.contains(token) },
+                "T732：寄件人不再选车型，SendParcelView 不得残留「\(token)」"
+            )
+        }
+        XCTAssertFalse(
+            lines.contains { $0.contains("HomeQuickEntries") },
+            "T732：定稿 B1 底部只有 Next，三行快捷入口已从本页移除"
+        )
+    }
+
+    /// Quantity / Note 两段接到 T731 的共用组件；段序与 Item type 胶囊序按定稿传覆盖值。
+    func testQuantityNoteAndDesignOrderPassedToSharedComponent() throws {
+        let lines = try codeLines(of: pagePath)
+        for token in [
+            "quantity: $quantity",
+            "note: $note",
+            "sectionOrder: [.size, .kind, .weight]",
+            "kindOrder: [\"documents\", \"parcel\", \"fragile\", \"box\", \"other\"]",
+        ] {
+            XCTAssertTrue(
+                lines.contains { $0.contains(token) },
+                "SendParcelView 必须把「\(token)」传给 AppParcelOptions"
+            )
+        }
+        let componentLines = try codeLines(of: parcelOptionsPath)
+        XCTAssertTrue(
+            componentLines.contains { $0.contains("if let quantity") }
+                && componentLines.contains { $0.contains("if let note") },
+            "Quantity / Note 段由 AppParcelOptions 可选参数渲染（不传不渲染）"
+        )
+    }
+
     // MARK: - 首页导航接线（本卡修的那个「点了没去处」）
 
     /// 首页入口卡必须真的能把用户推进 B1。
@@ -346,7 +393,7 @@ final class SendParcelStructureTests: XCTestCase {
     func testPageCanBeConstructed() {
         _ = SendParcelView()
         _ = SendParcelView(onNext: { _ in })
-        _ = SendParcelContent(kind: .constant(.parcel), dimensions: .constant(ParcelDimensions()), weight: .constant(""), otherName: .constant(""), vehicleClass: .constant(nil), specificModel: .constant(nil), hasAttemptedNext: .constant(false))
+        _ = SendParcelContent(kind: .constant(.parcel), dimensions: .constant(ParcelDimensions()), weight: .constant(""), otherName: .constant(""), quantity: .constant(1), note: .constant(""), hasAttemptedNext: .constant(false))
         _ = HomeView()
     }
 
