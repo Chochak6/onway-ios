@@ -255,7 +255,8 @@ public struct AppScreen<Content: View, Footer: View>: View {
         //   · 整页根继续 `.ignoresSafeArea(.keyboard, edges: .bottom)`：键盘弹起时
         //     ScrollView frame 不缩，底栏锚点不动 —— 即「footer 不随键盘上浮」；
         //   · 聚焦框可见性仍靠 ScrollView 系统滚动 + `.scrollDismissesKeyboard`；
-        //   · T655 的 `KeyboardDismissTapCatcher` 挂在更底层 overlay，未动。
+        //   · T655 的 `KeyboardDismissTapCatcher` 已由 RootView 的
+        //     `keyboardDismissOnOutsideTap()` 在窗口层统一安装（T749）。
         // 换句话说：safeAreaInset 只负责「内容别被盖」，键盘行为一行没改。
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if hasFooter {

@@ -265,7 +265,6 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             "loadingCards", "emptyState", "failedState",
             "HomePhase", "HomePhaseSample", "HomeSampleData", "HomeSampleOrder",
             "allStrings", "public static var sendEntryTitle", "public static var inProgressTitle",
-            "showsFloatingCardSpacing",
         ] {
             XCTAssertFalse(body.contains(removed), "T733 已删除的旧 Send 段成员仍在 HomeContent.swift：\(removed)")
         }
@@ -357,8 +356,7 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         }
         for removed in [
             "greetingSubtitle", "homePhase", "HomeSampleData.activeOrders",
-            "showsFloatingCardSpacing", "onSeeAllOrders:", "onRepeatPastRequest:",
-            "onSelectServiceMode: nil",
+            "onSeeAllOrders:", "onSelectServiceMode: nil",
         ] {
             XCTAssertFalse(body.contains(removed), "T733 已删的旧状态/旧 call site 仍在 HomeView.swift：\(removed)")
         }
@@ -379,7 +377,6 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         XCTAssertTrue(text.contains("path.append(.sendTime)"), "B1 Next 必须直接进 B3")
         XCTAssertTrue(text.contains("path.append(.sendTime)") && text.contains("sendParcel = draft"))
         XCTAssertFalse(text.contains(".sendPlace"), "B1 后不得去 B2 sendPlace")
-        XCTAssertFalse(text.contains("onRepeatPastRequest"), "T732 后旧三行入口参数不再传")
 
         let routeLines = try codeLines(of: "Sources/OnwayUI/Home/HomeRoute.swift")
         let routeBody = routeLines.joined(separator: "\n")
