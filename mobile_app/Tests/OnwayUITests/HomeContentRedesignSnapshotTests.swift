@@ -181,6 +181,60 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         XCTAssertFalse(HomeCopy.recipientNamePlaceholder.isEmpty)
     }
 
+    /// T737：`HomeSendAddress.coordinate` 是**可选**参数（默认 nil）——
+    /// 旧 init 调用零改；样例地址不预置坐标（不编造位置）。
+    func testHomeSendAddressCoordinateIsOptional() {
+        let legacy = HomeSendAddress(name: "Pavilion Kuala Lumpur")
+        XCTAssertNil(legacy.coordinate, "不传 coordinate 时必须为 nil（样例不编造坐标）")
+        XCTAssertNil(HomeSendAddress.samplePickup.coordinate)
+        XCTAssertNil(HomeSendAddress.sampleDropoff.coordinate)
+
+        let point = GeoPoint(latitude: 3.1491, longitude: 101.7135)
+        let picked = HomeSendAddress(
+            name: "Pavilion Kuala Lumpur",
+            region: "",
+            contactName: "Meng Gzuze",
+            contactPhone: "+60 12-345 6789",
+            coordinate: point
+        )
+        XCTAssertEqual(picked.coordinate, point)
+        XCTAssertEqual(picked.contactLine, "Meng Gzuze · +60 12-345 6789")
+    }
+
+    /// T737：互换钮整组对调——坐标必须跟着地址一起走，不能留在地名那侧。
+    @MainActor
+    func testHomeSwapSwapsCoordinatesWithAddresses() throws {
+        let lines = try codeLines(of: "Sources/OnwayUI/Home/HomeView.swift")
+        let block = try slice(lines, from: "onSwap: {", to: "onSelectServiceMode: { mode in")
+        let text = block.joined(separator: "\n")
+        XCTAssertTrue(text.contains("let previousPickup = pickupAddress"), "互换要整组暂存")
+        XCTAssertTrue(text.contains("pickupAddress = dropoffAddress"))
+        XCTAssertTrue(text.contains("dropoffAddress = previousPickup"))
+        // 整组赋值（而不是逐字段搬 name/region/contact），坐标才不会掉
+        XCTAssertFalse(text.contains("pickupAddress.coordinate ="), "逐字段搬运会漏掉坐标，必须整组换")
+    }
+
+    /// T737：地图钮确认后存坐标；重开该字段时把已有坐标作为 `initialPoint` 传回去。
+    @MainActor
+    func testHomeMapPickerStoresAndRestoresCoordinate() throws {
+        let lines = try codeLines(of: "Sources/OnwayUI/Home/HomeView.swift")
+        let body = lines.joined(separator: "\n")
+        XCTAssertTrue(body.contains("pickupAddress.coordinate = point.coordinate"))
+        XCTAssertTrue(body.contains("dropoffAddress.coordinate = point.coordinate"))
+        XCTAssertTrue(body.contains("initialPoint: address.coordinate.map {"))
+        XCTAssertTrue(body.contains("MapPickerPoint(coordinate: $0, address: address.name)"))
+        // displayText 回填 + 清 region 口径不变
+        XCTAssertTrue(body.contains("let name = point.displayText"))
+        XCTAssertTrue(body.contains("pickupAddress.region = \"\""))
+        XCTAssertTrue(body.contains("dropoffAddress.region = \"\""))
+        // 联系人抽屉改用白底描边样式（T737）
+        XCTAssertEqual(
+            body.components(separatedBy: "boxStyle: .outlined").count - 1,
+            2,
+            "Sender/Recipient 两个输入框都要传 .outlined"
+        )
+    }
+
     // MARK: - HomeContent 源码结构（只留地址卡 + Next，无旧 Send 段内容）
 
     @MainActor

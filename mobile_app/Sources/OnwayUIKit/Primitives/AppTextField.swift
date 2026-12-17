@@ -25,9 +25,23 @@ public struct AppTextField: View {
         case decimal
     }
 
+    /// 输入框常态外观（T737）。
+    ///
+    /// - `.filled`（默认）：T619 定版 ② —— `segmentTrack` 灰底、常态无描边、r12、48 高。
+    ///   这是全项目既有形态，**所有旧调用与旧基线都走它**（参数默认值保证零变）。
+    /// - `.outlined`：白底（`surface`）+ 1pt `outline` 描边 + 同一 r12 / 48 高 / 内边距。
+    ///   Sender v3 定稿 10/12 帧的联系人抽屉（Sender details / Recipient details）用它，
+    ///   与抽屉的白底卡片同一层次；只换常态底与描边，聚焦/错误/禁用语义完全沿用。
+    public enum BoxStyle: Sendable {
+        case filled
+        case outlined
+    }
+
     private let label: String
     @Binding private var text: String
     private let kind: Kind
+    /// 常态外观（T737）：默认 `.filled` = 既有灰底形态，旧调用零变。
+    private let boxStyle: BoxStyle
     private let unit: String?
     private let errorMessage: String?
     private let isEnabled: Bool
@@ -57,6 +71,7 @@ public struct AppTextField: View {
         label: String,
         text: Binding<String>,
         kind: Kind = .plain,
+        boxStyle: BoxStyle = .filled,
         unit: String? = nil,
         errorMessage: String? = nil,
         isEnabled: Bool = true,
@@ -66,6 +81,7 @@ public struct AppTextField: View {
         self.label = label
         self._text = text
         self.kind = kind
+        self.boxStyle = boxStyle
         self.unit = unit
         self.errorMessage = errorMessage
         self.isEnabled = isEnabled
@@ -86,6 +102,15 @@ public struct AppTextField: View {
         // 错误 > 聚焦（常态无边，见 inputRow overlay 条件）。
         if hasError { return AppColor.danger }
         return AppColor.primary
+    }
+
+    /// 常态输入框底色（T737）：`.filled` = `segmentTrack` 灰底（旧形态）；
+    /// `.outlined` = `surface` 白底（浅色纯白 / 深色 1C1C1E，与卡片同层）。
+    private var boxBackground: Color {
+        switch boxStyle {
+        case .filled:   return AppColor.segmentTrack
+        case .outlined: return AppColor.surface
+        }
     }
 
     /// AX3 下单位后缀要挪到下方独立一行。
@@ -157,15 +182,22 @@ public struct AppTextField: View {
         .frame(minHeight: 48)
         // T619 定版 ②（用户亲选）：常态就是固定框——segmentTrack 灰底、
         // 无描边、r12、48 高。disabled 沿用 background 底（灰字不变）。
+        //
+        // T737：`.outlined` 只换「常态底 + 常态描边」两件事——白底 surface + 1pt
+        // `outline` 描边，r12 / 48 高 / 内边距与 `.filled` 完全相同；
+        // 聚焦/错误/禁用的判定与优先级不变（错误 > 聚焦 > 常态）。
         .background(
-            isEnabled ? AppColor.segmentTrack : AppColor.background
+            isEnabled ? boxBackground : AppColor.background
         )
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
-            // 常态无边（灰底本身即框）；仅聚焦/错误出边，1.5pt（T619 规格）。
+            // `.filled` 常态无边（灰底本身即框）；`.outlined` 常态即有 1pt 描边。
             if hasError || effectiveFocused {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(strokeColor, lineWidth: 1.5)
+            } else if boxStyle == .outlined, isEnabled {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(AppColor.outline, lineWidth: AppStroke.hairline)
             }
         }
         .overlay {
