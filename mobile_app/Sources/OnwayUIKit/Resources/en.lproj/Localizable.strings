@@ -944,10 +944,18 @@
 	<string>Parcel</string>
 	<key>send.parcel.next</key>
 	<string>Next</string>
+	<key>send.parcel.note.cancel</key>
+	<string>Cancel</string>
 	<key>send.parcel.note.label</key>
 	<string>Note</string>
 	<key>send.parcel.note.placeholder</key>
 	<string>Add a note (optional)</string>
+	<key>send.parcel.note.sheetSubtitle</key>
+	<string>Anything the person carrying your parcel should know.</string>
+	<key>send.parcel.note.sheetTitle</key>
+	<string>Add a note</string>
+	<key>send.parcel.note.tooLong</key>
+	<string>Note is too long (500 characters max).</string>
 	<key>send.parcel.otherName.label</key>
 	<string>Parcel name</string>
 	<key>send.parcel.otherName.placeholder</key>
