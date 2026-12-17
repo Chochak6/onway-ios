@@ -17,7 +17,6 @@
 //
 // 视觉细节全部走 token；文案全部走 L10n 键（SendParcelCopy 为唯一来源）。
 
-
 import SwiftUI
 import OnwayDomain
 import OnwayUIKit
@@ -92,30 +91,6 @@ public enum ParcelKind: String, CaseIterable, Sendable {
 
     /// 选项文案的 L10n key。
     public var titleKey: String { "send.parcel.kind.\(rawValue)" }
-
-    /// 选项图标（T504 起走统一风格模板图，不再走 SF Symbols）。
-    ///
-    /// 取 `AppIcon.CargoCustom` 而不是在这里裸写资源名：登记只在一处，
-    /// 写错在开发期由 `AppIcon.templateImage` 直接 `fatalError` 暴露，
-    /// 不会出现「某一格空白、要靠截图才发现」（见 `AppIcon.swift` 头注释的两起事故）。
-    ///
-    /// 为什么这一格组换掉、而状态胶囊不换：四格是同族并排选类别，正是这套
-    /// SVG（24 网格 / 1.8 线宽 / 同一引擎）的设计用途；用户真机反馈要求换进去
-    /// （见 `ICON-SET-VEHICLE-CARGO.md` §4 更正）。`.other` 也一并换成
-    /// `cargo-other`（开放板条箱）——原来借用的 `Nav.edit`（铅笔）表达的是
-    /// 「可编辑」，不是货物类别，在这一排里是错位语义。
-    ///
-    /// `switch` 而不是字典：将来加类型时编译器会强制在这里补一行，
-    /// 字典会静默返回 nil、那一格的图标变成空白。
-    public var templateImageName: String {
-        switch self {
-        case .documents: return AppIcon.CargoCustom.documents
-        case .parcel:    return AppIcon.CargoCustom.parcel
-        case .box:       return AppIcon.CargoCustom.box
-        case .fragile:   return AppIcon.CargoCustom.fragile
-        case .other:     return AppIcon.CargoCustom.other
-        }
-    }
 }
 
 /// B1 的回传草稿（T423）：`onNext` 带回它，HomeView 存一份并在复核页 cargo 段回显。
@@ -399,30 +374,11 @@ public enum SendParcelCopy {
     /// 无 carrier / sender 字样。
     public static var caption: String { L10n.text("send.parcel.caption") }
 
-    /// 「你要寄什么？」—— 设计稿 `What are you sending?`（问句，不是表单标签）。
-    ///
-    /// key 沿用 `send.parcel.kind.label`（T322 只改了它的译文，没有新增 key）：
-    /// 同一个 key 在改版前是 `Parcel type` / `包裹类型`，现在是问句。
-    /// 语义从「字段名」变成「一段的标题」，但指向的仍然是「货物的种类」这一件事，
-    /// 新建 key 会让旧 key 变成无用残留（G-27 只增不减，删不掉）。
-    public static var kindLabel: String { L10n.text("send.parcel.kind.label") }
-
-    public static var dimensionsLabel: String { L10n.text("send.parcel.dimensions.label") }
     public static var lengthLabel: String { L10n.text("send.parcel.dimension.length") }
     public static var widthLabel: String { L10n.text("send.parcel.dimension.width") }
     public static var heightLabel: String { L10n.text("send.parcel.dimension.height") }
 
-    public static var weightLabel: String { L10n.text("send.parcel.weight.label") }
-
-    public static var otherNameLabel: String { L10n.text("send.parcel.otherName.label") }
-    public static var otherNamePlaceholder: String { L10n.text("send.parcel.otherName.placeholder") }
     public static var otherNameRequired: String { L10n.text("send.parcel.otherName.required") }
-
-    /// 单位后缀。SCREENS B1 禁止项：「单位必须随数值出现，不允许裸数字」，
-    /// 所以每个数字输入框的值区域都要把单位排在右侧（T178 起由 `AppFormRow`
-    /// 的 field 闭包自己排，`bareInput` 不带单位参数）。
-    public static var centimetreUnit: String { L10n.text("send.parcel.unit.cm") }
-    public static var kilogramUnit: String { L10n.text("send.parcel.unit.kg") }
 
     public static var nextTitle: String { L10n.text("send.parcel.next") }
 }
@@ -759,7 +715,6 @@ public struct SendParcelView: View {
         )
     }
 }
-
 
 // MARK: - Previews
 
