@@ -136,10 +136,13 @@ private struct HomeContactSheet: View {
                 .foregroundStyle(AppColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
+            // 定稿 10/12 帧：抽屉里的输入是白底 + 1pt 描边（T737 新增的 `.outlined`），
+            // 与抽屉白底同层；灰底 `.filled` 仍是全项目默认，其它页不受影响。
             AppTextField(
                 label: "\(HomeCopy.fullNameLabel) *",
                 text: $name,
                 kind: .plain,
+                boxStyle: .outlined,
                 placeholder: isRecipient ? HomeCopy.recipientNamePlaceholder : ""
             )
 
@@ -147,6 +150,7 @@ private struct HomeContactSheet: View {
                 label: "\(HomeCopy.phoneLabel) *",
                 text: $phone,
                 kind: .plain,
+                boxStyle: .outlined,
                 placeholder: HomeCopy.phonePlaceholder
             )
 
@@ -475,17 +479,27 @@ public struct HomeView: View {
     /// 确认后把 `point.displayText`（有反查地址用地址，否则坐标串）回填地名，区域清空
     /// （新地点没有区域数据，不保留旧地点的区域造成错配）。
     private func mapPickerSheet(for target: HomeMapTarget) -> some View {
-        MapPickerView(
+        let address = target == .pickup ? pickupAddress : dropoffAddress
+        return MapPickerView(
             locationProvider: locationProvider,
             lockedRole: target == .pickup ? .pickup : .dropoff,
+            // T737：该字段已在地图上选过点 → 带着坐标重开，落点回到用户上次选的位置
+            // （地名一并带上，反查前就能显示上次选的地名）。没有坐标时 nil，行为同旧版。
+            initialPoint: address.coordinate.map {
+                MapPickerPoint(coordinate: $0, address: address.name)
+            },
             onConfirmSingle: { point in
                 let name = point.displayText
+                // displayText 回填地名、清空旧区域（新地点没有区域数据）；
+                // 坐标一并存下（T737），供重开地图与互换使用。
                 if target == .pickup {
                     pickupAddress.name = name
                     pickupAddress.region = ""
+                    pickupAddress.coordinate = point.coordinate
                 } else {
                     dropoffAddress.name = name
                     dropoffAddress.region = ""
+                    dropoffAddress.coordinate = point.coordinate
                 }
                 mapPickerTarget = nil
             },
@@ -907,9 +921,8 @@ public struct HomeView: View {
         // 和一段标准栏高，用户明确要求「没有线、不留空白、不留半透明位」，
         // 所以退路不成立。真正的「没有导航栏」只能藏栏本身。
         //
-        // 问候语（`greetingSubtitle`）保留：它是走 `subtitle` 的内容行，
-        // 不是栏标题，与导航栏无关，不在本卡要去掉的范围里。
-        // T733：问候语副标题按 Sender v3 定稿 01/08/13 帧去掉（首页顶部只有 Send/Carry 分段）。
+        // 问候语副标题：T733 起按 Sender v3 定稿 01/08/13 帧**已移除** ——
+        // 首页顶部只有 `Send / Carry` 分段，不再有问候语行（`subtitle: nil`）。
         AppScreen(title: "", subtitle: nil, titleDisplayMode: .inline) {
             // ─────────────────────────────────────────────────────────────
             // ⚠ 与 T170 的交接契约（本卡先按目标形态写，见下）
@@ -988,7 +1001,7 @@ public struct HomeView: View {
                 onPickupMap: { mapPickerTarget = .pickup },
                 onDropoffMap: { mapPickerTarget = .dropoff },
                 onSwap: {
-                    // 互换圆钮（定稿 01 帧）：P/D 两行整组对调（地名/区域/联系人）。
+                    // 互换圆钮（定稿 01 帧）：P/D 两行整组对调（地名 / 区域 / 联系人 / 地图坐标）。
                     let previousPickup = pickupAddress
                     pickupAddress = dropoffAddress
                     dropoffAddress = previousPickup

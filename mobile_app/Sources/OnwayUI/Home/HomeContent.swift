@@ -202,17 +202,24 @@ public struct HomeSendAddress: Equatable, Sendable {
     public var contactName: String?
     /// 联系人电话（Phone number）；nil / 空 = 未填。
     public var contactPhone: String?
+    /// 地图选点得到的坐标（T737）；nil = 还没在地图上选过点。
+    ///
+    /// 只在 `MapPickerView` 确认后写入，**样例地址不预置坐标**（不编造位置）。
+    /// 再次打开该字段的地图时用它作 `initialPoint`，回到用户上次选的位置。
+    public var coordinate: GeoPoint?
 
     public init(
         name: String,
         region: String = "",
         contactName: String? = nil,
-        contactPhone: String? = nil
+        contactPhone: String? = nil,
+        coordinate: GeoPoint? = nil
     ) {
         self.name = name
         self.region = region
         self.contactName = contactName
         self.contactPhone = contactPhone
+        self.coordinate = coordinate
     }
 
     /// 地址卡联系人行（`姓名 · 电话`）。姓名或电话任一为空 → nil（不造假行）。

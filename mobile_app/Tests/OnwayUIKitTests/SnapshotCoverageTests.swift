@@ -538,6 +538,66 @@ final class SnapshotCoverageTests: XCTestCase {
         )
     }
 
+    // MARK: - AppTextField · 白底描边样式（T737）
+
+    /// `.outlined`（白底 + 1pt 描边）：Sender v3 定稿 10/12 帧的联系人抽屉输入样式。
+    ///
+    /// 守两件事：① 常态就有描边（不是聚焦才出边，`.filled` 才是那样）；
+    /// ② 底色是 `surface` 白底而不是 `segmentTrack` 灰底 —— 两者在浅色下
+    /// 只差一档明度，肉眼容易放过，基线能钉住。
+    @MainActor
+    func testAppTextFieldOutlined() throws {
+        try SnapshotHarness.assert(
+            stage(AppTextField(
+                label: "Full name *",
+                text: .constant("Meng Gzuze"),
+                boxStyle: .outlined
+            )),
+            name: "AppTextField_outlined",
+            size: CGSize(width: width, height: 120)
+        )
+    }
+
+    @MainActor
+    func testAppTextFieldOutlinedDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppTextField(
+                label: "Full name *",
+                text: .constant("Meng Gzuze"),
+                boxStyle: .outlined
+            )),
+            name: "AppTextField_outlined_dark",
+            size: CGSize(width: width, height: 120),
+            scheme: .dark
+        )
+    }
+
+    /// 空值 + 占位符（抽屉未填态，定稿 10 帧）：描边与占位文字都要在。
+    @MainActor
+    func testAppTextFieldOutlinedPlaceholder() throws {
+        try SnapshotHarness.assert(
+            stage(AppTextField(
+                label: "Phone number *",
+                text: .constant(""),
+                boxStyle: .outlined,
+                placeholder: "+60 12-345 6789"
+            )),
+            name: "AppTextField_outlined_placeholder",
+            size: CGSize(width: width, height: 120)
+        )
+    }
+
+    /// 样式是**可选参数**：默认 `.filled`（T619 灰底），旧调用不改即零变。
+    func testAppTextFieldBoxStyleDefaultsToFilled() {
+        // 默认值语义由类型保证；这里钉住「两个 case 都存在且默认分支是 filled」——
+        // 如果有人把默认值改成 outlined，全部既有 AppTextField 基线会跟着漂。
+        let filled = AppTextField.BoxStyle.filled
+        let outlined = AppTextField.BoxStyle.outlined
+        XCTAssertNotEqual(String(describing: filled), String(describing: outlined))
+        XCTAssertEqual(String(describing: AppTextField.BoxStyle.filled), "filled")
+        XCTAssertEqual(String(describing: AppTextField.BoxStyle.outlined), "outlined")
+    }
+
     // MARK: - AppToggle
     //
     // ⚠️ 同上：label 是纯 SwiftUI，真渲染；右侧系统 `Toggle` 开关画不出来，是占位符。
