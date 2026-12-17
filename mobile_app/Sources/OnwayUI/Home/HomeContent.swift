@@ -528,7 +528,11 @@ public struct HomeContent<CarryContent: View>: View {
             }
             swapButton
         }
-        .frame(height: AppSpacing.xl)
+        // T748（真机观感）：槽高 = 44pt 热区 + 上下各 4pt 呼吸间隙。
+        // 原先槽高 AppSpacing.xl(24pt) 装 44pt 圆钮 → 上下各探出 10pt 顶住
+        // P/D 两行（用户截图反馈「没有间距」）。改成 52pt 后圆钮仍 44pt
+        // 居中，上下各留 4pt，热区与白底描边视觉不变。
+        .frame(height: AppTouchTarget.minimum + AppSpacing.xs * 2)
     }
 
     private var swapButton: some View {
