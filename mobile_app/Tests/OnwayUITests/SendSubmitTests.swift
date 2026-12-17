@@ -285,12 +285,16 @@ final class SendSubmitTests: XCTestCase {
         }
     }
 
-    /// 缺坐标（样例地址没有 coordinate）→ 本地拦下并给「先去地图选点」的文案，
-    /// **不编造坐标、不发请求**。
+    /// 缺坐标 → 本地拦下并给「先去地图选点」的文案，**不编造坐标、不发请求**。
+    ///
+    /// T746：夹具改用**显式无坐标地址**。原先这里借的是 `HomeSendAddress.samplePickup`
+    /// 并假设「样例 coordinate == nil」—— 但样例地名是真实地点，T746 起给它补了真实坐标，
+    /// 那个假设不再成立。用「会变的样例」去测「无坐标拦截」本身就脆弱：夹具应当是
+    /// 被测语义的显式构造，而不是依赖别处的默认值。
     func testMakeRequestDraftRejectsMissingCoordinate() {
         let result = HomeView.makeRequestDraft(
             parcel: filledParcel,
-            pickup: HomeSendAddress.samplePickup,   // 样例地址 coordinate == nil
+            pickup: HomeSendAddress(name: "Pavilion Kuala Lumpur"),   // 显式无坐标
             dropoff: address(name: "B", coordinate: dropoffPoint),
             time: SendTimeDraft(),
             offeredPrice: nil
