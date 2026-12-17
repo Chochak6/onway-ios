@@ -284,7 +284,10 @@ public struct SendReviewContent: View {
     // MARK: - Body
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.xl) {
+        // T747：一屏化。段间距 24→16、标题降到 15pt、地址行内距 12→8、
+        // 金额卡上下留白收紧 —— 信息一项没少，只是把「呼吸距」压到商业 App 的紧凑档。
+        // 数值都走既有 token（AppSpacing.lg/sm），不写裸数值。
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
             // 三步流程第 3 步：三格全亮（T732；T731 已把 subtitle 改 Step 3 of 3）。
             AppStepBar(current: 3, total: 3)
             addressSection
@@ -301,7 +304,8 @@ public struct SendReviewContent: View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             sectionTitle(SendReviewCopy.sectionAddress)
             CardContainer {
-                VStack(alignment: .leading, spacing: AppSpacing.md) {
+                // T747：两行地址之间 12→8。
+                VStack(alignment: .leading, spacing: AppSpacing.sm) {
                     ForEach(draft.route) { item in
                         addressRow(item)
                     }
@@ -312,7 +316,10 @@ public struct SendReviewContent: View {
 
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
-            .font(AppFont.title)
+            // T747：段标题 20pt → 15pt。它只是分组标签（Address / Order details /
+            // Recommended amount），压小后仍与正文有层级差（正文 17pt semibold），
+            // 但每段省约 5pt 行高，三段合计省出可见量。
+            .font(AppFont.subheadline.weight(.semibold))
             .foregroundStyle(AppColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
@@ -538,6 +545,12 @@ public struct SendReviewView: View {
     private let suggestedPrice: String
     private let isSubmitting: Bool
     private let mode: SendReviewMode
+    /// T747：标题形态。Review 要一屏看完，调用方传 `.inline` 省掉展开态大标题；
+    /// 默认 `.large` 保持既有调用与预览不变。
+    ///
+    /// 用 `AppScreenTitleDisplayMode`（文件级枚举，与 `AppScreen.TitleDisplayMode` 同型），
+    /// 不自造第二套同义枚举。
+    private let titleDisplayMode: AppScreenTitleDisplayMode
     /// T732：金额变动回传（整数 RM；nil = 无推荐值）。默认 nil 不影响旧调用。
     private let onAmountChange: ((Int?) -> Void)?
     private let onSubmit: () -> Void
@@ -547,6 +560,7 @@ public struct SendReviewView: View {
         suggestedPrice: String = "—",
         isSubmitting: Bool = false,
         mode: SendReviewMode = .create,
+        titleDisplayMode: AppScreenTitleDisplayMode = .large,
         onAmountChange: ((Int?) -> Void)? = nil,
         onSubmit: @escaping () -> Void = {}
     ) {
@@ -554,6 +568,7 @@ public struct SendReviewView: View {
         self.suggestedPrice = suggestedPrice
         self.isSubmitting = isSubmitting
         self.mode = mode
+        self.titleDisplayMode = titleDisplayMode
         self.onAmountChange = onAmountChange
         self.onSubmit = onSubmit
     }
@@ -562,6 +577,7 @@ public struct SendReviewView: View {
         AppScreen(
             title: SendReviewCopy.title,
             subtitle: SendReviewCopy.subtitle,
+            titleDisplayMode: titleDisplayMode,
             content: {
                 SendReviewContent(
                     draft: draft,

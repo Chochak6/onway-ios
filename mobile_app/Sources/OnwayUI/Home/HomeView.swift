@@ -1424,6 +1424,11 @@ public struct HomeView: View {
             SendReviewView(
                 draft: reviewDraft(),
                 isSubmitting: isSubmittingOrder,
+                // T747：Review 要「一屏看完」——大标题会把导航栏撑成展开态（约 96pt），
+                // 三张卡 + 底栏在 402×874 上放不下。改 inline 后标题只占导航栏一行，
+                // 省下的高度正好让三卡与 Submit 同屏（内容层仍是同一个 AppScreen，
+                // 键盘/滚动口径不变）。
+                titleDisplayMode: .inline,
                 onAmountChange: { amountRM in
                     // T733：金额步进回调（整数 RM）→ 既有 userOfferedPrice（Money，分=RM×100）。
                     userOfferedPrice = SendReviewAmount.offeredPriceMoney(amountRM)
@@ -1440,6 +1445,11 @@ public struct HomeView: View {
                 // 失败：留在 Review、不写单号、不伪造成功，用既有 AppToast 给可读文案。
                 submitSendRequest()
             }
+            // T747：推入页不显示 TabBar（定稿「推入页无底栏」）。
+            // 只挂在 Review 这一个 destination 上：首页根视图不加，返回后系统自动恢复。
+            // `.tabBar` 是 iOS 专有 ToolbarPlacement，macOS 宿主（快照/测试）编不过，
+            // 与 AppScreen 里 `.navigationBarTitleDisplayMode` / `.toolbar` 同一 `#if os(iOS)` 惯例。
+            .modifier(HidesTabBarOnPush())
 
         // ── 编辑寄件单 B1 → B2 → B3 → B4（T425，仅 PENDING）──
         // 页面与新建链共用同一批外壳，草稿由详情回填（`seedEditDrafts`）、
@@ -2479,3 +2489,24 @@ enum UITestProgressStatus {
     }
 }
 #endif
+
+// MARK: - 推入页隐藏 TabBar（T747）
+
+/// 推入页隐藏底部 TabBar（定稿「推入页无底栏」）。
+///
+/// 为什么包一层 modifier 而不是直接写 `.toolbar(.hidden, for: .tabBar)`：
+/// `ToolbarPlacement.tabBar` 是 iOS 专有 API，`swift test` 在 macOS 宿主上跑，
+/// 直接写会让整个包在那里编不过 —— 与 `AppScreen` 里 `.navigationBarTitleDisplayMode`
+/// 的处理同一取舍。iOS 上真的隐藏；其它平台是空操作。
+///
+/// 只挂在**推入页**上（本卡是 Review）：Tab 根视图不加，所以首页仍显示原生 TabBar，
+/// 返回时系统自动恢复 —— 不需要手动写「显示」的对称代码。
+struct HidesTabBarOnPush: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.toolbar(.hidden, for: .tabBar)
+        #else
+        content
+        #endif
+    }
+}

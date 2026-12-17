@@ -398,6 +398,80 @@ final class SendParcelStructureTests: XCTestCase {
         _ = HomeView()
     }
 
+    // MARK: - T747：Review 一屏化 / 底栏不遮内容 / 推入页无 TabBar
+
+    /// 底栏必须让滚动内容**避让**，不能盖在内容上。
+    ///
+    /// 判据钉的是结构而不是像素：`AppScreen` 的 footer 必须走
+    /// `.safeAreaInset(edge: .bottom)`（系统会让内容让出高度），
+    /// 而不是 `.overlay(alignment: .bottom)`（overlay 不参与布局 → 盖内容）。
+    /// 后者正是用户真机看到的「提交按钮压在金额卡上」。
+    func testAppScreenFooterReservesContentSpace() throws {
+        let lines = try codeLines(of: "Sources/OnwayUIKit/Primitives/AppScreen.swift")
+        XCTAssertTrue(
+            lines.contains { $0.contains(".safeAreaInset(edge: .bottom") },
+            "footer 必须用 safeAreaInset 让内容避让；改成 overlay 会盖住最后一张卡（T747 真机缺陷）"
+        )
+        XCTAssertFalse(
+            lines.contains { $0.contains(".overlay(alignment: .bottom)") && $0.contains("footerBar") },
+            "footer 不得再走 overlay(alignment:.bottom) —— 它不参与布局，会压住内容"
+        )
+        // 键盘口径两条必须在（T640 footer 不上浮 / T655 点按收集器）。
+        XCTAssertTrue(
+            lines.contains { $0.contains(".ignoresSafeArea(.keyboard") },
+            "T640 键盘口径（footer 不随键盘上浮）不能因改 footer 实现而丢"
+        )
+        XCTAssertTrue(
+            lines.contains { $0.contains("KeyboardDismissTapCatcher()") },
+            "T655 点输入框不退焦的收集器不能丢"
+        )
+    }
+
+    /// Review 必须用 inline 标题：大标题展开态会吃掉约 96pt，一屏放不下三卡 + Submit。
+    func testReviewUsesInlineTitleForSingleScreen() throws {
+        let home = try codeLines(of: "Sources/OnwayUI/Home/HomeView.swift")
+        XCTAssertTrue(
+            home.contains { $0.contains("titleDisplayMode: .inline") },
+            "Review 必须传 titleDisplayMode: .inline（T747 一屏化）；大标题展开态会挤掉内容"
+        )
+        let review = try codeLines(of: "Sources/OnwayUI/Send/SendReviewView.swift")
+        XCTAssertTrue(
+            review.contains { $0.contains("titleDisplayMode: titleDisplayMode") },
+            "SendReviewView 必须把 titleDisplayMode 透传给 AppScreen，否则 HomeView 传了也没用"
+        )
+    }
+
+    /// 推入页隐藏 TabBar（定稿「推入页无底栏」），且首页根视图**不能**隐藏。
+    func testPushedReviewHidesTabBar() throws {
+        let home = try codeLines(of: "Sources/OnwayUI/Home/HomeView.swift")
+        XCTAssertTrue(
+            home.contains { $0.contains("HidesTabBarOnPush()") },
+            "Review 推入页必须挂 HidesTabBarOnPush（iOS 上 .toolbar(.hidden, for: .tabBar)）"
+        )
+        XCTAssertTrue(
+            home.contains { $0.contains("content.toolbar(.hidden, for: .tabBar)") },
+            "隐藏逻辑本体要在 modifier 里（带 #if os(iOS) 守卫，macOS 宿主编译需要）"
+        )
+    }
+
+    /// 一屏化：Review 内容层的段间距必须是压缩后的 `AppSpacing.lg`（16），
+    /// 不能再回到 24 —— 回到 24 一屏就放不下（实测内容高 555 → 约 600+）。
+    func testReviewContentUsesCompactSpacing() throws {
+        let review = try codeLines(of: "Sources/OnwayUI/Send/SendReviewView.swift")
+        XCTAssertTrue(
+            review.contains { $0.contains("VStack(alignment: .leading, spacing: AppSpacing.lg)") },
+            "Review 内容层段间距应为 16pt（T747 一屏化）"
+        )
+        XCTAssertFalse(
+            review.contains { $0.contains("VStack(alignment: .leading, spacing: AppSpacing.xl)") },
+            "不得回到 24pt 段间距（会把三卡 + Submit 挤出一屏）"
+        )
+        XCTAssertTrue(
+            review.contains { $0.contains("AppFont.subheadline.weight(.semibold))") },
+            "段标题应为 15pt subheadline（T747 压缩），不是 20pt title"
+        )
+    }
+
     // MARK: - 辅助
 
     /// 从 `start` 标记行切到 `end` 标记行（不含 end）。
