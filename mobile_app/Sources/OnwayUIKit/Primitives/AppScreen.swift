@@ -234,16 +234,11 @@ public struct AppScreen<Content: View, Footer: View>: View {
             AppBackdrop()
                 .ignoresSafeArea()
         }
-        // T655 空白点按收集器（全屏 overlay 最底层）：祖先 view 的识别器能
-        // 收到落在子控件上的触摸；cancelsTouchesInView=false + 同时识别
-        // 保证不吞任何子元素操作，落点只用于「点是否在输入框内」判定。
-        .overlay {
-            #if canImport(UIKit)
-            KeyboardDismissTapCatcher()
-            #else
-            EmptyView()
-            #endif
-        }
+        // 键盘收起（T749）：**不再挂在这一页**。收集器统一装在窗口层
+        // （`RootView` 的 `.keyboardDismissOnOutsideTap()`），覆盖所有页面、
+        // AppSheet 抽屉、弹窗与 overlay —— 同一套规则、只装一次。
+        // T640/T655 的口径不变：footer 不随键盘上浮（见下方 safeAreaInset +
+        // `.ignoresSafeArea(.keyboard)`），点输入框不退焦（见判定纯函数）。
         // ── 底栏：**只让滚动内容避让，不盖内容**（T747）───────────────
         //
         // 历史（T640）：footer 曾放 `.overlay(alignment: .bottom)`，目的是让底栏
@@ -328,31 +323,6 @@ public struct AppScreen<Content: View, Footer: View>: View {
 
     // MARK: - 底栏
 
-    /// T655：落点在当前第一响应者（输入控件）bounds 内时不退键盘。
-    ///
-    /// 落点是 window 坐标（UIKit 识别器 `location(in: window)`），控件 bounds
-    /// 转到 window 后直接 `contains` 比对。无第一响应者（键盘本就没起）或
-    /// 第一响应者不是视图类时无可退、直接返回。
-    fileprivate static func dismissKeyboardIfTapIsOutsideFirstResponder(at windowPoint: CGPoint) {
-        #if canImport(UIKit)
-        guard let window = UIApplication.shared.connectedScenes
-            .compactMap({ $0 as? UIWindowScene })
-            .flatMap(\.windows)
-            .first(where: \.isKeyWindow),
-            let responder = window.firstResponder,
-            let responderView = responder as? UIView
-        else { return }
-
-        let responderFrame = responderView.convert(responderView.bounds, to: window)
-        guard !responderFrame.contains(windowPoint) else { return }
-
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil, from: nil, for: nil
-        )
-        #endif
-    }
-
     private var footerBar: some View {
         AppFooterBar { footer }
     }
@@ -399,6 +369,32 @@ public struct AppFooterBar<Content: View>: View {
 // 绝大多数页面没有固定底栏。Swift 能靠默认参数推断出 `Footer == EmptyView`，
 // 所以 `AppScreen(title: "Orders") { … }` 照旧能编译，不用各处写第二个闭包。
 
+// MARK: - 键盘收起规则（T749）
+
+/// 点按落点与「窗口里所有可编辑输入控件」的关系（纯几何，可单测）。
+///
+/// 规则（用户真机原话）：「点文本输入框（含切到另一个输入框）不收键盘；
+/// 点其它任何地方都要收键盘」。
+///
+/// 为什么不再只比「当前第一响应者」：那样「点另一个输入框」会被判成落在外面
+/// （落点不在当前 responder 里），于是切换输入框时键盘先被收掉、再被新控件
+/// 重新唤起 —— 用户看到的就是「一闪」。
+public enum KeyboardDismissRule {
+
+    /// 落点是否命中**任一**可编辑输入控件。
+    ///
+    /// - Parameters:
+    ///   - tapPoint: 落点（与 `editableFrames` 同一坐标空间，运行时是 window 坐标）
+    ///   - editableFrames: 窗口内所有 `UITextField` / `UITextView` 的 frame（同一坐标空间）
+    /// - Returns: `true` = 点在输入控件上 → **不收**键盘；`false` = 收键盘
+    public static func shouldKeepKeyboard(
+        tapPoint: CGPoint,
+        editableFrames: [CGRect]
+    ) -> Bool {
+        editableFrames.contains { $0.contains(tapPoint) }
+    }
+}
+
 extension AppScreen where Footer == EmptyView {
 
     /// 无固定底栏的页面。
@@ -423,7 +419,7 @@ extension AppScreen where Footer == EmptyView {
 }
 
 #if canImport(UIKit)
-private extension UIView {
+extension UIView {
     /// 当前第一响应者（UIKit 无现成公开 API，递归问子视图）。
     /// UIWindow 继承 UIView，本扩展一并覆盖。
     var firstResponder: UIResponder? {
@@ -433,18 +429,46 @@ private extension UIView {
         }
         return nil
     }
+
+    /// 本视图子树里所有**可编辑文本输入控件**在 `window` 里的 frame（T749）。
+    ///
+    /// 覆盖 SwiftUI `TextField` / `SecureField`（底层都是 `UITextField`）、
+    /// `ObservableField` 的原生输入、`AppSheet` 抽屉里的输入 —— 它们同在一个
+    /// 窗口层级下，只要遍历整棵子树就能全部拿到，不依赖页面是否用 `AppScreen`。
+    func editableTextFrames(in window: UIWindow) -> [CGRect] {
+        var frames: [CGRect] = []
+        collectEditableTextFrames(into: &frames, window: window)
+        return frames
+    }
+
+    private func collectEditableTextFrames(into frames: inout [CGRect], window: UIWindow) {
+        let isEditableText = (self is UITextField) || (self is UITextView)
+        // `isUserInteractionEnabled` 为假的控件点不到，不算「可点进去的输入框」；
+        // 但 SwiftUI 会把真正的输入控件包一层容器，容器本身不可交互、控件可交互，
+        // 所以这里只跳过**控件自身**不可交互的情况。
+        if isEditableText, isUserInteractionEnabled, !isHidden, alpha > 0.01 {
+            frames.append(convert(bounds, to: window))
+        }
+        for subview in subviews {
+            subview.collectEditableTextFrames(into: &frames, window: window)
+        }
+    }
 }
 
-/// T655 空白点按收集器（UIViewRepresentable 桥）：识别器挂在窗口根视图上，
-/// 只听、不拦截。
+/// 全窗口键盘收起收集器（T749）：挂在窗口根视图上，**只听不拦截**。
 ///
-/// 不能挂在自身占位 `UIView` 上（真机实测收不到触摸）：本 view 在 overlay
-/// 里是 ScrollView 的子视图，触摸命中点在内容视图上、不经过它。挂到
-/// `window` 的根视图（整页的祖先）则一切触摸必经——命中测试在回调里做。
-/// `cancelsTouchesInView = false` + delegate 同时识别：子元素的 Button /
-/// 可点行 / 输入框点击全部照常被接收，本收集器只是事后拿到落点。
+/// 与 T655 那版的关键差别：
+///   · 判定从「是否落在当前第一响应者内」改成「是否落在**任一**输入控件内」
+///     —— 切换输入框不再误收键盘；
+///   · 安装位置从 `AppScreen` 的 overlay 提到窗口层（`RootView` 一次），
+///     因此 `AppSheet` 抽屉、弹窗、任何 overlay 里的点按同样被覆盖；
+///   · 全窗口只装一次（同一 window 上重复调用会复用已有识别器，不叠加）。
 private struct KeyboardDismissTapCatcher: UIViewRepresentable {
+
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        /// 识别器挂在窗口根视图上，同一窗口只允许一个（防重复安装）。
+        static let recognizerName = "OnwayKeyboardDismissTap"
+
         func gestureRecognizer(
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
@@ -453,7 +477,23 @@ private struct KeyboardDismissTapCatcher: UIViewRepresentable {
         @objc func handleTap(_ recognizer: UITapGestureRecognizer) {
             guard let window = recognizer.view?.window else { return }
             let point = recognizer.location(in: window)
-            AppScreen<EmptyView, EmptyView>.dismissKeyboardIfTapIsOutsideFirstResponder(at: point)
+
+            // 点在任一输入控件上 → 保持键盘，让该控件正常聚焦 / 切换焦点。
+            let frames = window.editableTextFrames(in: window)
+            guard !KeyboardDismissRule.shouldKeepKeyboard(tapPoint: point, editableFrames: frames)
+            else { return }
+
+            // 点到别处 → 收键盘。不拦截该次点击：识别器
+            // `cancelsTouchesInView = false` + 同时识别，按钮/行照常生效。
+            //
+            // `resignFirstResponder` 走 `sendAction` 而非直接对 responder 调用：
+            // 这样 SwiftUI 的 `@FocusState` / `ObservableField` 的焦点绑定能收到
+            // 系统的 resign 事件并同步为 false（真机实测：直接 resign 控件实例
+            // 时 SwiftUI 的绑定会滞后一拍，下一次点同一输入框要先「重置」一次）。
+            UIApplication.shared.sendAction(
+                #selector(UIResponder.resignFirstResponder),
+                to: nil, from: nil, for: nil
+            )
         }
     }
 
@@ -463,14 +503,20 @@ private struct KeyboardDismissTapCatcher: UIViewRepresentable {
         let view = UIView()
         view.backgroundColor = .clear
         view.isUserInteractionEnabled = false
-        // 延迟到下一轮 runloop：makeUIView 时尚在 hosting 链上、window 未定；
-        // 下一轮 window 已就位时挂到 window 根视图。
+        // 延迟到下一轮 runloop：makeUIView 时尚在 hosting 链上、window 未定。
         DispatchQueue.main.async { [weak view] in
             guard let host = view?.window?.subviews.first else { return }
+            // 同一窗口只装一次：已经装过就不再叠加（RootView 重建不会积累识别器）。
+            let alreadyInstalled = host.gestureRecognizers?.contains {
+                $0.name == Coordinator.recognizerName
+            } ?? false
+            guard !alreadyInstalled else { return }
+
             let recognizer = UITapGestureRecognizer(
                 target: context.coordinator,
                 action: #selector(Coordinator.handleTap(_:))
             )
+            recognizer.name = Coordinator.recognizerName
             recognizer.cancelsTouchesInView = false
             recognizer.delegate = context.coordinator
             host.addGestureRecognizer(recognizer)
@@ -479,5 +525,28 @@ private struct KeyboardDismissTapCatcher: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {}
+}
+
+private struct KeyboardDismissOnOutsideTapModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        content.overlay {
+            KeyboardDismissTapCatcher()
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+public extension View {
+    /// 安装**全窗口**的键盘收起规则（T749），全 App 只装一次。
+    ///
+    /// 规则：点任一可编辑输入控件 → 不收键盘（正常聚焦/切焦点）；
+    /// 点其它任何地方 → 收键盘，且不拦截该次点击。
+    ///
+    /// 挂载点：`OnwayApp.swift` 的 `RootView`（窗口层），因此覆盖所有
+    /// `AppScreen` 页面、`AppSheet` 抽屉、弹窗与任何 overlay。
+    /// 不要在单个页面上重复调用（同一窗口会复用识别器，但语义上只需要一次）。
+    func keyboardDismissOnOutsideTap() -> some View {
+        modifier(KeyboardDismissOnOutsideTapModifier())
+    }
 }
 #endif
