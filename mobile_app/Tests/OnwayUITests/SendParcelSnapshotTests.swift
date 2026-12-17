@@ -47,9 +47,9 @@ final class SendParcelSnapshotTests: XCTestCase {
     @MainActor
     func testSendParcelDefault() throws {
         try SnapshotHarness.assert(
-            stage(SendParcelContent(kind: .constant(.parcel), dimensions: .constant(ParcelDimensions()), weight: .constant(""), otherName: .constant(""), vehicleClass: .constant(nil), specificModel: .constant(nil), hasAttemptedNext: .constant(false))),
+            stage(SendParcelContent(kind: .constant(.parcel), dimensions: .constant(ParcelDimensions()), weight: .constant(""), otherName: .constant(""), quantity: .constant(1), note: .constant(""), hasAttemptedNext: .constant(false))),
             name: "SendParcelContent_default",
-            size: CGSize(width: width, height: 430)
+            size: CGSize(width: width, height: 620)
         )
     }
 
@@ -58,9 +58,9 @@ final class SendParcelSnapshotTests: XCTestCase {
     @MainActor
     func testSendParcelDefaultDark() throws {
         try SnapshotHarness.assert(
-            stage(SendParcelContent(kind: .constant(.parcel), dimensions: .constant(ParcelDimensions()), weight: .constant(""), otherName: .constant(""), vehicleClass: .constant(nil), specificModel: .constant(nil), hasAttemptedNext: .constant(false))),
+            stage(SendParcelContent(kind: .constant(.parcel), dimensions: .constant(ParcelDimensions()), weight: .constant(""), otherName: .constant(""), quantity: .constant(1), note: .constant(""), hasAttemptedNext: .constant(false))),
             name: "SendParcelContent_default_dark",
-            size: CGSize(width: width, height: 430),
+            size: CGSize(width: width, height: 620),
             scheme: .dark
         )
     }

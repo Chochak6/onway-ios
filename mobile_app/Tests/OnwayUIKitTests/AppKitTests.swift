@@ -305,6 +305,38 @@ final class AppKitSnapshotTests: XCTestCase {
         )
     }
 
+    /// T732 边界档：左标签固定单行不压缩；右值右对齐自动换行（≤3 行）并纵向随内容长高。
+    /// 用 ~113 字符备注排到 3 行（lineLimit(3) 上限内），验证不截断、不溢出卡右缘。
+    @MainActor
+    func testKeyValueReviewBoundary() throws {
+        try SnapshotHarness.assert(
+            stage(AppKeyValueRow(
+                label: "Note",
+                value: "Handle with care — glass inside, keep upright, do not stack, avoid pressure on the frame, keep dry at all times",
+                labelSingleLine: true,
+                valueLineLimit: 3,
+                valueWraps: true
+            ), height: 120),
+            name: "AppKeyValueRow_reviewBoundary", size: CGSize(width: width, height: 120)
+        )
+    }
+
+    /// T732 边界档（深色）：同一组可选参数走同一套 token。
+    @MainActor
+    func testKeyValueReviewBoundaryDark() throws {
+        try SnapshotHarness.assert(
+            stage(AppKeyValueRow(
+                label: "Note",
+                value: "Handle with care — glass inside, keep upright, do not stack, avoid pressure on the frame, keep dry at all times",
+                labelSingleLine: true,
+                valueLineLimit: 3,
+                valueWraps: true
+            ), height: 120),
+            name: "AppKeyValueRow_reviewBoundary_dark", size: CGSize(width: width, height: 120),
+            scheme: .dark
+        )
+    }
+
     // MARK: - AppStepBar
 
     @MainActor

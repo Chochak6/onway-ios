@@ -510,11 +510,6 @@ send.parcel.subtitle	1	1
 send.parcel.title	1	1
 send.parcel.unit.cm	1	1
 send.parcel.unit.kg	1	1
-send.parcel.vehicle.label	1	1
-send.parcel.vehicle.modelLabel	1	1
-send.parcel.vehicle.noModel	1	1
-send.parcel.vehicle.sizeHint	1	1
-send.parcel.vehicle.sizeWarning	1	1
 send.parcel.weight.custom	1	1
 send.parcel.weight.custom.echo	1	1
 send.parcel.weight.custom.help	1	1
@@ -542,6 +537,7 @@ send.place.subtitle	1	1
 send.place.swap	1	1
 send.place.title	1	1
 send.review.amount.adjust	1	1
+send.review.amount.cashNote	1	1
 send.review.amount.decrease	1	1
 send.review.amount.increase	1	1
 send.review.amount.suggested	1	1
@@ -549,15 +545,10 @@ send.review.dropoff	1	1
 send.review.item	1	1
 send.review.note	1	1
 send.review.pickup	1	1
-send.review.priceLabel	1	1
-send.review.priceNote	1	1
 send.review.saveChanges	1	1
 send.review.sectionAddress	1	1
 send.review.sectionAmount	1	1
-send.review.sectionCargo	1	1
 send.review.sectionOrder	1	1
-send.review.sectionRoute	1	1
-send.review.sectionWhen	1	1
 send.review.sendAs	1	1
 send.review.submit	1	1
 send.review.submitting	1	1
@@ -579,3 +570,13 @@ vehicle.label.volume	1	1
 
 # ── 删除履历（--accept-removal 追加，供 review 追溯）──
 # removed 2026-12-15 auth.register.title
+# removed 2026-12-17 send.parcel.vehicle.label
+# removed 2026-12-17 send.parcel.vehicle.modelLabel
+# removed 2026-12-17 send.parcel.vehicle.noModel
+# removed 2026-12-17 send.parcel.vehicle.sizeHint
+# removed 2026-12-17 send.parcel.vehicle.sizeWarning
+# removed 2026-12-17 send.review.priceLabel
+# removed 2026-12-17 send.review.priceNote
+# removed 2026-12-17 send.review.sectionCargo
+# removed 2026-12-17 send.review.sectionRoute
+# removed 2026-12-17 send.review.sectionWhen

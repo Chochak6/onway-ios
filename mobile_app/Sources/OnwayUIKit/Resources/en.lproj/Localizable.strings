@@ -996,16 +996,6 @@
 	<string>cm</string>
 	<key>send.parcel.unit.kg</key>
 	<string>kg</string>
-	<key>send.parcel.vehicle.label</key>
-	<string>Vehicle</string>
-	<key>send.parcel.vehicle.modelLabel</key>
-	<string>Specific model</string>
-	<key>send.parcel.vehicle.noModel</key>
-	<string>No model is available for this vehicle class. Please select another class.</string>
-	<key>send.parcel.vehicle.sizeHint</key>
-	<string>Reference size</string>
-	<key>send.parcel.vehicle.sizeWarning</key>
-	<string>The parcel exceeds this model reference size and can still be submitted.</string>
 	<key>send.parcel.weight.custom</key>
 	<string>Custom</string>
 	<key>send.parcel.weight.custom.echo</key>
@@ -1060,6 +1050,8 @@
 	<string>Places</string>
 	<key>send.review.amount.adjust</key>
 	<string>You can adjust the amount</string>
+	<key>send.review.amount.cashNote</key>
+	<string>Paid in cash on delivery</string>
 	<key>send.review.amount.decrease</key>
 	<string>Decrease amount</string>
 	<key>send.review.amount.increase</key>
@@ -1074,24 +1066,14 @@
 	<string>Note</string>
 	<key>send.review.pickup</key>
 	<string>Pickup</string>
-	<key>send.review.priceLabel</key>
-	<string>Suggested price</string>
-	<key>send.review.priceNote</key>
-	<string>Paid in cash on delivery</string>
 	<key>send.review.saveChanges</key>
 	<string>Save changes</string>
 	<key>send.review.sectionAddress</key>
 	<string>Address</string>
 	<key>send.review.sectionAmount</key>
 	<string>Recommended amount</string>
-	<key>send.review.sectionCargo</key>
-	<string>Cargo</string>
 	<key>send.review.sectionOrder</key>
 	<string>Order details</string>
-	<key>send.review.sectionRoute</key>
-	<string>Route</string>
-	<key>send.review.sectionWhen</key>
-	<string>When</string>
 	<key>send.review.sendAs</key>
 	<string>Send as</string>
 	<key>send.review.submit</key>

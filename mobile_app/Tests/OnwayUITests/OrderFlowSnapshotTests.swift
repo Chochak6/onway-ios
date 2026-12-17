@@ -148,33 +148,116 @@ final class OrderFlowSnapshotTests: XCTestCase {
     // MARK: - B4 复核页
     // ═══════════════════════════════════════════════════════════════
 
+    /// T732：定稿 06 帧的示例数据（Pavilion → Mid Valley、两位联系人、Pooled、×2、20）。
     private func reviewDraft() -> SendReviewDraft {
         SendReviewDraft(
             route: [
-                .init(id: "pickup", label: "Pickup", value: "Subang Jaya", icon: AppIcon.Field.pickup),
-                .init(id: "dropoff", label: "Drop-off", value: "Kuala Lumpur", icon: AppIcon.Field.dropoff),
+                .init(
+                    id: "pickup", label: "Pickup", value: "Pavilion Kuala Lumpur",
+                    icon: AppIcon.Field.pickup, detail: "Bukit Bintang, Kuala Lumpur"
+                ),
+                .init(
+                    id: "dropoff", label: "Drop-off", value: "Mid Valley Megamall",
+                    icon: AppIcon.Field.dropoff, detail: "Lingkaran Syed Putra, Kuala Lumpur"
+                ),
             ],
             when: [.init(id: "when", label: "When", value: "12 Dec 2026, 15:00", icon: AppIcon.Field.clock)],
-            cargo: [.init(id: "cargo", label: "Cargo", value: "Small parcel · 2 kg", icon: AppIcon.Field.parcel)]
+            cargo: [.init(id: "cargo", label: "Cargo", value: "Parcel · M · 3 kg", icon: AppIcon.Field.parcel)],
+            senderContact: "Meng Gzuze · +60 12-345 6789",
+            recipientContact: "Amir Rahman · +60 12-987 6543",
+            serviceMode: .pooled,
+            quantity: 2,
+            note: "Handle with care — glass inside",
+            recommendedAmount: 20
+        )
+    }
+
+    /// T732 §4.5 长文本样本：
+    ///   · 地名 30+ 字符（2 行）：`Kuala Lumpur International Airport, Sepang`（41）
+    ///   · 区域 30+ 字符（2 行）：`Sepang District, Selangor Darul Ehsan`（37）
+    ///   · 姓名 20+ 字符 + 电话 16 字符（1 行尾部截断）：`Muhammad Amirul Firdaus`（22）+ ` · +60 12-345 6789`
+    ///   · 备注 60+ 字符（3 行内换行）：`Handle with care — glass inside, keep upright, do not stack`（65）
+    private func longTextReviewDraft() -> SendReviewDraft {
+        SendReviewDraft(
+            route: [
+                .init(
+                    id: "pickup", label: "Pickup",
+                    value: "Kuala Lumpur International Airport, Sepang",
+                    icon: AppIcon.Field.pickup,
+                    detail: "Sepang District, Selangor Darul Ehsan"
+                ),
+                .init(
+                    id: "dropoff", label: "Drop-off", value: "Mid Valley Megamall",
+                    icon: AppIcon.Field.dropoff, detail: "Lingkaran Syed Putra, Kuala Lumpur"
+                ),
+            ],
+            when: [.init(id: "when", label: "When", value: "12 Dec 2026, 15:00", icon: AppIcon.Field.clock)],
+            cargo: [.init(id: "cargo", label: "Cargo", value: "Parcel · M · 3 kg", icon: AppIcon.Field.parcel)],
+            senderContact: "Muhammad Amirul Firdaus · +60 12-345 6789",
+            recipientContact: "Amir Rahman · +60 12-987 6543",
+            serviceMode: .charter,
+            quantity: 2,
+            note: "Handle with care — glass inside, keep upright, do not stack",
+            recommendedAmount: 20
         )
     }
 
     @MainActor
     func testSendReviewFilled() throws {
         try SnapshotHarness.assert(
-            stage(SendReviewContent(draft: reviewDraft(), suggestedPrice: "RM 18.00")),
+            stage(SendReviewContent(draft: reviewDraft(), suggestedPrice: "RM 20")),
             name: "SendReviewContent_default",
-            size: CGSize(width: width, height: 620)
+            size: CGSize(width: width, height: 840)
         )
     }
 
     @MainActor
     func testSendReviewFilledDark() throws {
         try SnapshotHarness.assert(
-            stage(SendReviewContent(draft: reviewDraft(), suggestedPrice: "RM 18.00")),
+            stage(SendReviewContent(draft: reviewDraft(), suggestedPrice: "RM 20")),
             name: "SendReviewContent_default_dark",
-            size: CGSize(width: width, height: 620),
+            size: CGSize(width: width, height: 840),
             scheme: .dark
+        )
+    }
+
+    /// T732 §4.5：长地址 2 行、长备注自动换行 ≤3 行、长联系人 1 行 tail 截断（默认字号档）。
+    @MainActor
+    func testSendReviewLongText() throws {
+        try SnapshotHarness.assert(
+            stage(SendReviewContent(draft: longTextReviewDraft(), suggestedPrice: "RM 20")),
+            name: "SendReviewContent_longText",
+            size: CGSize(width: width, height: 900)
+        )
+    }
+
+    /// T732 §4.6：同上长文本在 Dynamic Type AX1 档（画面放大后边界仍守住）。
+    @MainActor
+    func testSendReviewLongTextAX1() throws {
+        try SnapshotHarness.assert(
+            stage(SendReviewContent(draft: longTextReviewDraft(), suggestedPrice: "RM 20")),
+            name: "SendReviewContent_longText_ax1",
+            size: CGSize(width: width, height: 1180),
+            dynamicTypeSize: .accessibility1
+        )
+    }
+
+    /// T732：无推荐金额 → 金额 `—`、± 禁用（不编数字）；Note 缺省 → `—`。
+    @MainActor
+    func testSendReviewNoRecommendedAmount() throws {
+        let draft = SendReviewDraft(
+            route: [
+                .init(id: "pickup", label: "Pickup", value: "Subang Jaya", icon: AppIcon.Field.pickup),
+                .init(id: "dropoff", label: "Drop-off", value: "Kuala Lumpur", icon: AppIcon.Field.dropoff),
+            ],
+            when: [.init(id: "when", label: "When", value: "12 Dec 2026, 15:00", icon: AppIcon.Field.clock)],
+            cargo: [.init(id: "cargo", label: "Cargo", value: "Small parcel · 2 kg", icon: AppIcon.Field.parcel)],
+            recommendedAmount: nil
+        )
+        try SnapshotHarness.assert(
+            stage(SendReviewContent(draft: draft, suggestedPrice: "—")),
+            name: "SendReviewContent_noAmount",
+            size: CGSize(width: width, height: 780)
         )
     }
 

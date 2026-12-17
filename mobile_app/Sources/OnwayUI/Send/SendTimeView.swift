@@ -4,7 +4,7 @@
 // 这一页做什么
 // ═══════════════════════════════════════════════════════════════════════════
 //
-// 寄件流程第三步：告诉平台「什么时候来取」。
+// 寄件流程第二步（Sender v3 三步流程；T732）：告诉平台「什么时候来取」。
 //
 // 两种模式（SCREENS B3 + M-04 §4.5）：
 //   · `Exact time`  —— 一个精确时刻
@@ -199,12 +199,12 @@ public struct TimeModeContent: View {
         didAttemptSubmit ? draft.validate() : nil
     }
 
-    /// 步条步数按角色派生（T659）：寄件第 3/4 步；承运五步化后是第 4/5 步。
-    /// 与文案 key 同一真源（`role`），不另加参数——两处装配传不同 role 即可，
-    /// 寄件侧行为恒不变。
+    /// 步条步数按角色派生（T659/T732）：寄件 v3 三步流程是第 2/3 步
+    /// （T732：原第 3/4 步，去 Places 后前移；副标 send.time.subtitle 已改 Step 2 of 3）；
+    /// 承运仍是第 4/5 步。与文案 key 同一真源（`role`），两处装配传不同 role 即可。
     private var stepBar: (current: Int, total: Int) {
         switch role {
-        case .send: return (3, 4)
+        case .send: return (2, 3)
         case .carry: return (4, 5)
         }
     }
