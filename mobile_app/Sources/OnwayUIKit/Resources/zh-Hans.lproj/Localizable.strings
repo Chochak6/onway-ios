@@ -1066,6 +1066,16 @@
 	<string>寄送方式</string>
 	<key>send.review.submit</key>
 	<string>提交请求</string>
+	<key>send.review.submitFailed</key>
+	<string>请求没发出去，请重试</string>
+	<key>send.review.submitIncomplete</key>
+	<string>包裹信息不完整或不合法，请返回检查</string>
+	<key>send.review.submitNeedMapPin</key>
+	<string>请先在地图上选好取件地和送达地</string>
+	<key>send.review.submitNeedSignIn</key>
+	<string>登录已失效，请重新登录</string>
+	<key>send.review.submitOffline</key>
+	<string>网络连不上，检查后重试</string>
 	<key>send.review.submitting</key>
 	<string>提交中…</string>
 	<key>send.review.subtitle</key>

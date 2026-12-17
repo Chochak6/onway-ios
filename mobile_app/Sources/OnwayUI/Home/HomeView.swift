@@ -74,6 +74,14 @@ public extension EnvironmentValues {
     }
 }
 
+/// 建单前的本地校验失败（T739）：只带一条给用户看的文案。
+///
+/// 用专用类型而不是 `String` 当 `Result` 的 failure —— `Result` 的 Failure 必须
+/// 符合 `Error`，而把文案包一层也让「这是本地校验、不是网络错误」在类型上可辨。
+struct SendRequestValidationError: Error {
+    let message: String
+}
+
 // MARK: - 首页 Send 段：联系人抽屉 / 地图选点目标（T733）
 
 /// 首页 Send 段地址卡打开中的联系人抽屉。
@@ -267,6 +275,20 @@ public struct HomeView: View {
     /// 所以这里只留一个单号做信号，不伪造订单对象、不触碰仓储。
     /// 重启后小卡消失——后端接上后由服务端状态驱动（见 T424 卡面边界）。
     @State private var submittedOrderId: String?
+
+    // MARK: - 建单提交（T739）
+    //
+    // 新建链 `.sendReview` 的 Submit 走既有 `RequestRepository.createRequest`。
+    // 三个状态各自独立：
+    //   · isSubmittingOrder  请求在飞 → Review 的按钮转 loading 且禁用（防连点）
+    //   · submitErrorMessage 失败原因（可读文案）→ 既有 AppToast 提示、留在 Review 可重试
+    //   · submittedOrderId   成功后才写（用服务端返回的 orderId，不再随机）
+    /// 建单请求进行中（防连点）。
+    @State private var isSubmittingOrder = false
+    /// 建单失败的一次性提示文案；nil = 无错误。
+    @State private var submitErrorMessage: String?
+    /// 控制失败 toast 的显示（`AppToast` 需要 Binding<Bool>）。
+    @State private var showsSubmitError = false
 
     /// 匹配悬浮卡是否收成了左侧小窗（T707）。
     ///
@@ -566,6 +588,14 @@ public struct HomeView: View {
         .appToast(
             isPresented: $showMatchRefreshFailed,
             message: L10n.text("common.loadFailed"),
+            tone: .info
+        )
+        // T739：建单失败的一次性提示（留在 Review、不写单号、可重试）。
+        // 用 `.info`：`AppToast` 目前只有 success/info 两档（加 error 档要改
+        // OnwayUIKit 的 AppToast，不在 T739 allowed 内），失败文案本身已说明问题。
+        .appToast(
+            isPresented: $showsSubmitError,
+            message: submitErrorMessage ?? L10n.text("send.review.submitFailed"),
             tone: .info
         )
         // T733：地图选点（复用既有 MapPickerView，单字段锁 P 或 D）。
@@ -1393,23 +1423,22 @@ public struct HomeView: View {
         case .sendReview:
             SendReviewView(
                 draft: reviewDraft(),
+                isSubmitting: isSubmittingOrder,
                 onAmountChange: { amountRM in
                     // T733：金额步进回调（整数 RM）→ 既有 userOfferedPrice（Money，分=RM×100）。
                     userOfferedPrice = SendReviewAmount.offeredPriceMoney(amountRM)
                 }
             ) {
-                // 提交后回主页（T424）。T346 时这里是 `path.append(.matches)` 直达
-                // 匹配列表；用户定稿推翻了它：**发单即回主页，无下一页落点**，
-                // 匹配只能从主页底部小卡下钻（见 `homeScreen` 的 footer）。
+                // T739：真实建单（`POST /delivery-requests`）。
                 //
-                // 真正的建单仍要等后端接上（PRODUCT.md 的 M-04：提交后订单进 PENDING）。
-                // 这里只记一个单号让小卡出现，不发请求、不伪造订单状态。
+                // 成功：用服务端返回的 `order.orderId` 作为 `submittedOrderId`
+                // （不再随机 GP-xxxx），走既有 `.onChange(of: submittedOrderId)`
+                // 回主页 + 悬浮小卡逻辑。**不在这里 `path.removeAll()`**：在
+                // `navigationDestination` 闭包里改 `path` 只退一级（实测 2026-12-14），
+                // 退栈交给根视图的 `.onChange`。
                 //
-                // **不在这里 `path.removeAll()`**：在 `navigationDestination`
-                // 闭包里改 `path` 只退一级（实测 2026-12-14，
-                // SwiftUI 已知行为）。退栈交给根视图的
-                // `.onChange(of: submittedOrderId)`——栈宿主改 path 才可靠。
-                submittedOrderId = "GP-\(Int.random(in: 1000...9999))"
+                // 失败：留在 Review、不写单号、不伪造成功，用既有 AppToast 给可读文案。
+                submitSendRequest()
             }
 
         // ── 编辑寄件单 B1 → B2 → B3 → B4（T425，仅 PENDING）──
@@ -1996,6 +2025,160 @@ public struct HomeView: View {
         guard let lower, let value = Double(lower) else { return nil }
         let liters = Int((value * 1000).rounded(.down))
         return PositiveInt(liters)
+    }
+
+    // MARK: - 建单提交（T739）
+
+    /// 把当前四步草稿装配成 `RequestDraft`（`POST /delivery-requests` 的请求体来源）。
+    ///
+    /// 字段映射（权威 `docs/backend/02-delivery-create.md` §「创建寄件请求」）：
+    ///
+    /// | RequestDraft | 来源 | 说明 |
+    /// |---|---|---|
+    /// | `parcelName` | `sendParcel.effectiveParcelName`（`other` 时为手输品名） | trim 后 1–80；空 → 本地拦 |
+    /// | `parcelType` | `sendParcel.kind.rawValue`（documents/parcel/box/fragile/other） | `CreateRequestBody` 统一 `uppercased()` 发；**与 spec 五枚举非一一对应，见 PR 待确认项** |
+    /// | `weightKg` | `sendParcel.weightText` → Int | 必须正整数（spec 1–500；非整数本地拦，不四舍五入） |
+    /// | `dimensions` | `sendParcel.dimensions` 三边 → Int | 必须都在 1–300，否则 `PackageDimensions` 构造为 nil → 本地拦 |
+    /// | `pickup` | `pickupAddress.coordinate` | T737 起地图选点才有坐标；样例地址无坐标 → 本地拦（**不编造**） |
+    /// | `destination` | `dropoffAddress.coordinate` | 同上 |
+    /// | `expectedPickupWindow` | `sendTime`（exact → [t, t+1h]；window → [earliest, latest]） | `DateInterval`，由 `CreateRequestBody` 转 ISO8601 UTC |
+    /// | `userOfferedPrice` | `userOfferedPrice`（仅用户 ± 调过金额时非 nil） | `Money(cents: RM×100, "MYR")`；未调 → nil，不发该字段 |
+    ///
+    /// 返回 `Result`：失败时带一条**可读文案**（本地校验缺项用 `send.review.submitIncomplete`，
+    /// 请求失败用 `send.review.submitFailed`），由调用方统一 toast，不伪造成功。
+    private func buildRequestDraft() -> Result<RequestDraft, SendRequestValidationError> {
+        Self.makeRequestDraft(
+            parcel: sendParcel,
+            pickup: pickupAddress,
+            dropoff: dropoffAddress,
+            time: sendTime,
+            offeredPrice: userOfferedPrice
+        )
+    }
+
+    /// 纯装配（internal static，便于单测直接断言映射）。
+    ///
+    /// 不读任何 `@State`：五个入参就是全部输入，因此可以在测试里逐字段断言
+    /// 「UI 到底会发什么上去」，不需要起 SwiftUI 宿主。
+    static func makeRequestDraft(
+        parcel: SendParcelDraft,
+        pickup: HomeSendAddress,
+        dropoff: HomeSendAddress,
+        time: SendTimeDraft,
+        offeredPrice: Money?
+    ) -> Result<RequestDraft, SendRequestValidationError> {
+        // 包裹名（spec：trim 后 1–80）。
+        //
+        // `.other` → 用户手输品名；其余类型 → 类型标签本身（`Documents` / `Parcel` …）。
+        // 不能用 `effectiveParcelName`：它对非 `.other` 一律返回空串（那是 B1 输入框
+        // 的显隐口径，不是提交口径），直接用会把这四类全部拦成本地错误。
+        let parcelName = parcel.kind == .other
+            ? parcel.parcelName.trimmingCharacters(in: .whitespacesAndNewlines)
+            : L10n.text(parcel.kind.titleKey)
+        guard !parcelName.isEmpty else {
+            return .failure(SendRequestValidationError(message: L10n.text("send.review.submitIncomplete")))
+        }
+
+        guard let weight = Int(parcel.weightText.trimmingCharacters(in: .whitespaces)),
+              let weightKg = PositiveInt(weight) else {
+            return .failure(SendRequestValidationError(message: L10n.text("send.review.submitIncomplete")))
+        }
+
+        let dims = parcel.dimensions
+        guard let length = Int(dims.length.trimmingCharacters(in: .whitespaces)),
+              let width = Int(dims.width.trimmingCharacters(in: .whitespaces)),
+              let height = Int(dims.height.trimmingCharacters(in: .whitespaces)),
+              let dimensions = PackageDimensions(length: length, width: width, height: height) else {
+            return .failure(SendRequestValidationError(message: L10n.text("send.review.submitIncomplete")))
+        }
+
+        // 坐标：T737 起只有「在地图上选过点」才有；样例地址没有坐标。
+        // 这里不编造位置（KL 中心点之类）—— 没有坐标就明确拦下并提示去选点。
+        guard let pickupPoint = pickup.coordinate,
+              let dropoffPoint = dropoff.coordinate else {
+            return .failure(SendRequestValidationError(message: L10n.text("send.review.submitNeedMapPin")))
+        }
+
+        return .success(
+            RequestDraft(
+                parcelName: parcelName,
+                parcelType: parcel.kind.rawValue,
+                weightKg: weightKg,
+                dimensions: dimensions,
+                pickup: pickupPoint,
+                destination: dropoffPoint,
+                expectedPickupWindow: expectedPickupWindow(from: time),
+                userOfferedPrice: offeredPrice
+            )
+        )
+    }
+
+    /// B3 时间草稿 → 期望取件窗口（纯函数，同口径可单测）。
+    ///
+    /// - `.exact`：单点时刻 → `[t, t + 1 小时]`（spec 要求 `end > start`，不能相等）。
+    /// - `.window`：`[earliest, latest]` 原样；若两端相同则补 1 小时，避免被后端以
+    ///   「end 必须晚于 start」拒绝。
+    ///
+    /// 不做时区换算：`sendTime` 的 `Date` 已是绝对时刻，`CreateRequestBody.WindowBody`
+    /// 负责按 ISO8601 UTC 编码（Asia/Kuala_Lumpur 只在展示层出现）。
+    static func expectedPickupWindow(from time: SendTimeDraft) -> DateInterval {
+        switch time.mode {
+        case .exact:
+            return DateInterval(start: time.exact, duration: 3600)
+        case .window:
+            if time.latest > time.earliest {
+                return DateInterval(start: time.earliest, end: time.latest)
+            }
+            return DateInterval(start: time.earliest, duration: 3600)
+        }
+    }
+
+    /// Review 页 Submit：真实调用 `requests.createRequest`。
+    ///
+    /// - 防连点：`isSubmittingOrder` 为真直接返回（Review 的按钮同时转 loading 且禁用）。
+    /// - 成功：`submittedOrderId = summary.orderId`（服务端单号，**不再随机**），
+    ///   回主页与悬浮小卡由既有 `.onChange(of: submittedOrderId)` 承担。
+    /// - 失败：留在 Review（不 append / 不 removeAll）、不写单号、toast 可读文案，可重试。
+    private func submitSendRequest() {
+        guard !isSubmittingOrder else { return }
+
+        let draft: RequestDraft
+        switch buildRequestDraft() {
+        case .success(let value):
+            draft = value
+        case .failure(let validation):
+            submitErrorMessage = validation.message
+            showsSubmitError = true
+            return
+        }
+
+        isSubmittingOrder = true
+        Task {
+            defer { isSubmittingOrder = false }
+            do {
+                let summary = try await requests.createRequest(draft)
+                submittedOrderId = summary.orderId
+            } catch let error as AppError {
+                submitErrorMessage = Self.submitFailureMessage(for: error)
+                showsSubmitError = true
+            } catch {
+                submitErrorMessage = L10n.text("send.review.submitFailed")
+                showsSubmitError = true
+            }
+        }
+    }
+
+    /// `AppError` → 可读文案。只区分**用户能据此行动**的几类，其余统一一句。
+    /// 不把状态码/原始错误暴露给用户（G-05）。
+    private static func submitFailureMessage(for error: AppError) -> String {
+        switch error {
+        case .dependencyUnavailable:
+            return L10n.text("send.review.submitOffline")
+        case .unauthenticated:
+            return L10n.text("send.review.submitNeedSignIn")
+        default:
+            return L10n.text("send.review.submitFailed")
+        }
     }
 
     // MARK: - 复核页数据（T733 接线）

@@ -18,6 +18,18 @@ public final class RequestRepositoryMock: RequestRepository, @unchecked Sendable
     private var accepted: [String: AcceptedOrder]
     private let currentUserId: String
     private var nextSequence: Int = 1
+    /// 最近一次 `createRequest` 收到的草稿（T739）。
+    ///
+    /// 给测试断言「UI 到底把哪些字段发上去了」用（尤其 `userOfferedPrice`
+    /// 未调金额时必须是 nil）。只在读的时候加锁，不改变任何既有行为。
+    private var recordedDrafts: [RequestDraft] = []
+
+    /// 最近一次建单的草稿；从没建过单时为 nil。
+    public var lastCreatedDraft: RequestDraft? {
+        lock.lock()
+        defer { lock.unlock() }
+        return recordedDrafts.last
+    }
 
     public init(
         requests: [OrderSummary] = [],
@@ -38,6 +50,7 @@ public final class RequestRepositoryMock: RequestRepository, @unchecked Sendable
 
         let id = String(format: "REQ-%04d", nextSequence)
         nextSequence += 1
+        recordedDrafts.append(draft)
 
         // 状态一律 PENDING —— 客户端不能指定（M-04 §5.2）。
         let order = OrderSummary(

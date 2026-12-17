@@ -545,6 +545,11 @@ send.review.sectionAmount	1	1
 send.review.sectionOrder	1	1
 send.review.sendAs	1	1
 send.review.submit	1	1
+send.review.submitFailed	1	1
+send.review.submitIncomplete	1	1
+send.review.submitNeedMapPin	1	1
+send.review.submitNeedSignIn	1	1
+send.review.submitOffline	1	1
 send.review.submitting	1	1
 send.review.subtitle	1	1
 send.review.title	1	1
