@@ -75,6 +75,34 @@ final class CreateRequestBodyOtherNoteTests: XCTestCase {
         XCTAssertEqual((json["otherNote"] as? String)?.count, 500)
     }
 
+    // MARK: - parcelName 的 1–80 编码兜底（T744 复审缺陷）
+
+    /// 超长 `parcelName` 在编码层被降级为空串（不截断、不静默改写），
+    /// 让后端按 spec 明确报 `parcelName` 必填失败 —— 而不是发 81 字符换回通用 400。
+    func testOversizedParcelNameIsDroppedNotTruncated() throws {
+        var draft = draft(otherNote: nil)
+        draft.parcelName = String(repeating: "n", count: 81)
+        let json = try encode(draft)
+        XCTAssertEqual(json["parcelName"] as? String, "", "超长名称降级为空串，不截断成 80 字符冒充合法")
+    }
+
+    /// 空白名称同样降级为空串（spec：空白串按缺失处理）。
+    func testBlankParcelNameIsDropped() throws {
+        var draft = draft(otherNote: nil)
+        draft.parcelName = "   "
+        XCTAssertEqual(try encode(draft)["parcelName"] as? String, "")
+    }
+
+    /// 合法名称（1–80，含边界 80）原样通过，且前后空白被 trim。
+    func testValidParcelNamePassesThroughAndIsTrimmed() throws {
+        var draft = draft(otherNote: nil)
+        draft.parcelName = "  Small parcel  "
+        XCTAssertEqual(try encode(draft)["parcelName"] as? String, "Small parcel")
+
+        draft.parcelName = String(repeating: "m", count: 80)
+        XCTAssertEqual((try encode(draft)["parcelName"] as? String)?.count, 80)
+    }
+
     /// `parcelType` 仍统一大写化（映射表给的值本来就是大写，这里守回归）。
     func testParcelTypeIsUppercased() throws {
         var lower = draft(otherNote: nil)

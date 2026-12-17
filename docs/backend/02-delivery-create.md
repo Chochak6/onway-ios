@@ -242,9 +242,17 @@
 | Other | `GENERAL` | 枚举保持封闭、不新增 `OTHER`；「其他」的语义由 `otherNote` 承载 |
 
 `ELECTRONICS` / `FOOD` / `APPAREL` 本期 UI 没有对应入口，因此客户端不会产出这三个值（不是漏映射）。
-`otherNote` 的传值口径：仅当用户选「Other」时，把 B1 手输品名（trim 后、≤ 500 字符）作为
-`otherNote` 一并发出；**其余四类整字段不出现**（客户端用 `encodeIfPresent` 保证不传 `null`/空串，
-而不是依赖服务端的静默忽略）。手输品名为空或超 500 时在客户端本地拦下，不发请求。
+`parcelName` 与 `otherNote` 是**两个字段、两套约束**，客户端按 spec 的分工装配：
+
+- `parcelName`（trim 后 1–80）= **包裹名称**，恒取本地化品类标签（`Documents` / `Parcel` / `Box` /
+  `Fragile` / `Other`），因此天然落在 1–80，不把用户手输的长文本塞进这个字段。
+- `otherNote`（≤ 500）= 「其他」的**手输说明**，仅当用户选「Other」时发出；**其余四类整字段不出现**
+  （客户端用 `encodeIfPresent` 保证不传 `null`/空串，而不是依赖服务端的静默忽略）。
+- 本地校验：手输说明空白或 > 500 时在客户端拦下不发请求；`parcelName` 在装配层按 1–80 校验，
+  编码层再对称兜底一次（超长/空白降级为空串，由后端按必填失败明确报错，**不静默截断用户数据**）。
+
+> 为什么 `.other` 不让 `parcelName` 也取手输全文：那会把「说明」挤进一个 80 上限的字段，
+> 要么越界 400、要么被迫把 500 的额度浪费掉。名称与说明分开，两个约束才都成立。
 实现位置：`HomeView.makeRequestDraft`（映射表 `HomeView.parcelType(for:)`）、
 `RequestRepositoryLive.CreateRequestBody`（编码）。
 

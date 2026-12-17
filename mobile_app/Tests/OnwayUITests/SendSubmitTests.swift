@@ -93,9 +93,11 @@ final class SendSubmitTests: XCTestCase {
             time: SendTimeDraft(),
             offeredPrice: nil
         ).get()
-        XCTAssertEqual(draft.parcelName, "Wooden crate")
+        // 方案 A（T743 返修）：`parcelName` 是包裹名称（1–80），取本地化品类标签；
+        // 用户手输的说明进 `otherNote`（≤500）。两个字段各守各的约束。
+        XCTAssertEqual(draft.parcelName, L10n.text(ParcelKind.other.titleKey), "parcelName 取品类标签，不塞手输长文本")
         XCTAssertEqual(draft.parcelType, "GENERAL", "「其他」不新增 OTHER 枚举，落 GENERAL")
-        XCTAssertEqual(draft.otherNote, "Wooden crate", "「其他」的手输品名同时作为 otherNote 发出")
+        XCTAssertEqual(draft.otherNote, "Wooden crate", "「其他」的手输品名进 otherNote")
     }
 
     // MARK: - 1b. parcelType 映射表（T743，spec 五枚举封闭）
@@ -205,12 +207,15 @@ final class SendSubmitTests: XCTestCase {
         }
     }
 
-    /// 恰好 500 字符 → 放行（边界值不能误拦）。
+    /// `otherNote` 的 500 上限确实独立生效（不被 `parcelName` 的 80 上界连带限住）。
+    ///
+    /// 方案 A 下 `parcelName` 恒取品类标签（"Other"），所以 500 字符的说明能完整进
+    /// `otherNote`；这条用例守的正是「两个上限互不干扰」。
     func testMakeRequestDraftAcceptsOtherNoteAtLimit() throws {
-        let name = String(repeating: "b", count: HomeView.maxOtherNoteLength)
+        let note = String(repeating: "b", count: HomeView.maxOtherNoteLength)
         let parcel = SendParcelDraft(
             kind: .other,
-            parcelName: name,
+            parcelName: note,
             dimensions: ParcelDimensions(length: "30", width: "20", height: "10"),
             weightText: "1"
         )
@@ -222,7 +227,62 @@ final class SendSubmitTests: XCTestCase {
             offeredPrice: nil
         ).get()
         XCTAssertEqual(draft.otherNote?.count, HomeView.maxOtherNoteLength)
+        XCTAssertEqual(draft.parcelName, L10n.text(ParcelKind.other.titleKey))
+        XCTAssertLessThanOrEqual(draft.parcelName.count, HomeView.maxParcelNameLength)
         XCTAssertEqual(draft.parcelType, "GENERAL")
+    }
+
+    /// T744 复审缺陷回归：`otherNote` 501 字符 → 本地拦（500 边界之外一律不发）。
+    func testMakeRequestDraftRejectsOtherNoteOverLimit() {
+        let parcel = SendParcelDraft(
+            kind: .other,
+            parcelName: String(repeating: "c", count: HomeView.maxOtherNoteLength + 1),
+            dimensions: ParcelDimensions(length: "30", width: "20", height: "10"),
+            weightText: "1"
+        )
+        let result = HomeView.makeRequestDraft(
+            parcel: parcel,
+            pickup: address(name: "A", coordinate: pickupPoint),
+            dropoff: address(name: "B", coordinate: dropoffPoint),
+            time: SendTimeDraft(),
+            offeredPrice: nil
+        )
+        switch result {
+        case .success:
+            XCTFail("otherNote 超过 500 必须本地拦下")
+        case .failure(let error):
+            XCTAssertEqual(error.message, L10n.text("send.review.submitIncomplete"))
+        }
+    }
+
+    /// `parcelName` 的 1–80 契约（T744 复审缺陷的核心）：
+    /// 非 `.other` 四类的名称来自本地化标签，必须都落在 1–80；
+    /// 且长度校验本身对 80 放行、81 拒绝。
+    func testParcelNameStaysWithinContractForAllKinds() throws {
+        XCTAssertEqual(HomeView.maxParcelNameLength, 80)
+        XCTAssertTrue(HomeView.isValidParcelName(String(repeating: "a", count: 80)), "80 是合法上界")
+        XCTAssertFalse(HomeView.isValidParcelName(String(repeating: "a", count: 81)), "81 必须拒绝")
+        XCTAssertFalse(HomeView.isValidParcelName("   "), "空白按缺失处理")
+
+        for kind in ParcelKind.allCases {
+            let parcel = SendParcelDraft(
+                kind: kind,
+                parcelName: kind == .other ? "Wooden crate" : "",
+                dimensions: ParcelDimensions(length: "30", width: "20", height: "10"),
+                weightText: "1"
+            )
+            let draft = try HomeView.makeRequestDraft(
+                parcel: parcel,
+                pickup: address(name: "A", coordinate: pickupPoint),
+                dropoff: address(name: "B", coordinate: dropoffPoint),
+                time: SendTimeDraft(),
+                offeredPrice: nil
+            ).get()
+            XCTAssertTrue(
+                HomeView.isValidParcelName(draft.parcelName),
+                "\(kind) 产出的 parcelName \"\(draft.parcelName)\" 不在 1–80 —— 真实后端会 400"
+            )
+        }
     }
 
     /// 缺坐标（样例地址没有 coordinate）→ 本地拦下并给「先去地图选点」的文案，

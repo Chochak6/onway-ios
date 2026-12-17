@@ -166,7 +166,14 @@ struct CreateRequestBody: Encodable, Sendable {
     let userOfferedPrice: MoneyBody?
 
     init(draft: RequestDraft) {
-        self.parcelName = draft.parcelName
+        // 包裹名称（spec：trim 后 1–80）。装配层 `HomeView.makeRequestDraft` 已校验，
+        // 这里**对称兜底**：编码层是发请求前的最后一道，超长值发上去只会换回 400
+        // 与一条通用失败提示。做法与 `otherNote` 一致 —— **降级为空串**而不是截断：
+        // 截断会静默改写用户数据（81 字符砍成 80 条「看起来成功」的请求），
+        // 而空串会让后端按 §7.3 明确报 `parcelName` 必填失败，错误位置仍然正确。
+        // 合法值原样通过，不受影响。
+        let trimmedName = draft.parcelName.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.parcelName = (1...80).contains(trimmedName.count) ? trimmedName : ""
         // spec 的枚举是大写（`DOCUMENT`）。`RequestDraft.parcelType` 是自由 String，
         // 这里只做大写化，**不做枚举校验**：认不出就让它原样发上去，
         // 由后端按 §7.3 回 400 并指明该字段 —— 客户端自己拦会拦成
