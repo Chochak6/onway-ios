@@ -236,11 +236,22 @@ public struct HomeSendAddress: Equatable, Sendable {
         name: "Pavilion Kuala Lumpur",
         region: "Bukit Bintang, Kuala Lumpur",
         contactName: "Meng Gzuze",
-        contactPhone: "+60 12-345 6789"
+        contactPhone: "+60 12-345 6789",
+        // T746（真机缺陷）：样例地名是**真实地点**，补上它的真实坐标 ——
+        // 这不是「编造位置」，而是让默认样例也能直接建单。
+        //
+        // 为什么必须补：T739 的 `makeRequestDraft` 要求 pickup/destination 都有
+        // `coordinate` 才发请求（无坐标 → 本地拦「先去地图选点」）。样例地址此前
+        // 恒为 nil，用户不动地图就永远提交不了（真机反馈）。
+        // `GeoPoint.init` 是可失败初始化器（越界返回 nil），这里不写 `!`：
+        // 坐标确定合法，万一将来被改坏也只会退化成 nil（回到「先选点」），不会崩。
+        coordinate: GeoPoint(latitude: 3.1491, longitude: 101.7135)
     )
     public static let sampleDropoff = HomeSendAddress(
         name: "Mid Valley Megamall",
-        region: "Lingkaran Syed Putra, Kuala Lumpur"
+        region: "Lingkaran Syed Putra, Kuala Lumpur",
+        // 同上（T746）：Mid Valley Megamall 的真实坐标。
+        coordinate: GeoPoint(latitude: 3.1186, longitude: 101.6761)
     )
 }
 

@@ -181,13 +181,28 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         XCTAssertFalse(HomeCopy.recipientNamePlaceholder.isEmpty)
     }
 
-    /// T737：`HomeSendAddress.coordinate` 是**可选**参数（默认 nil）——
-    /// 旧 init 调用零改；样例地址不预置坐标（不编造位置）。
+    /// `HomeSendAddress.coordinate` 是**可选**参数（默认 nil）——
+    /// 旧 init 调用零改。
+    ///
+    /// T746 口径变更：样例地址**不再是 nil**。T737 当时的取舍是「样例不编造坐标」，
+    /// 但样例地名（Pavilion Kuala Lumpur / Mid Valley Megamall）本身是**真实地点**，
+    /// 给它补真实坐标不属编造；而 T739 起 `makeRequestDraft` 要求两端都有坐标才建单，
+    /// 样例恒为 nil 会让默认态永远提交不了（真机缺陷）。故改为断言「非 nil 且等于真实坐标」。
     func testHomeSendAddressCoordinateIsOptional() {
         let legacy = HomeSendAddress(name: "Pavilion Kuala Lumpur")
-        XCTAssertNil(legacy.coordinate, "不传 coordinate 时必须为 nil（样例不编造坐标）")
-        XCTAssertNil(HomeSendAddress.samplePickup.coordinate)
-        XCTAssertNil(HomeSendAddress.sampleDropoff.coordinate)
+        XCTAssertNil(legacy.coordinate, "不传 coordinate 时仍必须为 nil（默认值语义不变）")
+
+        // T746：样例地址带真实坐标（口径变更，见上）。
+        XCTAssertEqual(
+            HomeSendAddress.samplePickup.coordinate,
+            GeoPoint(latitude: 3.1491, longitude: 101.7135),
+            "Pavilion Kuala Lumpur 的真实坐标"
+        )
+        XCTAssertEqual(
+            HomeSendAddress.sampleDropoff.coordinate,
+            GeoPoint(latitude: 3.1186, longitude: 101.6761),
+            "Mid Valley Megamall 的真实坐标"
+        )
 
         let point = GeoPoint(latitude: 3.1491, longitude: 101.7135)
         let picked = HomeSendAddress(
@@ -199,6 +214,57 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         )
         XCTAssertEqual(picked.coordinate, point)
         XCTAssertEqual(picked.contactLine, "Meng Gzuze · +60 12-345 6789")
+    }
+
+    /// T746（真机缺陷回归）：**默认样例地址**（不做任何地图选点）就能走通
+    /// `makeRequestDraft` → `.success`，且 `pickup`/`destination` 等于样例坐标。
+    ///
+    /// 守的是什么：T739 起装配层要求两端都有坐标才建单（无坐标 → 本地拦
+    /// 「Pick the pickup and drop-off on the map first.」）。样例此前恒为 nil，
+    /// 用户不动地图就永远提交不了。这条用例把「默认态可提交」钉死 ——
+    /// 若有人再把样例坐标删掉，它会红。
+    func testDefaultSamplesCanBuildRequestWithoutMapPicking() throws {
+        let parcel = SendParcelDraft(
+            kind: .parcel,
+            dimensions: ParcelDimensions(length: "40", width: "30", height: "20"),
+            weightText: "3"
+        )
+        let result = HomeView.makeRequestDraft(
+            parcel: parcel,
+            pickup: .samplePickup,
+            dropoff: .sampleDropoff,
+            time: SendTimeDraft(),
+            offeredPrice: nil
+        )
+        switch result {
+        case .failure(let error):
+            XCTFail("默认样例必须能建单（否则用户不动地图永远提交不了）：\(error.message)")
+        case .success(let draft):
+            XCTAssertEqual(draft.pickup, GeoPoint(latitude: 3.1491, longitude: 101.7135))
+            XCTAssertEqual(draft.destination, GeoPoint(latitude: 3.1186, longitude: 101.6761))
+        }
+    }
+
+    /// T746 反向守护：**没有坐标**的自定义地址仍然被拦（不能因为样例补了坐标
+    /// 就把「不编造位置」的校验放开）。
+    func testAddressWithoutCoordinateIsStillRejected() {
+        let result = HomeView.makeRequestDraft(
+            parcel: SendParcelDraft(
+                kind: .parcel,
+                dimensions: ParcelDimensions(length: "40", width: "30", height: "20"),
+                weightText: "3"
+            ),
+            pickup: HomeSendAddress(name: "Somewhere without pin"),
+            dropoff: .sampleDropoff,
+            time: SendTimeDraft(),
+            offeredPrice: nil
+        )
+        switch result {
+        case .success:
+            XCTFail("没有取件坐标必须拦下，不能编造位置")
+        case .failure(let error):
+            XCTAssertEqual(error.message, L10n.text("send.review.submitNeedMapPin"))
+        }
     }
 
     /// T737：互换钮整组对调——坐标必须跟着地址一起走，不能留在地名那侧。
