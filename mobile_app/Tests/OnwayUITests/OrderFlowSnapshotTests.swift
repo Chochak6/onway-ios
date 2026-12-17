@@ -207,7 +207,9 @@ final class OrderFlowSnapshotTests: XCTestCase {
         try SnapshotHarness.assert(
             stage(SendReviewContent(draft: reviewDraft(), suggestedPrice: "RM 20")),
             name: "SendReviewContent_default",
-            size: CGSize(width: width, height: 840)
+            // T747：一屏化后内容层实测 555pt（402pt 宽），画布收到 600 留余量；
+            // 原 840 是压缩前的高度，留着会让基线里大半是空白。
+            size: CGSize(width: width, height: 600)
         )
     }
 
@@ -216,7 +218,7 @@ final class OrderFlowSnapshotTests: XCTestCase {
         try SnapshotHarness.assert(
             stage(SendReviewContent(draft: reviewDraft(), suggestedPrice: "RM 20")),
             name: "SendReviewContent_default_dark",
-            size: CGSize(width: width, height: 840),
+            size: CGSize(width: width, height: 600),
             scheme: .dark
         )
     }
@@ -227,7 +229,8 @@ final class OrderFlowSnapshotTests: XCTestCase {
         try SnapshotHarness.assert(
             stage(SendReviewContent(draft: longTextReviewDraft(), suggestedPrice: "RM 20")),
             name: "SendReviewContent_longText",
-            size: CGSize(width: width, height: 900)
+            // 长文本仍要能换行长高（§4 边界），给 720 留足。
+            size: CGSize(width: width, height: 720)
         )
     }
 
@@ -257,7 +260,7 @@ final class OrderFlowSnapshotTests: XCTestCase {
         try SnapshotHarness.assert(
             stage(SendReviewContent(draft: draft, suggestedPrice: "—")),
             name: "SendReviewContent_noAmount",
-            size: CGSize(width: width, height: 780)
+            size: CGSize(width: width, height: 560)
         )
     }
 

@@ -58,6 +58,17 @@ import SwiftUI
 import UIKit
 #endif
 
+/// 导航标题形态（T422 V5，T747 提到文件级）。
+///
+/// 为什么不在 `AppScreen` 里做嵌套类型：`AppScreen` 是泛型类型，引用它的嵌套类型
+/// 必须把两个泛型参数写全（`AppScreen<A, B>.TitleDisplayMode`），而这两个参数与
+/// 「标题大/小」毫无关系；写在页面参数上还会把泛型推断串到页面自己的返回类型。
+/// 提到文件级后，调用方直接写 `AppScreenTitleDisplayMode.inline` 或 `.inline`。
+public enum AppScreenTitleDisplayMode: Sendable, Equatable {
+    case large
+    case inline
+}
+
 public struct AppScreen<Content: View, Footer: View>: View {
 
     /// 导航栏右上角的操作按钮
@@ -82,10 +93,10 @@ public struct AppScreen<Content: View, Footer: View>: View {
     /// 时间行时大标题↔小栏居中跳变，固定 `.inline` 保持同一形态。
     /// 发散控制：类型在本文件定义（macOS 编译期也可用），默认 `.large`，
     /// 只允许调用方显式传 `.inline`，不把开关发散给每页自选。
-    public enum TitleDisplayMode: Sendable, Equatable {
-        case large
-        case inline
-    }
+    /// 兼容别名：枚举本体已提到文件级（T747）—— 它是纯值类型、与泛型无关，
+    /// 嵌在泛型类型里会让调用方被迫写 `AppScreen<X, Y>.TitleDisplayMode`，
+    /// 还容易把泛型参数推断串到页面自己的返回类型上。
+    public typealias TitleDisplayMode = AppScreenTitleDisplayMode
 
     private let titleDisplayMode: TitleDisplayMode
     private let content: Content
@@ -233,18 +244,25 @@ public struct AppScreen<Content: View, Footer: View>: View {
             EmptyView()
             #endif
         }
-        .overlay(alignment: .bottom) {
-            // T640 键盘新口径：footer **不再随键盘上浮**。
-            //
-            // 根因链（真机坐标实测证伪了两条路）：整个 AppScreen 的
-            // safe area 含键盘区 → ScrollView frame 底部 = 键盘上沿。
-            // ① safeAreaInset 内加忽略键盘区：inset 本身仍按键盘区排布；
-            // ② overlay 钉 ScrollView：frame 已缩，锚点跟着上沿走；
-            // ③ overlay 子视图忽略键盘区：只改子视图内部，不改锚点。
-            // 正解：整页根在 overlay 之后声明忽略键盘安全区，ScrollView
-            // frame 铺满到窗口真实底部，overlay 钉底纹丝不动；内容滚动
-            // 仍在全高 frame 内进行（聚焦框系统滚动到键盘上方，见下条
-            // `.scrollDismissesKeyboard` 同链）。
+        // ── 底栏：**只让滚动内容避让，不盖内容**（T747）───────────────
+        //
+        // 历史（T640）：footer 曾放 `.overlay(alignment: .bottom)`，目的是让底栏
+        // 「不随键盘上浮」。overlay 不参与布局 —— 内容区不会为它让出高度，
+        // 于是最后一张卡被压在底栏下面（用户真机：Review 的金额卡被「提交请求」遮住，
+        // 且必须下滑才能看到全部）。`stack` 底部那 56pt 只是尾部呼吸距，
+        // 而 `AppFooterBar` 实测高约 69pt（44 按钮 + 12+12 padding + 0.5 分隔线），
+        // 56 < 69，正好差一截。
+        //
+        // 修法：`.safeAreaInset(edge: .bottom)` —— 内容区由系统自动让出底栏高度，
+        // 滚到底时最后一张卡完整可见，且**底栏仍然固定**（不是随内容滚走）。
+        //
+        // 键盘口径保持不变（T640/T655 两条都还在，只是不再靠 overlay 实现）：
+        //   · 整页根继续 `.ignoresSafeArea(.keyboard, edges: .bottom)`：键盘弹起时
+        //     ScrollView frame 不缩，底栏锚点不动 —— 即「footer 不随键盘上浮」；
+        //   · 聚焦框可见性仍靠 ScrollView 系统滚动 + `.scrollDismissesKeyboard`；
+        //   · T655 的 `KeyboardDismissTapCatcher` 挂在更底层 overlay，未动。
+        // 换句话说：safeAreaInset 只负责「内容别被盖」，键盘行为一行没改。
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if hasFooter {
                 footerBar
             }
