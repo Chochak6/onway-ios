@@ -2279,6 +2279,40 @@
         }
       }
     },
+    "home.send.empty.hint.dropoff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a drop-off location to continue."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加送达地点后继续。"
+          }
+        }
+      }
+    },
+    "home.send.empty.hint.pickup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a pickup location to continue."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加取件地点后继续。"
+          }
+        }
+      }
+    },
     "home.send.next": {
       "extractionState": "manual",
       "localizations": {
