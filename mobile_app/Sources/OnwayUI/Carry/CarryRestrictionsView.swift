@@ -522,20 +522,15 @@ public struct CarryRestrictionsContent: View {
     private func restrictionRow(_ item: CarryRestriction) -> some View {
         let on = draft.isOn(item)
         let enabled = draft.isEnabled(item)
-        return Toggle(
+        return AppToggle(
+            label: L10n.text(item.titleKey),
             isOn: Binding(
                 get: { on },
                 set: { _ in draft.toggle(item) }
-            )
-        ) {
-            Text(L10n.text(item.titleKey))
-                .font(AppFont.body)
-                .foregroundStyle(enabled ? AppColor.textPrimary : AppColor.textDisabled)
-        }
-        .tint(AppColor.primary)
-        .disabled(!enabled)
+            ),
+            isEnabled: enabled
+        )
         .padding(.vertical, AppSpacing.md)
-        .accessibilityLabel(L10n.text(item.titleKey))
     }
 
     // MARK: - 已选计数 / 提示
@@ -563,14 +558,8 @@ public struct CarryRestrictionsContent: View {
 
     private var sharedDeliveryToggle: some View {
         CardContainer {
-            Toggle(isOn: $draft.sharedDelivery) {
-                Text(CarryRestrictionsCopy.sharedDelivery)
-                    .font(AppFont.body)
-                    .foregroundStyle(AppColor.textPrimary)
-            }
-            .tint(AppColor.primary)
-            .padding(.vertical, AppSpacing.sm)
-            .accessibilityLabel(CarryRestrictionsCopy.sharedDelivery)
+            AppToggle(label: CarryRestrictionsCopy.sharedDelivery, isOn: $draft.sharedDelivery)
+                .padding(.vertical, AppSpacing.sm)
         }
     }
 
