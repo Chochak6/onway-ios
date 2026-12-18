@@ -224,20 +224,18 @@ final class SendReviewStructureTests: XCTestCase {
             && lines.contains { $0.contains("sectionOrder") }
             && lines.contains { $0.contains("sectionAmount") },
             "三卡标题：Address / Order details / Recommended amount（T731 键）")
-        XCTAssertTrue(lines.contains { $0.contains("AppStepper(") },
-            "金额 ± 必须复用 T731 的 AppStepper（44pt 圆钮），不另写一套")
-        // T758：`valueFont` 参数已删，大号金额改由调用处 `.font(...)`。
-        // T760：金额字号按帧3 收到 `.title`（分组行内不再用 display 大标题号），
-        // 仍是「大号 + 等宽数字」，只是位阶从 display 降到 title。
-        XCTAssertTrue(lines.contains { $0.contains(".font(AppFont.title.weight(.bold))") },
-            "金额用大号 AppFont.title.weight(.bold)（帧3 分组行位阶）")
+        // T772：金额卡按设计稿 T769 review-final：44pt 描边圆钮（`.rb`）+ hero 34/700。
+        XCTAssertTrue(lines.contains { $0.contains("AmountStepButton(") },
+            "金额 ± 走 T772 设计稿 44pt 描边圆钮 AmountStepButton")
+        XCTAssertTrue(lines.contains { $0.contains("AppFont.amountHero") },
+            "金额用 AppFont.amountHero（34/700，设计稿 .amt）")
         XCTAssertTrue(lines.contains { $0.contains("send.review.amount.suggested") }
             && lines.contains { $0.contains("send.review.amount.adjust") }
             && lines.contains { $0.contains("send.review.amount.cashNote") },
             "小字走 T731 键 + T732 新增 cashNote 键")
-        // T758：`isEnabled` 参数已删，整组禁用改由调用处 `.disabled(amountRM == nil)`。
-        XCTAssertTrue(lines.contains { $0.contains(".disabled(amountRM == nil)") },
-            "无推荐值（nil）→ 步进器禁用")
+        // T772：无推荐值 → 圆钮压暗 0.4 且 adjustAmount 内部 stepped(nil) 不生效。
+        XCTAssertTrue(lines.contains { $0.contains(".opacity(amountRM == nil ? 0.4 : 1)") },
+            "无推荐值（nil）→ 步进圆钮压暗")
         XCTAssertTrue(lines.contains { $0.contains("AppKeyValueRow(") },
             "Order details 走既有 AppKeyValueRow（不另写一套 key-value）")
         XCTAssertFalse(lines.contains { $0.contains("AppPriceDock") },
@@ -266,8 +264,9 @@ final class SendReviewStructureTests: XCTestCase {
             "Order details 行数上限由 DetailRow.lineLimit 逐行表达（T770）")
         XCTAssertTrue(review.contains { $0.contains("var lineLimit: Int = 3") },
             "DetailRow 默认行数上限仍为 3 行（T758 口径，只有 Note 例外）")
-        XCTAssertTrue(review.contains { $0.contains("DetailRow(id: \"note\", label: SendReviewCopy.note, value: noteText, lineLimit: 2)") },
-            "Note 行 2 行 clamp + 尾部省略（T770；More 可点展开留给 T771）")
+        XCTAssertTrue(review.contains { $0.contains("DetailRow(id: \"note\", label: SendReviewCopy.note, value: noteText,") }
+            && review.contains { $0.contains("symbol: AppIcon.Cargo.documents, lineLimit: 2)") },
+            "Note 行：文档图标 + 2 行 clamp（T772 More 可点展开）")
 
         let kv = try codeLines(of: keyValuePath)
         XCTAssertTrue(kv.contains { $0.contains("LabeledContent {") },

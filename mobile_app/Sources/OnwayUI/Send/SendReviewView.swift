@@ -232,20 +232,22 @@ public struct SendReviewDraft: Equatable, Sendable {
 /// 纯展示逻辑，不改 draft、不改金额/数量口径；文案 `—` 为既有缺值占位。
 public enum SendReviewItemSpec {
 
-    /// - Returns: 主值（品名）+ 副行（规格串；nil = 无副行）。
-    public static func split(cargo: String?, quantity: Int) -> (name: String, spec: String?) {
-        guard let cargo else { return ("—", nil) }
+    /// - Returns: 主值（品名）+ `chips`（副行的胶囊数组，T772 设计稿 `row_item()`：
+    ///   `<span class="chp">M</span><span class="chp">3 kg</span><span class="chp">×2</span>`）。
+    ///   没有规格段且数量为 1 → chips 空数组（Item 退回单值行）。
+    public static func split(cargo: String?, quantity: Int) -> (name: String, chips: [String]) {
+        guard let cargo else { return ("—", []) }
         let trimmed = cargo.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return ("—", nil) }
+        guard !trimmed.isEmpty else { return ("—", []) }
 
         var parts = trimmed
             .components(separatedBy: " · ")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-        guard let name = parts.first else { return ("—", nil) }
+        guard let name = parts.first else { return ("—", []) }
         parts.removeFirst()
         if quantity > 1 { parts.append("×\(quantity)") }
-        return (name, parts.isEmpty ? nil : parts.joined(separator: " · "))
+        return (name, parts)
     }
 }
 
@@ -442,46 +444,95 @@ public struct SendReviewContent: View {
         let id: String
         let label: String
         let value: String
-        /// T770（方案 A）：副行 —— 只有 Item 用（`M · 3 kg · ×2`）；nil = 单值行，走旧路径。
+        /// T770（方案 A）：副行文字（T772 起 Review 只有 Item 用 chips；保留 subvalue 兼容）。
         var subvalue: String? = nil
-        /// 行内值行数上限：Note 2 行 clamp（T770）；其余沿用 §4 的 3 行。
+        /// T772（设计稿 `row_item`）：行首 20pt 图标（`AppIcon.Field.*`）。
+        var symbol: String? = nil
+        /// T772（设计稿 `.dchips`）：Item 副行的胶囊数组（`M` / `3 kg` / `×2`）。
+        var chips: [String] = []
+        /// 行内值行数上限：Note 2 行 clamp；其余沿用 §4 的 3 行。
         var lineLimit: Int = 3
     }
+
+    /// T772：Note 展开态（`More ⌄` 可点 → 页内展开全文；再点 `Less ⌃` 收起）。
+    @State private var isNoteExpanded = false
 
     private var orderDetailsSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             sectionTitle(SendReviewCopy.sectionOrder)
             AppInsetGroupedSection {
                 ForEach(Array(detailRows.enumerated()), id: \.element.id) { index, row in
-                    // 分隔线由 `AppInsetGroupedRow` 统一画（首行不画、左内缩 16pt），
-                    // 页面不再手画 Rectangle —— 与系统分组列表同一分工。
+                    // 分隔线由 `AppInsetGroupedRow` 统一画（首行不画、左内缩 16pt）。
                     AppInsetGroupedRow(isFirst: index == 0) {
-                        // T758：三个文本边界参数已删（AppKeyValueRow 改用 LabeledContent）。
-                        // 「值最多 3 行」这条 plan §4 规则由调用处 `.lineLimit(3)` 表达。
-                        // T770：Item 走「主值 + 副行」（方案 A，`subvalue`），其余行
-                        // `subvalue = nil` 仍走 T758 的单值路径（像素不变）。
-                        // 行数上限：Note 2 行 clamp + 尾部省略（可点展开留给 T771），
-                        // 其余沿用 3 行。
-                        // T770 追加（用户：「这里的字可以全部小一点，和声明的姓名电话一样大小就好」）：
-                        // 「姓名电话」= 地址块联系人行（`AppFont.subheadline` 15pt + textSecondary）
-                        // → Order details 的值整块降到**同一档 15/400 secondary**（不是设计稿 l3c 的 13）。
-                        // 做法 = T758 的「调用处表达」：`.font(AppFont.subheadline)` 走 SwiftUI 环境字体
-                        // （无需给 AppKeyValueRow 加参数）；secondary 色由 `valueTint` 传值 +
-                        // 外部 `.foregroundStyle` 让 label 也统一成 secondary。只包住 Order details。
-                        // Item 副行在 AppKeyValueRow 内仍是 13/400 tertiary（主值 15 后小一档+更浅 → 主次仍在）。
-                        AppKeyValueRow(
-                            label: row.label,
-                            value: row.value,
-                            valueTint: AppColor.textSecondary,
-                            subvalue: row.subvalue
-                        )
-                        .font(AppFont.subheadline)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .lineLimit(row.lineLimit)
-                        .truncationMode(.tail)
+                        if row.id == "note" {
+                            noteDetailRow(row)
+                        } else {
+                            // T772（设计稿 T769 review-final）：
+                            //   行首 20pt 图标（`symbol`）+ label 13/400 secondary +
+                            //   值 17/600 primary 右对齐；Item 值下方 3 个 chip 胶囊。
+                            AppKeyValueRow(
+                                label: row.label,
+                                value: row.value,
+                                subvalue: row.subvalue,
+                                symbol: row.symbol,
+                                chips: row.chips
+                            )
+                            .lineLimit(row.lineLimit)
+                            .truncationMode(.tail)
+                        }
                     }
                 }
             }
+        }
+    }
+
+    /// T772：Note 行 —— 设计稿 `row_note(collapsed=True)`：
+    /// 图标 + label `Note` + 值 17/600、2 行 clamp + 尾部省略；
+    /// 超 2 行时右侧出现绿色 `More` + `⌄`（**可点**展开全文，再点 `Less ⌃` 收起）。
+    @ViewBuilder
+    private func noteDetailRow(_ row: DetailRow) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: row.symbol ?? AppIcon.Cargo.documents)
+                .font(AppFont.title)
+                .foregroundStyle(AppColor.textSecondary)
+                .frame(width: 20, alignment: .center)
+                .padding(.top, 1)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+                    Text(row.label)
+                        .font(AppFont.footnote)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: AppSpacing.sm)
+                    Text(row.value)
+                        .font(AppFont.headline)
+                        .foregroundStyle(AppColor.textPrimary)
+                        .monospacedDigit()
+                        .multilineTextAlignment(.trailing)
+                        .lineLimit(isNoteExpanded ? nil : 2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if row.value.count > 44 {
+                    HStack {
+                        Spacer(minLength: 0)
+                        VStack(spacing: -1) {
+                            Text(isNoteExpanded ? "Less" : "More")
+                                .font(AppFont.footnote.weight(.semibold))
+                            Image(systemName: isNoteExpanded ? "chevron.up" : "chevron.down")
+                                .font(AppFont.captionSmall.weight(.semibold))
+                        }
+                        .foregroundStyle(AppColor.primary)
+                        .contentShape(Rectangle())
+                        .onTapGesture { isNoteExpanded.toggle() }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(isNoteExpanded ? "Less" : "More")
+                        .accessibilityAddTraits(.isButton)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -504,53 +555,72 @@ public struct SendReviewContent: View {
             .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? "—"
 
         return [
-            DetailRow(id: "item", label: SendReviewCopy.item, value: item.name, subvalue: item.spec),
-            // T770 追加：值降到 13 后腾出空间，评估过把 Note 放宽到 3 行 —— 实测
-            // **3 行满排时** 393×852 净空只剩 16pt（<24，402×874 是 35pt）→ 不放宽，
-            // **保持 2 行 clamp**（长备注实测 2 行时 393×852 净空 28pt 仍 ≥24）。
-            DetailRow(id: "note", label: SendReviewCopy.note, value: noteText, lineLimit: 2),
-            DetailRow(id: "sendAs", label: SendReviewCopy.sendAs, value: draft.serviceMode?.title ?? "—"),
-            DetailRow(id: "pickup", label: SendReviewCopy.pickup, value: pickupText),
+            // T772：按设计稿 `row_*()` 的顺序与图标：cube / 文档 / box / clock。
+            DetailRow(id: "item", label: SendReviewCopy.item, value: item.name,
+                      symbol: AppIcon.Field.parcel, chips: item.chips),
+            DetailRow(id: "note", label: SendReviewCopy.note, value: noteText,
+                      symbol: AppIcon.Cargo.documents, lineLimit: 2),
+            DetailRow(id: "sendAs", label: SendReviewCopy.sendAs, value: draft.serviceMode?.title ?? "—",
+                      symbol: AppIcon.Cargo.box),
+            DetailRow(id: "pickup", label: SendReviewCopy.pickup, value: pickupText,
+                      symbol: AppIcon.Field.clock),
         ]
     }
 
     // MARK: - ③ Recommended amount
 
     private var amountSection: some View {
-        // T770（净空）：金额卡这段的标题 → 分组 → 说明间距 sm(8) → xs(4)（两处各省 4pt）。
-        // 只动金额卡这一组；其它段的 lg/sm 不动。
-        VStack(alignment: .leading, spacing: AppSpacing.xs) {
-            sectionTitle(SendReviewCopy.sectionAmount)
-            AppInsetGroupedSection {
-                AppInsetGroupedRow(isFirst: true) {
-                    // T758：字体/边界/禁用四个参数已删，改由调用处表达：
-                    //   · 字号 → `.font(...)`（金额大号是页面的事）；
-                    //   · 边界 → 到界时不回调（`adjustAmount` 内部已用 `stepped` 夹住）；
-                    //   · 无推荐值 → 整组 `.disabled(amountRM == nil)`，系统自动灰化。
-                    AppStepper(
-                        valueText: SendReviewAmount.displayText(amountRM),
-                        decreaseLabel: SendReviewCopy.amountDecrease,
-                        increaseLabel: SendReviewCopy.amountIncrease,
-                        onDecrease: { adjustAmount(by: -1) },
-                        onIncrease: { adjustAmount(by: 1) }
-                    )
-                    .font(AppFont.title.weight(.bold))
-                    .disabled(amountRM == nil)
-                }
+        // T772：按设计稿 T769 `review-final-light.png` / `.card amtcard` 金额卡：
+        //   · 一张白卡（`.card`：radius 16 · padding 16；实测底为 #FFFFFF，不是淡青 `--soft`）
+        //   · eyebrow `Recommended amount` 13/600 primary
+        //   · hero 金额：`RM` 20/600 + 数字 34/700（`AppFont.amountHero`）；右侧 44pt 圆钮 − +
+        //   · 底部说明 13/400 secondary（`Paid in cash on delivery · …`）
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            Text(SendReviewCopy.sectionAmount)
+                .font(AppFont.footnote.weight(.semibold))
+                .foregroundStyle(AppColor.primary)
+                .accessibilityAddTraits(.isHeader)
+            HStack(alignment: .center, spacing: AppSpacing.sm) {
+                amountHeroText
+                Spacer(minLength: AppSpacing.sm)
+                AmountStepButton(symbol: "minus", label: SendReviewCopy.amountDecrease) { adjustAmount(by: -1) }
+                AmountStepButton(symbol: "plus", label: SendReviewCopy.amountIncrease) { adjustAmount(by: 1) }
             }
-            // T760（帧3）：说明文字在**分组下方**（Section footer 位置）。
-            // T770（净空）：原「Suggested / cash 两句 = 两行 VStack + xs 间距」按设计稿
-            // T769 `review-final-light.png` **合并成一个 Text**（一句一行）—— 省掉
-            // 一整行的行高 + 4pt 行间距；文案键与顺序不变：
-            //   `Paid in cash on delivery · Suggested RM 20 · You can adjust the amount`
-            // （设计稿顺序：cash note 在前、adjust 在后；无推荐值时只有固定句，不编 Suggested）。
+            .opacity(amountRM == nil ? 0.4 : 1)
             Text(amountFootnote)
-                .font(AppFont.subheadline)
+                .font(AppFont.footnote)
                 .foregroundStyle(AppColor.textSecondary)
-                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, AppSpacing.xs)
+        }
+        .padding(AppSpacing.lg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(AppColor.surface)
+        }
+    }
+
+    /// 设计稿 `.amt`：`RM` 20/600 + 数字 34/700；无推荐值 → `—`。
+    @ViewBuilder
+    private var amountHeroText: some View {
+        let text = SendReviewAmount.displayText(amountRM)
+        if amountRM != nil, text.hasPrefix("RM ") {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text("RM")
+                    .font(AppFont.title.weight(.semibold))
+                    .foregroundStyle(AppColor.textPrimary)
+                Text(String(text.dropFirst(3)))
+                    .font(AppFont.amountHero)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .monospacedDigit()
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+        } else {
+            Text(text)
+                .font(AppFont.amountHero)
+                .foregroundStyle(AppColor.textPrimary)
+                .monospacedDigit()
+                .lineLimit(1)
         }
     }
 
@@ -707,4 +777,29 @@ public struct SendReviewView: View {
         ),
         suggestedPrice: "—"
     )
+}
+
+
+// MARK: - T772 金额步进圆钮（设计稿 `.rb`：44pt 圆 · 1.5pt `primaryBorderSoft` 描边 · surface 底 · primary 符号）
+
+/// 页面层不能写裸 `Button(`（G-14）→ 用 `onTapGesture` + button 无障碍特征。
+/// 无推荐值时 `adjustAmount` 内部 `stepped` 返回 nil → 不会改金额（视觉透明度由调用处压暗）。
+private struct AmountStepButton: View {
+    let symbol: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(AppFont.title.weight(.medium))
+            .foregroundStyle(AppColor.primary)
+            .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
+            .background { Circle().fill(AppColor.surface) }
+            .overlay { Circle().strokeBorder(AppColor.primaryBorderSoft, lineWidth: 1.5) }
+            .contentShape(Circle())
+            .onTapGesture(perform: action)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(.isButton)
+    }
 }

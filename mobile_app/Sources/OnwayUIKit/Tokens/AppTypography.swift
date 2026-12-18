@@ -36,6 +36,12 @@ public enum AppFont {
     /// 11pt `.caption2` —— 极小标注
     public static let captionSmall = Font.caption2
 
+    /// 13pt `.footnote` —— T772：Order details 的 label、chip 文字、金额说明。
+    public static let footnote = Font.footnote
+
+    /// 34pt/700 金额主数字（T769 Review 定稿 `.amt{font-size:34px;font-weight:700}`）。
+    public static let amountHero = Font.system(size: 34, weight: .bold)
+
     /// 数字与金额：等宽，避免跳动
     public static let monoDigits = Font.body.monospacedDigit()
 }

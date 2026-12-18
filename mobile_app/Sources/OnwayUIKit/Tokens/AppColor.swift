@@ -166,6 +166,9 @@ public enum AppColor {
         light: 0x767680, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.09
     )
 
+    /// 首页地址 tile 的浅灰底（T767 设计稿 `--tile`：浅 #F6F7F9 / 深 #1C2128）。
+    public static let addressTileFill = dynamic(light: 0xF6F7F9, dark: 0x1C2128)
+
     /// 分段控件轨道底。v3 新增：浅 rgba(118,118,128,0.12) / 深 rgba(118,118,128,0.24)。
     public static let segmentTrack = dynamic(
         light: 0x767680, dark: 0x767680, lightAlpha: 0.12, darkAlpha: 0.24
@@ -186,6 +189,9 @@ public enum AppColor {
     public static let primaryContainer = dynamic(
         light: 0x0F766E, dark: 0x5EEAD4, lightAlpha: 0.10, darkAlpha: 0.14
     )
+
+    /// 金额步进圆钮的描边（T767 设计稿 `--dim`：浅 #B7CFCB / 深 #2E514C）。
+    public static let primaryBorderSoft = dynamic(light: 0xB7CFCB, dark: 0x2E514C)
 
     /// 分割线、输入框描边、chip 默认描边（outline）。
     /// v3：浅 rgba(60,60,67,0.16) / 深 rgba(255,255,255,0.16)。
