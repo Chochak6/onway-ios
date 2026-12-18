@@ -203,8 +203,6 @@ final class SendReviewStructureTests: XCTestCase {
 
     private let reviewPath = "Sources/OnwayUI/Send/SendReviewView.swift"
     private let parcelPath = "Sources/OnwayUI/Send/SendParcelView.swift"
-    /// T763 复审：三张选择 sheet 从 SendParcelView.swift 拆到 SendParcelSheets.swift（只搬不改）。
-    private let parcelSheetsPath = "Sources/OnwayUI/Send/SendParcelSheets.swift"
     private let keyValuePath = "Sources/OnwayUIKit/Primitives/AppKeyValueRow.swift"
     private let parcelOptionsPath = "Sources/OnwayUIKit/Primitives/AppParcelOptions.swift"
 
@@ -316,27 +314,19 @@ final class SendReviewStructureTests: XCTestCase {
         }
         XCTAssertTrue(parcel.contains { $0.contains("send.parcel.caption") },
                       "顶部说明句走 send.parcel.caption")
-        // T763：现在 Sender 不再经 AppParcelOptions（五段自绘组件下线），改 inset-grouped
-        // 行 + 三张 sheet；Item type 选项顺序沿用 T732 定稿，随 `kindOrder` 参数删除
-        // 搬进 `SendParcelItemTypeSheet.optionOrder`。
-        let sheets = try codeLines(of: parcelSheetsPath)
-        XCTAssertTrue(sheets.contains { $0.contains("[.documents, .parcel, .fragile, .box, .other]") },
-            "Item type 选项顺序沿用 T732 定稿（含 Fragile 在 Box 前）—— T763 后归 sheet 文件")
-        XCTAssertFalse(parcel.contains { $0.contains("sectionOrder") || $0.contains("kindOrder") },
-            "T763：sectionOrder / kindOrder 参数已删（不再传给已下线的组件）")
+        XCTAssertTrue(parcel.contains { $0.contains("sectionOrder: [.size, .kind, .weight]") }
+            && parcel.contains { $0.contains("kindOrder: [\"documents\", \"parcel\", \"fragile\", \"box\", \"other\"]") },
+            "段序 Size→Item type→Weight 与胶囊序按定稿传入（组件默认旧序给 Carry）")
     }
 
-    /// T763：组件只剩 Carry 一种顺序 —— 段序写死 size → weight → kind；kindRaws 旧序不动。
-    /// 原先 `sectionOrder ?? [...]` / `kindOrder ?? Self.kindRaws` 两个默认分支随参数删除，
-    /// 顺序改由 body 里三个 section 的书写次序表达（与 T753「顺序由书写次序决定」同义）。
+    /// 组件默认值必须仍是旧序（Carry 与旧基线零变化）：默认分支不得改常量旧序。
     func testParcelOptionsDefaultsKeepLegacyOrderForCarry() throws {
         let opts = try codeLines(of: parcelOptionsPath)
+        XCTAssertTrue(opts.contains { $0.contains("sectionOrder ?? [.size, .weight, .kind]") },
+            "sectionOrder 默认 nil → 旧序 size → weight → kind（Carry 不受影响）")
+        XCTAssertTrue(opts.contains { $0.contains("kindOrder ?? Self.kindRaws") },
+            "kindOrder 默认 nil → 旧胶囊序 kindRaws")
         XCTAssertTrue(opts.contains { $0.contains("[\"documents\", \"parcel\", \"box\", \"fragile\", \"other\"]") },
             "kindRaws 常量保持旧序不变")
-        let order = opts.filter { $0 == "sizeSection" || $0 == "weightSection" || $0 == "kindSection" }
-        XCTAssertEqual(order, ["sizeSection", "weightSection", "kindSection"],
-            "T763：段序写死为 Carry 旧序（size → weight → kind）")
-        XCTAssertFalse(opts.contains { $0.contains("sectionOrder") || $0.contains("kindOrder") },
-            "T763：sectionOrder / kindOrder 参数已删")
     }
 }
