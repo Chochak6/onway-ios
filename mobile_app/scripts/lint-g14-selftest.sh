@@ -25,7 +25,12 @@ new_case() {
   cp scripts/lint-g14-native-controls.py "$CASE/scripts/"
 }
 
-run() { (cd "$CASE" && python3 scripts/lint-g14-native-controls.py --root Sources/OnwayUI --whitelist scripts/g14-known-violations.txt) >"$TMP/out.txt" 2>&1; echo $?; }
+# 默认只扫页面层；传 root 可覆盖到 Sources（用于 c5 的 OnwayUIKit 豁免真覆盖用例）
+run() {
+  local root="${1:-Sources/OnwayUI}"
+  (cd "$CASE" && python3 scripts/lint-g14-native-controls.py --root "$root" --whitelist scripts/g14-known-violations.txt) >"$TMP/out.txt" 2>&1
+  echo $?
+}
 
 # 1) 裸 Button {（尾随闭包）必须被抓到
 new_case c1
@@ -94,7 +99,36 @@ struct Wrap: View {
     }
 }
 SW
-rc=$(run); [ "$rc" = "0" ] && ok "OnwayUIKit/ 原语层内部 Button { 不误报（原语豁免）" || { bad "OnwayUIKit 被误报（rc=${rc}）"; cat "$TMP/out.txt"; }
+# 关键：必须让 --root 覆盖到 OnwayUIKit 才有意义（旧版 root=Sources/OnwayUI 永远扫不到它，
+# 是空转夹具——T809 复审抓到：删掉扫描器豁免代码后仍 7/7 全绿）。这里 --root Sources 同时
+# 覆盖 OnwayUI 与 OnwayUIKit：OnwayUIKit 里的 Button { 应被豁免不报。
+rc=$(run Sources); [ "$rc" = "0" ] && ok "OnwayUIKit/ 原语层内部 Button { 不误报（--root Sources 覆盖到它）" || { bad "OnwayUIKit 被误报（rc=${rc}）"; cat "$TMP/out.txt"; }
+
+# 5b) 反证（T809）：把扫描器里的豁免行删掉再跑同一夹具，c5 必须变红——证明「豁免」真的被代码守护，
+# 不是夹具落在扫描范围外造成的空转。
+new_case c5_probe
+cp "$CASE/../c5/Sources/OnwayUIKit/Primitives/Wrap.swift" "$CASE/Sources/OnwayUIKit/Primitives/Wrap.swift"
+# 删掉 scan() 里那行 `if "OnwayUIKit" in p.parts: continue`（删豁免 → 应按未登记违规报红）
+python3 - "$CASE/scripts/lint-g14-native-controls.py" <<'PY2'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+needle = '        if "OnwayUIKit" in p.parts:\n            continue\n'
+assert needle in s, "豁免代码行未找到，无法做反证"
+open(p, "w", encoding="utf-8").write(s.replace(needle, "", 1))
+PY2
+rc=$(run Sources); [ "$rc" = "1" ] && grep -q 'OnwayUIKit/Primitives/Wrap.swift' "$TMP/out.txt" && ok "反证：删掉扫描器豁免代码后 c5 变红（豁免非空转）" || { bad "反证失败：删豁免后 c5 仍绿（rc=${rc}）"; cat "$TMP/out.txt"; }
+
+# 5c) 配套正向：OnwayUI 下同样写法仍被抓（对照组，证明上面 c5 绿不是因为没扫描能力）
+new_case c5_control
+cat > "$CASE/Sources/OnwayUI/Screen/Same.swift" <<'SW'
+struct Same: View {
+    var body: some View {
+        Button { action() }
+    }
+}
+SW
+rc=$(run Sources); [ "$rc" = "1" ] && grep -q 'OnwayUI/Screen/Same.swift:3' "$TMP/out.txt" && ok "对照：同写法在 OnwayUI 下被 --root Sources 抓到" || { bad "对照组未被抓到（rc=${rc}）"; cat "$TMP/out.txt"; }
 
 # 6) 命中但已登记 → 不误红；已修好但没删行 → 也红（防「修好了还留豁免」）
 new_case c6
@@ -118,6 +152,34 @@ struct Bare: View {
 SW
 printf 'Sources/OnwayUI/Screen/Bare.swift:3  # 待修｜到期 2027-01-31｜跟踪卡 T999\n' > "$CASE/scripts/g14-known-violations.txt"
 rc=$(run); [ "$rc" = "1" ] && ok "已修好但白名单未删行 → 红（提醒删豁免）" || { bad "已修好留豁免未报红（rc=${rc}）"; cat "$TMP/out.txt"; }
+
+# 8) 字符串字面量里的 Button { / onTapGesture 不误报（T809 复审：此前与 docstring 相反）
+new_case c8
+cat > "$CASE/Sources/OnwayUI/Screen/Str.swift" <<'SW'
+struct Str: View {
+    var body: some View {
+        Text("Button { ... }")
+        Text("onTapGesture in string")
+        Text("""
+Button {
+onTapGesture
+""")
+    }
+}
+SW
+rc=$(run); [ "$rc" = "0" ] && ok "字符串字面量里的 Button { / onTapGesture 不误报" || { bad "字符串字面量被误报（rc=${rc}）"; cat "$TMP/out.txt"; }
+
+# 9) 跨行尾随闭包 Button 换行 { 也要抓到（T809 ③）
+new_case c9
+cat > "$CASE/Sources/OnwayUI/Screen/Multi.swift" <<'SW'
+struct Multi: View {
+    var body: some View {
+        Button
+        { action() }
+    }
+}
+SW
+rc=$(run); [ "$rc" = "1" ] && grep -q 'Multi.swift:3' "$TMP/out.txt" && ok "跨行 Button 换行 { 被抓到（行号 3）" || { bad "跨行 Button 未被抓到（rc=${rc}）"; cat "$TMP/out.txt"; }
 
 echo
 echo "G-14 自测：${PASS} 通过，${FAIL} 失败"

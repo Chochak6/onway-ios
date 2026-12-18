@@ -14,10 +14,11 @@
 
 不抓什么
 --------
-- 注释行（`//`、`///` 开头）不算；
+- 注释（`//`、`///` 行与 `/* … */` 块注释）不算；
 - `OnwayUIKit/` 目录整体豁免：原语层就是要在里面包原生控件；
 - `AppButton(` / `AppTextField(` 等带 App 前缀的名字不匹配（用词边界排除）；
-- 字符串字面量里出现这些词不算（如 L10n key / 报错文案）。
+- 字符串字面量里出现这些词不算（普通双引号字符串与三引号多行字符串都会先剥掉；字符串插值里的代码也不扫——极罕见）。
+- 支持跨行尾随闭包：`Button` 与下一行 `{` 也算命中（同一构造只报一次，行号取 `Button` 所在行）。
 
 白名单（已知待修）
 ------------------
@@ -39,6 +40,7 @@
 from __future__ import annotations
 
 import argparse
+import bisect
 import re
 import sys
 from pathlib import Path
@@ -48,37 +50,90 @@ CONTROL_RE = re.compile(
     r"(?<![A-Za-z0-9_])(Button|TextField|SecureField|Toggle|Picker|DatePicker)\s*[({]"
 )
 TAP_RE = re.compile(r"(?<![A-Za-z0-9_])onTapGesture\b")
-# 允许前缀豁免：UIKit 原语自带 App 前缀的封装
-ALLOW_NAME = ("AppButton", "AppTextField", "AppToggle", "AppPicker", "AppDatePicker", "AppSecureField")
-
 DEFAULT_ROOT = Path("Sources/OnwayUI")
 WHITELIST_PATH = Path("scripts/g14-known-violations.txt")
 
 
+class _LexState:
+    """跨行状态：三引号字符串 / 嵌套块注释。"""
+
+    __slots__ = ("triple", "block_depth")
+
+    def __init__(self) -> None:
+        self.triple = False
+        self.block_depth = 0
+
+
+def sanitize_line(line: str, st: _LexState) -> str:
+    """把一行 Swift 源码变成「只剩代码」的文本：剥掉注释与字符串字面量。
+
+    字符串里的 `Button {` / `onTapGesture` 是文案，不是代码，不能误报。
+    行注释（//）与块注释（/* … */，含嵌套）都剥掉；三引号字符串跨行状态放在 st 里。
+    """
+    out: list[str] = []
+    i = 0
+    n = len(line)
+    while i < n:
+        if st.block_depth > 0:
+            if line.startswith("/*", i):
+                st.block_depth += 1
+                i += 2
+            elif line.startswith("*/", i):
+                st.block_depth -= 1
+                i += 2
+            else:
+                i += 1
+            continue
+        if st.triple:
+            if line.startswith('"""', i):
+                st.triple = False
+                i += 3
+            else:
+                i += 1
+            continue
+        if line.startswith('"""', i):
+            # 三引号字符串开始：折叠成空白（保留列位无意义，只要不把字面量当代码）
+            st.triple = True
+            i += 3
+            out.append(" ")
+            continue
+        ch = line[i]
+        if ch == '"':
+            # 普通字符串字面量：跳到配对的未转义引号
+            i += 1
+            while i < n:
+                if line[i] == "\\":
+                    i += 2
+                    continue
+                if line[i] == '"':
+                    i += 1
+                    break
+                i += 1
+            out.append(" ")
+            continue
+        if line.startswith("//", i):
+            break
+        if line.startswith("/*", i):
+            st.block_depth = 1
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def strip_comment(line: str) -> str:
-    """去掉行尾注释（保留字符串里的 // 不处理——G-14 只扫构造名，不在字符串里）。"""
-    s = line.strip()
-    if s.startswith("//"):
-        return ""
-    # 行内 `// …` 之后不是代码
-    idx = line.find("//")
-    if idx >= 0 and not _inside_string(line, idx):
-        return line[:idx]
-    return line
-
-
-def _inside_string(line: str, idx: int) -> bool:
-    in_s = False
-    for i, ch in enumerate(line):
-        if ch == '"' and (i == 0 or line[i - 1] != "\\"):
-            in_s = not in_s
-        if i >= idx:
-            return in_s
-    return in_s
+    """兼容旧调用：单行去注释 + 去字符串字面量。"""
+    return sanitize_line(line, _LexState())
 
 
 def scan(root: Path) -> list[tuple[str, int, str, str]]:
-    """返回 [(相对路径, 行号, kind, 命中文本)]，按文件+行号排序。"""
+    """返回 [(相对路径, 行号, kind, 命中文本)]，按文件+行号排序。
+
+    - 注释 / 字符串字面量先剥掉（见 sanitize_line）；
+    - 控件构造用跨行匹配：`Button` 后换行再写 `{` 也能命中，行号取构造名所在行；
+    - 同一行同时有多个控件只报第一个（与原口径一致）；命中行不再重复报 onTapGesture。
+    """
     out: list[tuple[str, int, str, str]] = []
     if not root.exists():
         return out
@@ -86,22 +141,33 @@ def scan(root: Path) -> list[tuple[str, int, str, str]]:
         if "OnwayUIKit" in p.parts:
             continue
         try:
-            lines = p.read_text(encoding="utf-8", errors="ignore").splitlines()
+            raw_lines = p.read_text(encoding="utf-8", errors="ignore").splitlines()
         except OSError:
             continue
-        for i, raw in enumerate(lines, 1):
-            code = strip_comment(raw)
-            if not code.strip():
+        st = _LexState()
+        code_lines = [(i, sanitize_line(raw, st)) for i, raw in enumerate(raw_lines, 1)]
+        # 跨行匹配：拼接后正则 `\s*` 能跨换行；行号从偏移量映射回原行
+        joined = "\n".join(c for _, c in code_lines)
+        line_starts = []
+        pos = 0
+        for _, c in code_lines:
+            line_starts.append(pos)
+            pos += len(c) + 1
+        hit_lines: set[int] = set()
+        for m in CONTROL_RE.finditer(joined):
+            li = bisect.bisect_right(line_starts, m.start()) - 1
+            lineno = code_lines[li][0]
+            if lineno in hit_lines:
                 continue
-            m = CONTROL_RE.search(code)
-            if m:
-                # 命中 App 前缀封装的名字（词边界已排除），此处仅兜底
-                if any(code[max(0, m.start(1) - 3):m.start(1)].endswith(a) for a in ALLOW_NAME):
-                    continue
-                out.append((str(p), i, "control", m.group(0).strip()))
+            hit_lines.add(lineno)
+            text = re.sub(r"\s+", " ", m.group(0)).strip()
+            out.append((str(p), lineno, "control", text))
+        for i, c in code_lines:
+            if i in hit_lines or not c.strip():
                 continue
-            if TAP_RE.search(code):
+            if TAP_RE.search(c):
                 out.append((str(p), i, "tap", "onTapGesture"))
+    out.sort(key=lambda x: (x[0], x[1]))
     return out
 
 
