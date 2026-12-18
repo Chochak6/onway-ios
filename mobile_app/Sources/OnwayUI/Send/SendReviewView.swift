@@ -694,8 +694,8 @@ public struct SendReviewContent: View {
                 amountHeroText
                 Spacer(minLength: AppSpacing.sm)
                 HStack(spacing: Self.stepperGap) {
-                    AmountStepButton(symbol: "minus", label: SendReviewCopy.amountDecrease) { adjustAmount(by: -1) }
-                    AmountStepButton(symbol: "plus", label: SendReviewCopy.amountIncrease) { adjustAmount(by: 1) }
+                    AppIconButton(symbol: "minus", accessibilityLabel: SendReviewCopy.amountDecrease) { adjustAmount(by: -1) }
+                    AppIconButton(symbol: "plus", accessibilityLabel: SendReviewCopy.amountIncrease) { adjustAmount(by: 1) }
                 }
             }
             .padding(.top, Self.amountRowGap)
@@ -878,29 +878,4 @@ public struct SendReviewView: View {
         ),
         suggestedPrice: "—"
     )
-}
-
-
-// MARK: - T772 金额步进圆钮（设计稿 `.rb`：44pt 圆 · 1.5pt `primaryBorderSoft` 描边 · surface 底 · primary 符号）
-
-/// 页面层不能写裸 `Button(`（G-14）→ 用 `onTapGesture` + button 无障碍特征。
-/// 无推荐值时 `adjustAmount` 内部 `stepped` 返回 nil → 不会改金额（视觉透明度由调用处压暗）。
-private struct AmountStepButton: View {
-    let symbol: String
-    let label: String
-    let action: () -> Void
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(AppFont.title.weight(.medium))
-            .foregroundStyle(AppColor.primary)
-            .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
-            .background { Circle().fill(AppColor.surface) }
-            .overlay { Circle().strokeBorder(AppColor.primaryBorderSoft, lineWidth: 1.5) }
-            .contentShape(Circle())
-            .onTapGesture(perform: action)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(label)
-            .accessibilityAddTraits(.isButton)
-    }
 }

@@ -234,191 +234,6 @@ public enum MapPickerCopy {
     }
 }
 
-// MARK: - 定位提示条
-
-/// 页顶那条定位提示。
-///
-/// 五种形态，每种给**不同的动作**（这是卡面「五件事」里第一件）：
-///
-/// | 形态 | 动作 |
-/// |---|---|
-/// | 已授权且有精确位置 | 不显示 |
-/// | 已授权但精度 >100m | 只提示，不拦 —— 位置仍可用，只是建议微调 |
-/// | 定位中 | 不显示动作，只说正在定位 |
-/// | 被拒（denied） | 「开启定位」→ 跳系统设置 |
-/// | 受限（restricted）/ 服务关闭 | 只说明，**不给设置入口** —— 去了也改不了 |
-/// | 失败且可重试 | 「重试」 |
-///
-/// 为什么 restricted 不给设置入口：`LocationAuthorization.shouldOfferSettingsShortcut`
-/// 已经算好了这件事，本文件直接用它，不自己判 `== .denied`。
-struct LocationBanner: View {
-
-    let state: LocationState
-    let isPreciseEnough: Bool
-    let onOpenSettings: () -> Void
-    let onRetry: () -> Void
-
-    var body: some View {
-        if let content = content {
-            HStack(alignment: .top, spacing: AppSpacing.sm) {
-                Image(systemName: content.symbol)
-                    .font(AppFont.caption)
-                    .foregroundStyle(content.tint)
-                    .frame(width: AppSpacing.lg)
-                    .accessibilityHidden(true)
-
-                Text(content.message)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Spacer(minLength: AppSpacing.xs)
-
-                if let action = content.action {
-                    // 用 AppButton 而不是裸 Button（门禁 G-14）
-                    AppButton(action.title, style: .text) {
-                        action.handler()
-                    }
-                    .fixedSize()
-                }
-            }
-            .padding(.horizontal, AppSpacing.md)
-            .padding(.vertical, AppSpacing.sm)
-            .background(
-                RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                    .fill(AppColor.surface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                    .strokeBorder(content.tint, lineWidth: AppStroke.hairline)
-            )
-        }
-    }
-
-    /// 提示条的强调色用 `danger`。
-    ///
-    /// `AppColor` 里没有 `warning` 这个 token（只有 primary/onPrimary/surface/
-    /// border/text*/tileFill/canvas/danger/primaryContainer/outline/success/
-    /// progress/info/glassHairline）。这里要的是「需要你动手」的视觉优先级，
-    /// 而 `danger` 是现有 token 里唯一具备该优先级的 —— 它在这条提示里的含义
-    /// 是「这件事挡住了主功能」，不是「出错了」。
-    ///
-    /// 若将来补了正式 `warning` token，这里应换过去：两者语义本就不同。
-    private struct Content {
-        let symbol: String
-        let tint: Color
-        let message: String
-        let action: Action?
-    }
-
-    private struct Action {
-        let title: String
-        let handler: () -> Void
-    }
-
-    /// 根据状态算提示条内容。返回 nil = 不显示。
-    ///
-    /// 用 `LocationState.fix` / `.canRetry` / `LocationAuthorization.shouldOfferSettingsShortcut`
-    /// 这些**已经算好的属性**，不自己写 switch —— 自己写必然漏分支。
-    private var content: Content? {
-        switch state {
-        case .idle:
-            return nil
-
-        case .locating:
-            return Content(
-                symbol: AppIcon.Field.clock,
-                tint: AppColor.textSecondary,
-                message: MapPickerCopy.locatingHint,
-                action: nil
-            )
-
-        case .located:
-            // 有位置就不需要「去开启」了；只在精度不够时给一句提示。
-            guard !isPreciseEnough else { return nil }
-            return Content(
-                symbol: AppIcon.Field.warning,
-                tint: AppColor.textSecondary,
-                message: MapPickerCopy.imprecise,
-                action: nil
-            )
-
-        case .unauthorized(let authorization):
-            // 只有 denied 才给设置入口 —— restricted 去了也改不了，
-            // 给了等于骗用户走一趟。这个判断由 Domain 提供，不在这里重写。
-            if authorization.shouldOfferSettingsShortcut {
-                return Content(
-                    symbol: AppIcon.Field.warning,
-                    tint: AppColor.danger,
-                    message: MapPickerCopy.deniedMessage,
-                    action: Action(title: MapPickerCopy.enableLocation) { onOpenSettings() }
-                )
-            }
-            return Content(
-                symbol: AppIcon.Field.info,
-                tint: AppColor.textSecondary,
-                message: MapPickerCopy.restrictedMessage,
-                action: nil
-            )
-
-        case .failed(let failure):
-            // ⚠️ 2026-12-13（T338）修一个**误报**，改之前这里对三种失败共用
-            // `restrictedMessage`（「本机定位受限，请在地图上选点」）。
-            //
-            // 当时的理由是「文案差异只在技术原因，而技术原因对用户没有用」——
-            // **这句话是错的**。「本机定位受限」不是技术原因，是一个**具体的因果判断**：
-            // 它会让用户去系统设置里翻定位权限，然后发现一切正常，于是更困惑。
-            // 而超时是暂时的，等一下就好的事被说成「受限」，会让人以为功能坏了。
-            //
-            // 更糟的是这个误报是**超时机制接进来之后才出现的**：T326 之前
-            // `.failed(.timedOut)` 根本不会走到这里（永远转圈），加了超时之后
-            // 每一次正常的慢定位都被报成「受限」。
-            //
-            // 所以现在按 failure 分三档，各有各的可操作结论：
-            //   · .timedOut / .temporarilyUnavailable → 暂时拿不到，**可重试**
-            //   · .servicesDisabled                 → 整机开关关了，去设置能改
-            //   · .other                            → 兜底，同上（可重试那句）
-            // 真·受限（`.restricted`）走上面的分支，仍然报「本机定位受限」——那条是对的，
-            // 因为受限在系统设置里确实改不了，告诉用户去翻设置才是骗他。
-            //
-            // 谁要把这三档合并回一句，先看这段和 `map.picker.location.*` 的三条 key：
-            // 合并的代价是「暂时不通」被说成「永久受限」。
-            //
-            // 分档**只用一次 switch 决定文案**，可重试与否仍旧交给 `failure.isRetryable`
-            // —— 那个判断在 Domain 里，页面不重写（`LocationFailure` 新增 case 时
-            // 只改一处）。`MapPickerSnapshotTests.testUsesProvidedStateHelpers` 守这条。
-            let message: String
-            switch failure {
-            case .servicesDisabled:
-                // 开关在用户手里，但重试一百次也不会打开它 —— 只说明不给重试。
-                message = MapPickerCopy.servicesDisabledMessage
-            case .timedOut, .temporarilyUnavailable:
-                message = MapPickerCopy.unavailableMessage
-            case .other:
-                // 不认识的失败不假装「受限」——那是确定的错误结论；也不假装能好。
-                message = MapPickerCopy.unavailableMessage
-            }
-
-            // 可重试 → 给「重试」；不可重试 → 不给按钮（给错按钮比不给更糟：
-            // 用户点三次重试都失败，会以为 App 坏了）。
-            if failure.isRetryable {
-                return Content(
-                    symbol: AppIcon.Field.warning,
-                    tint: AppColor.danger,
-                    message: message,
-                    action: Action(title: MapPickerCopy.retryLocation) { onRetry() }
-                )
-            }
-            return Content(
-                symbol: AppIcon.Field.info,
-                tint: AppColor.textSecondary,
-                message: message,
-                action: nil
-            )
-        }
-    }
-}
-
 // MARK: - 内容层（可离屏渲染，不含地图）
 
 /// 定位提示条 + 距离胶囊 + 起终点行 + 确认卡。**不含 `Map`**，所以能拍基线。
@@ -476,12 +291,9 @@ public struct MapPickerContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
-            LocationBanner(
-                state: locationState,
-                isPreciseEnough: locationState.fix?.isPreciseEnoughToUse ?? true,
-                onOpenSettings: onOpenSettings,
-                onRetry: onRetryLocation
-            )
+            if let banner = locationBannerModel {
+                AppBanner(model: banner)
+            }
 
             if let distanceText, let durationText {
                 distanceCapsule(distanceText, durationText)
@@ -502,6 +314,99 @@ public struct MapPickerContent: View {
     ///
     /// 没有可用位置时**禁用而不是隐藏**：隐藏会让这个入口消失，
     /// 用户不知道本来有这个能力；禁用 + 上方提示条说明原因，他知道该怎么恢复。
+    /// 定位提示条内容（T802：原 `LocationBanner` 的 167 行判定逻辑下沉到
+    /// `AppBanner` 后，本页只剩「LocationState → 文案/动作」这一步映射）。
+    ///
+    /// 五种形态各有各的动作 —— 与 `LocationBanner` 原来的表一致：
+    /// 已授权且有精确位置 → 不显示；精度 >100m → 只提示；定位中 → 只说正在定位；
+    /// 被拒 → 「开启定位」跳设置；受限/服务关闭 → 只说明不给入口；失败可重试 → 「重试」。
+    ///
+    /// 用 `LocationState.fix` / `.canRetry` / `LocationAuthorization.shouldOfferSettingsShortcut`
+    /// 这些**已经算好的属性**，不自己写 switch —— 自己写必然漏分支。
+    private var locationBannerModel: AppBannerModel? {
+        switch locationState {
+        case .idle:
+            return nil
+
+        case .locating:
+            return AppBannerModel(
+                symbol: AppIcon.Field.clock,
+                message: MapPickerCopy.locatingHint,
+                tint: AppColor.textSecondary
+            )
+
+        case .located:
+            // 有位置就不需要「去开启」了；只在精度不够时给一句提示。
+            guard !(locationState.fix?.isPreciseEnoughToUse ?? true) else { return nil }
+            return AppBannerModel(
+                symbol: AppIcon.Field.warning,
+                message: MapPickerCopy.imprecise,
+                tint: AppColor.textSecondary
+            )
+
+        case .unauthorized(let authorization):
+            // 只有 denied 才给设置入口 —— restricted 去了也改不了，
+            // 给了等于骗用户走一趟。这个判断由 Domain 提供，不在这里重写。
+            if authorization.shouldOfferSettingsShortcut {
+                return AppBannerModel(
+                    symbol: AppIcon.Field.warning,
+                    message: MapPickerCopy.deniedMessage,
+                    tint: AppColor.danger,
+                    actionTitle: MapPickerCopy.enableLocation,
+                    onAction: onOpenSettings
+                )
+            }
+            return AppBannerModel(
+                symbol: AppIcon.Field.info,
+                message: MapPickerCopy.restrictedMessage,
+                tint: AppColor.textSecondary
+            )
+
+        case .failed(let failure):
+            // ⚠️ 2026-12-13（T338）修一个**误报**：三种失败曾共用 `restrictedMessage`。
+            // 「本机定位受限」是一个**具体的因果判断**，会把用户引去系统设置翻权限；
+            // 而超时是暂时的。更糟的是它在超时机制接进来之后才出现（每次正常慢定位被报受限）。
+            //
+            // 所以按 failure 分三档：
+            //   · .timedOut / .temporarilyUnavailable → 暂时拿不到，**可重试**
+            //   · .servicesDisabled                 → 整机开关关了，去设置能改
+            //   · .other                            → 兜底，同上（可重试那句）
+            // 真·受限（`.restricted`）走上面的分支，仍然报「本机定位受限」——那条是对的。
+            //
+            // 分档**只用一次 switch 决定文案**，可重试与否仍交给 `failure.isRetryable`
+            // —— 那个判断在 Domain 里，页面不重写（`LocationFailure` 新增 case 时只改一处）。
+            // `MapPickerSnapshotTests.testUsesProvidedStateHelpers` 守这条。
+            let message: String
+            switch failure {
+            case .servicesDisabled:
+                // 开关在用户手里，但重试一百次也不会打开它 —— 只说明不给重试。
+                message = MapPickerCopy.servicesDisabledMessage
+            case .timedOut, .temporarilyUnavailable:
+                message = MapPickerCopy.unavailableMessage
+            case .other:
+                // 不认识的失败不假装「受限」——那是确定的错误结论；也不假装能好。
+                message = MapPickerCopy.unavailableMessage
+            }
+
+            // 可重试 → 给「重试」；不可重试 → 不给按钮（给错按钮比不给更糟：
+            // 用户点三次重试都失败，会以为 App 坏了）。
+            if failure.isRetryable {
+                return AppBannerModel(
+                    symbol: AppIcon.Field.warning,
+                    message: message,
+                    tint: AppColor.danger,
+                    actionTitle: MapPickerCopy.retryLocation,
+                    onAction: onRetryLocation
+                )
+            }
+            return AppBannerModel(
+                symbol: AppIcon.Field.info,
+                message: message,
+                tint: AppColor.textSecondary
+            )
+        }
+    }
+
     private var useCurrentLocationButton: some View {
         AppButton(
             MapPickerCopy.useCurrentLocation,

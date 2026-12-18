@@ -719,7 +719,8 @@ public struct SendParcelView: View {
                 isNoteSheetPresented = false
             }
         ) {
-            SendParcelNoteSheet(
+            AppNoteSheet(
+                copy: SendParcelNoteSheetCopy.value,
                 note: $noteDraft,
                 onSave: {
                     // 空串保存 = 清空备注（回到占位态）；两侧空白不保留。
@@ -738,60 +739,20 @@ public struct SendParcelView: View {
     }
 }
 
-/// 备注 sheet 内容（T745）。
-///
-/// 复用既有 `AppTextField` + 系统 `.textFieldStyle(.roundedBorder)`（与 Home 联系人 sheet 同款白底描边）
-/// + `AppButton`：不自造输入框、不自造按钮。上限 500 字符与后端 `otherNote` 同口径
-/// （本地拦，超限时禁用 Save 并给可读提示，不发非法数据）。
-private struct SendParcelNoteSheet: View {
-    @Binding var note: String
-    let onSave: () -> Void
-    let onCancel: () -> Void
 
-    /// 备注上限：与 `docs/backend/02-delivery-create.md` 的 `otherNote` ≤500 同口径
-    /// （备注是自由文本，服务端没有更严的约束）。
-    private static let maxLength = 500
+// MARK: - T802：备注弹层文案（下沉后的 AppNoteSheet 由本页注入）
 
-    private var trimmed: String {
-        note.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-    private var isTooLong: Bool { trimmed.count > Self.maxLength }
-    private var canSave: Bool { !isTooLong }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            Text(L10n.text("send.parcel.note.sheetSubtitle"))
-                .font(AppFont.body)
-                .foregroundStyle(AppColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            // T758：`boxStyle` 已删（README #15）。sheet 内原本要的白底描边形态
-            // 改由系统 `.textFieldStyle(.roundedBorder)` 表达。
-            AppTextField(
-                label: L10n.text("send.parcel.note.label"),
-                text: $note,
-                kind: .plain,
-                placeholder: L10n.text("send.parcel.note.placeholder")
-            )
-            .textFieldStyle(.roundedBorder)
-
-            if isTooLong {
-                Text(L10n.text("send.parcel.note.tooLong"))
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.danger)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            AppButton(L10n.text("send.contact.save"), style: .primary, isEnabled: canSave) {
-                onSave()
-            }
-
-            AppButton(L10n.text("send.parcel.note.cancel"), style: .secondary) {
-                onCancel()
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
+/// 备注弹层的全部文案。原 `SendParcelNoteSheet` 里直接写死 `L10n.text(...)`，
+/// 下沉成 UIKit 原语后文案改由调用方注入（组件不认页面文案命名空间）。
+private enum SendParcelNoteSheetCopy {
+    static let value = AppNoteSheetCopy(
+        subtitle: L10n.text("send.parcel.note.sheetSubtitle"),
+        fieldLabel: L10n.text("send.parcel.note.label"),
+        placeholder: L10n.text("send.parcel.note.placeholder"),
+        tooLongText: L10n.text("send.parcel.note.tooLong"),
+        saveTitle: L10n.text("send.contact.save"),
+        cancelTitle: L10n.text("send.parcel.note.cancel")
+    )
 }
 
 // MARK: - Previews

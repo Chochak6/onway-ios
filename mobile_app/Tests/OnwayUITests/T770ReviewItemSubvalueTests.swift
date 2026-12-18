@@ -130,13 +130,24 @@ final class T770ReviewItemSubvalueTests: XCTestCase {
         let body = try codeLines(of: "Sources/OnwayUI/Send/SendReviewView.swift").joined(separator: "\n")
         XCTAssertTrue(body.contains("AppFont.amountHero"), "金额 34/700 hero 字号")
         XCTAssertTrue(body.contains("SendReviewCopy.sectionAmount"), "eyebrow Recommended amount 仍在")
-        XCTAssertTrue(body.contains("AppColor.primaryBorderSoft"), "44pt 圆钮描边 primaryBorderSoft（--dim）")
-        XCTAssertTrue(body.contains("AmountStepButton(symbol: \"minus\""), "− 圆钮")
-        XCTAssertTrue(body.contains("AmountStepButton(symbol: \"plus\""), "+ 圆钮")
-        XCTAssertTrue(body.contains("strokeBorder(AppColor.primaryBorderSoft, lineWidth: 1.5)"),
+        // T802：页面自造的 AmountStepButton 已下沉为 OnwayUIKit 的 AppIconButton
+        // （原生 Button + .buttonStyle(.plain)，不再用 onTapGesture 绕 G-14）。
+        XCTAssertTrue(body.contains("AppIconButton(symbol: \"minus\""), "− 圆钮（AppIconButton）")
+        XCTAssertTrue(body.contains("AppIconButton(symbol: \"plus\""), "+ 圆钮（AppIconButton）")
+        XCTAssertFalse(body.contains("AmountStepButton"), "T802：页面不得再留自造的圆钮组件")
+        XCTAssertFalse(body.contains(".onTapGesture(perform: action)"), "T802：圆钮不得用 onTapGesture 伪装按钮")
+
+        // 外观规格（44pt 圆 · primaryBorderSoft 描边 1.5pt · 原生 Button 底座）现在住在原语里。
+        let iconButton = try codeLines(of: "Sources/OnwayUIKit/Primitives/AppIconButton.swift").joined(separator: "\n")
+        XCTAssertTrue(iconButton.contains("AppColor.primaryBorderSoft"), "44pt 圆钮描边 primaryBorderSoft（--dim）")
+        XCTAssertTrue(iconButton.contains("strokeBorder(AppColor.primaryBorderSoft, lineWidth: 1.5)"),
                       "圆钮 1.5pt 描边（设计稿 .rb）")
-        XCTAssertTrue(body.contains(".frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)"),
+        XCTAssertTrue(iconButton.contains(".frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)"),
                       "圆钮 44pt 触控目标")
+        XCTAssertTrue(iconButton.contains("Button(action: action)"), "T802：圆钮底座是原生 Button")
+        XCTAssertTrue(iconButton.contains(".buttonStyle(.plain)"), "T802：原生 Button 用 .plain 样式")
+        XCTAssertFalse(iconButton.contains("onTapGesture"), "T802：不许 onTapGesture 伪装按钮")
+
         XCTAssertTrue(body.contains("AppColor.footnote") == false)
         XCTAssertTrue(body.contains(".font(AppFont.footnote)"), "说明 13pt footnote")
     }
