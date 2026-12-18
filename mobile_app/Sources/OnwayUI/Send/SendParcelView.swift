@@ -731,6 +731,10 @@ public struct SendParcelView: View {
                 }
             )
         }
+        // T774：推入页无底栏（T767 03 帧「进 Next 流程后 TabBar 消失」；与 Review T747 同一
+        // `HidesTabBarOnPush`）。不隐藏时 TabBar 显示在 AppScreen footer（Next）之上——
+        // iPhone 15 模拟器 393×852 截图可见 Next 被底栏压住。iOS 生效、macOS 宿主为 no-op（测试不变）。
+        .modifier(HidesTabBarOnPush())
     }
 }
 
