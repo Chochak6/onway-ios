@@ -13,8 +13,8 @@ import OnwayDomain
 /// 全部移除（类型一并删除）；`Carry` 段与底部悬浮卡逻辑未动。
 ///
 /// 像素基线名：
-///   · `HomeContent_redesign_default(_dark)`：重录（定稿 01 帧默认态：P 预填账号本人联系人，
-///     D 未填 → `+ Add recipient details *`）
+///   · `HomeContent_redesign_default(_dark)`：定稿 01 帧默认态（P 预填账号本人联系人；
+///     D 自 T770 起默认带收件联系人 Amir Rahman · +60 12-987 6543，与 13 帧同）
 ///   · `HomeContent_recipientFilled`：定稿 13 帧态（D 已填 Amir Rahman · +60 12-987 6543）
 ///   · `HomeContent_charter`：Send as 选 Charter
 ///   · `HomeContent_longText` / `HomeContent_longText_ax1`：§4 文本边界（长地名/区域/联系人）
@@ -131,7 +131,13 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
     /// `HomeSendAddress.contactLine`：姓名 + 电话都非空才拼 `姓名 · 电话`；缺任一 → nil（不造假行）。
     func testHomeSendAddressContactLine() {
         XCTAssertEqual(HomeSendAddress.samplePickup.contactLine, "Meng Gzuze · +60 12-345 6789")
-        XCTAssertNil(HomeSendAddress.sampleDropoff.contactLine, "D 默认未填联系人 → nil（卡面显示 Add recipient details）")
+        // T770（真机缺陷：Review 地址块看不到联系人）：D 样补齐收件联系人 →
+        // 不再是 nil（此前默认态 D 行只剩地名 + 区域，Review 的 `if let contact` 跳过）。
+        XCTAssertEqual(
+            HomeSendAddress.sampleDropoff.contactLine,
+            "Amir Rahman · +60 12-987 6543",
+            "D 默认联系人 = 设计稿 review-final D 行（Amir Rahman · +60 12-987 6543）"
+        )
         XCTAssertNil(HomeSendAddress(name: "A", contactName: "Only Name").contactLine)
         XCTAssertNil(HomeSendAddress(name: "A", contactPhone: "+60 1").contactLine)
         XCTAssertNil(HomeSendAddress(name: "A", contactName: "  ", contactPhone: "  ").contactLine)

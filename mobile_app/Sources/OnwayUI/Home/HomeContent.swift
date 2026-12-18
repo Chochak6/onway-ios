@@ -231,7 +231,11 @@ public struct HomeSendAddress: Equatable, Sendable {
     }
 
     /// 定稿 01 帧默认样例：P = Pavilion Kuala Lumpur + 账号本人联系人预填；
-    /// D = Mid Valley Megamall，联系人未填（D 行显示 `+ Add recipient details *`）。
+    /// D = Mid Valley Megamall + 收件联系人 `Amir Rahman · +60 12-987 6543`。
+    ///
+    /// T770（真机反馈「Review 地址块看不到联系人」）：D 之前**没填联系人** →
+    /// `contactLine` 为 nil → `SendReviewView.addressRow` 的 `if let contact` 直接跳过，
+    /// 用户只看到地名 + 区域。现按设计稿 `review-final-light.png` 的 D 行补齐。
     public static let samplePickup = HomeSendAddress(
         name: "Pavilion Kuala Lumpur",
         region: "Bukit Bintang, Kuala Lumpur",
@@ -250,6 +254,11 @@ public struct HomeSendAddress: Equatable, Sendable {
     public static let sampleDropoff = HomeSendAddress(
         name: "Mid Valley Megamall",
         region: "Lingkaran Syed Putra, Kuala Lumpur",
+        // T770（真机缺陷：Review 地址块看不到联系人）：D 样补齐收件联系人 ——
+        // 取值与设计稿 `~/.dsh/evidence/T769/review/review-final-light.png` 的 D 行一致；
+        // 与 samplePickup 的 P 行联系人同构（`contactLine` → `姓名 · 电话`，13pt secondary）。
+        contactName: "Amir Rahman",
+        contactPhone: "+60 12-987 6543",
         // 同上（T746）：Mid Valley Megamall 的真实坐标。
         coordinate: GeoPoint(latitude: 3.1186, longitude: 101.6761)
     )
