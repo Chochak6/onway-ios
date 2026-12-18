@@ -55,7 +55,7 @@ struct Cell<Content: View>: View {
         .padding(AppSpacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AppColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: AppRadius.card))
+        .clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
     }
 }
 
@@ -416,11 +416,11 @@ struct Swatch: View {
 
     var body: some View {
         VStack(spacing: AppSpacing.xs) {
-            RoundedRectangle(cornerRadius: AppRadius.md)
+            RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous)
                 .fill(color)
                 .frame(height: 52)
                 .overlay(
-                    RoundedRectangle(cornerRadius: AppRadius.md)
+                    RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous)
                         .strokeBorder(AppColor.border, lineWidth: 1)
                 )
             Text(name)

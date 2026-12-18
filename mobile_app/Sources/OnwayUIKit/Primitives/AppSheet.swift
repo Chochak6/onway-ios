@@ -84,17 +84,42 @@ public struct AppSheetModifier<SheetContent: View>: ViewModifier {
     }
 
     private var sheetBody: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.md) {
-            // HTML v3：grabber 36×5pt 居中（系统 drag indicator 已覆盖时隐藏以免双份）。
-            Capsule(style: .continuous)
-                .fill(AppColor.textDisabled)
-                .frame(width: 36, height: 5)
-                .frame(maxWidth: .infinity)
-                .accessibilityHidden(true)
+        // T795（用户硬要求：弹窗一律基于 iOS 原生组件，不自造）：
+        //   · grabber → **系统** `.presentationDragIndicator(.visible)`（不再手绘 Capsule）；
+        //   · header 标题 + 关闭 → **原生** `NavigationStack` + `.toolbar`
+        //     （`ToolbarItem(placement: .cancellationAction)`），不再手搓 28pt 圆按钮。
+        NavigationStack {
+            sheetContent
+                .navigationTitle(config.title)
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    if config.showsCloseButton {
+                        ToolbarItem(placement: .cancellationAction) {
+                            // 关闭按钮始终可用 —— 包括 disabled 态（规格 §2.9.4：不许把用户关在里面）
+                            Button(L10n.text("a11y.close")) {
+                                onClose()
+                                isPresented = false
+                            }
+                        }
+                    }
+                }
+        }
+        .background(AppColor.surface)
+        .presentationDetents(effectiveDetents)
+        // T795：顶部大圆角 = `AppRadius.sheet`（36pt，Apple Maps iOS 26 浮层抽屉观感）。
+        .presentationCornerRadius(AppRadius.sheet)
+        // 系统画的抓手，替代原手绘 Capsule。
+        .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled(shouldBlockDismiss)
+        .accessibilityAddTraits(.isModal)
+    }
 
-            header
-
-            ScrollView {
+    /// 抽屉内容区（标题与关闭已在原生 toolbar 里，这里只剩正文）。
+    private var sheetContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: AppSpacing.md) {
                 VStack(alignment: .leading, spacing: AppSpacing.md) {
                     switch phase {
                     case .idle:
@@ -109,46 +134,7 @@ public struct AppSheetModifier<SheetContent: View>: ViewModifier {
             }
         }
         .padding(AppSpacing.pageHorizontal)
-        .padding(.top, AppSpacing.lg)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(AppColor.surface)
-        .presentationDetents(effectiveDetents)
-        // HTML v3：顶部大圆角 28pt。用 presentationBackground 圆角形态；
-        // 内容背景已 surface，圆角由 sheet 容器裁切。
-        .presentationCornerRadius(28)
-        .presentationDragIndicator(.hidden)
-        .interactiveDismissDisabled(shouldBlockDismiss)
-        .accessibilityAddTraits(.isModal)
-    }
-
-    // MARK: - 头部
-
-    private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
-            Text(config.title)
-                .font(AppFont.titleLarge)
-                .foregroundStyle(AppColor.textPrimary)
-                // 规格 §2.9.7：标题允许换行，不截断
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer(minLength: AppSpacing.sm)
-
-            if config.showsCloseButton {
-                // HTML v3：28pt 圆形关闭按钮（tileFill 圆底）。
-                Button {
-                    onClose()
-                    isPresented = false
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(AppFont.caption.weight(.semibold))
-                        .foregroundStyle(AppColor.textSecondary)
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(AppColor.tileFill))
-                }
-                // 关闭按钮始终可用——包括 disabled 态（规格 §2.9.4：不许把用户关在里面）
-                .accessibilityLabel(L10n.text("a11y.close"))
-            }
-        }
     }
 
     // MARK: - 错误体

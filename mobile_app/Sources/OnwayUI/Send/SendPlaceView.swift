@@ -373,6 +373,7 @@ public struct SendPlaceContent: View {
                 onCancel: { searchingField = nil }
             )
         }
+        .presentationCornerRadius(AppRadius.sheet)
         // 单字段地图（T410）：行旁地图键点哪个字段就只选哪个字段，
         // 另一字段不出现、不自动切换（审计 P0-1/P1-2：旧底部大按钮一次双填、
         // 且改了另一格用户还以为没改到）。选完只回填该字段然后关页（sheet 的
@@ -389,6 +390,7 @@ public struct SendPlaceContent: View {
             )
             .ignoresSafeArea(edges: .bottom)
         }
+        .presentationCornerRadius(AppRadius.sheet)
     }
 
     /// 本页喂给通用搜索面板的文案。
