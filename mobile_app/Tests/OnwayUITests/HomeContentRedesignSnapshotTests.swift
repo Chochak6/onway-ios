@@ -309,13 +309,14 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         let body = lines.joined(separator: "\n")
         for expected in [
             "private var sendContent: some View",
-            // T760：地址区改成 inset-grouped 分组语汇（旧的 `addressCard` + `CardContainer`
-            // + 点线 `connector` + 浮层 `swapButton` 已删除 —— 它们互引但无人调用，
-            // 是本 PR 遗留的死代码簇；断言跟着实现搬，不是放宽看守）。
+            // T775：地址块按设计稿 T767 改成「一块灰 tile 装 P/thread/D + 浮层互换钮」，
+            // 不再是 inset-grouped 三行（互换钮必须绝对居中压在点线上，List 行做不到）。
             "private var addressSection: some View",
-            "AppInsetGroupedSection {",
-            "AppInsetGroupedRow(isFirst: true)",
-            "private func addressTile(",
+            "private var addressTileGroup: some View",
+            "private var swapThread: some View",
+            "private var verticalThread: some View",
+            "private func addressRowContent(",
+            "AppColor.addressTileFill",
             "private func addressBadge(",
             "private func contactRow(",
             "private func mapButton(",
@@ -375,7 +376,7 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             ".layoutPriority(0)",
             ".fixedSize(horizontal: false, vertical: true)",
             ".fixedSize()",
-            ".frame(width: AppTile.size, height: AppTile.size)",
+            ".frame(width: AddressTileSpec.markSize, height: AddressTileSpec.markSize)",
             ".frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)",
         ] {
             XCTAssertTrue(body.contains(expected), "文本边界修饰缺失：\(expected)")
