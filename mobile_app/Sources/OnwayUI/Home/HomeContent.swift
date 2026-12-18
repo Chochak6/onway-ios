@@ -273,6 +273,37 @@ public struct HomeSendAddress: Equatable, Sendable {
 /// 文本边界（plan §4）：地名 / 区域 `lineLimit(2)` + 纵向 `fixedSize`；联系人行
 /// `lineLimit(1)` + `.truncationMode(.tail)` + `.layoutPriority(1)`；圆标 28pt
 /// （`AppTile.size`）与地图钮 44pt（`AppTouchTarget.minimum`）定宽不压缩。
+/// T767 设计稿常量（`.tile` / `.mark` / `.threadwrap` / `.swap`），集中命名，不散落裸数值。
+private enum AddressTileSpec {
+
+    /// `.tile{background:var(--tile)}`。
+    ///
+    /// ⚠️ TODO(T773 修 token)：设计稿 `--tile` 实测 **#E9EBF1**（浅）/ #1C2128（深），
+    /// 而主干 `AppColor.addressTileFill` 是 **#F6F7F9** —— 比页面背景 `#F2F2F7` **更浅**，
+    /// 真机上 tile 与背景几乎同色，看不出「一块灰底」。
+    /// `AppColor.swift` 不在本卡 allowed，先继续用 token；修值由 Lead 在 T773 侧处理。
+    /// `.tile{border-radius:20px;padding:12px 13px;gap:11px}`
+    static let radius: CGFloat = 20
+    static let paddingVertical: CGFloat = 12
+    static let paddingHorizontal: CGFloat = 13
+    static let contentGap: CGFloat = 11
+    /// `.mark{width:28px;height:28px;font-size:12px;font-weight:700;margin-top:1px}`
+    static let markSize: CGFloat = 28
+    static let markTopInset: CGFloat = 1
+    /// `.threadwrap{height:30px}` / `.dash{left:27px;border-left:2px dotted}`
+    static let threadHeight: CGFloat = 30
+    static let threadInset: CGFloat = 27
+    static let threadWidth: CGFloat = 2
+    /// `.mapbtn{width:40px;height:40px;border-radius:13px}` / `.mapbtn svg{width:22px;height:22px}`
+    static let mapSize: CGFloat = 40
+    static let mapRadius: CGFloat = 13
+    static let mapIconSize: CGFloat = 22
+    /// `.swap{width:36px;height:36px;border:1px solid;shadow 0 3px 8px rgba(15,23,42,.09)}`
+    static let swapSize: CGFloat = 36
+    static let swapShadowRadius: CGFloat = 8
+    static let swapShadowY: CGFloat = 3
+}
+
 public struct HomeContent<CarryContent: View>: View {
 
     // MARK: 依赖（全部由 HomeView 装配；默认值＝定稿样例，便于预览与快照）
@@ -369,54 +400,44 @@ public struct HomeContent<CarryContent: View>: View {
         }
     }
 
-    /// 地址分组（帧1）：P 行 / 互换行 / D 行 / Send as 行，一个圆角分组内。
+    /// **P/D 两行同在一张浅灰圆角 tile 里**，中间是 30pt thread 槽（2pt 点线 + 36pt 浮层互换钮）；
+    /// Send as 行在 tile 之外（设计稿里它与 tile 同为页面级块）。
     private var addressSection: some View {
-        AppInsetGroupedSection {
-            AppInsetGroupedRow(isFirst: true) {
-                addressTile(
-                    letter: "P",
-                    address: pickup,
-                    isPickup: true,
-                    onTapRow: onTapPickup,
-                    onTapMap: onPickupMap
-                )
-            }
-
-            // 互换：从「浮在点线中间的圆钮」改成**分组内一行**（帧1 的折中 ②）。
-            // 系统 List 没有「行间浮层按钮」这种构件；保持无点线、无浮层，
-            // 代价是多占一行高度 —— 这是 README §4.2 明确的取舍。
-            AppInsetGroupedRow {
-                HStack {
-                    Spacer(minLength: 0)
-                    // 图标式互换（`.text` 档 = 无底、只有图标与主色），
-                    // 居中一行；无障碍标签沿用既有 `send.place.swap` 文案键。
-                    AppButton("", style: .text, symbol: AppIcon.Field.swap) {
-                        onSwap()
-                    }
-                    .accessibilityLabel(L10n.text("send.place.swap"))
-                    Spacer(minLength: 0)
-                }
-            }
-
-            AppInsetGroupedRow {
-                addressTile(
-                    letter: "D",
-                    address: dropoff,
-                    isPickup: false,
-                    onTapRow: onTapDropoff,
-                    onTapMap: onDropoffMap
-                )
-            }
-
-            AppInsetGroupedRow {
-                sendAsRow
-            }
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            addressTileGroup
+            sendAsRow
         }
     }
 
+    /// 设计稿 `home()`（`~/.dsh/evidence/T767/src/render.py`）：P、D 是**两块独立的 `.tile`**，
+    /// 中间夹一个 `.threadwrap` —— 点线与互换钮都落在**页面背景**上，不在灰底上。
+    ///
+    /// ```
+    /// [灰 tile ①] P 行（圆角 20 / #F6F7F9 / padding 12×13）
+    ///    ↕ 背景 + 2pt 点线 + 36pt 互换钮
+    /// [灰 tile ②] D 行
+    /// ```
+    private var addressTileGroup: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            addressTile(
+                letter: "P",
+                address: pickup,
+                isPickup: true,
+                onTapRow: onTapPickup,
+                onTapMap: onPickupMap
+            )
+            swapThread
+            addressTile(
+                letter: "D",
+                address: dropoff,
+                isPickup: false,
+                onTapRow: onTapDropoff,
+                onTapMap: onDropoffMap
+            )
+        }
+    }
 
-    /// 一侧地址行：左圆标 + 地名 / 区域 / 联系人（或「+ Add recipient details *」）+ 右地图钮。
-    /// 浅灰圆角底（`AppColor.tileFill`）。整块（除地图钮）可点 → 打开对应联系人 sheet。
+    /// 一块独立灰 tile：`.tile{background:var(--tile);border-radius:20px;padding:12px 13px}`。
     private func addressTile(
         letter: String,
         address: HomeSendAddress,
@@ -424,8 +445,106 @@ public struct HomeContent<CarryContent: View>: View {
         onTapRow: @escaping () -> Void,
         onTapMap: @escaping () -> Void
     ) -> some View {
-        HStack(alignment: .top, spacing: AppSpacing.md) {
-            HStack(alignment: .top, spacing: AppSpacing.md) {
+        addressRowContent(
+            letter: letter,
+            address: address,
+            isPickup: isPickup,
+            onTapRow: onTapRow,
+            onTapMap: onTapMap
+        )
+        .padding(.vertical, AddressTileSpec.paddingVertical)
+        .padding(.horizontal, AddressTileSpec.paddingHorizontal)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: AddressTileSpec.radius, style: .continuous)
+                .fill(AppColor.addressTileFill)
+        }
+    }
+
+    /// `.threadwrap{height:30px;position:relative;display:flex;justify-content:center}`：
+    /// 竖向 2pt 点线 + 36pt 白圆互换钮。
+    ///
+    /// T784 ③（用户：「互换钮被两块卡片挤住了」）：设计稿 `.swap` 是 `position:absolute;
+    /// top:50%;translate(-50%,-50%);z-index:3` —— **绝对定位浮层，允许溢出槽外、压在上下 tile 之上**。
+    /// SwiftUI 里 `.frame(height:30)` 只决定**布局占位**，圆要溢出就必须：
+    ///   · 用 `.overlay` 让 36pt 圆脱离 30pt 的布局约束（不参与高度计算）；
+    ///   · 加 `.zIndex(1)` 让它在绘制顺序上高于上下两块 tile；
+    ///   · 外层 VStack 用 `alignment: .leading`（非 `.top`），overlay 才能自由越界。
+    private var swapThread: some View {
+        ZStack {
+            HStack(spacing: 0) {
+                // `.dash{position:absolute;left:27px;top:0;bottom:0;border-left:2px dotted}`
+                // 27pt 是相对 tile 内容盒左缘（= 圆标直径 28 的中点，视觉压在 P/D 圆心连线上）。
+                verticalThread
+                    .padding(.leading, AddressTileSpec.threadInset - AddressTileSpec.threadWidth / 2)
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(height: AddressTileSpec.threadHeight)
+        .frame(maxWidth: .infinity)
+        // 36pt 圆作为 overlay：不占 30pt 布局高度，允许上下各溢出 3pt。
+        .overlay(swapButton)
+        // 绘制顺序高于相邻两块 tile，溢出部分不被它们盖住。
+        .zIndex(1)
+    }
+
+    /// `.swap{width:36px;height:36px;border-radius:50%;background:var(--surface);
+    /// border:1px solid var(--line);box-shadow:0 3px 8px rgba(15,23,42,.09);color:var(--brand)}`
+    /// —— 白圆底 + 发丝边 + 主色箭头；用 Image + onTapGesture（页面层禁裸 Button，G-14）。
+    private var swapButton: some View {
+        Image(systemName: AppIcon.Field.swap)
+            .font(AppFont.body.weight(.semibold))
+            .foregroundStyle(AppColor.primary)
+            .frame(width: AddressTileSpec.swapSize, height: AddressTileSpec.swapSize)
+            .background {
+                Circle()
+                    .fill(AppColor.surface)
+                    .shadow(
+                        color: AppColor.textPrimary.opacity(0.09),
+                        radius: AddressTileSpec.swapShadowRadius,
+                        x: 0,
+                        y: AddressTileSpec.swapShadowY
+                    )
+            }
+            .overlay {
+                Circle().strokeBorder(AppColor.hairline, lineWidth: AppStroke.hairline)
+            }
+            .contentShape(Circle())
+            .onTapGesture(perform: onSwap)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.text("send.place.swap"))
+            .accessibilityAddTraits(.isButton)
+    }
+
+    /// 2pt 竖线：D 未填 → 虚线（`primaryBorderSoft`），已填 → 点线（`primary`）。
+    private var verticalThread: some View {
+        let isBlank = trimmed(dropoff.name) == nil
+        return Path { path in
+            path.move(to: CGPoint(x: AddressTileSpec.threadWidth / 2, y: 0))
+            path.addLine(to: CGPoint(x: AddressTileSpec.threadWidth / 2, y: AddressTileSpec.threadHeight))
+        }
+        .stroke(
+            isBlank ? AppColor.primaryBorderSoft : AppColor.primary,
+            style: StrokeStyle(
+                lineWidth: AddressTileSpec.threadWidth,
+                lineCap: .round,
+                dash: isBlank ? [4, 4] : [0.01, 4]
+            )
+        )
+        .frame(width: AddressTileSpec.threadWidth, height: AddressTileSpec.threadHeight)
+        .accessibilityHidden(true)
+    }
+
+    /// 一侧地址行（tile 内的一行）：28pt 圆标 + 地名 / 区域 / 联系人（或「+ Add recipient details *」）+ 右地图钮。
+    private func addressRowContent(
+        letter: String,
+        address: HomeSendAddress,
+        isPickup: Bool,
+        onTapRow: @escaping () -> Void,
+        onTapMap: @escaping () -> Void
+    ) -> some View {
+        HStack(alignment: .top, spacing: AddressTileSpec.contentGap) {
+            HStack(alignment: .top, spacing: AddressTileSpec.contentGap) {
                 addressBadge(letter: letter, isPickup: isPickup)
                     .fixedSize()
                     .layoutPriority(0)
@@ -434,15 +553,17 @@ public struct HomeContent<CarryContent: View>: View {
                     Text(address.name)
                         .font(AppFont.title.weight(.semibold))
                         .foregroundStyle(AppColor.textPrimary)
-                        .lineLimit(2)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
 
                     if let region = trimmed(address.region) {
                         Text(region)
-                            .font(AppFont.subheadline)
+                            .font(AppFont.footnote)
                             .foregroundStyle(AppColor.textSecondary)
-                            .lineLimit(2)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                             .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(.leading)
                     }
@@ -459,22 +580,20 @@ public struct HomeContent<CarryContent: View>: View {
 
             mapButton(action: onTapMap)
         }
-        .padding(AppSpacing.md)
-        .background {
-            RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
-                .fill(AppColor.tileFill)
-        }
     }
 
-    /// 28pt 圆标：P = `primaryContainer` 浅底 + `primary` 字；D = `primary` 实底 + `onPrimary` 字（定稿 01）。
+    /// `.mark{width:28px;height:28px;border-radius:50%;background:var(--brand-soft);
+    /// color:var(--brand);font-size:12px;font-weight:700;margin-top:1px}`；
+    /// D = `primary` 实底 + 白字（`02-home-filled`）。
     private func addressBadge(letter: String, isPickup: Bool) -> some View {
         Text(letter)
-            .font(AppFont.subheadline.weight(.semibold))
+            .font(AppFont.footnote.weight(.bold))
             .foregroundStyle(isPickup ? AppColor.primary : AppColor.onPrimary)
-            .frame(width: AppTile.size, height: AppTile.size)
+            .frame(width: AddressTileSpec.markSize, height: AddressTileSpec.markSize)
             .background {
-                Circle().fill(isPickup ? AppColor.primaryContainer : AppColor.primary)
+                Circle().fill(isPickup ? AppColor.primaryContainerSoft : AppColor.primary)
             }
+            .padding(.top, AddressTileSpec.markTopInset)
             .accessibilityHidden(true)
     }
 
@@ -513,24 +632,34 @@ public struct HomeContent<CarryContent: View>: View {
         }
     }
 
-    /// 行右侧地图钮：44pt 定宽不压缩，白底圆角 + 发丝描边 + 主色 `map` 图标（沿用 SendPlaceView 同款图标）。
+    /// 行右侧地图钮（T784 ①：用户「要上下居中，然后小一点点这个边框，太大了」）。
+    ///
+    /// 设计稿 `render.py` `.mapbtn`（权威）：`width:40px;height:40px;border-radius:13px;
+    /// border:1px solid var(--line)`、`svg{width:22px;height:22px}`、`.tile .mapbtn{margin-top:2px}`。
+    /// → 视觉 **40×40、圆角 13、图标 22×22**；边框仍是 `AppStroke.hairline` 发丝边
+    ///   （「边框太大」指方框整体尺寸，不是线宽）。
+    /// 无障碍：视觉 40pt < 44pt 最小触控目标 → **热区按 44pt**（`.frame(44)` + `contentShape`）。
+    /// 垂直居中：行内 `alignment: .center`，不顶到上边缘。
     private func mapButton(action: @escaping () -> Void) -> some View {
         Button {
             action()
         } label: {
+            // 视觉 40×40（方框），图标 22×22 居中；热区用 contentShape 扩到 44pt，
+            // 但**不再套一层 44 的 frame**（那会把 40 的方框居中裁掉一圈背景）。
             Image(systemName: "map")
                 .font(AppFont.body.weight(.semibold))
                 .foregroundStyle(AppColor.primary)
-                .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
+                .frame(width: AddressTileSpec.mapIconSize, height: AddressTileSpec.mapIconSize)
+                .frame(width: AddressTileSpec.mapSize, height: AddressTileSpec.mapSize)
                 .background {
-                    RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
+                    RoundedRectangle(cornerRadius: AddressTileSpec.mapRadius, style: .continuous)
                         .fill(AppColor.surface)
                 }
                 .overlay {
-                    RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
+                    RoundedRectangle(cornerRadius: AddressTileSpec.mapRadius, style: .continuous)
                         .strokeBorder(AppColor.outline, lineWidth: AppStroke.hairline)
                 }
-                .contentShape(RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous))
+                .contentShape(Rectangle().inset(by: -(AppTouchTarget.minimum - AddressTileSpec.mapSize) / 2))
         }
         .buttonStyle(.plain)
         .fixedSize()

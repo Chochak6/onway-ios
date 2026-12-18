@@ -309,13 +309,16 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         let body = lines.joined(separator: "\n")
         for expected in [
             "private var sendContent: some View",
-            // T760：地址区改成 inset-grouped 分组语汇（旧的 `addressCard` + `CardContainer`
-            // + 点线 `connector` + 浮层 `swapButton` 已删除 —— 它们互引但无人调用，
-            // 是本 PR 遗留的死代码簇；断言跟着实现搬，不是放宽看守）。
+            // T784（并入 #277）：地址块按设计稿 T767 改成「两块独立灰 tile + 中间点线 + 浮层互换钮」，
+            // 不再是 inset-grouped 三行（互换钮必须绝对居中压在点线上，List 行做不到）。
             "private var addressSection: some View",
-            "AppInsetGroupedSection {",
-            "AppInsetGroupedRow(isFirst: true)",
+            "private var addressTileGroup: some View",
             "private func addressTile(",
+            "private var swapThread: some View",
+            "private var swapButton: some View",
+            "private var verticalThread: some View",
+            "private func addressRowContent(",
+            "AppColor.addressTileFill",
             "private func addressBadge(",
             "private func contactRow(",
             "private func mapButton(",
@@ -327,10 +330,11 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             XCTAssertTrue(body.contains(expected), "HomeContent.swift 缺 \(expected)")
         }
         // T760：旧地址卡死代码簇不得回来（互引闭环、零调用；Swap 已改为分组内一行）。
+        // T784：`swapButton` 现在是**真的**浮层互换钮（overlay + zIndex，36pt 白圆），
+        // 不再是 T760 删掉的死代码 —— 从「必须不存在」名单里移出。
         for removed in [
             "private var addressCard",
             "private var connector",
-            "private var swapButton",
         ] {
             XCTAssertFalse(body.contains(removed), "T760 已删除的旧地址卡成员又出现了：\(removed)")
         }
@@ -375,8 +379,9 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             ".layoutPriority(0)",
             ".fixedSize(horizontal: false, vertical: true)",
             ".fixedSize()",
-            ".frame(width: AppTile.size, height: AppTile.size)",
-            ".frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)",
+            ".frame(width: AddressTileSpec.markSize, height: AddressTileSpec.markSize)",
+            // T784 ①：地图钮视觉 40pt，热区用 contentShape 外扩到 44pt（不再套 44 的 frame）。
+            ".contentShape(Rectangle().inset(by: -(AppTouchTarget.minimum - AddressTileSpec.mapSize) / 2))",
         ] {
             XCTAssertTrue(body.contains(expected), "文本边界修饰缺失：\(expected)")
         }

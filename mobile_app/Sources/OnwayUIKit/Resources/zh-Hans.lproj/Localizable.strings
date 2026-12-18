@@ -907,7 +907,7 @@
 	<key>send.contact.sender.title</key>
 	<string>寄件人信息</string>
 	<key>send.mode.charter</key>
-	<string>包车</string>
+	<string>独享</string>
 	<key>send.mode.label</key>
 	<string>寄送方式</string>
 	<key>send.mode.pooled</key>
