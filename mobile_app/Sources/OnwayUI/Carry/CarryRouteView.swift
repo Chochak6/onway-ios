@@ -497,6 +497,7 @@ public struct CarryRouteContent: View {
         .sheet(item: $mapTarget) { target in
             mapSheet(target: target)
         }
+        .presentationCornerRadius(AppRadius.sheet)
         .sheet(item: $searchingTarget) { target in
             AddressSearchPanel(
                 copy: carrySearchPanelCopy(for: target),
@@ -508,6 +509,7 @@ public struct CarryRouteContent: View {
                 onCancel: { searchingTarget = nil }
             )
         }
+        .presentationCornerRadius(AppRadius.sheet)
     }
 
     // MARK: - 地图选点（M-03，逐字段）

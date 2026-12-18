@@ -52,8 +52,10 @@ public enum AppRadius {
     public static let input: CGFloat = 14
     /// 按钮圆角 14pt（= lg）
     public static let button: CGFloat = 14
-    /// 卡片圆角 20pt（大位阶，圆角/高度比 ≥ 1/7）
-    public static let card: CGFloat = 20
+    /// 卡片圆角 24pt（T795 升级：Apple Maps iOS 26 浮层抽屉观感，圆角/高度比 ≥ 1/7）
+    public static let card: CGFloat = 24
+    /// 抽屉 / 弹窗容器圆角 36pt（T795 新增：Apple Maps iOS 26 外抽屉实测弧度约 37pt，取 36 对齐 4pt 网格）
+    public static let sheet: CGFloat = 36
 }
 
 /// 描边粗细。

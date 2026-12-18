@@ -331,8 +331,6 @@ public struct SendReviewContent: View {
     private static let cardSeparatorGap: CGFloat = 14
     /// `.card{padding:16px}` —— 主卡与金额卡内边距。
     private static let cardPadding: CGFloat = 16
-    /// `.card{border-radius:16px}` —— 卡片圆角。
-    private static let cardRadius: CGFloat = 16
     /// `.drow{padding:4px 0}` —— Order details 行上下留白。
     private static let detailRowGap: CGFloat = 4
     /// `.sectitle{margin-bottom:6px}`。
@@ -452,7 +450,7 @@ public struct SendReviewContent: View {
         .padding(Self.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: Self.cardRadius, style: .continuous).fill(AppColor.surface)
+            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(AppColor.surface)
         }
     }
 
@@ -712,7 +710,7 @@ public struct SendReviewContent: View {
         .padding(Self.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: Self.cardRadius, style: .continuous).fill(AppColor.surface)
+            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(AppColor.surface)
         }
     }
 

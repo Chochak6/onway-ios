@@ -297,7 +297,7 @@ public struct OrderProgressContent: View {
                 Spacer()
             }
             .padding(AppSpacing.md)
-            .background(AppColor.dangerBg, in: RoundedRectangle(cornerRadius: AppRadius.card))
+            .background(AppColor.dangerBg, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
             .accessibilityElement(children: .combine)
         }
     }

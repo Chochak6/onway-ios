@@ -35,7 +35,7 @@
 // 视觉规格（对齐系统 insetGrouped）
 // ═══════════════════════════════════════════════════════════════════════════
 //
-//   · 分组底：`AppColor.surface`，圆角 `AppRadius.md`（10pt，系统分组圆角）
+//   · 分组底：`AppColor.surface`，圆角 `AppRadius.card`（24pt，T795 起对齐 Apple Maps 连续圆角）
 //   · 分组内边距：`AppSpacing.lg`（16pt）—— 系统 insetGrouped 的左右内缩
 //   · 行间分隔线：`AppStroke.hairline`（1pt，既有 token）、`AppColor.hairline`、
 //     **左侧内缩 16pt**（系统在文字左缘起画，不在分组边缘起画）
@@ -72,7 +72,7 @@ public struct AppInsetGroupedSection<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(AppSpacing.lg)
         .background {
-            RoundedRectangle(cornerRadius: AppRadius.md, style: .continuous)
+            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
                 .fill(AppColor.surface)
         }
     }

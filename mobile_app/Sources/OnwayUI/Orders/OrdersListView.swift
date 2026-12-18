@@ -998,6 +998,7 @@ public struct OrdersListView: View {
             .sheet(item: $cancellingOrderId) { target in
                 cancelSheet(for: target.orderId)
             }
+            .presentationCornerRadius(AppRadius.sheet)
             // 进页重拉（T428，卡面第 4 条）：本期无推送，靠进页重拉
             // 感知对方状态变化。切分段时 id 变了会重跑（key 含 section），
             // 当前段先拉、另一段下次进页再拉 —— 不预拉两段（白拉）。
