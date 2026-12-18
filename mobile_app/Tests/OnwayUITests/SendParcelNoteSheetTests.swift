@@ -4,17 +4,67 @@ import SwiftUI
 @testable import OnwayUIKit
 import OnwayDomain
 
-/// T745 / T763：Parcel 步的备注走弹窗输入（点行 → `AppSheet` 输入 → Save 写回）。
+/// T745：Parcel 步的备注改为**弹窗输入**（点虚线框 → `AppSheet` 输入 → Save 写回）。
 ///
-/// T763 后备注入口是 `AppInsetGroupedSection` 的 `Note` 行（`SendParcelContent`），
-/// 点开沿用既有 `SendParcelNoteSheet`（AppSheet + AppTextField + AppButton）。
-/// `AppParcelOptions` 的 `note` / `onTapNote` 双形态已随 Sender 下线一起删除
-/// （组件只剩 Carry 调用）。
-///
-/// 两层：
-///   1. sheet 的保存语义（trim 后写回 / 空串清空 / Cancel 不改）
-///   2. 源码结构断言（Note 行接线、sheet 配置与文案键）
+/// 三层：
+///   1. `AppParcelOptions` 的双形态契约（有 `onTapNote` = 只读可点；无 = 旧内嵌输入）
+///   2. sheet 的保存语义（trim 后写回 / 空串清空 / Cancel 不改）
+///   3. 源码结构断言（回调真的接上、sheet 配置与文案键、旧内嵌输入未丢）
 final class SendParcelNoteSheetTests: XCTestCase {
+
+    // MARK: - 1. 组件双形态契约
+
+    /// 不传 `onTapNote`（旧调用）→ 仍内嵌输入，且可构造（Carry 等零变）。
+    @MainActor
+    func testLegacyInlineNoteStillConstructs() {
+        let view = AppParcelOptions(
+            preset: .constant(.medium),
+            lengthText: .constant("40"),
+            widthText: .constant("30"),
+            heightText: .constant("20"),
+            weightText: .constant("3"),
+            kindRaw: .constant("parcel"),
+            otherName: .constant(""),
+            quantity: .constant(1),
+            note: .constant("legacy inline")
+        )
+        _ = view
+    }
+
+    /// 传 `onTapNote` → 只读可点形态同样可构造（不再内嵌输入框）。
+    @MainActor
+    func testTapTargetNoteConstructs() {
+        var tapped = 0
+        let view = AppParcelOptions(
+            preset: .constant(.medium),
+            lengthText: .constant("40"),
+            widthText: .constant("30"),
+            heightText: .constant("20"),
+            weightText: .constant("3"),
+            kindRaw: .constant("parcel"),
+            otherName: .constant(""),
+            quantity: .constant(1),
+            note: .constant("Handle with care"),
+            onTapNote: { tapped += 1 }
+        )
+        _ = view
+        XCTAssertEqual(tapped, 0, "构造视图本身不应触发回调（只有点击才触发）")
+    }
+
+    /// 不传 `note` → 整段不存在（既有契约保持）。
+    @MainActor
+    func testNoNoteMeansNoNoteSection() {
+        let view = AppParcelOptions(
+            preset: .constant(.medium),
+            lengthText: .constant("40"),
+            widthText: .constant("30"),
+            heightText: .constant("20"),
+            weightText: .constant("3"),
+            kindRaw: .constant("parcel"),
+            otherName: .constant("")
+        )
+        _ = view
+    }
 
     // MARK: - 2. sheet 保存语义
 
@@ -79,13 +129,26 @@ final class SendParcelNoteSheetTests: XCTestCase {
         ] {
             XCTAssertTrue(body.contains(expected), "SendParcelView 缺 \(expected)")
         }
-        // T763：AppParcelOptions 的 note / onTapNote 双形态已删（Sender 下线，
-        // 备注入口改 `SendParcelContent` 的 Note 行）；不得回流。
+        // 旧内嵌输入路径仍在组件里（其它调用保旧行为）
         let options = try codeLines(of: "Sources/OnwayUIKit/Primitives/AppParcelOptions.swift")
         let optionsBody = options.joined(separator: "\n")
-        for removed in ["onTapNote", "noteSection", "noteInlineField", "noteTapTarget", "ObservableField"] {
-            XCTAssertFalse(optionsBody.contains(removed), "T763 已删的 AppParcelOptions 备注段残留：\(removed)")
+        for expected in [
+            "private let onTapNote: (() -> Void)?",
+            "onTapNote: (() -> Void)? = nil",
+            "if let onTapNote {",
+            "noteInlineField(note)",
+            "ObservableField(",
+            "noteTapTarget(",
+            ".accessibilityAddTraits(isEnabled ? [.isButton] : [])",
+            ".lineLimit(1)",
+            ".truncationMode(.tail)",
+        ] {
+            XCTAssertTrue(optionsBody.contains(expected), "AppParcelOptions 缺 \(expected)")
         }
+        XCTAssertTrue(
+            optionsBody.contains("L10n.text(\"send.parcel.note.placeholder\")"),
+            "未填占位必须复用既有键"
+        )
     }
 
     // MARK: - 辅助

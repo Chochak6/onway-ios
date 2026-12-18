@@ -26,6 +26,13 @@
 
 import SwiftUI
 
+// MARK: - T774 · 选中淡青底（T767 设计稿 03 帧 `--brand-soft`）
+//
+// `.sz.on{background:var(--brand-soft)}` / `.cap.on{background:var(--brand-soft)}`：
+// 浅 #E6F2F0 / 深 rgba(45,212,191,0.12) —— 直接用主干 token `AppColor.primaryContainerSoft`
+// （T773 已合并进主干 ec07c92，值与设计稿同源）。
+// 曾因 T773 未合并而在此局部定义同值常量；T773 落地后已删除，避免硬编码颜色触发门禁。
+
 /// 尺寸预设档位。S/M/L 带真实三维（选档写回），XL 无预设（选中直接展开自定义）。
 public enum ParcelSizePreset: String, CaseIterable, Sendable, Hashable {
     case small
@@ -130,10 +137,31 @@ public struct AppParcelOptions: View {
     private let weightLabelText: String?
     private let kindLabelText: String?
 
-    // T763：Sender 专用参数已删（`quantity` / `note` / `onTapNote` / `sectionOrder` /
-    // `kindOrder` 及 `SectionOrder` 枚举）—— SendParcel 已改用 `AppInsetGroupedSection`
-    // 行 + 三张 sheet，不再经本组件；本组件现在只剩 Carry
-    // （`CarryCanCarryView.swift:141`）在用。Carry 迁移留后续卡。
+    // MARK: T731 可选扩展段（默认 nil：不传就不渲染，旧调用与旧基线零变化）
+
+    /// Quantity 绑定（1...99；默认 1 由调用方种入）。nil = 不渲染 Quantity 段。
+    private let quantity: Binding<Int>?
+    /// Note 备注绑定。nil = 不渲染 Note 输入段。
+    private let note: Binding<String>?
+    /// Note 段的点击回调（T745）。非 nil 时 Note 段渲染成**只读可点**的虚线框
+    /// （未填显示占位、已填显示当前文本），点击交给调用方弹 sheet 输入；
+    /// nil 时保持 T731 的内嵌输入行为 —— Carry 等旧调用与旧基线零变化。
+    private let onTapNote: (() -> Void)?
+    /// Note 输入框焦点（走 `ObservableField` 的自绘/原生两层切换，与 bareInput 同机制）。
+    @FocusState private var isNoteFocused: Bool
+
+    // MARK: T732 可选顺序参数（默认 nil = 既有旧序，Carry/旧调用/旧基线零变化）
+
+    /// 三段纵向顺序。`nil` = 旧序 size → weight → kind（Carry 等既有调用保持）；
+    /// 寄件 v3 定稿 02/11 帧为 Size → Item type → Weight，传 `[.size, .kind, .weight]`。
+    public enum SectionOrder: String, Sendable, Hashable {
+        case size, weight, kind
+    }
+
+    /// 三段纵向顺序覆盖；nil = 旧序。不传时行为与 T731 前逐字一致。
+    private let sectionOrder: [SectionOrder]?
+    /// Item type 胶囊顺序覆盖（rawValue 列表）；nil = 旧序 documents/parcel/box/fragile/other。
+    private let kindOrder: [String]?
 
     /// - Parameters:
     ///   - preset: 当前尺寸档；nil = 未选。s/m/l 选中时三维文本由组件写回预设值；
@@ -161,7 +189,12 @@ public struct AppParcelOptions: View {
         isRequired: Bool = true,
         sizeLabel: String? = nil,
         weightLabel: String? = nil,
-        kindLabel: String? = nil
+        kindLabel: String? = nil,
+        quantity: Binding<Int>? = nil,
+        note: Binding<String>? = nil,
+        onTapNote: (() -> Void)? = nil,
+        sectionOrder: [SectionOrder]? = nil,
+        kindOrder: [String]? = nil
     ) {
         _preset = preset
         _lengthText = lengthText
@@ -181,15 +214,34 @@ public struct AppParcelOptions: View {
         self.sizeLabelText = sizeLabel
         self.weightLabelText = weightLabel
         self.kindLabelText = kindLabel
+        self.quantity = quantity
+        self.note = note
+        self.onTapNote = onTapNote
+        self.sectionOrder = sectionOrder
+        self.kindOrder = kindOrder
+    }
+
+    /// 实际段序：nil = 既有旧序（size → weight → kind，Carry 等旧调用不变）。
+    private var orderedSections: [SectionOrder] {
+        sectionOrder ?? [.size, .weight, .kind]
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            // T763：段序写死为 Carry 的旧序（size → weight → kind）—— 原来靠
-            // `sectionOrder` 覆盖，只有 SendParcel 传值；参数删后只剩这一种顺序。
-            sizeSection
-            weightSection
-            kindSection
+            // T732：可选段序。nil 时按旧序 [.size, .weight, .kind] 渲染，与 T731 前逐字同布局。
+            ForEach(orderedSections, id: \.self) { section in
+                switch section {
+                case .size:   sizeSection
+                case .weight: weightSection
+                case .kind:   kindSection
+                }
+            }
+            if let quantity {
+                quantitySection(quantity)
+            }
+            if let note {
+                noteSection(note)
+            }
 
             if let summaryText, !summaryText.isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
@@ -218,12 +270,164 @@ public struct AppParcelOptions: View {
             if isRequired {
                 Text("*")
                     .font(AppFont.subheadline.weight(.semibold))
-                    .foregroundStyle(AppColor.danger)
+                    .foregroundStyle(AppColor.primary)
                     .accessibilityHidden(true)
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(isRequired ? "\(title) *" : title)
+    }
+
+    // MARK: - Quantity（T731 可选段）
+
+    /// 数量段：左「Quantity」标签 + 右侧胶囊步进器（− n +）。
+    /// 不传 `quantity` 时整段不存在（旧调用不渲染）。
+    private func quantitySection(_ quantity: Binding<Int>) -> some View {
+        let current = quantity.wrappedValue
+        let label = L10n.text("send.parcel.quantity.label")
+        return HStack(alignment: .center, spacing: AppSpacing.lg) {
+            sectionLabel(label, isRequired: false)
+
+            // T758：边界由调用处表达（组件不再收 canDecrease/canIncrease）。
+            // 到边界时把对应圆钮 `.disabled`，SwiftUI 自动灰化并挡点击。
+            AppStepper(
+                valueText: "\(current)",
+                decreaseLabel: L10n.text("send.parcel.quantity.decrease"),
+                increaseLabel: L10n.text("send.parcel.quantity.increase"),
+                // 点按回调读绑定的**实时**值（不捕获渲染期快照 `current`）：
+                // 连点两下时第一下已写入，第二下必须基于新值再走一步，不能丢步。
+                onDecrease: {
+                    quantity.wrappedValue = Self.clampedQuantity(quantity.wrappedValue - 1)
+                },
+                onIncrease: {
+                    quantity.wrappedValue = Self.clampedQuantity(quantity.wrappedValue + 1)
+                }
+            )
+            .font(AppFont.body.weight(.bold))
+            .disabled(!isEnabled)
+            // 胶囊按内容收紧：两个 44pt 圆钮 + 数字，不占满整行（Review 金额步进才铺满）。
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(AppSpacing.xs)
+            .background {
+                Capsule(style: .continuous)
+                    .fill(AppColor.surface)
+                    .overlay {
+                        Capsule(style: .continuous)
+                            .stroke(AppColor.outline, lineWidth: AppStroke.hairline)
+                    }
+            }
+        }
+    }
+
+    /// Quantity 的合法区间（1...99）。
+    static let minQuantity = 1
+    static let maxQuantity = 99
+
+    /// 步进落值统一夹在 1...99：外部种入 0 / 150 这类越界值时，一次点按就回到合法区间，
+    /// 不把越界值继续写回去。
+    static func clampedQuantity(_ value: Int) -> Int {
+        min(maxQuantity, max(minQuantity, value))
+    }
+
+    // MARK: - Note（T731 可选段；T745 支持弹窗输入）
+
+    /// 备注段：虚线圆角框（14pt 圆角 / 1.5pt 虚线 / 约 48 高）+ 气泡图标 + 主色文本。
+    ///
+    /// 两种形态（由 `onTapNote` 是否传决定，旧调用零变）：
+    ///   · **无回调**（T731 旧行为）：内嵌 `ObservableField` 输入，就地打字；
+    ///   · **有回调**（T745）：只读可点 —— 未填显示占位、已填显示当前备注文本
+    ///     （单行截断），点击整段交给调用方弹 `AppSheet`。输入控件不在这里，
+    ///     键盘避让由 sheet 自己负责。
+    @ViewBuilder
+    private func noteSection(_ note: Binding<String>) -> some View {
+        if let onTapNote {
+            noteTapTarget(note, action: onTapNote)
+        } else {
+            noteInlineField(note)
+        }
+    }
+
+    /// T731 旧形态：内嵌输入（Carry 等不传 `onTapNote` 的调用保持原样）。
+    private func noteInlineField(_ note: Binding<String>) -> some View {
+        noteChrome {
+            HStack(spacing: AppSpacing.sm) {
+                Image(systemName: "text.bubble")
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(isEnabled ? AppColor.primary : AppColor.textDisabled)
+                    .accessibilityHidden(true)
+
+                ObservableField(
+                    kind: .plain,
+                    text: note,
+                    placeholder: L10n.text("send.parcel.note.placeholder"),
+                    isFocused: $isNoteFocused,
+                    isEnabled: isEnabled,
+                    font: AppFont.body.weight(.semibold),
+                    textColor: isEnabled ? AppColor.primary : AppColor.textDisabled,
+                    placeholderColor: isEnabled ? AppColor.primary : AppColor.textDisabled
+                )
+                .accessibilityLabel(L10n.text("send.parcel.note.label"))
+            }
+        }
+    }
+
+    /// T745 新形态：只读可点（未填 = 占位；已填 = 当前文本，单行 tail 截断）。
+    ///
+    /// 为什么单行截断：这一格在表单里固定 ~48 高，备注可能很长；让它换行会把
+    /// Weight/Quantity 与下面的 Next 一起往下推，滚动位置随备注长度跳动。
+    /// 完整内容在弹窗里看/改，这里只表达「有没有备注、大概写了什么」。
+    private func noteTapTarget(_ note: Binding<String>, action: @escaping () -> Void) -> some View {
+        let text = note.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isPlaceholder = text.isEmpty
+        return noteChrome {
+            HStack(spacing: AppSpacing.sm) {
+                Image(systemName: "text.bubble")
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(isEnabled ? AppColor.primary : AppColor.textDisabled)
+                    .accessibilityHidden(true)
+
+                Text(isPlaceholder ? L10n.text("send.parcel.note.placeholder") : text)
+                    .font(AppFont.subheadline.weight(.semibold))
+                    .foregroundStyle(isEnabled ? AppColor.primary : AppColor.textDisabled)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous))
+        .onTapGesture {
+            guard isEnabled else { return }
+            action()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isEnabled ? [.isButton] : [])
+        .accessibilityLabel(noteAccessibilityLabel(isPlaceholder: isPlaceholder, text: text))
+    }
+
+    /// 读屏文案：说清「这是什么、现在有没有内容、点了会怎样」。
+    private func noteAccessibilityLabel(isPlaceholder: Bool, text: String) -> String {
+        let label = L10n.text("send.parcel.note.label")
+        return isPlaceholder ? label : "\(label), \(text)"
+    }
+
+    /// 虚线框外观（两种形态共用一份，避免两处各画一遍导致圆角/虚线漂移）。
+    private func noteChrome<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        content()
+            .padding(.horizontal, AppSpacing.lg)
+            .padding(.vertical, 11)
+            .frame(minHeight: 48)
+            .background {
+                RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
+                    .fill(AppColor.surface)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
+                    .stroke(
+                        AppColor.primary.opacity(isEnabled ? 0.55 : 0.25),
+                        style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 4])
+                    )
+            }
     }
 
     // MARK: - Size
@@ -238,8 +442,6 @@ public struct AppParcelOptions: View {
                 }
                 Spacer(minLength: 0)
             }
-
-            sizeEcho
 
             if preset == .extraLarge {
                 customDimensionsFields
@@ -265,11 +467,12 @@ public struct AppParcelOptions: View {
             .frame(width: 64, height: 64)
             .background {
                 Circle()
-                    .fill(isSelected ? AppColor.primaryContainer : AppColor.segmentTrack)
+                    .fill(isSelected ? AppColor.primaryContainerSoft : AppColor.segmentTrack)
                     .overlay {
                         if isSelected {
+                            // T767 `.sz.on{box-shadow:inset 0 0 0 1.5px var(--brand)}` —— 真内描边。
                             Circle()
-                                .stroke(AppColor.primary, lineWidth: 1.5)
+                                .strokeBorder(AppColor.primary, lineWidth: 1.5)
                         }
                     }
             }
@@ -277,43 +480,11 @@ public struct AppParcelOptions: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityLabel("\(item.shortLabel) \(L10n.text(item.captionKey))")
+        // T774：读屏含「尺寸 + 范围」（如 `Size M, ≤50cm`），不再只有裸字母。
+        .accessibilityLabel("\(L10n.text("send.parcel.size.label")) \(item.shortLabel), \(L10n.text(item.captionKey))")
     }
 
-    /// 选中回显：预设档回显三维（「M · 40 × 30 × 20 cm」），XL 回显展开说明，未选回显占位说明。
-    @ViewBuilder
-    private var sizeEcho: some View {
-        if let preset, let dimensions = preset.dimensions {
-            Text(echoText(for: preset, dimensions: dimensions))
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.primary)
-                .monospacedDigit()
-        } else if preset == .extraLarge {
-            Text(L10n.text("send.parcel.size.extraLarge.echo"))
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.primary)
-        } else {
-            Text(L10n.text("send.parcel.size.unselected.echo"))
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textTertiary)
-        }
-    }
-
-    private func echoText(
-        for preset: ParcelSizePreset,
-        dimensions: (length: String, width: String, height: String)
-    ) -> String {
-        let format = L10n.text("send.parcel.size.preset.echo")
-        return String(
-            format: format,
-            preset.shortLabel,
-            dimensions.length,
-            dimensions.width,
-            dimensions.height
-        )
-    }
-
-    /// XL 自定义三框：与预设回显同行形态（三格 + cm 单位），逐格错误红边由外部 errorMessage 驱动。
+    /// XL 自定义三框：三格 + cm 单位，逐格错误红边由外部 errorMessage 驱动。
     private var customDimensionsFields: some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             HStack(spacing: AppSpacing.sm) {
@@ -441,25 +612,38 @@ public struct AppParcelOptions: View {
         .accessibilityLabel(L10n.text("send.parcel.weight.custom"))
     }
 
-    private func chipLabel(_ title: String, isSelected: Bool) -> some View {
-        Text(title)
-            .font(AppFont.subheadline.weight(.medium))
-            .lineLimit(1)
-            .foregroundStyle(isSelected ? AppColor.primary : AppColor.textSecondary)
-            .padding(.horizontal, AppSpacing.md)
-            .padding(.vertical, AppSpacing.sm)
-            .background {
-                Capsule(style: .continuous)
-                    .fill(isSelected ? AppColor.primaryContainer : AppColor.segmentTrack)
-                    .overlay {
-                        Capsule(style: .continuous)
-                            .stroke(
-                                isSelected ? AppColor.primary : Color.clear,
-                                lineWidth: isSelected ? 1.5 : 0
-                            )
-                    }
+    /// T774：T767 `.cap` 胶囊 —— 高 36 左右、胶囊底、选中 `brand-soft` 底 + 1.5pt 内描边 +
+    /// primary 字（选中 600 / 未选 500）；`symbol` 可选（Item type 五枚带 15pt 图标，Weight 不带）。
+    private func chipLabel(_ title: String, isSelected: Bool, symbol: String? = nil) -> some View {
+        HStack(spacing: AppSpacing.xs) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(AppFont.subheadline)
+                    .accessibilityHidden(true)
             }
-            .contentShape(Capsule(style: .continuous))
+            Text(title)
+                .font(
+                    isSelected
+                        ? AppFont.subheadline.weight(.semibold)
+                        : AppFont.subheadline.weight(.medium)
+                )
+                .lineLimit(1)
+        }
+        .foregroundStyle(isSelected ? AppColor.primary : AppColor.textSecondary)
+        .padding(.horizontal, AppSpacing.md)
+        .padding(.vertical, AppSpacing.sm)
+        .background {
+            Capsule(style: .continuous)
+                .fill(isSelected ? AppColor.primaryContainerSoft : AppColor.segmentTrack)
+                .overlay {
+                    if isSelected {
+                        Capsule(style: .continuous)
+                            .strokeBorder(AppColor.primary, lineWidth: 1.5)
+                    }
+                }
+        }
+        .frame(minHeight: 36)
+        .contentShape(Capsule(style: .continuous))
     }
 
     @ViewBuilder
@@ -520,17 +704,22 @@ public struct AppParcelOptions: View {
 
     // MARK: - Item type
 
-    // Carry 的胶囊顺序（documents/parcel/box/fragile/other，T645 起）。
-    // T763：原 `kindOrder` 覆盖参数已删（Sender 的 Fragile/Box 换序随参数搬进了
-    // `SendParcelItemTypeSheet.optionOrder`）；这里只剩 Carry 这一种顺序。
+    // 默认旧序（documents/parcel/box/fragile/other，T645 起）——CarryCanCarry 等旧调用不受影响。
+    // T732：寄件 v3 定稿 02/11 帧的胶囊顺序是 Documents/Parcel/Fragile/Box/Other，
+    // 由 SendParcelView 经可选 `kindOrder` 传入；这里默认值保持旧序、旧基线零变化。
     private static let kindRaws: [String] = ["documents", "parcel", "box", "fragile", "other"]
+
+    /// 当前生效的 Item type 胶囊顺序：`kindOrder` 未传时即旧序。
+    private var effectiveKindRaws: [String] {
+        kindOrder ?? Self.kindRaws
+    }
 
     private var kindSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             sectionLabel(kindLabelText ?? L10n.text("send.parcel.itemType.label"), isRequired: isRequired)
 
             FlowLayout(spacing: AppSpacing.sm) {
-                ForEach(Self.kindRaws, id: \.self) { raw in
+                ForEach(effectiveKindRaws, id: \.self) { raw in
                     kindChip(raw)
                 }
             }
@@ -541,12 +730,23 @@ public struct AppParcelOptions: View {
         }
     }
 
+    /// T774：Item type 胶囊左侧图标（T767 03 帧五枚都带图标；Other 与 Box 同为立方体）。
+    private func kindSymbol(_ raw: String) -> String? {
+        switch raw {
+        case "documents": return AppIcon.Cargo.documents
+        case "parcel": return AppIcon.Cargo.parcel
+        case "fragile": return AppIcon.Cargo.fragile
+        case "box", "other": return AppIcon.Cargo.box
+        default: return nil
+        }
+    }
+
     private func kindChip(_ raw: String) -> some View {
         let isSelected = kindRaw == raw
         return Button {
             kindRaw = raw
         } label: {
-            chipLabel(L10n.text("send.parcel.kind.\(raw)"), isSelected: isSelected)
+            chipLabel(L10n.text("send.parcel.kind.\(raw)"), isSelected: isSelected, symbol: kindSymbol(raw))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
