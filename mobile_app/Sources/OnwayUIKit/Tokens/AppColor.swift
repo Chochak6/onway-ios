@@ -166,10 +166,32 @@ public enum AppColor {
         light: 0x767680, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.09
     )
 
+    // MARK: - T773 补齐（T767 v4 TOKENS.md §1.2/§1.3 定版）
+
+    /// 首页 / Review 地址 tile 灰底（无外层白卡）。浅 #F6F7F9 / 深 #1C2128。
+    /// T773 新增（T767 TOKENS §1.2）：不是面层白卡、也不用 tileFill 替（灰阶差肉眼可见）。
+    /// 对比度：浅 vs 背景 #F2F2F7 ≈1.04:1（仅造型；ink #0F172A 在其上 16.65:1）；
+    /// 深 vs 背景 #0B0D10 ≈1.2:1（仅造型）。
+    public static let addressTileFill = dynamic(light: 0xF6F7F9, dark: 0x1C2128)
+
     /// 分段控件轨道底。v3 新增：浅 rgba(118,118,128,0.12) / 深 rgba(118,118,128,0.24)。
+    ///
+    /// T773：T767 TOKENS §1.3 对它的 [改值]（浅 #E0E0E6 / 深 rgba(118,118,128,.26)）
+    /// 本卡未落——改值会牵动 47 张已入库快照，待后续收尾卡统一重录，故值保持不动。
     public static let segmentTrack = dynamic(
         light: 0x767680, dark: 0x767680, lightAlpha: 0.12, darkAlpha: 0.24
     )
+
+    /// P 徽标淡底、选中 chip / size 底、当前 stop 光环。浅 #E6F2F0 / 深 rgba(45,212,191,0.12)。
+    /// T773 新增（T767 TOKENS §1.2），与既有 `primaryContainer`（10% primary）独立语义、共存。
+    /// 对比度：浅 vs 背景 #F2F2F7 ≈1.03:1；品牌 #0F766E 在其上 4.78:1（AA ✓）。
+    public static let primaryContainerSoft = dynamic(
+        light: 0xE6F2F0, dark: 0x2DD4BF, darkAlpha: 0.12
+    )
+
+    /// 竖向点线、未到 stop 边、虚线空态、note 虚线框。浅 #B7CFCB / 深 #2E514C。
+    /// T773 新增（T767 TOKENS §1.2）。对比度：浅 vs 背景 #F2F2F7 ≈1.47:1、深 vs #0B0D10 ≈2.22:1（仅造型，不承载文字）。
+    public static let primaryBorderSoft = dynamic(light: 0xB7CFCB, dark: 0x2E514C)
 
     /// 页面画布底。v3：浅 #F2F2F7 / 深 #000000（AppBackdrop 铺它，纯色无光斑）。
     public static let canvas = dynamic(light: 0xF2F2F7, dark: 0x000000)
