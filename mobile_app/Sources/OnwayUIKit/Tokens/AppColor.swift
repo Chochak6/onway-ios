@@ -168,11 +168,14 @@ public enum AppColor {
 
     // MARK: - T773 补齐（T767 v4 TOKENS.md §1.2/§1.3 定版）
 
-    /// 首页 / Review 地址 tile 灰底（无外层白卡）。浅 #F6F7F9 / 深 #1C2128。
-    /// T773 新增（T767 TOKENS §1.2）：不是面层白卡、也不用 tileFill 替（灰阶差肉眼可见）。
-    /// 对比度：浅 vs 背景 #F2F2F7 ≈1.04:1（仅造型；ink #0F172A 在其上 16.65:1）；
+    /// 首页 / Review 地址 tile 灰底（无外层白卡）。浅 #E9EBF1 / 深 #1C2128。
+    /// T773 新增（T767 TOKENS §1.2）；T781 修值：原 #F6F7F9 比页面背景 #F2F2F7 **更浅**
+    /// （对比度仅 1.04:1），真机上灰 tile 与背景同色、看不出「一块灰底」。
+    /// 设计稿源 `~/.dsh/evidence/T767/src/t767_base.py` 的 `--tile:#E9EBF1` 才是正确值，
+    /// 导出图 `02-home-filled-light.png` 采样同样是 (233,235,241)。
+    /// 对比度：浅 vs 背景 #F2F2F7 ≈1.10:1（仅造型；ink #0F172A 在其上 16.65:1）；
     /// 深 vs 背景 #0B0D10 ≈1.2:1（仅造型）。
-    public static let addressTileFill = dynamic(light: 0xF6F7F9, dark: 0x1C2128)
+    public static let addressTileFill = dynamic(light: 0xE9EBF1, dark: 0x1C2128)
 
     /// 分段控件轨道底。v3 新增：浅 rgba(118,118,128,0.12) / 深 rgba(118,118,128,0.24)。
     ///

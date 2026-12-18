@@ -44,12 +44,12 @@ final class AppTokenColorsTests: XCTestCase {
     // MARK: - 颜色：新增 3 个
 
     func testNewSemanticColorsResolveLightAndDark() throws {
-        // addressTileFill：浅 #F6F7F9 / 深 #1C2128
+        // addressTileFill：浅 #E9EBF1（T781 修值，原 #F6F7F9 比背景 #F2F2F7 更浅）/ 深 #1C2128
         let tileLight = try XCTUnwrap(resolved(AppColor.addressTileFill, scheme: .light))
         let tileDark = try XCTUnwrap(resolved(AppColor.addressTileFill, scheme: .dark))
-        XCTAssertEqual(tileLight.r, 0xF6)
-        XCTAssertEqual(tileLight.g, 0xF7)
-        XCTAssertEqual(tileLight.b, 0xF9)
+        XCTAssertEqual(tileLight.r, 0xE9)
+        XCTAssertEqual(tileLight.g, 0xEB)
+        XCTAssertEqual(tileLight.b, 0xF1)
         XCTAssertEqual(tileLight.a, 1, accuracy: 0.001)
         XCTAssertEqual(tileDark.r, 0x1C)
         XCTAssertEqual(tileDark.g, 0x21)
