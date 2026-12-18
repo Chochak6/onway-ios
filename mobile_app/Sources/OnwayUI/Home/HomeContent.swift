@@ -102,8 +102,12 @@ public enum HomeCopy {
     public static var dropoffPlaceholder: String { L10n.text("home.send.dropoff.placeholder") }
     /// D 行空态引导副行：`Where should this parcel be delivered?`。
     public static var dropoffHint: String { L10n.text("home.send.dropoff.hint") }
-    /// 空态 Next 下方提示：`Add a pickup and a drop-off to continue.`。
+    /// 空态 Next 下方提示（两侧都空）：`Add a pickup and a drop-off to continue.`。
     public static var emptyHint: String { L10n.text("home.send.empty.hint") }
+    /// T789：只缺取件地时的提示：`Add a pickup location to continue.`。
+    public static var emptyHintPickup: String { L10n.text("home.send.empty.hint.pickup") }
+    /// T789：只缺送达地时的提示：`Add a drop-off location to continue.`。
+    public static var emptyHintDropoff: String { L10n.text("home.send.empty.hint.dropoff") }
 
     // 联系人抽屉（Sender details / Recipient details）：T731 落库的 send.contact.* 键
 
@@ -742,7 +746,7 @@ public struct HomeContent<CarryContent: View>: View {
             .disabled(isEmptyAddressCard)
 
             if isEmptyAddressCard {
-                Text(HomeCopy.emptyHint)
+                Text(addressHint)
                     .font(AppFont.footnote)
                     .foregroundStyle(AppColor.textSecondary)
                     .multilineTextAlignment(.center)
@@ -758,9 +762,25 @@ public struct HomeContent<CarryContent: View>: View {
         trimmed(address.name) == nil
     }
 
-    /// 整卡是否空态：P、D 两侧都未填（设计稿 `01-home-empty-light.png`）。
+    /// 地址是否不完整：**任一侧**未填（T789）。
+    ///
+    /// 原先是 `&&`（只有两侧都空才算空态）→ 实测漏洞：只填 P、D 仍空时 Next 可点，
+    /// 用户一路填到包裹/时间，最后在 Review 提交才被 `sendNeedMapPin` 拦下，白填一遍。
+    /// 改成 `||` 让用户**在首页就被拦住**。
+    /// （`buildRequestDraft` / `sendNeedMapPin` 那道最后防线保留不动 —— 本卡只是提前拦。）
     private var isEmptyAddressCard: Bool {
-        isEmpty(pickup) && isEmpty(dropoff)
+        isEmpty(pickup) || isEmpty(dropoff)
+    }
+
+    /// 底部提示行文案（T789 细分）：两侧都空用设计稿原句；只缺一侧时给准确的一句，
+    /// 避免「取件已经有了却说『添加取件和送达地点』」的别扭措辞。
+    private var addressHint: String {
+        switch (isEmpty(pickup), isEmpty(dropoff)) {
+        case (true, true): return HomeCopy.emptyHint
+        case (true, false): return HomeCopy.emptyHintPickup
+        case (false, true): return HomeCopy.emptyHintDropoff
+        case (false, false): return ""
+        }
     }
 
     private func trimmed(_ raw: String) -> String? {

@@ -35,6 +35,31 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         )
     }
 
+    /// T789：**任一侧**缺地址 → Next 必须禁用（原先 `&&` 导致只填 P、D 空时仍可点，
+    /// 用户一路填到 Review 提交才被 `sendNeedMapPin` 拦，白填一遍）。
+    @MainActor
+    func testHomeSendPartialPickupOnlyDisablesNext() throws {
+        try SnapshotHarness.assert(
+            stage(HomeContent(pickup: .samplePickup, dropoff: HomeSendAddress(name: ""))),
+            name: "HomeContent_partialPickupOnly",
+            size: canvasSize,
+            tolerance: 0.02
+        )
+    }
+
+    /// T789：源码层铁律 —— 判空必须是 `||`（任一侧缺即拦），不是 `&&`。
+    func testEmptyAddressCardUsesOrNotAnd() throws {
+        let body = try codeLines(of: "Sources/OnwayUI/Home/HomeContent.swift").joined(separator: "\n")
+        XCTAssertTrue(body.contains("isEmpty(pickup) || isEmpty(dropoff)"),
+                      "T789：任一侧缺地址就要拦（||），不能是 &&")
+        XCTAssertFalse(body.contains("isEmpty(pickup) && isEmpty(dropoff)"),
+                       "T789：旧的 && 判空必须消失")
+        // 提示行分三种情况（两侧空 / 只缺 P / 只缺 D）
+        XCTAssertTrue(body.contains("case (true, true): return HomeCopy.emptyHint"))
+        XCTAssertTrue(body.contains("case (true, false): return HomeCopy.emptyHintPickup"))
+        XCTAssertTrue(body.contains("case (false, true): return HomeCopy.emptyHintDropoff"))
+    }
+
     /// T787：空态（设计稿 `01-home-empty-light.png`）——P/D 两侧 `name` 为空触发。
     /// 占位主行 ink3/500 + 引导副行 + 虚线 thread + Next 禁用 + 提示行。
     @MainActor

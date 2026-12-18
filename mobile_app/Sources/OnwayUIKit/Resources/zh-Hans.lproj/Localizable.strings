@@ -558,6 +558,10 @@
 	<string>送达地点</string>
 	<key>home.send.empty.hint</key>
 	<string>添加取件和送达地点后继续。</string>
+	<key>home.send.empty.hint.dropoff</key>
+	<string>添加送达地点后继续。</string>
+	<key>home.send.empty.hint.pickup</key>
+	<string>添加取件地点后继续。</string>
 	<key>home.send.entry.action</key>
 	<string>发布寄件请求</string>
 	<key>home.send.next</key>

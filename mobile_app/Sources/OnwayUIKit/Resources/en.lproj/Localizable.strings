@@ -558,6 +558,10 @@
 	<string>Drop-off location</string>
 	<key>home.send.empty.hint</key>
 	<string>Add a pickup and a drop-off to continue.</string>
+	<key>home.send.empty.hint.dropoff</key>
+	<string>Add a drop-off location to continue.</string>
+	<key>home.send.empty.hint.pickup</key>
+	<string>Add a pickup location to continue.</string>
 	<key>home.send.entry.action</key>
 	<string>Create a send request</string>
 	<key>home.send.next</key>
