@@ -1,15 +1,20 @@
-// OnwayUIKit —— 基础原语：按钮（自绘）
+// OnwayUIKit —— 基础原语：按钮（基于原生 `Button` + `ButtonStyle`）
 //
 // 全项目**唯一**的按钮实现。页面不得直接写 Button(...)，必须用 AppButton（门禁 G-14）。
 //
-// 为什么自绘而不用系统 Button：
-// 1. **快照可验证**：实测 ImageRenderer 在无 GUI 会话下画不出系统 Button
-//    （渲染成黄色禁止符或空白框），含按钮的组件快照等于没测。自绘可 100% 渲染。
-// 2. **风格统一**：系统 Button 的圆角/内边距/字重随 iOS 版本变化，是"不统一"的来源。
-//    自绘走项目 token，跨版本稳定。
-// 3. **可控**：颜色/圆角/触控高度完全由 token 决定，不被系统覆盖。
+// T800（用户 2026-12-19 硬命令：「把纯手绘的全部总结起来，将整个项目的 UI 全部用原生提供的
+// 组件去修改……原生组件已经修复好了，给了最完美的匹配机制」）：
+// **触控与无障碍底座换成原生 `Button`** —— 不再用 DragGesture 手写点击判定。
+//   · 点击/命中/无障碍（isButton trait、VoiceOver 读「按钮」、Switch Control、焦点）
+//     全由系统 `Button` 提供，不再手写 traits；
+//   · 按下反馈（原先手写 `@State isPressed` + scale/opacity）改用原生
+//     `ButtonStyle.Configuration.isPressed`（见 `AppButtonStyle`）；
+//   · 禁用态走原生 `.disabled(!effectivelyEnabled)`；
+//   · 外观（Capsule 胶囊、各 style 配色、isLoading 转圈、尺寸档位）保持不变。
 //
-// 代价已补：按下反馈用 scale + 透明度模拟，无障碍 trait 手动补齐。
+// 历史（已被 T800 推翻）：曾因「ImageRenderer 在无 GUI 会话下画不出系统 Button
+// （报黄）而自绘」。T800 实测：原生 `Button` 在 ImageRenderer 下**可以**正常出图
+// （见 PR 里的 `AppButton_*` 快照），该理由不再成立。
 //
 // 5 态：default / pressed / disabled / loading / error（error 由外层行内提示承载）
 
@@ -77,7 +82,6 @@ public struct AppButton: View {
     private let action: () -> Void
 
     @Environment(\.isEnabled) private var envEnabled
-    @State private var isPressed = false
 
     public init(
         _ title: String,
@@ -105,6 +109,26 @@ public struct AppButton: View {
     }
 
     public var body: some View {
+        // T800：原生 `Button` 承载点按与无障碍；外观（胶囊/配色/尺寸）由 label + 修饰器照旧。
+        Button(action: action) {
+            label
+        }
+        .buttonStyle(AppButtonStyle(
+            isPressedScale: 0.97,
+            isPressedOpacity: 0.85,
+            animation: .easeOut(duration: 0.12)
+        ))
+        // 禁用：原生 `.disabled`（系统自动处理命中与无障碍「不可用」语义）。
+        // 实际可用 = 外部 isEnabled && 非 loading && 环境 isEnabled。
+        .disabled(!effectivelyEnabled)
+        // 无障碍：trait（isButton）与「不可用」由系统 Button + disabled 提供；
+        // 这里只补**文案**方面的信息（运行/加载中读什么、提示什么）。
+        .accessibilityLabel(isLoading ? L10n.text("a11y.button.loading", [title]) : title)
+        .accessibilityHint(isLoading ? L10n.text("a11y.button.loadingHint") : "")
+    }
+
+    /// 按钮外观（不含量命中的手势）：胶囊 + 底色 + 描边 + 内容 + 尺寸档位。
+    private var label: some View {
         content
             .frame(maxWidth: .infinity)
             // HTML v3 规格：`minHeight: 50pt · radius: .capsule · font: 17pt Semibold`。
@@ -113,36 +137,7 @@ public struct AppButton: View {
             .background(backgroundShape)
             .overlay(overlayShape)
             .clipShape(Capsule(style: .continuous))
-            // 按下反馈：轻微缩放 + 降透明度。系统 Button 的动画自绘要自己做。
-            .scaleEffect(isPressed ? 0.97 : 1.0)
-            .opacity(isPressed ? 0.85 : 1.0)
-            .animation(.easeOut(duration: 0.12), value: isPressed)
-            // 触控：用 DragGesture 模拟点按，保留按下视觉
             .contentShape(Capsule(style: .continuous))
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        guard effectivelyEnabled, !isPressed else { return }
-                        isPressed = true
-                    }
-                    .onEnded { value in
-                        let wasPressed = isPressed
-                        isPressed = false
-                        guard effectivelyEnabled, wasPressed else { return }
-                        // 只有在按钮范围内抬手才算点击
-                        guard value.location.y >= 0,
-                              value.location.y <= AppTouchTarget.standard + AppSpacing.md
-                        else { return }
-                        action()
-                    }
-            )
-            // 无障碍：自绘按钮必须显式声明这些，系统 Button 会自动给
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(isLoading ? L10n.text("a11y.button.loading", [title]) : title)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAddTraits(effectivelyEnabled ? [] : [.isStaticText])
-            .accessibilityHint(isLoading ? L10n.text("a11y.button.loadingHint") : "")
-            .allowsHitTesting(effectivelyEnabled)
     }
 
     // MARK: - 内容
@@ -334,4 +329,24 @@ public struct AppButton: View {
     AppButton("确认下单") {}
         .padding()
         .dynamicTypeSize(.accessibility3)
+}
+
+// MARK: - T800：按下反馈改用原生 ButtonStyle（configuration.isPressed）
+
+/// 原生 `ButtonStyle`：按下时缩放 + 略降透明度（与原 DragGesture 手写的视觉一致）。
+///
+/// 为什么用 `ButtonStyle` 而不是继续 `@State isPressed`：
+///   · 按下状态来自 `configuration.isPressed` —— 由系统 Button 的 press 生命周期驱动；
+///   · 长按、滑出取消、手势冲突、多指等边界由 UIKit/SwiftUI 处理，不再自己判坐标。
+private struct AppButtonStyle: ButtonStyle {
+    let isPressedScale: CGFloat
+    let isPressedOpacity: Double
+    let animation: Animation
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? isPressedScale : 1.0)
+            .opacity(configuration.isPressed ? isPressedOpacity : 1.0)
+            .animation(animation, value: configuration.isPressed)
+    }
 }
