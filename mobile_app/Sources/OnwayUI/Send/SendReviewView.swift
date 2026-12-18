@@ -463,17 +463,19 @@ public struct SendReviewContent: View {
                         // 行数上限：Note 2 行 clamp + 尾部省略（可点展开留给 T771），
                         // 其余沿用 3 行。
                         // T770 追加（用户：「这里的字可以全部小一点，和声明的姓名电话一样大小就好」）：
-                        // Order details 的值整块降到 13/400 secondary（= 地址块联系人行的字号/字重/色）。
-                        // 做法 = T758 的「调用处表达」：`.font(Font.footnote)` 走 SwiftUI 环境字体
+                        // 「姓名电话」= 地址块联系人行（`AppFont.subheadline` 15pt + textSecondary）
+                        // → Order details 的值整块降到**同一档 15/400 secondary**（不是设计稿 l3c 的 13）。
+                        // 做法 = T758 的「调用处表达」：`.font(AppFont.subheadline)` 走 SwiftUI 环境字体
                         // （无需给 AppKeyValueRow 加参数）；secondary 色由 `valueTint` 传值 +
                         // 外部 `.foregroundStyle` 让 label 也统一成 secondary。只包住 Order details。
+                        // Item 副行在 AppKeyValueRow 内仍是 13/400 tertiary（主值 15 后小一档+更浅 → 主次仍在）。
                         AppKeyValueRow(
                             label: row.label,
                             value: row.value,
                             valueTint: AppColor.textSecondary,
                             subvalue: row.subvalue
                         )
-                        .font(Font.footnote)
+                        .font(AppFont.subheadline)
                         .foregroundStyle(AppColor.textSecondary)
                         .lineLimit(row.lineLimit)
                         .truncationMode(.tail)

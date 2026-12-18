@@ -107,30 +107,34 @@ final class T770ReviewItemSubvalueTests: XCTestCase {
         XCTAssertTrue(kv.contains("legacySingleValueBody"), "无副行走 T758 单值原路径（不改像素）")
     }
 
-    // MARK: - 结构：Review Order details 值统一 13/400 secondary（T770 追加）
+    // MARK: - 结构：Review Order details 值统一 15/400 secondary（T770 追加）
 
     /// 用户真机：「这里的字可以全部小一点，和声明的姓名电话一样大小就好」。
+    /// 「姓名电话」= 地址块联系人行（`AppFont.subheadline` 15pt + textSecondary，addressRow）
+    /// → Order details 的值统一降到同一档 **15/400 secondary**（Lead 更正：不是设计稿 l3c 的 13）。
     /// 做法 = T758 的「调用处表达」（零新参数）：
-    ///   · `.font(Font.footnote)`（环境字体）→ 行内 label + 值都 13pt；
+    ///   · `.font(AppFont.subheadline)`（环境字体）→ 行内 label + 值都 15pt；
     ///   · `valueTint: AppColor.textSecondary` + 外部 `.foregroundStyle(AppColor.textSecondary)` → 两列同 secondary；
-    ///   · Item 副行在 AppKeyValueRow 内改 tertiary（已由上一测试断言）。
-    /// 地址块的联系人/区域（`AppFont.subheadline` + textSecondary）与金额卡不动。
-    func testReviewOrderDetailsValuesDownToFootnoteSecondary() throws {
+    ///   · Item 副行在 AppKeyValueRow 内仍是 13/400 tertiary（主值 15 后小一档 + 更浅 → 主次仍在）。
+    /// 地址块（`AppFont.subheadline` + textSecondary）与金额卡不动。
+    func testReviewOrderDetailsValuesDownToSubheadlineSecondary() throws {
         let body = try codeLines(of: "Sources/OnwayUI/Send/SendReviewView.swift").joined(separator: "\n")
         XCTAssertTrue(body.contains("valueTint: AppColor.textSecondary,"),
                       "Order details 的行值色 = secondary（与姓名电话同色）")
-        XCTAssertTrue(body.contains(".font(Font.footnote)"),
-                      "Order details 的行字号 = footnote 13pt（与姓名电话同级）")
-        XCTAssertTrue(body.contains(".foregroundStyle(AppColor.textSecondary)"),
-                      "外部 foregroundStyle 让 LabeledContent 的 label 也走 secondary")
-        // 字号只包 Order details 那一处 AppKeyValueRow：全文件 `.font(Font.footnote)` 恰好 1 次
-        XCTAssertEqual(body.components(separatedBy: ".font(Font.footnote)").count - 1, 1,
-                       "只包住 Order details 一处，别处不得误降字号")
-        // 地址块联系人 / 区域保持 AppFont.subheadline + textSecondary（L3 = 用户说的「姓名电话」）
-        // 全文件 3 处 `.font(AppFont.subheadline)`：region(390)、contact(404)、金额说明(546，未动)
-        // —— 地址块这两处未动。
-        XCTAssertEqual(body.components(separatedBy: ".font(AppFont.subheadline)").count - 1, 3,
-                       "region + contact + 金额说明仍是 AppFont.subheadline（未动）")
+        // Order details 的 AppKeyValueRow 调用处：值色 + 15pt 字体 + 外部 foregroundStyle
+        XCTAssertTrue(body.contains("""
+        valueTint: AppColor.textSecondary,
+        subvalue: row.subvalue
+        )
+        .font(AppFont.subheadline)
+        .foregroundStyle(AppColor.textSecondary)
+        """), "Order details 调用处：valueTint secondary + .font(AppFont.subheadline) + 外部 foregroundStyle")
+        // Review 不再用 footnote 当行字体（副行在 AppKeyValueRow 内部，仍 13）
+        XCTAssertFalse(body.contains(".font(Font.footnote)"),
+                       "Review 调用处不再用 Font.footnote（已改 15 AppFont.subheadline）")
+        // 全文件 `.font(AppFont.subheadline)` 4 处：region、contact、金额说明、Order details 行
+        XCTAssertEqual(body.components(separatedBy: ".font(AppFont.subheadline)").count - 1, 4,
+                       "region + contact + 金额说明 + Order details 行 = 4 处同一档 15pt")
         XCTAssertTrue(body.contains("Text(contact)"))
         XCTAssertTrue(body.contains(".truncationMode(.tail)"),
                       "联系人单行截断口径不变（lineLimit(1) + tail）")
@@ -138,7 +142,7 @@ final class T770ReviewItemSubvalueTests: XCTestCase {
         XCTAssertTrue(body.contains(".font(AppFont.title.weight(.bold))"))
         // Note 仍 2 行 clamp（3 行满排 393×852 净空 16pt <24 → 不放宽）
         XCTAssertTrue(body.contains("DetailRow(id: \"note\", label: SendReviewCopy.note, value: noteText, lineLimit: 2)"),
-                      "Note 保持 2 行 clamp（3 行满排净空 16pt <24）")
+                      "Note 保持 2 行 clamp（3 行满排净空不足）")
     }
 
     /// T770 铁律：旧调用零改 —— `AppKeyValueRow(` 在 Sources 里仍是 16 处，且只有
