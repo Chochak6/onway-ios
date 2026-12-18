@@ -92,6 +92,19 @@ public enum HomeCopy {
     /// `Send as` 行标签（T731 落库键 `send.mode.label`）。
     public static var sendAsLabel: String { L10n.text("send.mode.label") }
 
+    // MARK: T787 空态（设计稿 `01-home-empty-light.png`）
+
+    /// P 行空态占位主行：`Pickup location`。
+    public static var pickupPlaceholder: String { L10n.text("home.send.pickup.placeholder") }
+    /// P 行空态引导副行：`Search for a place, or pick it on the map`。
+    public static var pickupHint: String { L10n.text("home.send.pickup.hint") }
+    /// D 行空态占位主行：`Drop-off location`。
+    public static var dropoffPlaceholder: String { L10n.text("home.send.dropoff.placeholder") }
+    /// D 行空态引导副行：`Where should this parcel be delivered?`。
+    public static var dropoffHint: String { L10n.text("home.send.dropoff.hint") }
+    /// 空态 Next 下方提示：`Add a pickup and a drop-off to continue.`。
+    public static var emptyHint: String { L10n.text("home.send.empty.hint") }
+
     // 联系人抽屉（Sender details / Recipient details）：T731 落库的 send.contact.* 键
 
     public static var senderSheetTitle: String { L10n.text("send.contact.sender.title") }
@@ -276,6 +289,8 @@ public struct HomeSendAddress: Equatable, Sendable {
 /// T767 设计稿常量（`.tile` / `.mark` / `.threadwrap` / `.swap`），集中命名，不散落裸数值。
 private enum AddressTileSpec {
 
+    /// `.hintline{margin-top:10px;text-align:center;font-size:13px;color:var(--ink2)}`
+    static let emptyHintTopGap: CGFloat = 10
     /// `.tile{background:var(--tile)}`。
     ///
     /// tile 底色用 `AppColor.addressTileFill`（#E9EBF1，比页面背景 #F2F2F7 深，灰底可见）。
@@ -516,7 +531,9 @@ public struct HomeContent<CarryContent: View>: View {
 
     /// 2pt 竖线：D 未填 → 虚线（`primaryBorderSoft`），已填 → 点线（`primary`）。
     private var verticalThread: some View {
-        let isBlank = trimmed(dropoff.name) == nil
+        // T787：整卡空态时是**虚线**（`.threadwrap.blank .dash{border-left:2px dashed var(--dim)}`）；
+        // 已填态是点线（`dotted` + `primary`）。
+        let isBlank = isEmptyAddressCard
         return Path { path in
             path.move(to: CGPoint(x: AddressTileSpec.threadWidth / 2, y: 0))
             path.addLine(to: CGPoint(x: AddressTileSpec.threadWidth / 2, y: AddressTileSpec.threadHeight))
@@ -548,25 +565,45 @@ public struct HomeContent<CarryContent: View>: View {
                     .layoutPriority(0)
 
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                    Text(address.name)
-                        .font(AppFont.title.weight(.semibold))
-                        .foregroundStyle(AppColor.textPrimary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.leading)
-
-                    if let region = trimmed(address.region) {
-                        Text(region)
-                            .font(AppFont.footnote)
-                            .foregroundStyle(AppColor.textSecondary)
+                    if isEmpty(address) {
+                        // T787 空态（设计稿 `01-home-empty-light.png` / `render.py` `filled=False`）：
+                        // 主行是**占位文案** `Pickup location` / `Drop-off location`，
+                        // `.tx b.ph{color:var(--ink3);font-weight:500}` —— ink3 色 + 500 字重
+                        //（已填态是 ink + 600）。副行是引导句。空态**没有**联系人行。
+                        Text(isPickup ? HomeCopy.pickupPlaceholder : HomeCopy.dropoffPlaceholder)
+                            .font(AppFont.title.weight(.medium))
+                            .foregroundStyle(AppColor.textTertiary)
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(.leading)
-                    }
 
-                    contactRow(for: address, isPickup: isPickup)
+                        Text(isPickup ? HomeCopy.pickupHint : HomeCopy.dropoffHint)
+                            .font(AppFont.footnote)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.leading)
+                    } else {
+                        Text(address.name)
+                            .font(AppFont.title.weight(.semibold))
+                            .foregroundStyle(AppColor.textPrimary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.leading)
+
+                        if let region = trimmed(address.region) {
+                            Text(region)
+                                .font(AppFont.footnote)
+                                .foregroundStyle(AppColor.textSecondary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.leading)
+                        }
+
+                        contactRow(for: address, isPickup: isPickup)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .layoutPriority(1)
@@ -694,10 +731,36 @@ public struct HomeContent<CarryContent: View>: View {
     }
 
     /// 紧贴地址卡下方约 16pt 的 `Next`（全宽深底胶囊；`AppScreen` 内容槽可滚，不沉底）。
+    /// 主按钮。T787：整卡空态时**禁用**（设计稿 `.next.dis{background:var(--dis);color:var(--dis-ink)}`），
+    /// 下方 10pt 处跟一行居中提示（`.hintline{margin-top:10px;font-size:13px;color:var(--ink2)}`）。
+    /// 禁用交给 `AppButton` 的 `.disabled(...)`：系统自动处理灰态与命中，不再自造第二套。
     private var nextButton: some View {
-        AppButton(HomeCopy.nextTitle, style: .primary) {
-            onNext()
+        VStack(alignment: .leading, spacing: 0) {
+            AppButton(HomeCopy.nextTitle, style: .primary) {
+                onNext()
+            }
+            .disabled(isEmptyAddressCard)
+
+            if isEmptyAddressCard {
+                Text(HomeCopy.emptyHint)
+                    .font(AppFont.footnote)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, AddressTileSpec.emptyHintTopGap)
+            }
         }
+    }
+
+    /// 该侧地址是否未填（`name` trim 后为空）。T787 空态判据。
+    private func isEmpty(_ address: HomeSendAddress) -> Bool {
+        trimmed(address.name) == nil
+    }
+
+    /// 整卡是否空态：P、D 两侧都未填（设计稿 `01-home-empty-light.png`）。
+    private var isEmptyAddressCard: Bool {
+        isEmpty(pickup) && isEmpty(dropoff)
     }
 
     private func trimmed(_ raw: String) -> String? {
