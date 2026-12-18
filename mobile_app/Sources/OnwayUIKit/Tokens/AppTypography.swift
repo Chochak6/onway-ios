@@ -36,6 +36,15 @@ public enum AppFont {
     /// 11pt `.caption2` —— 极小标注
     public static let captionSmall = Font.caption2
 
+    /// 13pt `.footnote` —— 辅助说明、chip 文本、字段副标题（T773 新增，T767 TOKENS §2）。
+    /// 400 常规直接用；600 用 `.weight(.semibold)`。系统语义字号跟随 Dynamic Type；
+    /// 行高 18pt（系统语义，SwiftUI Font 不单独携带行高）。
+    public static let footnote = Font.footnote
+
+    /// 34pt 700 等宽数字 —— Review 金额主数字（T773 新增，T767 TOKENS §2）。
+    /// `.largeTitle` 34pt + `.bold` + `.monospacedDigit()` 防金额跳动；行高 41pt。
+    public static let amountHero = Font.largeTitle.weight(.bold).monospacedDigit()
+
     /// 数字与金额：等宽，避免跳动
     public static let monoDigits = Font.body.monospacedDigit()
 }
