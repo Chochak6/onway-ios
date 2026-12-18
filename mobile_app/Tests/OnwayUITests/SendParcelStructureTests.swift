@@ -34,6 +34,8 @@ final class SendParcelStructureTests: XCTestCase {
     private let pagePath = "Sources/OnwayUI/Send/SendParcelView.swift"
     /// T645：三段组件本体在 UIKit。三维判据要数它的三框与单位，锚点跟着形态走。
     private let parcelOptionsPath = "Sources/OnwayUIKit/Primitives/AppParcelOptions.swift"
+    /// T763 复审：三张选择 sheet 按 Lead 批准从 SendParcelView.swift 拆出（只搬不改）。
+    private let sheetsPath = "Sources/OnwayUI/Send/SendParcelSheets.swift"
     private let homePath = "Sources/OnwayUI/Home/HomeView.swift"
     /// 路由枚举自 T355 起在独立文件。判据 1–2 跟着读这里，
     /// 否则断言的是「HomeView.swift 里必须有这行」——枚举搬走后那行不存在，
@@ -118,16 +120,16 @@ final class SendParcelStructureTests: XCTestCase {
         // AppTextField / AppChoiceGrid / CardContainer（全在组件体内），
         // 所以这三项改判为「AppParcelOptions 存在即可」；AppButton( /
         // AppScreen( 仍须各自存在，判据强度不变。
-        for component in ["AppButton(", "AppScreen("] {
+        // T763：Sender 不再经 `AppParcelOptions`（那是 T645 的旧路），主表改
+        // `AppInsetGroupedSection` 行 + `LabeledContent`（T753 帧2 的 List 语汇；
+        // 为什么不是系统 List 见 `AppInsetGrouped.swift` 头注释）。判据强度不变：
+        // 仍必须从 OnwayUIKit 取分组容器，仍不许手搓。
+        for component in ["AppButton(", "AppScreen(", "AppInsetGroupedSection {", "LabeledContent {"] {
             XCTAssertTrue(
                 lines.contains { $0.contains(component) },
                 "缺少 \(component)：页面必须在 OnwayUIKit 里取组件"
             )
         }
-        XCTAssertTrue(
-            lines.contains { $0.contains("AppParcelOptions(") },
-            "缺少 AppParcelOptions(：B1 三段必须走共用组件（T645）"
-        )
 
         let forbidden: [(String, String)] = [
             ("(?<!App)TextField\\(", "裸 TextField"),
@@ -161,30 +163,33 @@ final class SendParcelStructureTests: XCTestCase {
     ///   · 组件层：三框各自一个 `AppTextField.bareInput(`，且每个框右侧各带
     ///     一处 cm 单位后缀（删一个单位 → 计数 ≠3 → 红）
     func testThreeDimensionsEachCarryUnit() throws {
-        let pageLines = try codeLines(of: pagePath)
-        for binding in ["lengthText:", "widthText:", "heightText:"] {
-            XCTAssertEqual(
-                pageLines.filter { $0.contains(binding) }.count, 1,
-                "三个边长必须各自一个 Binding（\(binding)）——SCREENS B1 三个独立输入"
+        // T763：三维输入框搬进 `SendParcelSizeSheet`（XL 选中才展开）——
+        // 判据跟实现搬：三格仍是三个独立输入 + 各自 cm 单位；页面层用
+        // `lengthDraft/widthDraft/heightDraft` 三个 draft 承载（不合并成一个串）。
+        let sheetLines = try codeLines(of: sheetsPath)
+        for draft in ["lengthDraft", "widthDraft", "heightDraft"] {
+            XCTAssertTrue(
+                sheetLines.contains { $0.contains(draft) },
+                "XL 自定义三维必须三个独立 draft（\(draft)）——合并成一串就指不出缺哪一项"
             )
         }
-
-        let componentLines = try codeLines(of: parcelOptionsPath)
-        let block = slice(componentLines, from: "private var customDimensionsFields", to: "private func dimensionField")
-
-        XCTAssertFalse(block.isEmpty, "找不到 customDimensionsFields（组件三框段）")
+        let block = slice(sheetLines, from: "private var customDimensionsFields", to: "private func dimensionField")
+        XCTAssertFalse(block.isEmpty, "找不到 SendParcelSizeSheet 的 customDimensionsFields")
         XCTAssertEqual(
             block.filter { $0.contains("dimensionField(") }.count, 3,
             "三个边长必须各自一个输入框（SCREENS B1：三个 TextField 长/宽/高）"
         )
-        // 单位：组件形态是三格各自一个 cm 后缀（每格 `30 cm` 式），数量仍是 3。
-        // 同样数 `send.parcel.unit.cm` 键在组件内的引用处数：dimensionField 里
-        // 一处 Text(unit) 循环三格共用——按格子数计守护的是「每格都渲染单位」，
-        // 故这里数 dimensionField 的调用（3）已覆盖；单位本身删掉会在快照里露馅，
-        // 且 gate 的 L10n 覆盖检查会红（键被引用但无定义/反之）。
         XCTAssertTrue(
-            componentLines.contains { $0.contains("send.parcel.unit.cm") },
+            sheetLines.contains { $0.contains("send.parcel.unit.cm") },
             "尺寸框必须带 cm 单位后缀——裸数字是 SCREENS B1 的禁止项"
+        )
+
+        // Carry 侧 `AppParcelOptions` 的三框未动（组件保留给 Carry）。
+        let componentLines = try codeLines(of: parcelOptionsPath)
+        let carryBlock = slice(componentLines, from: "private var customDimensionsFields", to: "private func dimensionField")
+        XCTAssertEqual(
+            carryBlock.filter { $0.contains("dimensionField(") }.count, 3,
+            "Carry 侧组件三框保持原样"
         )
     }
 
@@ -198,23 +203,34 @@ final class SendParcelStructureTests: XCTestCase {
         )
 
         // T600：按钮已从内容层的 nextButton 搬进外壳的 footer 闭包。
-        // 这两行只在 footer 的按钮回调里出现，直接查全文件（位置搬家、所有权不变）。
+        // T763：原来的 `hasAttemptedNext = true` 是死分支（isEnabled=false 时
+        // AppButton 不可点、action 不触发）→ 语义改为「用户从某个 sheet 提交过一次
+        // 选择」（`hasCommittedSelection`），由 sheet 的 Save/Done 置位。
         let nextBlock = lines
         XCTAssertTrue(
-            nextBlock.contains { $0.contains("hasAttemptedNext = true") },
-            "点过按钮后要标记，行内错误才有依据展示"
+            nextBlock.contains { $0.contains("hasCommittedSelection = true") },
+            "sheet 提交后要标记（T763 校验时机），否则笼统提示永不出现"
         )
         XCTAssertTrue(
             nextBlock.contains { $0.contains("guard isNextEnabled else { return }") },
             "按钮回调里必须再判一次校验——只靠 isEnabled 挡不住程序化触发"
         )
+        XCTAssertFalse(
+            lines.contains { $0.contains("hasAttemptedNext") },
+            "T763：hasAttemptedNext 死分支必须已删（不是改名留着死代码）"
+        )
 
-        // 非颜色提示（SCREENS §2.6 Disabled 硬要求）
-        let hintBlock = slice(lines, from: "private var blockerHint", to: "public struct SendParcelView")
-        XCTAssertFalse(hintBlock.isEmpty, "缺少 blockerHint——禁用但说不出原因 = 用户卡死")
+        // 非颜色提示（SCREENS §2.6 Disabled 硬要求）：T763 改由 `blockerMessage` 计算，
+        // 只在 `hasCommittedSelection` 为真且仍有 blocker 时返回文案 → 不再常驻。
+        let hintBlock = slice(lines, from: "private var blockerMessage", to: "private var nextButton")
+        XCTAssertFalse(hintBlock.isEmpty, "缺少 blockerMessage——禁用但说不出原因 = 用户卡死")
         XCTAssertTrue(
             hintBlock.contains { $0.contains("ParcelStepBlocker.first(") },
             "提示必须由 ParcelStepBlocker 推出原因，不是一句笼统的话"
+        )
+        XCTAssertTrue(
+            hintBlock.contains { $0.contains("guard hasCommittedSelection else { return nil }") },
+            "blockerHint 不得常驻：只在用户提交过一次选择后才给"
         )
     }
 
@@ -262,26 +278,121 @@ final class SendParcelStructureTests: XCTestCase {
         )
     }
 
-    /// Quantity / Note 两段接到 T731 的共用组件；段序与 Item type 胶囊序按定稿传覆盖值。
-    func testQuantityNoteAndDesignOrderPassedToSharedComponent() throws {
+    /// T763：Quantity / Note / 三张 sheet 的结构断言 —— Sender 不再经 AppParcelOptions。
+    ///
+    /// 旧断言（`quantity:` / `note:` / `sectionOrder:` / `kindOrder:` 传给 AppParcelOptions）
+    /// 守的是 T731 形态；T763 换成 inset-grouped 行 + sheet 后，这些参数已从组件删掉、
+    /// 顺序搬进 `SendParcelItemTypeSheet.optionOrder`。这里改成守新形态，判据不降。
+    func testSenderUsesInsetGroupedRowsAndSheetsNotParcelOptions() throws {
         let lines = try codeLines(of: pagePath)
+        let body = lines.joined(separator: "\n")
+        let sheetLines = try codeLines(of: sheetsPath)
+        let sheetBody = sheetLines.joined(separator: "\n")
+
+        // 主表五行（T753 帧2）
         for token in [
-            "quantity: $quantity",
-            "note: $note",
-            "sectionOrder: [.size, .kind, .weight]",
-            "kindOrder: [\"documents\", \"parcel\", \"fragile\", \"box\", \"other\"]",
+            "AppInsetGroupedSection {",
+            "AppInsetGroupedRow(isFirst: true) { sizeRow }",
+            "AppInsetGroupedRow { itemTypeRow }",
+            "AppInsetGroupedRow { weightRow }",
+            "AppInsetGroupedRow { quantityRow }",
+            "AppInsetGroupedRow { noteRow }",
+            "AppStepBar(current: 1, total: 3)",
+            "SendParcelCopy.caption",
         ] {
-            XCTAssertTrue(
-                lines.contains { $0.contains(token) },
-                "SendParcelView 必须把「\(token)」传给 AppParcelOptions"
+            XCTAssertTrue(body.contains(token), "SendParcelView 缺 \(token)（T763 主表分组行）")
+        }
+
+        // 三张选择 sheet + 既有 Note sheet 都在外壳挂的 .appSheet 上
+        for token in [
+            "SendParcelSizeSheet(",
+            "SendParcelItemTypeSheet(",
+            "SendParcelWeightSheet(",
+            "SendParcelNoteSheet(",
+        ] {
+            XCTAssertTrue(body.contains(token), "SendParcelView 缺 \(token)")
+        }
+        XCTAssertGreaterThanOrEqual(
+            lines.filter { $0.contains(".appSheet(") }.count, 4,
+            "四张 sheet（Size / Item type / Weight / Note）都走 .appSheet"
+        )
+
+        // 组件已不再被 Sender 调用（T763 下线边界：只留 Carry）
+        XCTAssertFalse(
+            lines.contains { $0.contains("AppParcelOptions(") },
+            "T763：SendParcelView 不得再调用 AppParcelOptions"
+        )
+
+        // 系统 List / Picker / Stepper / ProgressView 在 ImageRenderer 下黄条（T760/T763 实测）——
+        // 页面文件与 sheet 文件里都不得引入（不是「观感选择」，是会造出假基线）。
+        // 注意别误伤 `AppStepper(`：它是既有自绘原语（这次 Quantity 行就是复用它）。
+        // T763 复审后 sheet 搬到 SendParcelSheets.swift：**两个文件都查**（不因拆文件放宽）。
+        let allLines = lines + sheetLines
+        let allBody = body + "\n" + sheetBody
+        for banned in ["List {", "List(", "Picker(", "ProgressView("] {
+            XCTAssertFalse(allBody.contains(banned), "T763：页面/sheet 不得用系统 \(banned)（ImageRenderer 黄条）")
+        }
+        XCTAssertFalse(
+            allLines.contains { $0.contains("Stepper(") && !$0.contains("AppStepper(") },
+            "T763：页面/sheet 不得用系统 Stepper(（ImageRenderer 黄条）—— Quantity 用既有 AppStepper"
+        )
+        XCTAssertTrue(body.contains("AppStepper("), "Quantity 行必须复用既有 AppStepper（不新造第二套步进视觉）")
+
+        // 单选行：AppInsetGroupedRow + checkmark（不是 Picker）—— 在 sheet 文件里
+        XCTAssertTrue(sheetBody.contains("AppInsetGroupedRow"), "sheet 单选行用 AppInsetGroupedRow")
+        XCTAssertTrue(sheetBody.contains("checkmark"), "sheet 单选行用 checkmark 表达选中")
+
+        // Item type / Weight 档位顺序是设计定稿（不再靠组件 kindOrder 覆盖值）
+        XCTAssertTrue(
+            sheetBody.contains("[.documents, .parcel, .fragile, .box, .other]"),
+            "Item type 选项顺序沿用 T732：documents/parcel/fragile/box/other（sheet 文件里）"
+        )
+
+        // AppParcelOptions 侧：Sender 专用参数已删
+        let componentLines = try codeLines(of: parcelOptionsPath)
+        let componentBody = componentLines.joined(separator: "\n")
+        for removed in ["sectionOrder", "kindOrder", "SectionOrder", "quantity:", "onTapNote", "onTapNote:"] {
+            XCTAssertFalse(
+                componentBody.contains(removed),
+                "T763：AppParcelOptions 不得残留 Sender 专用参数 \(removed)"
             )
         }
-        let componentLines = try codeLines(of: parcelOptionsPath)
         XCTAssertTrue(
-            componentLines.contains { $0.contains("if let quantity") }
-                && componentLines.contains { $0.contains("if let note") },
-            "Quantity / Note 段由 AppParcelOptions 可选参数渲染（不传不渲染）"
+            componentLines.contains { $0.contains("AppParcelOptions(") || $0.contains("public struct AppParcelOptions") },
+            "AppParcelOptions 本体保留给 Carry"
         )
+    }
+
+    /// T763：draft 新增 sizePreset / weightPreset（带默认值）+ 外壳回填 + onNext 带回。
+    ///
+    /// 为什么必须进 draft：`sizePreset` 原先是 Content @State —— 返回再进 dimensions
+    /// 在、档位归 nil，行只能显示 Select；`selectedWeightPreset` 更是组件 @State，
+    /// `<1 kg` 与 `1 kg` 都写 "1"，没它 sheet 重开高亮就错。
+    func testDraftCarriesPresetSelectionsRoundTrip() throws {
+        let lines = try codeLines(of: pagePath)
+        let body = lines.joined(separator: "\n")
+
+        for token in [
+            "public var sizePreset: ParcelSizePreset?",
+            "public var weightPreset: ParcelWeightPreset?",
+            "sizePreset: ParcelSizePreset? = nil",
+            "weightPreset: ParcelWeightPreset? = nil",
+            "self._sizePreset = State(initialValue: initial.sizePreset)",
+            "self._weightPreset = State(initialValue: initial.weightPreset)",
+            "sizePreset: sizePreset,",
+            "weightPreset: weightPreset",
+        ] {
+            XCTAssertTrue(body.contains(token), "T763 draft 往返缺 \(token)")
+        }
+        // 默认值：旧调用（不带两个新参数）仍能编译 —— 结构上由 `= nil` 保证（上已断言）。
+        // 运行时口径：空 draft 两档为 nil；显式传入则原样保留。
+        let draft = SendParcelDraft()
+        XCTAssertNil(draft.sizePreset)
+        XCTAssertNil(draft.weightPreset)
+        let filled = SendParcelDraft(sizePreset: .medium, weightPreset: .three)
+        XCTAssertEqual(filled.sizePreset, .medium)
+        XCTAssertEqual(filled.weightPreset, .three)
+        XCTAssertEqual(SendParcelDraft(weightText: "3").weightPreset, nil, "旧构造不猜档位")
     }
 
     // MARK: - 首页导航接线（本卡修的那个「点了没去处」）
@@ -394,7 +505,7 @@ final class SendParcelStructureTests: XCTestCase {
     func testPageCanBeConstructed() {
         _ = SendParcelView()
         _ = SendParcelView(onNext: { _ in })
-        _ = SendParcelContent(kind: .constant(.parcel), dimensions: .constant(ParcelDimensions()), weight: .constant(""), otherName: .constant(""), quantity: .constant(1), note: .constant(""), hasAttemptedNext: .constant(false))
+        _ = SendParcelContent(kind: .constant(.parcel), dimensions: .constant(ParcelDimensions()), weight: .constant(""), otherName: .constant(""), quantity: .constant(1), note: .constant(""), sizePreset: .constant(nil), weightPreset: .constant(nil))
         _ = HomeView()
     }
 
