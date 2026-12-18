@@ -210,32 +210,36 @@ final class SendReviewStructureTests: XCTestCase {
 
     func testReviewUsesThreeCardsAndSharedStepper() throws {
         let lines = try codeLines(of: reviewPath)
-        XCTAssertTrue(lines.contains { $0.contains("AppStepBar(current: 3, total: 3)") },
-                      "Review 是三步流程第 3 步：AppStepBar(current: 3, total: 3)")
-        // T760：从 `CardContainer` 改成 inset-grouped 分组容器（T753 帧3 的 List 语汇）。
-        // 不用系统 List 的原因见 AppInsetGrouped.swift 头注释（ImageRenderer 整屏黄条）。
-        XCTAssertTrue(lines.contains { $0.contains("AppInsetGroupedSection {") },
-                      "三张分组走 AppInsetGroupedSection（inset-grouped 语汇）")
+        // T778：设计稿 `review_inner()` 是「细 Route Thread + 一张主卡 + 金额卡」。
+        // 顶栏不再是 T731 的 AppStepBar 粗胶囊，改成 `.rsb` 细线 + 圆点 + 文字标签。
+        XCTAssertTrue(lines.contains { $0.contains("private var routeThread: some View") },
+                      "T778：顶部是设计稿 .rsb 细 Route Thread")
+        XCTAssertFalse(lines.contains { $0.contains("AppStepBar(current: 3, total: 3)") },
+                       "T778：不再用 AppStepBar 粗胶囊（设计稿是细 thread）")
+        // 设计稿只有一张主卡（地址 + .hr + Order details）+ 一张金额卡。
+        XCTAssertTrue(lines.contains { $0.contains("private var mainCard: some View") },
+                      "主卡：地址 + .hr + Order details 同卡")
+        XCTAssertFalse(lines.contains { $0.contains("AppInsetGroupedSection {") },
+                       "T778：不再用三段 AppInsetGroupedSection（那是 −109pt 净空的根因）")
         XCTAssertFalse(lines.contains { $0.contains("CardContainer {") },
-                       "T760：Review 不再用 CardContainer（已换分组容器）")
-        XCTAssertTrue(lines.contains { $0.contains("sectionAddress") }
-            && lines.contains { $0.contains("sectionOrder") }
-            && lines.contains { $0.contains("sectionAmount") },
-            "三卡标题：Address / Order details / Recommended amount（T731 键）")
-        XCTAssertTrue(lines.contains { $0.contains("AppStepper(") },
-            "金额 ± 必须复用 T731 的 AppStepper（44pt 圆钮），不另写一套")
-        // T758：`valueFont` 参数已删，大号金额改由调用处 `.font(...)`。
-        // T760：金额字号按帧3 收到 `.title`（分组行内不再用 display 大标题号），
-        // 仍是「大号 + 等宽数字」，只是位阶从 display 降到 title。
-        XCTAssertTrue(lines.contains { $0.contains(".font(AppFont.title.weight(.bold))") },
-            "金额用大号 AppFont.title.weight(.bold)（帧3 分组行位阶）")
+                       "T760：Review 不用 CardContainer")
+        XCTAssertTrue(lines.contains { $0.contains("SendReviewCopy.sectionOrder") }
+            && lines.contains { $0.contains("SendReviewCopy.sectionAmount") },
+            "卡内小标题：Order details / Recommended amount")
+        XCTAssertFalse(lines.contains { $0.contains("SendReviewCopy.sectionAddress") },
+                       "T778：设计稿 addr_block 没有 Address 段标题")
+        // T772：金额卡按设计稿 T769 review-final：44pt 描边圆钮（`.rb`）+ hero 34/700。
+        XCTAssertTrue(lines.contains { $0.contains("AmountStepButton(") },
+            "金额 ± 走 T772 设计稿 44pt 描边圆钮 AmountStepButton")
+        XCTAssertTrue(lines.contains { $0.contains("AppFont.amountHero") },
+            "金额用 AppFont.amountHero（34/700，设计稿 .amt）")
         XCTAssertTrue(lines.contains { $0.contains("send.review.amount.suggested") }
             && lines.contains { $0.contains("send.review.amount.adjust") }
             && lines.contains { $0.contains("send.review.amount.cashNote") },
             "小字走 T731 键 + T732 新增 cashNote 键")
-        // T758：`isEnabled` 参数已删，整组禁用改由调用处 `.disabled(amountRM == nil)`。
-        XCTAssertTrue(lines.contains { $0.contains(".disabled(amountRM == nil)") },
-            "无推荐值（nil）→ 步进器禁用")
+        // T772：无推荐值 → 圆钮压暗 0.4 且 adjustAmount 内部 stepped(nil) 不生效。
+        XCTAssertTrue(lines.contains { $0.contains(".opacity(amountRM == nil ? 0.4 : 1)") },
+            "无推荐值（nil）→ 步进圆钮压暗")
         XCTAssertTrue(lines.contains { $0.contains("AppKeyValueRow(") },
             "Order details 走既有 AppKeyValueRow（不另写一套 key-value）")
         XCTAssertFalse(lines.contains { $0.contains("AppPriceDock") },
@@ -248,23 +252,28 @@ final class SendReviewStructureTests: XCTestCase {
 
     func testReviewTextBoundariesAreEncoded() throws {
         let review = try codeLines(of: reviewPath)
-        // 地址
-        XCTAssertTrue(review.contains { $0.contains(".lineLimit(2)") },
-            "地名/区域 lineLimit(2)")
+        // 地址（T778 按设计稿 .l1/.l2/.l3c 都是单行省略，区域/联系人是 13pt）
+        XCTAssertTrue(review.contains { $0.contains(".lineLimit(1)") },
+            "地名/联系人单行省略（设计稿 .l1/.l3c white-space:nowrap）")
         XCTAssertTrue(review.contains { $0.contains(".truncationMode(.tail)") },
-            "联系人行 tail 截断 lineLimit(1)")
+            "tail 截断")
         XCTAssertTrue(review.contains { $0.contains(".layoutPriority(1)") },
-            "联系人/文本列 layoutPriority(1) 不被圆标压缩")
+            "文本列 layoutPriority(1) 不被圆标压缩")
         XCTAssertTrue(review.contains { $0.contains(".fixedSize(horizontal: false, vertical: true)") },
             "地名/区域 fixedSize(horizontal: false, vertical: true)")
-        // T758：三个边界参数已删（README #11/#12/#13），「值 ≤3 行」改由调用处
-        // `.lineLimit(3)` 表达；LabeledContent 自带 label 单行与 value 换行。
-        XCTAssertTrue(review.contains { $0.contains(".lineLimit(3)") },
-            "Order details 值最多 3 行（由调用处 .lineLimit(3) 表达）")
+        // T778：Order details 行按设计稿 `.dv:not(.noteval){white-space:nowrap;overflow:hidden}`
+        // 一律单行省略；只有 Note 有 2 行 clamp + More 展开。
+        XCTAssertTrue(review.contains { $0.contains(".lineLimit(isNoteExpanded ? nil : 2)") },
+            "Note 2 行 clamp（展开后取消）")
+        XCTAssertTrue(review.contains { $0.contains("DetailRow(id: \"note\", label: SendReviewCopy.note, value: noteText,") }
+            && review.contains { $0.contains("symbol: AppIcon.Cargo.documents)") },
+            "Note 行：文档图标 + 2 行 clamp（T772 More 可点展开）")
+        XCTAssertFalse(review.contains { $0.contains("var lineLimit: Int = 3") },
+            "T778：DetailRow 不再带 lineLimit 属性（设计稿行距由 .drow padding 4 表达）")
 
         let kv = try codeLines(of: keyValuePath)
         XCTAssertTrue(kv.contains { $0.contains("LabeledContent {") },
-            "AppKeyValueRow 内部改用系统 LabeledContent")
+            "AppKeyValueRow 旧路径仍用系统 LabeledContent（无 symbol 的 16 处调用不变）")
         XCTAssertFalse(kv.contains { $0.contains("labelSingleLine") || $0.contains("valueLineLimit") || $0.contains("valueWraps") },
             "T758：三个文本边界参数必须已删（改由 LabeledContent + 调用处 lineLimit 表达）")
         // T758：`fixedSize` 由 LabeledContent 的系统排版承担，不再由组件显式设置；

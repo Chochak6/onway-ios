@@ -469,17 +469,24 @@ final class SendParcelStructureTests: XCTestCase {
     /// 不能再回到 24 —— 回到 24 一屏就放不下（实测内容高 555 → 约 600+）。
     func testReviewContentUsesCompactSpacing() throws {
         let review = try codeLines(of: "Sources/OnwayUI/Send/SendReviewView.swift")
+        // T778：按设计稿 `review_inner()` 重排成「细 Route Thread + 一张主卡 + 金额卡」，
+        // 卡间距 `.amtcard{margin-top:12px}` → 内容层 spacing 12。
         XCTAssertTrue(
-            review.contains { $0.contains("VStack(alignment: .leading, spacing: AppSpacing.lg)") },
-            "Review 内容层段间距应为 16pt（T747 一屏化）"
+            review.contains { $0.contains("VStack(alignment: .leading, spacing: Self.cardGap)") },
+            "Review 内容层卡间距 12pt（设计稿 .amtcard margin-top:12px，走命名常量）"
         )
         XCTAssertFalse(
             review.contains { $0.contains("VStack(alignment: .leading, spacing: AppSpacing.xl)") },
-            "不得回到 24pt 段间距（会把三卡 + Submit 挤出一屏）"
+            "不得回到 24pt 段间距（会把内容 + Submit 挤出一屏）"
+        )
+        // T778：不再有「段标题 + 分组」的三段结构；卡内小标题按设计稿 13/600。
+        XCTAssertFalse(
+            review.contains { $0.contains("AppInsetGroupedSection {") },
+            "T778：Review 不再用三段 AppInsetGroupedSection（设计稿是一张主卡 + 金额卡）"
         )
         XCTAssertTrue(
-            review.contains { $0.contains("AppFont.subheadline.weight(.semibold))") },
-            "段标题应为 15pt subheadline（T747 压缩），不是 20pt title"
+            review.contains { $0.contains("AppFont.footnote.weight(.semibold)") },
+            "卡内小标题（Order details / Recommended amount）13/600（设计稿 .sectitle / .eyebrow）"
         )
     }
 
