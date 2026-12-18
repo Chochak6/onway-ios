@@ -278,10 +278,8 @@ private enum AddressTileSpec {
 
     /// `.tile{background:var(--tile)}`。
     ///
-    /// ⚠️ TODO(T773 修 token)：设计稿 `--tile` 实测 **#E9EBF1**（浅）/ #1C2128（深），
-    /// 而主干 `AppColor.addressTileFill` 是 **#F6F7F9** —— 比页面背景 `#F2F2F7` **更浅**，
-    /// 真机上 tile 与背景几乎同色，看不出「一块灰底」。
-    /// `AppColor.swift` 不在本卡 allowed，先继续用 token；修值由 Lead 在 T773 侧处理。
+    /// tile 底色用 `AppColor.addressTileFill`（#E9EBF1，比页面背景 #F2F2F7 深，灰底可见）。
+    /// T773/#278 已修值，**不要退回 `tileFill`**（0x767680@10% 渲染 #E6E6EB，偏暗，与设计稿不符）。
     /// `.tile{border-radius:20px;padding:12px 13px;gap:11px}`
     static let radius: CGFloat = 20
     static let paddingVertical: CGFloat = 12
@@ -413,7 +411,7 @@ public struct HomeContent<CarryContent: View>: View {
     /// 中间夹一个 `.threadwrap` —— 点线与互换钮都落在**页面背景**上，不在灰底上。
     ///
     /// ```
-    /// [灰 tile ①] P 行（圆角 20 / #F6F7F9 / padding 12×13）
+    /// [灰 tile ①] P 行（圆角 20 / #E9EBF1 / padding 12×13）
     ///    ↕ 背景 + 2pt 点线 + 36pt 互换钮
     /// [灰 tile ②] D 行
     /// ```
