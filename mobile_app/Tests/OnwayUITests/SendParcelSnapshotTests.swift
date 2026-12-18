@@ -42,21 +42,14 @@ final class SendParcelSnapshotTests: XCTestCase {
             .background(AppColor.background)
     }
 
-    // MARK: - 默认态（未选：Size/Weight 行显示 Select 占位）
+    // MARK: - 默认态
 
     @MainActor
     func testSendParcelDefault() throws {
         try SnapshotHarness.assert(
-            stage(SendParcelContent(
-                kind: .constant(.parcel),
-                dimensions: .constant(ParcelDimensions()),
-                weight: .constant(""),
-                otherName: .constant(""),
-                quantity: .constant(1),
-                note: .constant("")
-            )),
+            stage(SendParcelContent(kind: .constant(.parcel), dimensions: .constant(ParcelDimensions()), weight: .constant(""), otherName: .constant(""), quantity: .constant(1), note: .constant(""), hasAttemptedNext: .constant(false))),
             name: "SendParcelContent_default",
-            size: CGSize(width: width, height: 560)
+            size: CGSize(width: width, height: 620)
         )
     }
 
@@ -65,113 +58,10 @@ final class SendParcelSnapshotTests: XCTestCase {
     @MainActor
     func testSendParcelDefaultDark() throws {
         try SnapshotHarness.assert(
-            stage(SendParcelContent(
-                kind: .constant(.parcel),
-                dimensions: .constant(ParcelDimensions()),
-                weight: .constant(""),
-                otherName: .constant(""),
-                quantity: .constant(1),
-                note: .constant("")
-            )),
+            stage(SendParcelContent(kind: .constant(.parcel), dimensions: .constant(ParcelDimensions()), weight: .constant(""), otherName: .constant(""), quantity: .constant(1), note: .constant(""), hasAttemptedNext: .constant(false))),
             name: "SendParcelContent_default_dark",
-            size: CGSize(width: width, height: 560),
+            size: CGSize(width: width, height: 620),
             scheme: .dark
-        )
-    }
-
-    // MARK: - 已选态（T763：Size/Weight 从 draft 档位回显、Quantity 系统数字、Note 摘要）
-
-    @MainActor
-    func testSendParcelSelected() throws {
-        try SnapshotHarness.assert(
-            stage(SendParcelContent(
-                kind: .constant(.parcel),
-                dimensions: .constant(ParcelDimensions(length: "40", width: "30", height: "20")),
-                weight: .constant("3"),
-                otherName: .constant(""),
-                quantity: .constant(2),
-                note: .constant("Handle with care — glass inside"),
-                sizePreset: .constant(.medium),
-                weightPreset: .constant(.three)
-            )),
-            name: "SendParcelContent_selected",
-            size: CGSize(width: width, height: 560)
-        )
-    }
-
-    @MainActor
-    func testSendParcelSelectedDark() throws {
-        try SnapshotHarness.assert(
-            stage(SendParcelContent(
-                kind: .constant(.parcel),
-                dimensions: .constant(ParcelDimensions(length: "40", width: "30", height: "20")),
-                weight: .constant("3"),
-                otherName: .constant(""),
-                quantity: .constant(2),
-                note: .constant("Handle with care — glass inside"),
-                sizePreset: .constant(.medium),
-                weightPreset: .constant(.three)
-            )),
-            name: "SendParcelContent_selected_dark",
-            size: CGSize(width: width, height: 560),
-            scheme: .dark
-        )
-    }
-
-    /// XL 档：行值只显示 `XL`（三维在 sheet 里填）；重量自定义（无 weightPreset → Custom 回显）。
-    @MainActor
-    func testSendParcelXLCustomWeight() throws {
-        try SnapshotHarness.assert(
-            stage(SendParcelContent(
-                kind: .constant(.other),
-                dimensions: .constant(ParcelDimensions(length: "120", width: "80", height: "60")),
-                weight: .constant("7"),
-                otherName: .constant("Furniture"),
-                quantity: .constant(1),
-                note: .constant(""),
-                sizePreset: .constant(.extraLarge),
-                weightPreset: .constant(nil)
-            )),
-            name: "SendParcelContent_xl_custom",
-            size: CGSize(width: width, height: 560)
-        )
-    }
-
-    /// 非法态（主表行红字）：weight 501 超上限 → Weight 行下红字。
-    @MainActor
-    func testSendParcelInvalidWeightShowsRowError() throws {
-        try SnapshotHarness.assert(
-            stage(SendParcelContent(
-                kind: .constant(.parcel),
-                dimensions: .constant(ParcelDimensions(length: "40", width: "30", height: "20")),
-                weight: .constant("501"),
-                otherName: .constant(""),
-                quantity: .constant(1),
-                note: .constant(""),
-                sizePreset: .constant(.medium),
-                weightPreset: .constant(nil)
-            )),
-            name: "SendParcelContent_invalid_weight",
-            size: CGSize(width: width, height: 580)
-        )
-    }
-
-    /// blockerHint（T763 新语义）：只在「用户已提交过一次选择」后由外壳传入——
-    /// 这里直接传串验证它渲染在说明句下方（不是常驻，默认态传 nil 时不存在）。
-    @MainActor
-    func testSendParcelBlockerHint() throws {
-        try SnapshotHarness.assert(
-            stage(SendParcelContent(
-                kind: .constant(.parcel),
-                dimensions: .constant(ParcelDimensions()),
-                weight: .constant(""),
-                otherName: .constant(""),
-                quantity: .constant(1),
-                note: .constant(""),
-                blockerMessage: L10n.text("send.parcel.blocker.dimensions")
-            )),
-            name: "SendParcelContent_blocker",
-            size: CGSize(width: width, height: 580)
         )
     }
 }

@@ -110,18 +110,6 @@ public struct SendParcelDraft: Equatable, Sendable {
     public var quantity: Int
     /// 备注（T732，可选）：默认空串（未填）。复核页 Order details 的 Note 回显。
     public var note: String
-    /// 尺寸档位（T763 进 draft）：S/M/L/XL；`nil` = 未选。
-    ///
-    /// 此前它是 `SendParcelContent.@State` —— 返回再进时 `dimensions` 在、
-    /// 档位归 nil，行只能显示「Select」。放进草稿才能往返带回。
-    /// 与 `dimensions` 同步：选 S/M/L 时把三维写进 `dimensions`；XL 只记档位，
-    /// 三维由自定义三格填。
-    public var sizePreset: ParcelSizePreset?
-    /// 重量档位（T763 进 draft）：预设档之一；`nil` = 自定义或未选。
-    ///
-    /// `<1 kg` 与 `1 kg` 都写 `weightText = "1"`（整数契约），仅凭 weightText
-    /// 无法区分用户选了哪一档 —— 只有这个字段能定回显与 sheet 高亮。
-    public var weightPreset: ParcelWeightPreset?
 
     public init(
         kind: ParcelKind = .parcel,
@@ -129,9 +117,7 @@ public struct SendParcelDraft: Equatable, Sendable {
         dimensions: ParcelDimensions = ParcelDimensions(),
         weightText: String = "",
         quantity: Int = 1,
-        note: String = "",
-        sizePreset: ParcelSizePreset? = nil,
-        weightPreset: ParcelWeightPreset? = nil
+        note: String = ""
     ) {
         self.kind = kind
         self.parcelName = parcelName
@@ -140,8 +126,6 @@ public struct SendParcelDraft: Equatable, Sendable {
         // 数量合法区间 1...99（与 AppParcelOptions.Quantity 同口径），越界种入先夹回。
         self.quantity = min(max(quantity, 1), 99)
         self.note = note
-        self.sizePreset = sizePreset
-        self.weightPreset = weightPreset
     }
 
     /// 非 other 时一律不带品名：切回四项输入框隐藏，残值不进草稿。
@@ -397,11 +381,6 @@ public enum SendParcelCopy {
     public static var otherNameRequired: String { L10n.text("send.parcel.otherName.required") }
 
     public static var nextTitle: String { L10n.text("send.parcel.next") }
-
-    /// 行值未选占位（T763）：既有 L10n 表里没有裸的「Select」键，`send.xcstrings`
-    /// 不在本卡 allowed 内 → 先用字面量与 T753 帧1/帧2 的 `Select` 一致；
-    /// 补键是后续文案卡的事（届时只改这一处）。
-    public static let selectPlaceholder = "Select"
 }
 
 // MARK: - 内容层
@@ -411,43 +390,67 @@ public enum SendParcelCopy {
 /// 为什么拆：`AppScreen` 内部是 ScrollView 家族，`ImageRenderer` 没有滚动宿主，
 /// 整页渲染只剩背景 → 拿不到像素基线（G-16 判 0 张）。内容层是普通 VStack，
 /// 可以离屏渲染。
-///
-/// T763（T753 README 帧2）：主表改成 inset-grouped 分组语汇 —— 一个
-/// `AppInsetGroupedSection` 五行（Size / Item type / Weight / Quantity / Note），
-/// 说明句在分组下方（系统 Section footer 位）。三个「选值」行点开由外壳挂的三张
-/// sheet（`SendParcelSizeSheet` / `SendParcelItemTypeSheet` /
-/// `SendParcelWeightSheet`），Note 行点开既有 `SendParcelNoteSheet`。
-///
-/// 为什么不是系统 `List` / `Stepper` / `ProgressView`：`ImageRenderer` 离屏渲染下
-/// `List` 整屏黄底占位、系统 `Stepper` 与 `ProgressView` 也各自退化成黄底占位符
-/// （T760 / T763 探针实测）—— 挂基线等于假网。视觉语汇对齐设计稿、实现只用
-/// 可渲染的既有原语：`AppInsetGroupedSection/Row`、`AppStepper`、`AppStepBar`。
 public struct SendParcelContent: View {
 
-    // MARK: 状态（全部由外壳持有：Next 在 footer，外壳要能读校验结果）
+    // MARK: 状态
 
+    /// 包裹类型。**非可选，默认 `.parcel`。**
+    ///
+    /// 为什么不是 `ParcelKind?`：改版前 `AppPicker` 的 selection 是 `Value` 不是 `Value?`，
+    /// 表达不了「未选」；改版后 `AppChoiceGrid` 同样是单选、恒有一项选中。
+    ///
+    /// 第一版为了保住「未选」语义，让控件显示 `.parcel` 而状态仍是 `nil` ——
+    /// 结果界面上写着已选 Parcel、提示却说「请先选择包裹类型」，自相矛盾
+    /// （快照比对时看出来的）。这条约束在改成四格后依然成立。
+    ///
+    /// 表单本来就该有一个合理默认值：这页叫「包裹信息」、发的是寄件请求，
+    /// 默认 `Parcel` 是安全的；用户要改就点一下。这也与 SCREENS B1 的
+    /// 校验清单一致——它只要求校验重量与尺寸，没要求校验类型。
+    // 状态由外壳持有（T600）：Next 要进 AppScreen 的 footer 底栏，
+    // 外壳必须能读到校验结果，所以状态从这里提到外壳，本层只收 Binding。
+    // blockerHint 留在本层（与 footer 按钮同屏时不要重复提示）。
     @Binding private var kind: ParcelKind
     @Binding private var dimensions: ParcelDimensions
     @Binding private var weight: String
     /// 自定义品名（仅选「其他」时采集）。切走后草稿不带残值，见 `SendParcelDraft.effectiveParcelName`。
     @Binding private var otherName: String
+    /// 数量（T732）：1...99，默认 1。走共用 `AppParcelOptions` 的 Quantity 段。
     @Binding private var quantity: Int
+    /// 备注（T732，可选）：默认空串。走共用 `AppParcelOptions` 的 Note 虚线框段。
     @Binding private var note: String
-    /// 尺寸档位（T763 进 draft）：行回显与 sheet 高亮都用它。
-    @Binding private var sizePreset: ParcelSizePreset?
-    /// 重量档位（T763 进 draft）：`<1 kg` 与 `1 kg` 都写 "1"，只有它能区分。
-    @Binding private var weightPreset: ParcelWeightPreset?
+    /// 点 Note 段 → 外壳弹备注 sheet（T745）。nil 时 Note 段保持内嵌输入（旧调用）。
+    private let onTapNote: (() -> Void)?
+    /// 是否已经尝试点过「下一步」。
+    ///
+    /// 用途：必填提示不能一进页面就红一片——用户还没动手，先被指责一遍。
+    /// 点了按钮之后才展示行内错误。
+    @Binding private var hasAttemptedNext: Bool
 
-    // MARK: 回调（点行 → 外壳弹对应 sheet）
+    /// 尺寸预设档（T645）：页面本地记忆，不进草稿契约——选 S/M/L 时组件把预设
+    /// 三维写回 `dimensions` 三个字符串，草稿仍只存 ParcelDimensions。
+    @State private var sizePreset: ParcelSizePreset?
 
-    private let onTapSize: () -> Void
-    private let onTapItemType: () -> Void
-    private let onTapWeight: () -> Void
-    private let onTapNote: () -> Void
+    /// ParcelKind ↔ 组件 rawValue 适配（T645）：组件只认字符串（OnwayUIKit
+    /// 不能反向依赖页面层），页面层负责双向转换；未知 rawValue 归 `.parcel`。
+    private var kindRawBinding: Binding<String> {
+        Binding(
+            get: { kind.rawValue },
+            set: { kind = ParcelKind(rawValue: $0) ?? .parcel }
+        )
+    }
 
-    /// 还缺什么（非颜色提示，仅在外壳判定「用户已提交过至少一次选择」后传入）。
-    private let blockerMessage: String?
+    // MARK: 依赖
 
+    private let onNext: (SendParcelDraft) -> Void
+
+    /// - Parameter initial: 编辑回填种子（T425）。默认空草稿 = 新建寄件的原行为。
+    ///   尺寸/重量自 T685 进草稿契约：新建链经 HomeView 的 sendParcel
+    ///   回填恢复（往返不丢）；编辑链详情只有标签级货物名、无结构化
+    ///   尺寸重量源时 initial 里仍为空，无源留空重填（不伪造）。
+    ///
+    /// 只在 init 时种一次：压栈时机的正确性由调用方保证（编辑链在
+    /// destination 里按单号现算 initial，不读点击瞬间的 @State 快照；
+    /// 见 `OrdersListView` / `HomeView` 的 `.editParcel` 装配）。
     public init(
         kind: Binding<ParcelKind>,
         dimensions: Binding<ParcelDimensions>,
@@ -455,13 +458,9 @@ public struct SendParcelContent: View {
         otherName: Binding<String>,
         quantity: Binding<Int>,
         note: Binding<String>,
-        sizePreset: Binding<ParcelSizePreset?> = .constant(nil),
-        weightPreset: Binding<ParcelWeightPreset?> = .constant(nil),
-        onTapSize: @escaping () -> Void = {},
-        onTapItemType: @escaping () -> Void = {},
-        onTapWeight: @escaping () -> Void = {},
-        onTapNote: @escaping () -> Void = {},
-        blockerMessage: String? = nil
+        onTapNote: (() -> Void)? = nil,
+        hasAttemptedNext: Binding<Bool>,
+        onNext: @escaping (SendParcelDraft) -> Void = { _ in }
     ) {
         self._kind = kind
         self._dimensions = dimensions
@@ -469,240 +468,138 @@ public struct SendParcelContent: View {
         self._otherName = otherName
         self._quantity = quantity
         self._note = note
-        self._sizePreset = sizePreset
-        self._weightPreset = weightPreset
-        self.onTapSize = onTapSize
-        self.onTapItemType = onTapItemType
-        self.onTapWeight = onTapWeight
         self.onTapNote = onTapNote
-        self.blockerMessage = blockerMessage
+        self._hasAttemptedNext = hasAttemptedNext
+        self.onNext = onNext
     }
 
     // MARK: - Body
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            // T763：步进指示沿用 `AppStepBar` —— T760 的 Review 仍是它（两步一致），
-            // 且 `ProgressView(value:total:)` 在 ImageRenderer 下是黄底占位条（实测）。
+            // T732：三步流程（Sender v3）——顶部三格进度 + 说明句。
             AppStepBar(current: 1, total: 3)
 
-            AppInsetGroupedSection {
-                AppInsetGroupedRow(isFirst: true) { sizeRow }
-                AppInsetGroupedRow { itemTypeRow }
-                AppInsetGroupedRow { weightRow }
-                AppInsetGroupedRow { quantityRow }
-                AppInsetGroupedRow { noteRow }
-            }
-
-            // T763：说明句放分组下方（系统 Section footer 位）—— T753 帧2。
             Text(SendParcelCopy.caption)
                 .font(AppFont.subheadline)
                 .foregroundStyle(AppColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, AppSpacing.xs)
 
-            if let blockerMessage {
-                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-                    Image(systemName: AppIcon.Field.info)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .accessibilityHidden(true)
-                    Text(blockerMessage)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, AppSpacing.xs)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
+            // T645/T731/T732：Size / Item type / Weight / Quantity / Note 五段统一走
+            // 共用组件 `AppParcelOptions`（定稿 02/11 帧序；寄件人不再选车型）。
+            parcelOptions
 
-    // MARK: - 行的通用形态（可点行 = LabeledContent + chevron）
-
-    /// 行右值：文字 + chevron。未选占位走 tertiary 色（与已填值区分）。
-    private func rowValue(_ text: String, isPlaceholder: Bool) -> some View {
-        HStack(spacing: AppSpacing.xs) {
-            Text(text)
-                .foregroundStyle(isPlaceholder ? AppColor.textTertiary : AppColor.textPrimary)
-                .lineLimit(1)
-            Image(systemName: AppIcon.Nav.forward)
-                .font(AppFont.caption.weight(.semibold))
-                .foregroundStyle(AppColor.textTertiary)
-                .accessibilityHidden(true)
+            blockerHint
         }
     }
 
-    /// 可点行：左标签 / 右值（摘要 + chevron），整行是一个按钮 → 弹对应 sheet。
-    private func selectRow(
-        label: String,
-        value: String,
-        isPlaceholder: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button {
-            action()
-        } label: {
-            LabeledContent {
-                rowValue(value, isPlaceholder: isPlaceholder)
-            } label: {
-                Text(label).foregroundStyle(AppColor.textPrimary)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
+    // MARK: - 包裹选项三段（T645 共用组件）
 
-    /// 行下红字（T763 校验时机）：非法值存在时就地说明，不靠「点过 Next」。
-    private func errorText(_ message: String) -> some View {
-        Text(message)
-            .font(AppFont.caption)
-            .foregroundStyle(AppColor.danger)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    // MARK: - ① Size 行
-
-    private var sizeRow: some View {
-        selectRow(
-            label: L10n.text("send.parcel.size.label"),
-            value: sizeRowValue,
-            isPlaceholder: sizePreset == nil,
-            action: onTapSize
-        )
-    }
-
-    /// Size 行右值：选中档回显（`M · 40 × 30 × 20 cm`）；XL 只显示 `XL`
-    /// （三维由自定义三格填，行里放不下）；未选 `Select`。
-    private var sizeRowValue: String {
-        guard let sizePreset else { return SendParcelCopy.selectPlaceholder }
-        if let dims = sizePreset.dimensions {
-            return echoText(for: sizePreset, dimensions: dims)
-        }
-        return sizePreset.shortLabel
-    }
-
-    private func echoText(
-        for preset: ParcelSizePreset,
-        dimensions: (length: String, width: String, height: String)
-    ) -> String {
-        String(
-            format: L10n.text("send.parcel.size.preset.echo"),
-            preset.shortLabel,
-            dimensions.length,
-            dimensions.width,
-            dimensions.height
-        )
-    }
-
-    // MARK: - ② Item type 行
-
-    private var itemTypeRow: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.xs) {
-            selectRow(
-                label: L10n.text("send.parcel.itemType.label"),
-                value: L10n.text(kind.titleKey),
-                isPlaceholder: false,
-                action: onTapItemType
-            )
-            if let error = otherNameRowError { errorText(error) }
-        }
-    }
-
-    /// 主表行错误（T763 校验时机）：**非法值确实存在**时才显示红字。
+    /// T645 + T731 + T732：Size / Item type / Weight / Quantity / Note 五段统一走
+    /// 共用组件 `AppParcelOptions`。
     ///
-    /// 旧的 `hasAttemptedNext` 是死分支（`isNextEnabled=false` 时 AppButton 不可点、
-    /// action 不触发，它永远 false）→ 已删。「选了 Other 却没填品名」在 sheet 里
-    /// 就地拦；这里是极端残留态（如旧草稿只有 kind 没品名）的兜底。
-    private var otherNameRowError: String? {
-        guard kind == .other else { return nil }
-        guard ParcelValidation.otherNameError(otherName, kind: kind) != nil else { return nil }
+    /// 错误文案由本层按既有口径生成（`dimensionErrorText` / `weightErrorText` /
+    /// `otherNameErrorText`），组件只渲染红边/红字；summaryText 不传（页面 `blockerHint`
+    /// 保留原样，避免双行重复）。选档写回 `dimensions` 三维字符串。
+    /// 段序与 Item type 胶囊序按定稿 02/11 帧传入（组件默认仍为旧序，Carry 不受影响）。
+    private var parcelOptions: some View {
+        AppParcelOptions(
+            preset: $sizePreset,
+            lengthText: $dimensions.length,
+            widthText: $dimensions.width,
+            heightText: $dimensions.height,
+            weightText: $weight,
+            kindRaw: kindRawBinding,
+            otherName: $otherName,
+            lengthError: lengthFieldError,
+            widthError: widthFieldError,
+            heightError: heightFieldError,
+            weightError: weightErrorText,
+            otherNameError: otherNameErrorText,
+            quantity: $quantity,
+            note: $note,
+            // T745：有回调时 Note 段渲染成只读可点（点开备注 sheet），
+            // 不再内嵌输入框；不传则保持旧内嵌输入（其它调用零变）。
+            onTapNote: onTapNote,
+            // T732 定稿 02/11 帧：段序 Size → Item type → Weight → Quantity → Note；
+            // Item type 胶囊 Documents / Parcel / Fragile / Box / Other。
+            // 仅本页传覆盖值；Carry 等旧调用不传 → 组件默认旧序与旧基线零变化。
+            sectionOrder: [.size, .kind, .weight],
+            kindOrder: ["documents", "parcel", "fragile", "box", "other"]
+        )
+    }
+
+    private var otherNameErrorText: String? {
+        guard hasAttemptedNext || !otherName.trimmingCharacters(in: .whitespaces).isEmpty else {
+            return nil
+        }
+        guard let error = ParcelValidation.otherNameError(otherName, kind: kind) else { return nil }
         return SendParcelCopy.otherNameRequired
     }
 
-    // MARK: - ③ Weight 行
+    // MARK: - 行内错误
 
-    private var weightRow: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.xs) {
-            selectRow(
-                label: L10n.text("send.parcel.weight.label"),
-                value: weightRowValue,
-                isPlaceholder: weightRowValue == SendParcelCopy.selectPlaceholder,
-                action: onTapWeight
-            )
-            if let error = weightRowError { errorText(error) }
+    // T608：三格各自独立的字段错误（字段级定位，照登录页 FieldErrorText 模式）。
+    // 没点过「下一步」且该格为空 → 不标红（与既有行级口径一致）；填了但非法 → 该格红边。
+    // 无错的格子不描边，三字段错时各自标。
+    private var lengthFieldError: String? {
+        dimensionErrorText(dimensions.length, label: SendParcelCopy.lengthLabel)
+    }
+
+    private var widthFieldError: String? {
+        dimensionErrorText(dimensions.width, label: SendParcelCopy.widthLabel)
+    }
+
+    private var heightFieldError: String? {
+        dimensionErrorText(dimensions.height, label: SendParcelCopy.heightLabel)
+    }
+
+    /// 单格尺寸的错误文案。没点过「下一步」且这一格还是空的 → 不显示。
+    private func dimensionErrorText(_ raw: String, label: String) -> String? {
+        guard hasAttemptedNext || !raw.trimmingCharacters(in: .whitespaces).isEmpty else {
+            return nil
         }
+        guard let error = ParcelValidation.dimensionError(raw, label: label) else { return nil }
+        return FieldErrorText.text(for: error)
     }
 
-    /// Weight 行右值：预设档取档位文案（`<1 kg` / `1 kg` / `3 kg` …）；
-    /// 非预设的已填值走自定义回显（`Custom 7 kg`）；未填 `Select`。
-    private var weightRowValue: String {
-        if let weightPreset { return L10n.text(weightPreset.titleKey) }
-        let trimmed = weight.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return SendParcelCopy.selectPlaceholder }
-        return L10n.text("send.parcel.weight.custom.echo", [trimmed])
-    }
-
-    private var weightRowError: String? {
-        guard !weight.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+    private var weightErrorText: String? {
+        guard hasAttemptedNext || !weight.trimmingCharacters(in: .whitespaces).isEmpty else {
+            return nil
+        }
         guard let error = ParcelValidation.weightError(weight) else { return nil }
         return FieldErrorText.text(for: error)
     }
 
-    // MARK: - ④ Quantity 行
-
-    /// Quantity：`LabeledContent` 形态 + 既有 `AppStepper`（T731 的「− 值 +」）。
+    /// 按钮不可点时的**非颜色提示**。
     ///
-    /// 为什么不直接用系统 `Stepper(value:in:)`：ImageRenderer 下它的
-    /// 步进控件是黄底占位符（T763 探针实测），挂基线会是假网。
-    /// 边界仍由回调夹在 1...99（`clampedQuantity`），不往组件加参数。
-    private var quantityRow: some View {
-        HStack(spacing: AppSpacing.sm) {
-            Text(L10n.text("send.parcel.quantity.label"))
-                .foregroundStyle(AppColor.textPrimary)
-            Spacer(minLength: AppSpacing.sm)
-            AppStepper(
-                valueText: "\(quantity)",
-                decreaseLabel: L10n.text("send.parcel.quantity.decrease"),
-                increaseLabel: L10n.text("send.parcel.quantity.increase"),
-                onDecrease: { quantity = Self.clampedQuantity(quantity - 1) },
-                onIncrease: { quantity = Self.clampedQuantity(quantity + 1) }
-            )
-            .font(AppFont.title.weight(.bold))
-            .fixedSize(horizontal: true, vertical: false)
+    /// SCREENS §2.6 Disabled 一行明确要求「`.disabled(true)` + 必须有非颜色提示
+    /// （如"请先选择取件地"）」。只把按钮变灰等于让用户自己猜哪里没填，
+    /// 色觉障碍用户甚至看不出变灰了。
+    ///
+    /// 只在**还没点过**按钮时显示：点过之后行内错误已经把每一项都说清了，
+    /// 再挂一条笼统提示是重复噪音。
+    @ViewBuilder
+    private var blockerHint: some View {
+        if !hasAttemptedNext,
+           let blocker = ParcelStepBlocker.first(
+               dimensions: dimensions,
+               weight: weight,
+               kind: kind,
+               parcelName: otherName
+           ) {
+            HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+                Image(systemName: AppIcon.Field.info)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .accessibilityHidden(true)
+                Text(L10n.text(blocker.messageKey))
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-    }
-
-    /// Quantity 的合法区间（1...99）—— 与旧 `AppParcelOptions` 同口径，随组件搬回页面。
-    static let minQuantity = 1
-    static let maxQuantity = 99
-
-    /// 步进落值统一夹在 1...99：外部种入 0 / 150 这类越界值时，一次点按就回到合法区间，
-    /// 不把越界值继续写回去。
-    static func clampedQuantity(_ value: Int) -> Int {
-        min(maxQuantity, max(minQuantity, value))
-    }
-
-    // MARK: - ⑤ Note 行（Button 行 → 既有 SendParcelNoteSheet）
-
-    private var noteRow: some View {
-        selectRow(
-            label: L10n.text("send.parcel.note.label"),
-            value: noteRowValue,
-            isPlaceholder: noteTrimmed.isEmpty,
-            action: onTapNote
-        )
-    }
-
-    private var noteTrimmed: String {
-        note.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private var noteRowValue: String {
-        noteTrimmed.isEmpty ? L10n.text("send.parcel.note.placeholder") : noteTrimmed
     }
 }
 
@@ -711,7 +608,6 @@ public struct SendParcelContent: View {
 /// B1 页面外壳。只套 `AppScreen` 与导航，视觉全在 `SendParcelContent`。
 ///
 /// 内容永远可滚（AppScreen 默认滚动槽），Next 固定在 footer 底栏（T600）。
-/// T763：外壳额外挂四张 sheet（Size / Item type / Weight / Note）。
 public struct SendParcelView: View {
 
     private let onNext: (SendParcelDraft) -> Void
@@ -720,8 +616,6 @@ public struct SendParcelView: View {
     ///   尺寸/重量自 T685 进草稿契约：新建链经 HomeView 的 sendParcel
     ///   回填恢复（往返不丢）；编辑链详情只有标签级货物名、无结构化
     ///   尺寸重量源时 initial 里仍为空，无源留空重填（不伪造）。
-    ///   T763：`sizePreset` / `weightPreset` 也进草稿并从 initial 回填
-    ///   （此前是页面/组件 @State，返回再进或 sheet 重开会丢）。
     public init(
         initial: SendParcelDraft = SendParcelDraft(),
         onNext: @escaping (SendParcelDraft) -> Void = { _ in }
@@ -735,8 +629,6 @@ public struct SendParcelView: View {
         // T732：数量越界种子先夹回 1...99；备注原样回填。
         self._quantity = State(initialValue: min(max(initial.quantity, 1), 99))
         self._note = State(initialValue: initial.note)
-        self._sizePreset = State(initialValue: initial.sizePreset)
-        self._weightPreset = State(initialValue: initial.weightPreset)
     }
 
     private let initial: SendParcelDraft
@@ -755,70 +647,17 @@ public struct SendParcelView: View {
     @State private var quantity = 1
     /// 备注（T732，可选）：默认空串；复核页 Order details 的 Note 行来源。
     @State private var note = ""
-    /// 尺寸/重量档位（T763）：进 draft，返回再进/重开 sheet 不丢。
-    @State private var sizePreset: ParcelSizePreset?
-    @State private var weightPreset: ParcelWeightPreset?
-
-    // MARK: Sheet 展示状态（T763）
-
-    @State private var isSizeSheetPresented = false
-    @State private var isItemTypeSheetPresented = false
-    @State private var isWeightSheetPresented = false
-    /// 备注 sheet 是否打开（T745）。
+    /// 备注 sheet 是否打开（T745）。Note 段现在只读可点，输入在 sheet 里。
     @State private var isNoteSheetPresented = false
     /// 备注 sheet 内的编辑副本：只有 Save 才写回 `note`，Cancel/下滑丢弃（T745）。
     @State private var noteDraft = ""
-
-    /// T763：`hasAttemptedNext` 的替代语义 —— 「用户已经从某个 sheet 提交过一次选择」。
-    ///
-    /// 旧的那枚只在 Next 的 action 里置 true，而 `isNextEnabled == false` 时 AppButton
-    /// 不可点、action 不触发 → 永远 false（死分支），`blockerHint` 因此常驻。
-    /// 现在改由 sheet 的 Save/Done 置位：一次都没提交前不弹笼统提示（行内 `Select`
-    /// 占位已说明没选）；提交过后若还缺必填，才显示一条 blockerHint 指路。
-    @State private var hasCommittedSelection = false
+    @State private var hasAttemptedNext = false
 
     /// 与按钮启用态同源（SCREENS B1 S3）：校验不过直接禁用，不点了才报错。
     private var isNextEnabled: Bool {
         ParcelValidation.isStepValid(
             dimensions: dimensions, weight: weight, kind: kind, parcelName: otherName
         )
-    }
-
-    /// 还需补齐什么（非颜色提示）。只在这位用户提交过一次选择之后才给（T763）。
-    private var blockerMessage: String? {
-        guard hasCommittedSelection else { return nil }
-        guard let blocker = ParcelStepBlocker.first(
-            dimensions: dimensions,
-            weight: weight,
-            kind: kind,
-            parcelName: otherName
-        ) else { return nil }
-        return L10n.text(blocker.messageKey)
-    }
-
-    private var nextButton: some View {
-        // ── 主按钮固定在底栏，不在内容流里（T600，照 LoginView 范例）──
-        //
-        // 旧位置：按钮在滚动内容里。键盘弹起时内容被挤压，
-        // Weight 行被压半、Next 被键盘完全盖住（T596 03 图实证）。
-        //
-        // 新位置：`AppScreen` 的 `safeAreaInset(edge: .bottom)`。
-        // 键盘弹出时系统把整条底栏顶到键盘上方，按钮与键盘距离恒定；
-        // 键盘收起时回到底部安全区。平台行为，不靠手算补偿量。
-        AppButton(SendParcelCopy.nextTitle, isEnabled: isNextEnabled) {
-            // 双保险：即使有人把按钮的 isEnabled 接错，这里也不会在非法状态下前进。
-            guard isNextEnabled else { return }
-            onNext(SendParcelDraft(
-                kind: kind,
-                parcelName: otherName,
-                dimensions: dimensions,
-                weightText: weight,
-                quantity: quantity,
-                note: note,
-                sizePreset: sizePreset,
-                weightPreset: weightPreset
-            ))
-        }
     }
 
     public var body: some View {
@@ -833,21 +672,37 @@ public struct SendParcelView: View {
                     otherName: $otherName,
                     quantity: $quantity,
                     note: $note,
-                    sizePreset: $sizePreset,
-                    weightPreset: $weightPreset,
-                    onTapSize: { isSizeSheetPresented = true },
-                    onTapItemType: { isItemTypeSheetPresented = true },
-                    onTapWeight: { isWeightSheetPresented = true },
                     onTapNote: {
                         // 打开时把当前备注带进编辑副本（Cancel 不写回，所以不能直接编辑 note）。
                         noteDraft = note
                         isNoteSheetPresented = true
                     },
-                    blockerMessage: blockerMessage
+                    hasAttemptedNext: $hasAttemptedNext,
+                    onNext: onNext
                 )
             },
             footer: {
-                nextButton
+                // ── 主按钮固定在底栏，不在内容流里（T600，照 LoginView 范例）──
+                //
+                // 旧位置：按钮在滚动内容里。键盘弹起时内容被挤压，
+                // Weight 行被压半、Next 被键盘完全盖住（T596 03 图实证）。
+                //
+                // 新位置：`AppScreen` 的 `safeAreaInset(edge: .bottom)`。
+                // 键盘弹出时系统把整条底栏顶到键盘上方，按钮与键盘距离恒定；
+                // 键盘收起时回到底部安全区。平台行为，不靠手算补偿量。
+                AppButton(SendParcelCopy.nextTitle, isEnabled: isNextEnabled) {
+                    hasAttemptedNext = true
+                    // 双保险：即使有人把按钮的 isEnabled 接错，这里也不会在非法状态下前进。
+                    guard isNextEnabled else { return }
+                    onNext(SendParcelDraft(
+                        kind: kind,
+                        parcelName: otherName,
+                        dimensions: dimensions,
+                        weightText: weight,
+                        quantity: quantity,
+                        note: note
+                    ))
+                }
             }
         )
         // T745：备注弹窗（与 Home 的 Sender/Recipient details 同一 AppSheet 体验）。
@@ -870,86 +725,18 @@ public struct SendParcelView: View {
                     // 空串保存 = 清空备注（回到占位态）；两侧空白不保留。
                     note = noteDraft.trimmingCharacters(in: .whitespacesAndNewlines)
                     isNoteSheetPresented = false
-                    hasCommittedSelection = true
                 },
                 onCancel: {
                     isNoteSheetPresented = false
                 }
             )
         }
-        // T763：三张选择 sheet —— 编辑副本 + Save(Done) 写回 / Cancel 丢弃，
-        // 与 T745 备注 sheet 同一语义。
-        .appSheet(
-            isPresented: $isSizeSheetPresented,
-            config: AppSheetConfig(
-                title: L10n.text("send.parcel.size.label"),
-                detents: [.medium, .large],
-                showsCloseButton: false
-            ),
-            onClose: { isSizeSheetPresented = false }
-        ) {
-            SendParcelSizeSheet(
-                initialPreset: sizePreset,
-                initialDimensions: dimensions,
-                onDone: { preset, dims in
-                    sizePreset = preset
-                    dimensions = dims
-                    hasCommittedSelection = true
-                    isSizeSheetPresented = false
-                },
-                onCancel: { isSizeSheetPresented = false }
-            )
-        }
-        .appSheet(
-            isPresented: $isItemTypeSheetPresented,
-            config: AppSheetConfig(
-                title: L10n.text("send.parcel.itemType.label"),
-                detents: [.medium, .large],
-                showsCloseButton: false
-            ),
-            onClose: { isItemTypeSheetPresented = false }
-        ) {
-            SendParcelItemTypeSheet(
-                initialKind: kind,
-                initialName: otherName,
-                onDone: { newKind, newName in
-                    kind = newKind
-                    otherName = newName
-                    hasCommittedSelection = true
-                    isItemTypeSheetPresented = false
-                },
-                onCancel: { isItemTypeSheetPresented = false }
-            )
-        }
-        .appSheet(
-            isPresented: $isWeightSheetPresented,
-            config: AppSheetConfig(
-                title: L10n.text("send.parcel.weight.label"),
-                detents: [.medium, .large],
-                showsCloseButton: false
-            ),
-            onClose: { isWeightSheetPresented = false }
-        ) {
-            SendParcelWeightSheet(
-                initialWeight: weight,
-                initialPreset: weightPreset,
-                onDone: { newWeight, newPreset in
-                    weight = newWeight
-                    weightPreset = newPreset
-                    hasCommittedSelection = true
-                    isWeightSheetPresented = false
-                },
-                onCancel: { isWeightSheetPresented = false }
-            )
-        }
+        // T774：推入页无底栏（T767 03 帧「进 Next 流程后 TabBar 消失」；与 Review T747 同一
+        // `HidesTabBarOnPush`）。不隐藏时 TabBar 显示在 AppScreen footer（Next）之上——
+        // iPhone 15 模拟器 393×852 截图可见 Next 被底栏压住。iOS 生效、macOS 宿主为 no-op（测试不变）。
+        .modifier(HidesTabBarOnPush())
     }
 }
-
-// MARK: - T763 三张选择 sheet（已搬到 SendParcelSheets.swift）
-//
-// `SendParcelSizeSheet` / `SendParcelItemTypeSheet` / `SendParcelWeightSheet` 的
-// 本体在 `SendParcelSheets.swift`（同 module，internal）—— T763 复审后按 Lead 批准
-// 拆出，本文件只留外壳的 `.appSheet` 调用点与参数接线。
 
 /// 备注 sheet 内容（T745）。
 ///
