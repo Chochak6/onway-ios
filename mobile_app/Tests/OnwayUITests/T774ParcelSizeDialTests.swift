@@ -1,7 +1,7 @@
 // OnwayUITests —— T774：Parcel 尺寸选择回主表（T767 设计稿 03 帧）
 //
 // 看守三件事（像素在 `SendParcelSnapshotTests` / `SnapshotCoverageTests`）：
-//   1. 64pt 圆钮：选中底 `primaryContainerSoft`（T773 未合并 → 局部 brandSoftFill + TODO）、
+//   1. 64pt 圆钮：选中底 `AppColor.primaryContainerSoft`（T773 已合并，直接用 token）、
 //      1.5pt **内**描边（strokeBorder，不越出圆外）、读屏 label 含「尺寸 + 范围」。
 //   2. Item type / Weight 胶囊：选中 brand-soft 底 + 内描边 + primary 字；Item type 五枚带图标。
 //   3. Sender Parcel 主表恢复内联（T763 收进 sheet 的方向被 T774 撤回）：
@@ -54,16 +54,16 @@ final class T774ParcelSizeDialTests: XCTestCase {
 
     // MARK: - 1. Size 圆钮（T767 CSS：.sz / .sz.on）
 
-    /// 64pt 圆钮：选中底改 `brand-soft`（`primaryContainerSoft` 同值；T773 未合并前局部常量 +
-    /// TODO(T773)），描边 1.5pt 内描边（`strokeBorder`，不再用居中 `stroke` 让半幅越出圆外）。
+    /// 64pt 圆钮：选中底用 `AppColor.primaryContainerSoft`（T773 token），描边 1.5pt 内描边
+    /// （`strokeBorder`，不再用居中 `stroke` 让半幅越出圆外）。
     func testSizeButtonUsesBrandSoftFillAndInsetStroke() throws {
         let lines = try codeLines(of: parcelOptionsPath)
         let block = slice(lines, from: "private func sizeButton", to: "private var customDimensionsFields")
         XCTAssertFalse(block.isEmpty, "找不到 sizeButton")
 
         XCTAssertTrue(
-            block.contains { $0.contains(".fill(isSelected ? brandSoftFill : AppColor.segmentTrack)") },
-            "选中底必须是 brand-soft（primaryContainerSoft 同值；未选 segmentTrack）"
+            block.contains { $0.contains(".fill(isSelected ? AppColor.primaryContainerSoft : AppColor.segmentTrack)") },
+            "选中底必须是 AppColor.primaryContainerSoft（T773 token；未选 segmentTrack）"
         )
         XCTAssertTrue(
             block.contains { $0.contains(".strokeBorder(AppColor.primary, lineWidth: 1.5)") },
@@ -74,8 +74,13 @@ final class T774ParcelSizeDialTests: XCTestCase {
             "不得再用居中 stroke（1.5pt 半幅画在圆外，与 inset box-shadow 不符）"
         )
         XCTAssertFalse(
-            block.contains { $0.contains("AppColor.primaryContainer") },
-            "选中底不得退回 AppColor.primaryContainer（10% alpha 混色 ≠ T773 primaryContainerSoft #E6F2F0）"
+            block.contains { line in
+                // 精确排除 AppColor.primaryContainer（10% alpha 混色），但允许 primaryContainerSoft。
+                guard let r = line.range(of: "AppColor.primaryContainer") else { return false }
+                let after = line[r.upperBound...]
+                return !after.hasPrefix("Soft")
+            },
+            "选中底不得退回 AppColor.primaryContainer（10% alpha 混色 ≠ primaryContainerSoft #E6F2F0）"
         )
 
         // 规格锚点：64×64 圆 + 两行（17/700 上行、11/500 下行）+ 行距 1pt。
@@ -84,11 +89,12 @@ final class T774ParcelSizeDialTests: XCTestCase {
         XCTAssertTrue(block.contains { $0.contains(".font(AppFont.captionSmall.weight(.medium))") })
         XCTAssertTrue(block.contains { $0.contains("VStack(spacing: 1)") })
 
-        // 局部动态色 + TODO 锚（T773 合并后换回 AppColor.primaryContainerSoft）。
+        // T773 已合并：不得再有局部硬编码色，必须用主干 token（硬编码会触发门禁）。
         let raw = try rawText(of: parcelOptionsPath)
-        XCTAssertTrue(raw.contains("TODO(T773)"), "局部色必须留 TODO(T773) 待换回 AppColor.primaryContainerSoft")
-        XCTAssertTrue(raw.contains("private let brandSoftFill"))
-        XCTAssertTrue(raw.contains("0xE6 / 255"), "局部常量值须与 T773 primaryContainerSoft 浅色 #E6F2F0 同值")
+        XCTAssertFalse(raw.contains("brandSoftFill"), "T773 已合并，不得再有局部 brandSoftFill 常量")
+        XCTAssertFalse(raw.contains("TODO(T773)"), "T773 已合并，TODO 应已清除")
+        XCTAssertFalse(raw.contains("0xE6 / 255"), "不得硬编码颜色值（改用 AppColor.primaryContainerSoft）")
+        XCTAssertTrue(raw.contains("AppColor.primaryContainerSoft"), "选中底必须用主干 token AppColor.primaryContainerSoft")
     }
 
     /// 读屏：rawValue 含「尺寸 + 范围」（如 `Size M, ≤50cm`），选中态 `.isSelected` + `.isButton`。
@@ -131,8 +137,8 @@ final class T774ParcelSizeDialTests: XCTestCase {
         let chip = slice(lines, from: "private func chipLabel", to: "private var customWeightField")
         XCTAssertFalse(chip.isEmpty, "找不到 chipLabel")
         XCTAssertTrue(
-            chip.contains { $0.contains(".fill(isSelected ? brandSoftFill : AppColor.segmentTrack)") },
-            "chip 选中底必须是 brand-soft"
+            chip.contains { $0.contains(".fill(isSelected ? AppColor.primaryContainerSoft : AppColor.segmentTrack)") },
+            "chip 选中底必须是 AppColor.primaryContainerSoft"
         )
         XCTAssertTrue(
             chip.contains { $0.contains(".strokeBorder(AppColor.primary, lineWidth: 1.5)") },
