@@ -3,7 +3,7 @@
 // 来源：Sender v3 定稿（~/.dsh/evidence/T740/sender-v3/ 02/11 帧）+ T732 卡面。
 // - 层次：大标题「Parcel」→ 副标 Step 1 of 3 → AppStepBar(total 3) → 说明句
 //   （send.parcel.caption）→ Size* / Item type* / Weight* / Quantity / Note（optional）→ Next（外壳 footer）
-// - 寄件人不再选车型（T732）：旧 T426 的 vehicleClass / specificModel 界面、校验、文案、状态同卡移除。
+// - 寄件人不再选车型（T732）：车型选择只属于 Carry 侧。
 // - 三态落格 S3：前端校验（重量 ≤ 0、尺寸缺项）→ 字段行内 danger，**不发请求**。
 // - 禁止项：负数不可提交；单位必须随数值出现，不允许裸数字。
 //
@@ -441,12 +441,6 @@ public struct SendParcelContent: View {
 
     // MARK: 依赖
 
-    /// T732：定稿 02/11 帧的 B1 底部只有 Next，三行快捷入口（HomeQuickEntries）已从本页移除。
-    /// 这三个参数仅为 HomeView 现调用点源码兼容而保留（默认值），T733 接线时清理 call site；
-    /// 本页不再渲染它们，`onNext` 仍带回 B1 草稿。
-    private let onRepeatPastRequest: () -> Void
-    private let onSavedRoutes: (() -> Void)?
-    private let onHistory: (() -> Void)?
     private let onNext: (SendParcelDraft) -> Void
 
     /// - Parameter initial: 编辑回填种子（T425）。默认空草稿 = 新建寄件的原行为。
@@ -466,9 +460,6 @@ public struct SendParcelContent: View {
         note: Binding<String>,
         onTapNote: (() -> Void)? = nil,
         hasAttemptedNext: Binding<Bool>,
-        onRepeatPastRequest: @escaping () -> Void = {},
-        onSavedRoutes: (() -> Void)? = nil,
-        onHistory: (() -> Void)? = nil,
         onNext: @escaping (SendParcelDraft) -> Void = { _ in }
     ) {
         self._kind = kind
@@ -479,9 +470,6 @@ public struct SendParcelContent: View {
         self._note = note
         self.onTapNote = onTapNote
         self._hasAttemptedNext = hasAttemptedNext
-        self.onRepeatPastRequest = onRepeatPastRequest
-        self.onSavedRoutes = onSavedRoutes
-        self.onHistory = onHistory
         self.onNext = onNext
     }
 
@@ -623,9 +611,6 @@ public struct SendParcelContent: View {
 public struct SendParcelView: View {
 
     private let onNext: (SendParcelDraft) -> Void
-    private let onRepeatPastRequest: () -> Void
-    private let onSavedRoutes: (() -> Void)?
-    private let onHistory: (() -> Void)?
 
     /// - Parameter initial: 编辑回填种子（T425）。默认空草稿 = 新建寄件的原行为。
     ///   尺寸/重量自 T685 进草稿契约：新建链经 HomeView 的 sendParcel
@@ -633,15 +618,9 @@ public struct SendParcelView: View {
     ///   尺寸重量源时 initial 里仍为空，无源留空重填（不伪造）。
     public init(
         initial: SendParcelDraft = SendParcelDraft(),
-        onRepeatPastRequest: @escaping () -> Void = {},
-        onSavedRoutes: (() -> Void)? = nil,
-        onHistory: (() -> Void)? = nil,
         onNext: @escaping (SendParcelDraft) -> Void = { _ in }
     ) {
         self.onNext = onNext
-        self.onRepeatPastRequest = onRepeatPastRequest
-        self.onSavedRoutes = onSavedRoutes
-        self.onHistory = onHistory
         self.initial = initial
         self._dimensions = State(initialValue: initial.dimensions)
         self._weight = State(initialValue: initial.weightText)
@@ -699,9 +678,6 @@ public struct SendParcelView: View {
                         isNoteSheetPresented = true
                     },
                     hasAttemptedNext: $hasAttemptedNext,
-                    onRepeatPastRequest: onRepeatPastRequest,
-                    onSavedRoutes: onSavedRoutes,
-                    onHistory: onHistory,
                     onNext: onNext
                 )
             },

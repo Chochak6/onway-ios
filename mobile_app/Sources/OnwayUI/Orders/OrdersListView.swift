@@ -823,11 +823,8 @@ public struct OrdersListView: View {
                 initial: SendParcelDraft(
                     cargoName: OrderDetailSampleData.detail(for: orderId).cargoName
                 ),
-                // 三行入口（T593）：已保存路线/历史在编辑链同样可用，
-                // 与 Home 栈新建/编辑链同口径补传——缺传时两行变 Coming soon 死行。
-                // onRepeatPastRequest 编辑语义保持现状（不传，由 B1 默认处理）。
-                onSavedRoutes: { path.append(.savedRoutes) },
-                onHistory: { path.append(.history) }
+                // T754：三行入口参数已废（T732 起 B1 不再渲染 HomeQuickEntries），
+                // 编辑链同样不传；B1 的 Next 直接进 B2 `.editPlace`。
             ) { draft in
                 editParcelDraft = draft
                 path.append(.editPlace(orderId: orderId))
