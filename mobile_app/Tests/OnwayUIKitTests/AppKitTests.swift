@@ -328,6 +328,61 @@ final class AppKitSnapshotTests: XCTestCase {
         )
     }
 
+    // MARK: - T770：AppKeyValueRow 副行（Review 方案 A「主副两行」）
+
+    /// T770（有副行）：主值 17/600（`AppFont.headline`）在右、副行 13/400 secondary
+    /// （`Font.footnote` + `textSecondary`）在主值下方右对齐；无障碍合成一条
+    /// 「label: 主值, 副值」。
+    @MainActor
+    func testKeyValueWithSubvalueLayoutAndAccessibility() throws {
+        try SnapshotHarness.assert(
+            stage(AppKeyValueRow(label: "Item", value: "Parcel", subvalue: "M · 3 kg · ×2"), height: 70),
+            name: "AppKeyValueRow_subvalue",
+            size: CGSize(width: width, height: 70)
+        )
+        try SnapshotHarness.assert(
+            stage(AppKeyValueRow(label: "Item", value: "Parcel", subvalue: "M · 3 kg · ×2"), height: 70),
+            name: "AppKeyValueRow_subvalue_dark",
+            size: CGSize(width: width, height: 70),
+            scheme: .dark
+        )
+        XCTAssertEqual(
+            AppKeyValueRow.accessibilityText(label: "Item", value: "Parcel", subvalue: "M · 3 kg · ×2"),
+            "Item: Parcel, M · 3 kg · ×2",
+            "有副行时读屏合成一条「label: 主值, 副值」"
+        )
+    }
+
+    /// T770（无副行）：缺省 / 显式 nil / 空串副行 → 走 T758 单值原路径，渲染与旧构造
+    /// **逐像素一致**（行为不变）；无障碍仍为「label: 主值」。
+    @MainActor
+    func testKeyValueWithoutSubvalueKeepsLegacyLayoutAndAccessibility() throws {
+        let canvas = CGSize(width: width, height: 60)
+        let legacy = try XCTUnwrap(SnapshotHarness.render(
+            stage(AppKeyValueRow(label: "Distance", value: "9.4 km"), height: 60), size: canvas
+        ))
+        let explicitNil = try XCTUnwrap(SnapshotHarness.render(
+            stage(AppKeyValueRow(label: "Distance", value: "9.4 km", subvalue: nil), height: 60), size: canvas
+        ))
+        let blank = try XCTUnwrap(SnapshotHarness.render(
+            stage(AppKeyValueRow(label: "Distance", value: "9.4 km", subvalue: "   "), height: 60), size: canvas
+        ))
+        XCTAssertEqual(SnapshotHarness.pixelDifferenceRatio(legacy, explicitNil), 0,
+                       "subvalue: nil 必须与旧构造逐像素一致（无副行行为不变）")
+        XCTAssertEqual(SnapshotHarness.pixelDifferenceRatio(legacy, blank), 0,
+                       "空白副行等同 nil（不渲染空副行、不把主值加粗）")
+        XCTAssertEqual(
+            AppKeyValueRow.accessibilityText(label: "Distance", value: "9.4 km"),
+            "Distance: 9.4 km",
+            "无副行时读屏口径保持「label: 主值」"
+        )
+        XCTAssertEqual(
+            AppKeyValueRow.accessibilityText(label: "Distance", value: "9.4 km", subvalue: " "),
+            "Distance: 9.4 km",
+            "空白副行不改变读屏串"
+        )
+    }
+
     // MARK: - AppStepBar
 
     @MainActor

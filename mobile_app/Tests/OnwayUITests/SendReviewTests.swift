@@ -259,10 +259,15 @@ final class SendReviewStructureTests: XCTestCase {
             "联系人/文本列 layoutPriority(1) 不被圆标压缩")
         XCTAssertTrue(review.contains { $0.contains(".fixedSize(horizontal: false, vertical: true)") },
             "地名/区域 fixedSize(horizontal: false, vertical: true)")
-        // T758：三个边界参数已删（README #11/#12/#13），「值 ≤3 行」改由调用处
-        // `.lineLimit(3)` 表达；LabeledContent 自带 label 单行与 value 换行。
-        XCTAssertTrue(review.contains { $0.contains(".lineLimit(3)") },
-            "Order details 值最多 3 行（由调用处 .lineLimit(3) 表达）")
+        // T758：三个边界参数已删（README #11/#12/#13），行数由调用处 `.lineLimit(...)` 表达。
+        // T770（方案 A）：改成**逐行**上限 —— Note 2 行 clamp（可点展开留给 T771），
+        // 其余沿用 3 行；调用处仍写 `.lineLimit(row.lineLimit)`。
+        XCTAssertTrue(review.contains { $0.contains(".lineLimit(row.lineLimit)") },
+            "Order details 行数上限由 DetailRow.lineLimit 逐行表达（T770）")
+        XCTAssertTrue(review.contains { $0.contains("var lineLimit: Int = 3") },
+            "DetailRow 默认行数上限仍为 3 行（T758 口径，只有 Note 例外）")
+        XCTAssertTrue(review.contains { $0.contains("DetailRow(id: \"note\", label: SendReviewCopy.note, value: noteText, lineLimit: 2)") },
+            "Note 行 2 行 clamp + 尾部省略（T770；More 可点展开留给 T771）")
 
         let kv = try codeLines(of: keyValuePath)
         XCTAssertTrue(kv.contains { $0.contains("LabeledContent {") },

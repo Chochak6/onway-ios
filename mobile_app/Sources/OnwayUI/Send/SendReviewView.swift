@@ -213,6 +213,42 @@ public struct SendReviewDraft: Equatable, Sendable {
     }
 }
 
+// MARK: - T770：Item 行「主值 + 副行」拆法（方案 A）
+
+/// T770（设计落地 1/N · Review 方案 A「主副两行」）：把 `cargo` 的展示串拆成
+/// **主值 + 规格副行**（设计：`structure-A-main-sub-light.png`）。
+///
+/// 现状数据：`SendReviewDraft.cargo` 的 value 是 `HomeView.parcelCargoItems()` 用
+/// ` · ` 连接好的 `Parcel · M · 3 kg`，数量另存 `draft.quantity`（=2）。本卡不改
+/// `HomeView.swift`（不在 allowed），在复核页把展示串拆回两行：
+///
+///     `Parcel · M · 3 kg` + quantity 2 → 主值 `Parcel`，副行 `M · 3 kg · ×2`
+///
+///   · 主值 = 首段（品名）；副行 = 其余规格段 + 数量（`quantity > 1` 才加 `×n`），
+///     段间用 ` · ` 连接（设计副行 `M · 3 kg · ×2`）；
+///   · 没有规格段且数量为 1 → 副行 nil（Item 退回单值行，不硬造空副行）；
+///   · 空 / 缺 cargo → 主值占位 `—`、副行 nil（不编数据，T732 口径）。
+///
+/// 纯展示逻辑，不改 draft、不改金额/数量口径；文案 `—` 为既有缺值占位。
+public enum SendReviewItemSpec {
+
+    /// - Returns: 主值（品名）+ 副行（规格串；nil = 无副行）。
+    public static func split(cargo: String?, quantity: Int) -> (name: String, spec: String?) {
+        guard let cargo else { return ("—", nil) }
+        let trimmed = cargo.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return ("—", nil) }
+
+        var parts = trimmed
+            .components(separatedBy: " · ")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard let name = parts.first else { return ("—", nil) }
+        parts.removeFirst()
+        if quantity > 1 { parts.append("×\(quantity)") }
+        return (name, parts.isEmpty ? nil : parts.joined(separator: " · "))
+    }
+}
+
 // MARK: - 文案（唯一来源）
 
 public enum SendReviewCopy {
@@ -406,6 +442,10 @@ public struct SendReviewContent: View {
         let id: String
         let label: String
         let value: String
+        /// T770（方案 A）：副行 —— 只有 Item 用（`M · 3 kg · ×2`）；nil = 单值行，走旧路径。
+        var subvalue: String? = nil
+        /// 行内值行数上限：Note 2 行 clamp（T770）；其余沿用 §4 的 3 行。
+        var lineLimit: Int = 3
     }
 
     private var orderDetailsSection: some View {
@@ -418,11 +458,17 @@ public struct SendReviewContent: View {
                     AppInsetGroupedRow(isFirst: index == 0) {
                         // T758：三个文本边界参数已删（AppKeyValueRow 改用 LabeledContent）。
                         // 「值最多 3 行」这条 plan §4 规则由调用处 `.lineLimit(3)` 表达。
+                        // T770：Item 走「主值 + 副行」（方案 A，`subvalue`），其余行
+                        // `subvalue = nil` 仍走 T758 的单值路径（像素不变）。
+                        // 行数上限：Note 2 行 clamp + 尾部省略（可点展开留给 T771），
+                        // 其余沿用 3 行。
                         AppKeyValueRow(
                             label: row.label,
-                            value: row.value
+                            value: row.value,
+                            subvalue: row.subvalue
                         )
-                        .lineLimit(3)
+                        .lineLimit(row.lineLimit)
+                        .truncationMode(.tail)
                     }
                 }
             }
@@ -430,16 +476,16 @@ public struct SendReviewContent: View {
     }
 
     /// Order details 四行值：缺值一律「—」占位（不编造数据）。
+    ///
+    /// T770（方案 A）：Item 拆成主值（`Parcel`）+ 副行（`M · 3 kg · ×2`），不再把
+    /// 品名/尺寸/重量/数量用 `·` 拼成一行；Pickup / Send as 仍单值（用户明确：
+    /// Pickup 时间保持单行 `12 Dec 2026, 15:00`，不拆主副）。Note 2 行 clamp。
     private var detailRows: [DetailRow] {
         let cargoText = draft.cargo
             .map(\.value)
             .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        let itemValue: String
-        if let cargoText {
-            itemValue = draft.quantity > 1 ? "\(cargoText) × \(draft.quantity)" : cargoText
-        } else {
-            itemValue = "—"
-        }
+
+        let item = SendReviewItemSpec.split(cargo: cargoText, quantity: draft.quantity)
 
         let noteText = trimmed(draft.note) ?? "—"
 
@@ -448,8 +494,8 @@ public struct SendReviewContent: View {
             .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? "—"
 
         return [
-            DetailRow(id: "item", label: SendReviewCopy.item, value: itemValue),
-            DetailRow(id: "note", label: SendReviewCopy.note, value: noteText),
+            DetailRow(id: "item", label: SendReviewCopy.item, value: item.name, subvalue: item.spec),
+            DetailRow(id: "note", label: SendReviewCopy.note, value: noteText, lineLimit: 2),
             DetailRow(id: "sendAs", label: SendReviewCopy.sendAs, value: draft.serviceMode?.title ?? "—"),
             DetailRow(id: "pickup", label: SendReviewCopy.pickup, value: pickupText),
         ]

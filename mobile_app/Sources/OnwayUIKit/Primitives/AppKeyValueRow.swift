@@ -9,6 +9,14 @@
 //     不该在原语里开两个控制布局的开关；
 //   · `symbol` —— 本套设计不再画行内图标；需要图标时用 `Label` 包一层即可。
 // 四个参数删除后，本组件只剩「标签 + 值 + 颜色」三件必需信息。
+//
+// T770（设计落地 1/N · Review 方案 A「主副两行」）新增**可选**副行：
+//   · `subvalue: String? = nil`（默认 nil）—— 旧调用（16 处）一行不改、无副行时
+//     与 T758 单值路径完全一致（同一段 `LabeledContent` 代码）；
+//   · 有副行时：主值 17/600（`AppFont.headline`）在右、副行 13/400 secondary
+//     （`Font.footnote` + `AppColor.textSecondary`，13pt 语义字号）在主值正下方右对齐，
+//     两行间距 2pt（设计稿 `.kv2 .v .sub{margin-top:2px}`）；
+//   · 不加图标列（那是方案 B，用户选的方案 A 没有）。
 
 import SwiftUI
 
@@ -16,28 +24,51 @@ public struct AppKeyValueRow: View {
 
     private let label: String
     private let value: String
+    private let subvalue: String?
     private let valueTint: Color
 
     /// - Parameters:
     ///   - label: 左侧标签（系统按 label 语义排版，天然单行）
     ///   - value: 右侧值（`LabeledContent` 自动右对齐；需要限行时在调用处加 `.lineLimit`）
     ///   - valueTint: 值的颜色（默认正文色；金额/强调可传主色）
+    ///   - subvalue: T770 新增的副行（默认 nil = 不渲染，行为与 T758 完全一致）。
+    ///     有值时主值升为 17/600（`AppFont.headline`）、副行 13/400 secondary 贴右
+    ///     排在主值下方。空串 / 纯空白等同 nil。
     public init(
         label: String,
         value: String,
-        valueTint: Color = AppColor.textPrimary
+        valueTint: Color = AppColor.textPrimary,
+        subvalue: String? = nil
     ) {
         self.label = label
         self.value = value
         self.valueTint = valueTint
+        self.subvalue = subvalue
+    }
+
+    /// 去掉首尾空白后的副行；空串 → nil（不渲染副行、走旧单值路径）。
+    private var trimmedSubvalue: String? {
+        guard let subvalue else { return nil }
+        let trimmed = subvalue.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     public var body: some View {
-        // `LabeledContent` 提供系统级的「左标签 / 右值」排版：
-        //   · label 单行、超长截断；value 右对齐、可换行、随 Dynamic Type 缩放；
-        //   · 无障碍自动合成「label: value」一条朗读（旧实现手写的
-        //     `.accessibilityElement(children: .ignore)` + label 拼串可以删了）。
-        // 只保留两处自定义：值的颜色（业务强调）与等宽数字（金额/数量防 ± 跳动）。
+        if let subvalue = trimmedSubvalue {
+            subvalueBody(subvalue)
+        } else {
+            legacySingleValueBody
+        }
+    }
+
+    /// T758 的单值路径：逐字保留 —— 无副行时行为/像素与现在完全一致。
+    ///
+    /// `LabeledContent` 提供系统级的「左标签 / 右值」排版：
+    ///   · label 单行、超长截断；value 右对齐、可换行、随 Dynamic Type 缩放；
+    ///   · 无障碍自动合成「label: value」一条朗读（旧实现手写的
+    ///     `.accessibilityElement(children: .ignore)` + label 拼串可以删了）。
+    /// 只保留两处自定义：值的颜色（业务强调）与等宽数字（金额/数量防 ± 跳动）。
+    private var legacySingleValueBody: some View {
         LabeledContent {
             Text(value)
                 .foregroundStyle(valueTint)
@@ -46,5 +77,47 @@ public struct AppKeyValueRow: View {
         } label: {
             Text(label)
         }
+    }
+
+    /// T770（方案 A）：主值 + 副行 —— 主值 17/600 在右，副行 13/400 secondary 在
+    /// 主值正下方右对齐（设计稿 `structure-A-main-sub-light.png`）。
+    private func subvalueBody(_ subvalue: String) -> some View {
+        LabeledContent {
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(value)
+                    .font(AppFont.headline)
+                    .foregroundStyle(valueTint)
+                    .monospacedDigit()
+                    .multilineTextAlignment(.trailing)
+                Text(subvalue)
+                    // 13pt 语义字号（= 设计稿 13/400 secondary 的 `AppFont.footnote`）。
+                    // 现 `AppTypography.swift` 还没有 footnote 一档、也不在本卡 allowed：
+                    // 先用系统语义 `Font.footnote`（将来补 token 时等价替换即可）。
+                    .font(Font.footnote)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .multilineTextAlignment(.trailing)
+            }
+            // 撑满 `LabeledContent` 的右槽 → 主值 / 副行都贴行右缘。
+            // `LabeledContent` 在非 Form/List 容器（本组件宿主都是 VStack 假分组）里
+            // 默认把值紧贴在 label 右边，不会自己贴右；给值这一列 maxWidth:.infinity
+            // + trailing 后才真正右对齐（T765 探针实测：不加时值停在 x=70/358）。
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        } label: {
+            Text(label)
+        }
+        // 有副行时合成一条朗读：「label: 主值, 副值」。
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.accessibilityText(label: label, value: value, subvalue: subvalue))
+    }
+
+    /// T770：无障碍合成串 —— 有副行时「label: 主值, 副值」；无副行「label: 主值」。
+    ///
+    /// 无副行路径本身仍是 `LabeledContent` 的自动合成（T758 现状，未改）；此函数
+    /// 给出与规格一致的显式读屏串，并让单测能断言两条口径。
+    public static func accessibilityText(label: String, value: String, subvalue: String? = nil) -> String {
+        guard let subvalue else { return "\(label): \(value)" }
+        let trimmed = subvalue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "\(label): \(value)" }
+        return "\(label): \(value), \(trimmed)"
     }
 }
