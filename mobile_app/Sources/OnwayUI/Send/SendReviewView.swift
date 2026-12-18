@@ -301,12 +301,14 @@ public struct SendReviewContent: View {
     // MARK: - ① Address
 
     private var addressSection: some View {
+        // T760：改成 inset-grouped 语汇（T753 帧3）—— 分组标题在上、圆角分组在下，
+        // 组内每行一个地址。容器是 `AppInsetGroupedSection`（不是系统 `List`：
+        // ImageRenderer 渲染 List 会整屏退化成黄底占位图，基线就成假网）。
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             sectionTitle(SendReviewCopy.sectionAddress)
-            CardContainer {
-                // T747：两行地址之间 12→8。
-                VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                    ForEach(draft.route) { item in
+            AppInsetGroupedSection {
+                ForEach(Array(draft.route.enumerated()), id: \.element.id) { index, item in
+                    AppInsetGroupedRow(isFirst: index == 0) {
                         addressRow(item)
                     }
                 }
@@ -409,25 +411,18 @@ public struct SendReviewContent: View {
     private var orderDetailsSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             sectionTitle(SendReviewCopy.sectionOrder)
-            CardContainer {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(detailRows.enumerated()), id: \.element.id) { index, row in
-                        if index > 0 {
-                            // 发丝分隔线（内容宽，与标签左缘对齐；走 token 不写裸数值/G-15）。
-                            Rectangle()
-                                .fill(AppColor.hairline)
-                                .frame(height: AppStroke.hairline)
-                        }
+            AppInsetGroupedSection {
+                ForEach(Array(detailRows.enumerated()), id: \.element.id) { index, row in
+                    // 分隔线由 `AppInsetGroupedRow` 统一画（首行不画、左内缩 16pt），
+                    // 页面不再手画 Rectangle —— 与系统分组列表同一分工。
+                    AppInsetGroupedRow(isFirst: index == 0) {
                         // T758：三个文本边界参数已删（AppKeyValueRow 改用 LabeledContent）。
-                        // 「值最多 3 行」这条 plan §4 规则改由调用处 `.lineLimit(3)` 表达，
-                        // 与 README #12「行数由调用处决定」一致；label 单行与换行由
-                        // LabeledContent 的系统排版承担，不再需要两个 Bool 控制布局。
+                        // 「值最多 3 行」这条 plan §4 规则由调用处 `.lineLimit(3)` 表达。
                         AppKeyValueRow(
                             label: row.label,
                             value: row.value
                         )
                         .lineLimit(3)
-                        .padding(.vertical, AppSpacing.sm)
                     }
                 }
             }
@@ -465,8 +460,8 @@ public struct SendReviewContent: View {
     private var amountSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             sectionTitle(SendReviewCopy.sectionAmount)
-            CardContainer {
-                VStack(spacing: AppSpacing.sm) {
+            AppInsetGroupedSection {
+                AppInsetGroupedRow(isFirst: true) {
                     // T758：字体/边界/禁用四个参数已删，改由调用处表达：
                     //   · 字号 → `.font(...)`（金额大号是页面的事）；
                     //   · 边界 → 到界时不回调（`adjustAmount` 内部已用 `stepped` 夹住）；
@@ -478,27 +473,28 @@ public struct SendReviewContent: View {
                         onDecrease: { adjustAmount(by: -1) },
                         onIncrease: { adjustAmount(by: 1) }
                     )
-                    .font(AppFont.display.weight(.bold))
+                    .font(AppFont.title.weight(.bold))
                     .disabled(amountRM == nil)
-
-                    VStack(spacing: AppSpacing.xs) {
-                        if let suggestedLine {
-                            Text(suggestedLine)
-                                .font(AppFont.subheadline)
-                                .foregroundStyle(AppColor.textSecondary)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Text(SendReviewCopy.amountCashNote)
-                            .font(AppFont.subheadline)
-                            .foregroundStyle(AppColor.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
             }
+            // T760（帧3）：Suggested / cash 两句从卡内移到**分组下方**——
+            // 系统分组列表的说明文字就在 Section footer 位置，与设计稿一致。
+            VStack(spacing: AppSpacing.xs) {
+                if let suggestedLine {
+                    Text(suggestedLine)
+                        .font(AppFont.subheadline)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text(SendReviewCopy.amountCashNote)
+                    .font(AppFont.subheadline)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, AppSpacing.xs)
         }
     }
 

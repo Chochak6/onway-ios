@@ -360,9 +360,57 @@ public struct HomeContent<CarryContent: View>: View {
     // MARK: - Send 段（T733）
 
     private var sendContent: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            addressCard
+        // T760：改成 inset-grouped 语汇（T753 帧1）。
+        // 分组容器用 `AppInsetGroupedSection`（不是系统 `List` —— ImageRenderer
+        // 渲染 List 会整屏退化成黄底占位图，那样基线就是假网）。
+        VStack(alignment: .leading, spacing: AppSpacing.xl) {
+            addressSection
             nextButton
+        }
+    }
+
+    /// 地址分组（帧1）：P 行 / 互换行 / D 行 / Send as 行，一个圆角分组内。
+    private var addressSection: some View {
+        AppInsetGroupedSection {
+            AppInsetGroupedRow(isFirst: true) {
+                addressTile(
+                    letter: "P",
+                    address: pickup,
+                    isPickup: true,
+                    onTapRow: onTapPickup,
+                    onTapMap: onPickupMap
+                )
+            }
+
+            // 互换：从「浮在点线中间的圆钮」改成**分组内一行**（帧1 的折中 ②）。
+            // 系统 List 没有「行间浮层按钮」这种构件；保持无点线、无浮层，
+            // 代价是多占一行高度 —— 这是 README §4.2 明确的取舍。
+            AppInsetGroupedRow {
+                HStack {
+                    Spacer(minLength: 0)
+                    // 图标式互换（`.text` 档 = 无底、只有图标与主色），
+                    // 居中一行；无障碍标签沿用既有 `send.place.swap` 文案键。
+                    AppButton("", style: .text, symbol: AppIcon.Field.swap) {
+                        onSwap()
+                    }
+                    .accessibilityLabel(L10n.text("send.place.swap"))
+                    Spacer(minLength: 0)
+                }
+            }
+
+            AppInsetGroupedRow {
+                addressTile(
+                    letter: "D",
+                    address: dropoff,
+                    isPickup: false,
+                    onTapRow: onTapDropoff,
+                    onTapMap: onDropoffMap
+                )
+            }
+
+            AppInsetGroupedRow {
+                sendAsRow
+            }
         }
     }
 
