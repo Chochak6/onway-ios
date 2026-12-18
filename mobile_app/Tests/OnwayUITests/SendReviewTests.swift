@@ -212,16 +212,23 @@ final class SendReviewStructureTests: XCTestCase {
         let lines = try codeLines(of: reviewPath)
         XCTAssertTrue(lines.contains { $0.contains("AppStepBar(current: 3, total: 3)") },
                       "Review 是三步流程第 3 步：AppStepBar(current: 3, total: 3)")
-        XCTAssertTrue(lines.contains { $0.contains("CardContainer {") }, "三张白卡走 CardContainer")
+        // T760：从 `CardContainer` 改成 inset-grouped 分组容器（T753 帧3 的 List 语汇）。
+        // 不用系统 List 的原因见 AppInsetGrouped.swift 头注释（ImageRenderer 整屏黄条）。
+        XCTAssertTrue(lines.contains { $0.contains("AppInsetGroupedSection {") },
+                      "三张分组走 AppInsetGroupedSection（inset-grouped 语汇）")
+        XCTAssertFalse(lines.contains { $0.contains("CardContainer {") },
+                       "T760：Review 不再用 CardContainer（已换分组容器）")
         XCTAssertTrue(lines.contains { $0.contains("sectionAddress") }
             && lines.contains { $0.contains("sectionOrder") }
             && lines.contains { $0.contains("sectionAmount") },
             "三卡标题：Address / Order details / Recommended amount（T731 键）")
         XCTAssertTrue(lines.contains { $0.contains("AppStepper(") },
             "金额 ± 必须复用 T731 的 AppStepper（44pt 圆钮），不另写一套")
-        // T758：`valueFont` 参数已删，大号金额改由调用处 `.font(AppFont.display.weight(.bold))`。
-        XCTAssertTrue(lines.contains { $0.contains(".font(AppFont.display.weight(.bold))") },
-            "金额用大号 AppFont.display.weight(.bold)")
+        // T758：`valueFont` 参数已删，大号金额改由调用处 `.font(...)`。
+        // T760：金额字号按帧3 收到 `.title`（分组行内不再用 display 大标题号），
+        // 仍是「大号 + 等宽数字」，只是位阶从 display 降到 title。
+        XCTAssertTrue(lines.contains { $0.contains(".font(AppFont.title.weight(.bold))") },
+            "金额用大号 AppFont.title.weight(.bold)（帧3 分组行位阶）")
         XCTAssertTrue(lines.contains { $0.contains("send.review.amount.suggested") }
             && lines.contains { $0.contains("send.review.amount.adjust") }
             && lines.contains { $0.contains("send.review.amount.cashNote") },

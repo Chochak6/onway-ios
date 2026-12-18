@@ -360,16 +360,19 @@ public struct HomeContent<CarryContent: View>: View {
     // MARK: - Send 段（T733）
 
     private var sendContent: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            addressCard
+        // T760：改成 inset-grouped 语汇（T753 帧1）。
+        // 分组容器用 `AppInsetGroupedSection`（不是系统 `List` —— ImageRenderer
+        // 渲染 List 会整屏退化成黄底占位图，那样基线就是假网）。
+        VStack(alignment: .leading, spacing: AppSpacing.xl) {
+            addressSection
             nextButton
         }
     }
 
-    /// 地址卡：`CardContainer`（16pt 内边距）内组合 P/D 行 + 连接器 + 内嵌 Send as。
-    private var addressCard: some View {
-        CardContainer {
-            VStack(alignment: .leading, spacing: 0) {
+    /// 地址分组（帧1）：P 行 / 互换行 / D 行 / Send as 行，一个圆角分组内。
+    private var addressSection: some View {
+        AppInsetGroupedSection {
+            AppInsetGroupedRow(isFirst: true) {
                 addressTile(
                     letter: "P",
                     address: pickup,
@@ -377,9 +380,25 @@ public struct HomeContent<CarryContent: View>: View {
                     onTapRow: onTapPickup,
                     onTapMap: onPickupMap
                 )
+            }
 
-                connector
+            // 互换：从「浮在点线中间的圆钮」改成**分组内一行**（帧1 的折中 ②）。
+            // 系统 List 没有「行间浮层按钮」这种构件；保持无点线、无浮层，
+            // 代价是多占一行高度 —— 这是 README §4.2 明确的取舍。
+            AppInsetGroupedRow {
+                HStack {
+                    Spacer(minLength: 0)
+                    // 图标式互换（`.text` 档 = 无底、只有图标与主色），
+                    // 居中一行；无障碍标签沿用既有 `send.place.swap` 文案键。
+                    AppButton("", style: .text, symbol: AppIcon.Field.swap) {
+                        onSwap()
+                    }
+                    .accessibilityLabel(L10n.text("send.place.swap"))
+                    Spacer(minLength: 0)
+                }
+            }
 
+            AppInsetGroupedRow {
                 addressTile(
                     letter: "D",
                     address: dropoff,
@@ -387,17 +406,14 @@ public struct HomeContent<CarryContent: View>: View {
                     onTapRow: onTapDropoff,
                     onTapMap: onDropoffMap
                 )
+            }
 
-                // 卡内发丝分隔线（内容宽；走 token，不写裸数值）。
-                Rectangle()
-                    .fill(AppColor.hairline)
-                    .frame(height: AppStroke.hairline)
-                    .padding(.top, AppSpacing.md)
-
+            AppInsetGroupedRow {
                 sendAsRow
             }
         }
     }
+
 
     /// 一侧地址行：左圆标 + 地名 / 区域 / 联系人（或「+ Add recipient details *」）+ 右地图钮。
     /// 浅灰圆角底（`AppColor.tileFill`）。整块（除地图钮）可点 → 打开对应联系人 sheet。
@@ -522,46 +538,7 @@ public struct HomeContent<CarryContent: View>: View {
         .accessibilityLabel(L10n.text("send.place.pickOnMap"))
     }
 
-    /// P / D 两行之间：左侧沿圆标中心的竖向点线 + 水平居中的互换圆钮（44pt，白色 + 描边）。
-    private var connector: some View {
-        ZStack {
-            HStack(spacing: 0) {
-                VStack(spacing: AppSpacing.xs) {
-                    ForEach(0..<3, id: \.self) { _ in
-                        Circle()
-                            .fill(AppColor.outline)
-                            .frame(width: AppSpacing.xs / 2, height: AppSpacing.xs / 2)
-                    }
-                }
-                .frame(width: AppTile.size)
-                .padding(.leading, AppSpacing.md)
-                Spacer(minLength: 0)
-            }
-            swapButton
-        }
-        // T748（真机观感）：槽高 = 44pt 热区 + 上下各 4pt 呼吸间隙。
-        // 原先槽高 AppSpacing.xl(24pt) 装 44pt 圆钮 → 上下各探出 10pt 顶住
-        // P/D 两行（用户截图反馈「没有间距」）。改成 52pt 后圆钮仍 44pt
-        // 居中，上下各留 4pt，热区与白底描边视觉不变。
-        .frame(height: AppTouchTarget.minimum + AppSpacing.xs * 2)
-    }
 
-    private var swapButton: some View {
-        Image(systemName: AppIcon.Field.swap)
-            .font(AppFont.subheadline.weight(.semibold))
-            .foregroundStyle(AppColor.primary)
-            .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
-            .background {
-                Circle().fill(AppColor.surface)
-            }
-            .overlay {
-                Circle().strokeBorder(AppColor.outline, lineWidth: AppStroke.hairline)
-            }
-            .contentShape(Circle())
-            .onTapGesture(perform: onSwap)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(L10n.text("send.place.swap"))
-    }
 
     /// 卡底内嵌 `Send as [Pooled | Charter]`：复用 `AppSegmentedControl` + `SendServiceMode`（T732）。
     private var sendAsRow: some View {
