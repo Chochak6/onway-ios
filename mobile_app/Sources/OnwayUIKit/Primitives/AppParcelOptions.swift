@@ -29,35 +29,9 @@ import SwiftUI
 // MARK: - T774 · 选中淡青底（T767 设计稿 03 帧 `--brand-soft`）
 //
 // `.sz.on{background:var(--brand-soft)}` / `.cap.on{background:var(--brand-soft)}`：
-// 浅 #E6F2F0 / 深 rgba(45,212,191,0.12) —— 即 T773 正在 `AppColor` 新增的
-// `primaryContainerSoft`（与本值同源）。
-// T773 尚未合并、T774 allowed 不含 AppColor.swift：先按同值在文件内局部定义，
-// **TODO(T773)：`AppColor.primaryContainerSoft` 合并后删掉本段，改回该 token。**
-#if canImport(UIKit)
-import UIKit
-private let brandSoftFill: Color = Color(UIColor { traits in
-    let isDark = traits.userInterfaceStyle == .dark
-    return UIColor(
-        red: isDark ? 45.0 / 255 : 0xE6 / 255,
-        green: isDark ? 212.0 / 255 : 0xF2 / 255,
-        blue: isDark ? 191.0 / 255 : 0xF0 / 255,
-        alpha: isDark ? 0.12 : 1
-    )
-})
-#elseif canImport(AppKit)
-import AppKit
-private let brandSoftFill: Color = Color(nsColor: NSColor(name: nil) { appearance in
-    let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-    return NSColor(
-        srgbRed: isDark ? 45.0 / 255 : 0xE6 / 255,
-        green: isDark ? 212.0 / 255 : 0xF2 / 255,
-        blue: isDark ? 191.0 / 255 : 0xF0 / 255,
-        alpha: isDark ? 0.12 : 1
-    )
-})
-#else
-private let brandSoftFill = Color(red: 0xE6 / 255, green: 0xF2 / 255, blue: 0xF0 / 255)
-#endif
+// 浅 #E6F2F0 / 深 rgba(45,212,191,0.12) —— 直接用主干 token `AppColor.primaryContainerSoft`
+// （T773 已合并进主干 ec07c92，值与设计稿同源）。
+// 曾因 T773 未合并而在此局部定义同值常量；T773 落地后已删除，避免硬编码颜色触发门禁。
 
 /// 尺寸预设档位。S/M/L 带真实三维（选档写回），XL 无预设（选中直接展开自定义）。
 public enum ParcelSizePreset: String, CaseIterable, Sendable, Hashable {
@@ -493,7 +467,7 @@ public struct AppParcelOptions: View {
             .frame(width: 64, height: 64)
             .background {
                 Circle()
-                    .fill(isSelected ? brandSoftFill : AppColor.segmentTrack)
+                    .fill(isSelected ? AppColor.primaryContainerSoft : AppColor.segmentTrack)
                     .overlay {
                         if isSelected {
                             // T767 `.sz.on{box-shadow:inset 0 0 0 1.5px var(--brand)}` —— 真内描边。
@@ -660,7 +634,7 @@ public struct AppParcelOptions: View {
         .padding(.vertical, AppSpacing.sm)
         .background {
             Capsule(style: .continuous)
-                .fill(isSelected ? brandSoftFill : AppColor.segmentTrack)
+                .fill(isSelected ? AppColor.primaryContainerSoft : AppColor.segmentTrack)
                 .overlay {
                     if isSelected {
                         Capsule(style: .continuous)
