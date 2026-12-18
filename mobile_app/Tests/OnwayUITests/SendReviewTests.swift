@@ -203,6 +203,8 @@ final class SendReviewStructureTests: XCTestCase {
 
     private let reviewPath = "Sources/OnwayUI/Send/SendReviewView.swift"
     private let parcelPath = "Sources/OnwayUI/Send/SendParcelView.swift"
+    /// T763 复审：三张选择 sheet 从 SendParcelView.swift 拆到 SendParcelSheets.swift（只搬不改）。
+    private let parcelSheetsPath = "Sources/OnwayUI/Send/SendParcelSheets.swift"
     private let keyValuePath = "Sources/OnwayUIKit/Primitives/AppKeyValueRow.swift"
     private let parcelOptionsPath = "Sources/OnwayUIKit/Primitives/AppParcelOptions.swift"
 
@@ -312,8 +314,9 @@ final class SendReviewStructureTests: XCTestCase {
         // T763：现在 Sender 不再经 AppParcelOptions（五段自绘组件下线），改 inset-grouped
         // 行 + 三张 sheet；Item type 选项顺序沿用 T732 定稿，随 `kindOrder` 参数删除
         // 搬进 `SendParcelItemTypeSheet.optionOrder`。
-        XCTAssertTrue(parcel.contains { $0.contains("[.documents, .parcel, .fragile, .box, .other]") },
-            "Item type 选项顺序沿用 T732 定稿（含 Fragile 在 Box 前）")
+        let sheets = try codeLines(of: parcelSheetsPath)
+        XCTAssertTrue(sheets.contains { $0.contains("[.documents, .parcel, .fragile, .box, .other]") },
+            "Item type 选项顺序沿用 T732 定稿（含 Fragile 在 Box 前）—— T763 后归 sheet 文件")
         XCTAssertFalse(parcel.contains { $0.contains("sectionOrder") || $0.contains("kindOrder") },
             "T763：sectionOrder / kindOrder 参数已删（不再传给已下线的组件）")
     }

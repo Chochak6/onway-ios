@@ -34,6 +34,8 @@ final class SendParcelStructureTests: XCTestCase {
     private let pagePath = "Sources/OnwayUI/Send/SendParcelView.swift"
     /// T645：三段组件本体在 UIKit。三维判据要数它的三框与单位，锚点跟着形态走。
     private let parcelOptionsPath = "Sources/OnwayUIKit/Primitives/AppParcelOptions.swift"
+    /// T763 复审：三张选择 sheet 按 Lead 批准从 SendParcelView.swift 拆出（只搬不改）。
+    private let sheetsPath = "Sources/OnwayUI/Send/SendParcelSheets.swift"
     private let homePath = "Sources/OnwayUI/Home/HomeView.swift"
     /// 路由枚举自 T355 起在独立文件。判据 1–2 跟着读这里，
     /// 否则断言的是「HomeView.swift 里必须有这行」——枚举搬走后那行不存在，
@@ -164,21 +166,21 @@ final class SendParcelStructureTests: XCTestCase {
         // T763：三维输入框搬进 `SendParcelSizeSheet`（XL 选中才展开）——
         // 判据跟实现搬：三格仍是三个独立输入 + 各自 cm 单位；页面层用
         // `lengthDraft/widthDraft/heightDraft` 三个 draft 承载（不合并成一个串）。
-        let pageLines = try codeLines(of: pagePath)
+        let sheetLines = try codeLines(of: sheetsPath)
         for draft in ["lengthDraft", "widthDraft", "heightDraft"] {
             XCTAssertTrue(
-                pageLines.contains { $0.contains(draft) },
+                sheetLines.contains { $0.contains(draft) },
                 "XL 自定义三维必须三个独立 draft（\(draft)）——合并成一串就指不出缺哪一项"
             )
         }
-        let block = slice(pageLines, from: "private var customDimensionsFields", to: "private func dimensionField")
+        let block = slice(sheetLines, from: "private var customDimensionsFields", to: "private func dimensionField")
         XCTAssertFalse(block.isEmpty, "找不到 SendParcelSizeSheet 的 customDimensionsFields")
         XCTAssertEqual(
             block.filter { $0.contains("dimensionField(") }.count, 3,
             "三个边长必须各自一个输入框（SCREENS B1：三个 TextField 长/宽/高）"
         )
         XCTAssertTrue(
-            pageLines.contains { $0.contains("send.parcel.unit.cm") },
+            sheetLines.contains { $0.contains("send.parcel.unit.cm") },
             "尺寸框必须带 cm 单位后缀——裸数字是 SCREENS B1 的禁止项"
         )
 
@@ -284,6 +286,8 @@ final class SendParcelStructureTests: XCTestCase {
     func testSenderUsesInsetGroupedRowsAndSheetsNotParcelOptions() throws {
         let lines = try codeLines(of: pagePath)
         let body = lines.joined(separator: "\n")
+        let sheetLines = try codeLines(of: sheetsPath)
+        let sheetBody = sheetLines.joined(separator: "\n")
 
         // 主表五行（T753 帧2）
         for token in [
@@ -320,24 +324,28 @@ final class SendParcelStructureTests: XCTestCase {
         )
 
         // 系统 List / Picker / Stepper / ProgressView 在 ImageRenderer 下黄条（T760/T763 实测）——
-        // 页面文件里不得引入（不是「观感选择」，是会造出假基线）。
+        // 页面文件与 sheet 文件里都不得引入（不是「观感选择」，是会造出假基线）。
         // 注意别误伤 `AppStepper(`：它是既有自绘原语（这次 Quantity 行就是复用它）。
+        // T763 复审后 sheet 搬到 SendParcelSheets.swift：**两个文件都查**（不因拆文件放宽）。
+        let allLines = lines + sheetLines
+        let allBody = body + "\n" + sheetBody
         for banned in ["List {", "List(", "Picker(", "ProgressView("] {
-            XCTAssertFalse(body.contains(banned), "T763：页面不得用系统 \(banned)（ImageRenderer 黄条）")
+            XCTAssertFalse(allBody.contains(banned), "T763：页面/sheet 不得用系统 \(banned)（ImageRenderer 黄条）")
         }
         XCTAssertFalse(
-            lines.contains { $0.contains("Stepper(") && !$0.contains("AppStepper(") },
-            "T763：页面不得用系统 Stepper(（ImageRenderer 黄条）—— Quantity 用既有 AppStepper"
+            allLines.contains { $0.contains("Stepper(") && !$0.contains("AppStepper(") },
+            "T763：页面/sheet 不得用系统 Stepper(（ImageRenderer 黄条）—— Quantity 用既有 AppStepper"
         )
         XCTAssertTrue(body.contains("AppStepper("), "Quantity 行必须复用既有 AppStepper（不新造第二套步进视觉）")
 
-        // 单选行：AppInsetGroupedRow + checkmark（不是 Picker）
-        XCTAssertTrue(body.contains("checkmark"), "sheet 单选行用 checkmark 表达选中")
+        // 单选行：AppInsetGroupedRow + checkmark（不是 Picker）—— 在 sheet 文件里
+        XCTAssertTrue(sheetBody.contains("AppInsetGroupedRow"), "sheet 单选行用 AppInsetGroupedRow")
+        XCTAssertTrue(sheetBody.contains("checkmark"), "sheet 单选行用 checkmark 表达选中")
 
         // Item type / Weight 档位顺序是设计定稿（不再靠组件 kindOrder 覆盖值）
         XCTAssertTrue(
-            body.contains("[.documents, .parcel, .fragile, .box, .other]"),
-            "Item type 选项顺序沿用 T732：documents/parcel/fragile/box/other"
+            sheetBody.contains("[.documents, .parcel, .fragile, .box, .other]"),
+            "Item type 选项顺序沿用 T732：documents/parcel/fragile/box/other（sheet 文件里）"
         )
 
         // AppParcelOptions 侧：Sender 专用参数已删
