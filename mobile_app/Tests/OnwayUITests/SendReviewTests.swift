@@ -219,13 +219,15 @@ final class SendReviewStructureTests: XCTestCase {
             "三卡标题：Address / Order details / Recommended amount（T731 键）")
         XCTAssertTrue(lines.contains { $0.contains("AppStepper(") },
             "金额 ± 必须复用 T731 的 AppStepper（44pt 圆钮），不另写一套")
-        XCTAssertTrue(lines.contains { $0.contains("valueFont: AppFont.display.weight(.bold)") },
+        // T758：`valueFont` 参数已删，大号金额改由调用处 `.font(AppFont.display.weight(.bold))`。
+        XCTAssertTrue(lines.contains { $0.contains(".font(AppFont.display.weight(.bold))") },
             "金额用大号 AppFont.display.weight(.bold)")
         XCTAssertTrue(lines.contains { $0.contains("send.review.amount.suggested") }
             && lines.contains { $0.contains("send.review.amount.adjust") }
             && lines.contains { $0.contains("send.review.amount.cashNote") },
             "小字走 T731 键 + T732 新增 cashNote 键")
-        XCTAssertTrue(lines.contains { $0.contains("isEnabled: amountRM != nil") },
+        // T758：`isEnabled` 参数已删，整组禁用改由调用处 `.disabled(amountRM == nil)`。
+        XCTAssertTrue(lines.contains { $0.contains(".disabled(amountRM == nil)") },
             "无推荐值（nil）→ 步进器禁用")
         XCTAssertTrue(lines.contains { $0.contains("AppKeyValueRow(") },
             "Order details 走既有 AppKeyValueRow（不另写一套 key-value）")
@@ -248,19 +250,19 @@ final class SendReviewStructureTests: XCTestCase {
             "联系人/文本列 layoutPriority(1) 不被圆标压缩")
         XCTAssertTrue(review.contains { $0.contains(".fixedSize(horizontal: false, vertical: true)") },
             "地名/区域 fixedSize(horizontal: false, vertical: true)")
-        // Order details 传边界档
-        XCTAssertTrue(review.contains { $0.contains("labelSingleLine: true") }
-            && review.contains { $0.contains("valueLineLimit: 3") }
-            && review.contains { $0.contains("valueWraps: true") },
-            "Order details 传 AppKeyValueRow 边界档：标签不压缩 / 值 ≤3 行换行长高")
+        // T758：三个边界参数已删（README #11/#12/#13），「值 ≤3 行」改由调用处
+        // `.lineLimit(3)` 表达；LabeledContent 自带 label 单行与 value 换行。
+        XCTAssertTrue(review.contains { $0.contains(".lineLimit(3)") },
+            "Order details 值最多 3 行（由调用处 .lineLimit(3) 表达）")
 
         let kv = try codeLines(of: keyValuePath)
-        XCTAssertTrue(kv.contains { $0.contains(".fixedSize(horizontal: labelSingleLine, vertical: false)") },
-            "AppKeyValueRow 左标签 fixedSize(horizontal: true, vertical: false)")
-        XCTAssertTrue(kv.contains { $0.contains(".lineLimit(valueLineLimit)") },
-            "AppKeyValueRow 右值 lineLimit(3)")
-        XCTAssertTrue(kv.contains { $0.contains(".fixedSize(horizontal: false, vertical: valueWraps)") },
-            "AppKeyValueRow 右值 fixedSize(horizontal: false, vertical: true)")
+        XCTAssertTrue(kv.contains { $0.contains("LabeledContent {") },
+            "AppKeyValueRow 内部改用系统 LabeledContent")
+        XCTAssertFalse(kv.contains { $0.contains("labelSingleLine") || $0.contains("valueLineLimit") || $0.contains("valueWraps") },
+            "T758：三个文本边界参数必须已删（改由 LabeledContent + 调用处 lineLimit 表达）")
+        // T758：`fixedSize` 由 LabeledContent 的系统排版承担，不再由组件显式设置；
+        // 需要换行的场景由调用处 `.lineLimit(n)` 表达（上一行已断言）。
+
         XCTAssertTrue(kv.contains { $0.contains(".multilineTextAlignment(.trailing)") },
             "AppKeyValueRow 右值 trailing 右对齐")
 

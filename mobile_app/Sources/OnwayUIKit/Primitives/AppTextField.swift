@@ -25,25 +25,9 @@ public struct AppTextField: View {
         case decimal
     }
 
-    /// 输入框常态外观（T737）。
-    ///
-    /// - `.filled`（默认）：T619 定版 ② —— `segmentTrack` 灰底、常态无描边、r12、48 高。
-    ///   这是全项目既有形态，**所有旧调用与旧基线都走它**（参数默认值保证零变）。
-    /// - `.outlined`：白底（`surface`）+ 1pt `outline` 描边 + 同一 r12 / 48 高 / 内边距。
-    ///   Sender v3 定稿 10/12 帧的联系人抽屉（Sender details / Recipient details）用它，
-    ///   与抽屉的白底卡片同一层次；只换常态底与描边，聚焦/错误/禁用语义完全沿用。
-    public enum BoxStyle: Sendable {
-        case filled
-        case outlined
-    }
-
     private let label: String
     @Binding private var text: String
     private let kind: Kind
-    /// 常态外观（T737）：默认 `.filled` = 既有灰底形态，旧调用零变。
-    private let boxStyle: BoxStyle
-    private let unit: String?
-    private let errorMessage: String?
     private let isEnabled: Bool
     private let placeholder: String
 
@@ -58,64 +42,35 @@ public struct AppTextField: View {
     /// 但自绘层画不出真实的**光标与选区**，所以聚焦时切回原生绘制：
     /// 那一刻用户正在打字，光标必须是真的；而那一刻也不会有人在截图。
     ///
-    /// 外部绑定（T416）：非 nil 时焦点读写转发到它（宿主在确认/点空白时置
-    /// false 收键盘）；nil 时走原内部路径，既有行为与基线零变化。
+    /// 焦点状态。T758 起不再接受外部 `Binding<Bool>`：需要外部收键盘的场景
+    /// 由窗口层规则（T749 `.keyboardDismissOnOutsideTap()`）与页面自己的
+    /// `@FocusState` 承担，组件不再开一个「第二套焦点真源」。
     @FocusState private var isFocused: Bool
-    private let externalFocus: Binding<Bool>?
 
-    private var effectiveFocused: Bool {
-        externalFocus?.wrappedValue ?? isFocused
-    }
-
+    /// - Parameters:
+    ///   - label: 字段标签（始终可见，HIG）
+    ///   - text: 输入值
+    ///   - kind: `.plain` / `.secure` / `.decimal`
+    ///   - isEnabled: 禁用态（灰字、不可点）
+    ///   - placeholder: 占位文字
+    ///
+    /// T758 删掉的四个参数与替代（T753 README #15/#16）：
+    ///   · `boxStyle` → 外观交给调用处 `.textFieldStyle(.plain/.roundedBorder)`；
+    ///   · `unit` → 单位写进 label（如 "Weight (kg)"）或调用处尾部 `Text`；
+    ///   · `errorMessage` → 调用处用 `FieldErrorText` / `Text` 展示（错误仍可见）；
+    ///   · `isFocused`（原 externalFocus）→ 页面自己的 `@FocusState` 或 T749 窗口规则。
     public init(
         label: String,
         text: Binding<String>,
         kind: Kind = .plain,
-        boxStyle: BoxStyle = .filled,
-        unit: String? = nil,
-        errorMessage: String? = nil,
         isEnabled: Bool = true,
-        placeholder: String = "",
-        isFocused: Binding<Bool>? = nil
+        placeholder: String = ""
     ) {
         self.label = label
         self._text = text
         self.kind = kind
-        self.boxStyle = boxStyle
-        self.unit = unit
-        self.errorMessage = errorMessage
         self.isEnabled = isEnabled
         self.placeholder = placeholder
-        self.externalFocus = isFocused
-    }
-
-    private var hasError: Bool { errorMessage != nil }
-
-    /// 描边色：错误优先，其次默认。
-    /// 描边色。
-    ///
-    /// 优先级：**错误 > 聚焦 > 常态**。
-    ///
-    /// 错误必须压住聚焦 —— 否则用户点进一个填错的框，红边框消失、看不出哪里错了。
-    /// 这也是 iOS 原生控件的做法：错误态的视觉权重高于聚焦态。
-    private var strokeColor: Color {
-        // 错误 > 聚焦（常态无边，见 inputRow overlay 条件）。
-        if hasError { return AppColor.danger }
-        return AppColor.primary
-    }
-
-    /// 常态输入框底色（T737）：`.filled` = `segmentTrack` 灰底（旧形态）；
-    /// `.outlined` = `surface` 白底（浅色纯白 / 深色 1C1C1E，与卡片同层）。
-    private var boxBackground: Color {
-        switch boxStyle {
-        case .filled:   return AppColor.segmentTrack
-        case .outlined: return AppColor.surface
-        }
-    }
-
-    /// AX3 下单位后缀要挪到下方独立一行。
-    private var isAccessibilitySize: Bool {
-        dynamicTypeSize >= .accessibility1
     }
 
     public var body: some View {
@@ -131,27 +86,6 @@ public struct AppTextField: View {
                 .foregroundStyle(isEnabled ? AppColor.textSecondary : AppColor.textDisabled)
 
             inputRow
-
-            // 单位在 AX3 下单独一行
-            if let unit, isAccessibilitySize {
-                Text(unit)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
-            }
-
-            if let errorMessage {
-                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-                    Image(systemName: "exclamationmark.circle")
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.danger)
-                        // 图标纯装饰，文字已表达同一信息，避免 VoiceOver 念两遍
-                        .accessibilityHidden(true)
-                    Text(errorMessage)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.danger)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
         }
     }
 
@@ -168,12 +102,6 @@ public struct AppTextField: View {
                 placeholderColor: AppColor.textDisabled
             )
             .disabled(!isEnabled)
-
-            if let unit, !isAccessibilitySize {
-                Text(unit)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
-            }
         }
         // HTML v3：`radius: 12pt · minHeight: 48pt · padding: 11×14pt`。
         // 聚焦柔光环：3pt 品牌青描边外扩（仅聚焦时，不占布局、不改既有描边色优先级）。
@@ -183,25 +111,15 @@ public struct AppTextField: View {
         // T619 定版 ②（用户亲选）：常态就是固定框——segmentTrack 灰底、
         // 无描边、r12、48 高。disabled 沿用 background 底（灰字不变）。
         //
-        // T737：`.outlined` 只换「常态底 + 常态描边」两件事——白底 surface + 1pt
-        // `outline` 描边，r12 / 48 高 / 内边距与 `.filled` 完全相同；
-        // 聚焦/错误/禁用的判定与优先级不变（错误 > 聚焦 > 常态）。
+        // T758：`.outlined` 变体已删（README #15）。本组件现在只有这一种常态外观；
+        // 需要白底/描边的场景由调用处 `.textFieldStyle(.roundedBorder)` 或外层容器表达，
+        // 组件不再开外观档位。聚焦态保留品牌青柔光环（行为，不是外观档位）。
         .background(
-            isEnabled ? boxBackground : AppColor.background
+            isEnabled ? AppColor.segmentTrack : AppColor.background
         )
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
-            // `.filled` 常态无边（灰底本身即框）；`.outlined` 常态即有 1pt 描边。
-            if hasError || effectiveFocused {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(strokeColor, lineWidth: 1.5)
-            } else if boxStyle == .outlined, isEnabled {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(AppColor.outline, lineWidth: AppStroke.hairline)
-            }
-        }
-        .overlay {
-            if effectiveFocused, !hasError {
+            if isFocused {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(AppColor.primary, lineWidth: 3)
                     .opacity(0.25)
@@ -600,29 +518,13 @@ struct ObservableField: View {
         .background(AppColor.background)
 }
 
-#Preview("Error") {
-    StatefulPreview("bad") {
-        AppTextField(
-            label: "Email",
-            text: $0,
-            errorMessage: "请输入有效的邮箱地址"
-        )
-    }
-    .padding(AppSpacing.pageHorizontal)
-    .background(AppColor.background)
-}
+// T758：`Error` / `With Unit` / `AX3` / `Error AX3` 四个预览随
+// `errorMessage` / `unit` 两个参数一起删除 —— 预览里演示的是已不存在的 API。
+// 错误提示现在由调用处用 `FieldErrorText` 展示，本组件的预览不再覆盖该形态。
 
 #Preview("Disabled") {
     StatefulPreview("locked@example.com", isEnabled: false) {
         AppTextField(label: "Email", text: $0, isEnabled: false)
-    }
-    .padding(AppSpacing.pageHorizontal)
-    .background(AppColor.background)
-}
-
-#Preview("With Unit") {
-    StatefulPreview("2.5") {
-        AppTextField(label: "重量", text: $0, kind: .decimal, unit: "kg")
     }
     .padding(AppSpacing.pageHorizontal)
     .background(AppColor.background)
@@ -643,24 +545,6 @@ struct ObservableField: View {
     .padding(AppSpacing.pageHorizontal)
     .background(AppColor.background)
     .preferredColorScheme(.dark)
-}
-
-#Preview("AX3") {
-    StatefulPreview("2.5") {
-        AppTextField(label: "重量（单位在 AX3 下移到下方）", text: $0, kind: .decimal, unit: "kg")
-    }
-    .padding(AppSpacing.pageHorizontal)
-    .background(AppColor.background)
-    .environment(\.dynamicTypeSize, .accessibility3)
-}
-
-#Preview("Error AX3") {
-    StatefulPreview("bad") {
-        AppTextField(label: "Email", text: $0, errorMessage: "请输入有效的邮箱地址")
-    }
-    .padding(AppSpacing.pageHorizontal)
-    .background(AppColor.background)
-    .environment(\.dynamicTypeSize, .accessibility3)
 }
 
 // MARK: - Preview 辅助

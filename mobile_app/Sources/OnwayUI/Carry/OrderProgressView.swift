@@ -369,17 +369,14 @@ public struct OrderProgressContent: View {
                 AppKeyValueRow(
                     label: OrderProgressCopy.pickupLabel,
                     value: job.pickup,
-                    symbol: AppIcon.Field.pickup
                 )
                 AppKeyValueRow(
                     label: OrderProgressCopy.dropoffLabel,
                     value: job.dropoff,
-                    symbol: AppIcon.Field.dropoff
                 )
                 AppKeyValueRow(
                     label: OrderProgressCopy.parcelLabel,
                     value: job.parcel,
-                    symbol: AppIcon.Field.parcel
                 )
 
                 if let cash = job.collectCash {
@@ -387,7 +384,6 @@ public struct OrderProgressContent: View {
                     AppKeyValueRow(
                         label: OrderProgressCopy.collectCashLabel,
                         value: cash.displayString,
-                        symbol: AppIcon.Field.money,
                         valueTint: AppColor.primary
                     )
                 }

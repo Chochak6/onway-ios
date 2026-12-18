@@ -293,11 +293,11 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         XCTAssertTrue(body.contains("let name = point.displayText"))
         XCTAssertTrue(body.contains("pickupAddress.region = \"\""))
         XCTAssertTrue(body.contains("dropoffAddress.region = \"\""))
-        // 联系人抽屉改用白底描边样式（T737）
+        // T758：`boxStyle` 已删，白底描边改由系统 `.textFieldStyle(.roundedBorder)` 表达
         XCTAssertEqual(
-            body.components(separatedBy: "boxStyle: .outlined").count - 1,
+            body.components(separatedBy: ".textFieldStyle(.roundedBorder)").count - 1,
             2,
-            "Sender/Recipient 两个输入框都要传 .outlined"
+            "Sender/Recipient 两个输入框都要用系统 roundedBorder 样式"
         )
     }
 

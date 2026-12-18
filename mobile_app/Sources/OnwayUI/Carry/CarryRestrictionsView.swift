@@ -501,12 +501,19 @@ public struct CarryRestrictionsContent: View {
     /// 「其他」备注：勾选后才出现；不限制开启时整行禁用（勾选随互斥清除，此处不会到达）。
     private var otherNoteField: some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            // T758：`errorMessage` 参数已删（README #16），错误改由调用处渲染 ——
+            // 文案来源不变（`draft.validate()`），仍显示在字段正下方，不会被静默。
             AppTextField(
                 label: CarryRestrictionsCopy.otherNoteLabel,
                 text: $draft.otherNote,
-                errorMessage: draft.validate(),
                 placeholder: CarryRestrictionsCopy.otherNotePlaceholder
             )
+            if let error = draft.validate() {
+                Text(error)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.top, AppSpacing.xs)
         .padding(.bottom, AppSpacing.md)

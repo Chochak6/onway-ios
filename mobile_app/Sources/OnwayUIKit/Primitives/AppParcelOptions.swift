@@ -281,13 +281,12 @@ public struct AppParcelOptions: View {
         return HStack(alignment: .center, spacing: AppSpacing.lg) {
             sectionLabel(label, isRequired: false)
 
+            // T758：边界由调用处表达（组件不再收 canDecrease/canIncrease）。
+            // 到边界时把对应圆钮 `.disabled`，SwiftUI 自动灰化并挡点击。
             AppStepper(
                 valueText: "\(current)",
                 decreaseLabel: L10n.text("send.parcel.quantity.decrease"),
                 increaseLabel: L10n.text("send.parcel.quantity.increase"),
-                canDecrease: current > Self.minQuantity,
-                canIncrease: current < Self.maxQuantity,
-                isEnabled: isEnabled,
                 // 点按回调读绑定的**实时**值（不捕获渲染期快照 `current`）：
                 // 连点两下时第一下已写入，第二下必须基于新值再走一步，不能丢步。
                 onDecrease: {
@@ -297,6 +296,8 @@ public struct AppParcelOptions: View {
                     quantity.wrappedValue = Self.clampedQuantity(quantity.wrappedValue + 1)
                 }
             )
+            .font(AppFont.title.weight(.bold))
+            .disabled(!isEnabled)
             // 胶囊按内容收紧：两个 44pt 圆钮 + 数字，不占满整行（Review 金额步进才铺满）。
             .fixedSize(horizontal: true, vertical: false)
             .padding(AppSpacing.xs)
@@ -816,94 +817,70 @@ public struct AppParcelOptions: View {
 public struct AppStepper: View {
 
     private let valueText: String
-    private let valueFont: Font
     private let decreaseLabel: String
     private let increaseLabel: String
-    private let canDecrease: Bool
-    private let canIncrease: Bool
-    private let isEnabled: Bool
     private let onDecrease: () -> Void
     private let onIncrease: () -> Void
 
     /// - Parameters:
     ///   - valueText: 中间显示的当前值（已格式化，如 `2` / `RM 20` / `—`）。
-    ///   - valueFont: 中间值字体（默认 20pt bold，对齐 Quantity 数字；Review 金额传大号 token）。
+    ///     字号由调用处决定（`.font(...)` 挂在 AppStepper 上），组件不再收 `valueFont`。
     ///   - decreaseLabel / increaseLabel: 两个圆钮的无障碍标签（本地化文案由调用方给）。
-    ///   - canDecrease / canIncrease: 边界禁用（如 Quantity=1 时 − 不可点）。
-    ///   - isEnabled: 整组禁用（如金额无推荐值时整组灰掉、不编数字）。
     ///   - onDecrease / onIncrease: 点按回调。
+    ///
+    /// **边界与禁用不在本组件收参数**（T753 README #6/#7/#8，T758 删除）：
+    ///   · 边界用调用处的 `ClosedRange` 表达（如 `1...99`），越界时调用方不回调；
+    ///   · 整组禁用用 `.disabled(...)` 挂在调用处，SwiftUI 自动处理灰态与命中。
+    /// 组件只负责「− 值 +」这一排的排版与点按，不再持有业务边界。
     public init(
         valueText: String,
-        valueFont: Font = AppFont.title.weight(.bold),
         decreaseLabel: String,
         increaseLabel: String,
-        canDecrease: Bool = true,
-        canIncrease: Bool = true,
-        isEnabled: Bool = true,
         onDecrease: @escaping () -> Void,
         onIncrease: @escaping () -> Void
     ) {
         self.valueText = valueText
-        self.valueFont = valueFont
         self.decreaseLabel = decreaseLabel
         self.increaseLabel = increaseLabel
-        self.canDecrease = canDecrease
-        self.canIncrease = canIncrease
-        self.isEnabled = isEnabled
         self.onDecrease = onDecrease
         self.onIncrease = onIncrease
     }
 
     public var body: some View {
         HStack(spacing: 0) {
-            stepButton(
-                symbol: "minus",
-                label: decreaseLabel,
-                isActive: isEnabled && canDecrease,
-                action: onDecrease
-            )
+            stepButton(symbol: "minus", label: decreaseLabel, action: onDecrease)
 
             Spacer(minLength: AppSpacing.sm)
 
             Text(valueText)
-                .font(valueFont)
                 .monospacedDigit()
-                .foregroundStyle(isEnabled ? AppColor.textPrimary : AppColor.textDisabled)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
 
             Spacer(minLength: AppSpacing.sm)
 
-            stepButton(
-                symbol: "plus",
-                label: increaseLabel,
-                isActive: isEnabled && canIncrease,
-                action: onIncrease
-            )
+            stepButton(symbol: "plus", label: increaseLabel, action: onIncrease)
         }
     }
 
-    /// 44pt 圆形按钮。禁用时图标降为 `textDisabled`、圆底减淡，同时 `.disabled(true)`
-    /// 真正挡住点击（不靠颜色单独表意；无障碍标签保留，说明它是什么）。
+    /// 圆钮。禁用/灰化交给调用处的 `.disabled(...)`：
+    /// SwiftUI 的 `@Environment(\.isEnabled)` 会让 `Button` 自动降透明度并挡点击，
+    /// 组件自己再判一遍等于两套真源（旧实现 `canDecrease && isEnabled` 就是这个病）。
     private func stepButton(
         symbol: String,
         label: String,
-        isActive: Bool,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(AppFont.body.weight(.semibold))
-                .foregroundStyle(isActive ? AppColor.textPrimary : AppColor.textDisabled)
                 .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
                 .background {
-                    Circle()
-                        .fill(AppColor.segmentTrack.opacity(isActive ? 1 : 0.4))
+                    Circle().fill(AppColor.segmentTrack)
                 }
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .disabled(!isActive)
         .accessibilityLabel(label)
     }
 }

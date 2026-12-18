@@ -736,7 +736,7 @@ public struct SendParcelView: View {
 
 /// 备注 sheet 内容（T745）。
 ///
-/// 复用既有 `AppTextField(boxStyle: .outlined)`（与 Home 联系人 sheet 同款白底描边）
+/// 复用既有 `AppTextField` + 系统 `.textFieldStyle(.roundedBorder)`（与 Home 联系人 sheet 同款白底描边）
 /// + `AppButton`：不自造输入框、不自造按钮。上限 500 字符与后端 `otherNote` 同口径
 /// （本地拦，超限时禁用 Save 并给可读提示，不发非法数据）。
 private struct SendParcelNoteSheet: View {
@@ -761,13 +761,15 @@ private struct SendParcelNoteSheet: View {
                 .foregroundStyle(AppColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
+            // T758：`boxStyle` 已删（README #15）。sheet 内原本要的白底描边形态
+            // 改由系统 `.textFieldStyle(.roundedBorder)` 表达。
             AppTextField(
                 label: L10n.text("send.parcel.note.label"),
                 text: $note,
                 kind: .plain,
-                boxStyle: .outlined,
                 placeholder: L10n.text("send.parcel.note.placeholder")
             )
+            .textFieldStyle(.roundedBorder)
 
             if isTooLong {
                 Text(L10n.text("send.parcel.note.tooLong"))
