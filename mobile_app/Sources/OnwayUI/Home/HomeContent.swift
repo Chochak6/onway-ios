@@ -276,6 +276,12 @@ public struct HomeSendAddress: Equatable, Sendable {
 /// T767 设计稿常量（`.tile` / `.mark` / `.threadwrap` / `.swap`），集中命名，不散落裸数值。
 private enum AddressTileSpec {
 
+    /// `.tile{background:var(--tile)}`。
+    ///
+    /// ⚠️ TODO(T773 修 token)：设计稿 `--tile` 实测 **#E9EBF1**（浅）/ #1C2128（深），
+    /// 而主干 `AppColor.addressTileFill` 是 **#F6F7F9** —— 比页面背景 `#F2F2F7` **更浅**，
+    /// 真机上 tile 与背景几乎同色，看不出「一块灰底」。
+    /// `AppColor.swift` 不在本卡 allowed，先继续用 token；修值由 Lead 在 T773 侧处理。
     /// `.tile{border-radius:20px;padding:12px 13px;gap:11px}`
     static let radius: CGFloat = 20
     static let paddingVertical: CGFloat = 12
@@ -400,11 +406,17 @@ public struct HomeContent<CarryContent: View>: View {
         }
     }
 
-    /// `.tile{background:var(--tile);border-radius:20px;padding:12px 13px;display:flex;
-    /// align-items:flex-start;gap:11px}` —— 一块灰 tile 装 P 行 + thread + D 行。
+    /// 设计稿 `home()`（`~/.dsh/evidence/T767/src/render.py`）：P、D 是**两块独立的 `.tile`**，
+    /// 中间夹一个 `.threadwrap` —— 点线与互换钮都落在**页面背景**上，不在灰底上。
+    ///
+    /// ```
+    /// [灰 tile ①] P 行（圆角 20 / #F6F7F9 / padding 12×13）
+    ///    ↕ 背景 + 2pt 点线 + 36pt 互换钮
+    /// [灰 tile ②] D 行
+    /// ```
     private var addressTileGroup: some View {
         VStack(alignment: .leading, spacing: 0) {
-            addressRowContent(
+            addressTile(
                 letter: "P",
                 address: pickup,
                 isPickup: true,
@@ -412,7 +424,7 @@ public struct HomeContent<CarryContent: View>: View {
                 onTapMap: onPickupMap
             )
             swapThread
-            addressRowContent(
+            addressTile(
                 letter: "D",
                 address: dropoff,
                 isPickup: false,
@@ -420,6 +432,23 @@ public struct HomeContent<CarryContent: View>: View {
                 onTapMap: onDropoffMap
             )
         }
+    }
+
+    /// 一块独立灰 tile：`.tile{background:var(--tile);border-radius:20px;padding:12px 13px}`。
+    private func addressTile(
+        letter: String,
+        address: HomeSendAddress,
+        isPickup: Bool,
+        onTapRow: @escaping () -> Void,
+        onTapMap: @escaping () -> Void
+    ) -> some View {
+        addressRowContent(
+            letter: letter,
+            address: address,
+            isPickup: isPickup,
+            onTapRow: onTapRow,
+            onTapMap: onTapMap
+        )
         .padding(.vertical, AddressTileSpec.paddingVertical)
         .padding(.horizontal, AddressTileSpec.paddingHorizontal)
         .frame(maxWidth: .infinity, alignment: .leading)
