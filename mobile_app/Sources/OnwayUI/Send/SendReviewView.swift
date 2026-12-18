@@ -398,15 +398,18 @@ public struct SendReviewContent: View {
                     .frame(width: proxy.size.width - inset * 2, height: AppStroke.hairline * 2)
                     .offset(x: inset, y: Self.threadDot / 2 - AppStroke.hairline)
             }
+            // T781（设计 T780 裁定：源码顺序对、PNG 错 —— PNG 的 `.rail` 参与 `:nth-of-type`
+            // 导致整体错位一格，设计已修并重导出）：三步从左到右 **Parcel → Schedule → Review**，
+            // 当前步 Review 在最右（`Step 3 of 3` 语义 / T767 全流程一致 / DESIGN-SYSTEM §8）。
             HStack(spacing: 0) {
-                routeStep(label: SendReviewCopy.title, state: .current)
                 routeStep(label: SendParcelCopy.title, state: .done)
                 routeStep(label: SendTimeCopy.title, state: .done)
+                routeStep(label: SendReviewCopy.title, state: .current)
             }
         }
         .frame(height: Self.threadHeight)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(SendReviewCopy.subtitle) · \(SendReviewCopy.title)")
+        .accessibilityLabel("\(SendReviewCopy.subtitle) · \(SendParcelCopy.title) → \(SendTimeCopy.title) → \(SendReviewCopy.title)")
     }
 
     private func routeStep(label: String, state: StepState) -> some View {

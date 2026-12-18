@@ -214,6 +214,17 @@ final class SendReviewStructureTests: XCTestCase {
         // 顶栏不再是 T731 的 AppStepBar 粗胶囊，改成 `.rsb` 细线 + 圆点 + 文字标签。
         XCTAssertTrue(lines.contains { $0.contains("private var routeThread: some View") },
                       "T778：顶部是设计稿 .rsb 细 Route Thread")
+        // T781（设计 T780 裁定）：三步从左到右 Parcel → Schedule → Review，当前步在最右。
+        let parcelIndex = lines.firstIndex { $0.contains("routeStep(label: SendParcelCopy.title, state: .done)") }
+        let scheduleIndex = lines.firstIndex { $0.contains("routeStep(label: SendTimeCopy.title, state: .done)") }
+        let reviewIndex = lines.firstIndex { $0.contains("routeStep(label: SendReviewCopy.title, state: .current)") }
+        XCTAssertNotNil(parcelIndex, "第一步 Parcel（.done）")
+        XCTAssertNotNil(scheduleIndex, "第二步 Schedule（.done）")
+        XCTAssertNotNil(reviewIndex, "第三步 Review（.current）")
+        if let p = parcelIndex, let s = scheduleIndex, let r = reviewIndex {
+            XCTAssertLessThan(p, s, "Parcel 在 Schedule 之前")
+            XCTAssertLessThan(s, r, "Schedule 在 Review 之前（当前步最右，Step 3 of 3）")
+        }
         XCTAssertFalse(lines.contains { $0.contains("AppStepBar(current: 3, total: 3)") },
                        "T778：不再用 AppStepBar 粗胶囊（设计稿是细 thread）")
         // 设计稿只有一张主卡（地址 + .hr + Order details）+ 一张金额卡。
