@@ -27,6 +27,15 @@ public struct AppKeyValueRow: View {
     private let subvalue: String?
     private let valueTint: Color
 
+    /// T770 追加（用户：Order details 的字全部小一点、和姓名电话一样大小）：
+    /// 调用处用 `.font(...)` 指定的字号（SwiftUI 环境字体）。**零新参数**。
+    ///   · 无副行（legacy 路径）：`Text(value)` / label 没有显式 `.font`，自动跟随环境；
+    ///   · 有副行（subvalue 路径）：主值之前写死 `.font(AppFont.headline)`（17/600），
+    ///     环境字体盖不过它 —— 现在改为「环境有值就听调用处的，否则仍是 AppFont.headline」。
+    ///     所以 `AppKeyValueRow(label:value:subvalue:)` 的默认外观（17/600）不变，
+    ///     Review 传 `.font(Font.footnote)` 就能把主值降到 13。
+    @Environment(\.font) private var envFont
+
     /// - Parameters:
     ///   - label: 左侧标签（系统按 label 语义排版，天然单行）
     ///   - value: 右侧值（`LabeledContent` 自动右对齐；需要限行时在调用处加 `.lineLimit`）
@@ -85,7 +94,8 @@ public struct AppKeyValueRow: View {
         LabeledContent {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(value)
-                    .font(AppFont.headline)
+                    // T770 追加：调用处 `.font(...)` 优先；默认仍是 17/600（AppFont.headline）。
+                    .font(envFont ?? AppFont.headline)
                     .foregroundStyle(valueTint)
                     .monospacedDigit()
                     .multilineTextAlignment(.trailing)
@@ -96,7 +106,8 @@ public struct AppKeyValueRow: View {
                     // TODO(T771): 在 AppTypography 补 `AppFont.footnote`（13pt 语义字号）后改回
                     // `AppFont.footnote`，消除 iOS/macOS 基线字号不一致的隐患。
                     .font(Font.footnote)
-                    .foregroundStyle(AppColor.textSecondary)
+                    // T770 追加：主值降到 13 后主副同字号 → 副行降一档色（tertiary）保住主次。
+                    .foregroundStyle(AppColor.textTertiary)
                     .multilineTextAlignment(.trailing)
             }
             // 撑满 `LabeledContent` 的右槽 → 主值 / 副行都贴行右缘。

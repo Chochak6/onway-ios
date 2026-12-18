@@ -91,15 +91,54 @@ final class T770ReviewItemSubvalueTests: XCTestCase {
         XCTAssertTrue(kv.contains("valueTint: Color = AppColor.textPrimary"), "旧参数 valueTint 默认值不变")
         XCTAssertFalse(kv.contains("symbol:"), "方案 A 不加图标列（那是方案 B，不引入 symbol 参数）")
         XCTAssertFalse(kv.contains("icon:"), "不引入 icon 参数")
-        // 主值 17/600 + 副行 13/400 secondary
-        XCTAssertTrue(kv.contains(".font(AppFont.headline)"), "有副行时主值 17/600（AppFont.headline）")
+        // T770 追加（用户：「这里的字可以全部小一点，和声明的姓名电话一样大小就好」）：
+        // 主值字号可由调用处 `.font(...)` 指定（SwiftUI 环境字体，**零新参数**）；默认仍是 17/600。
+        XCTAssertTrue(kv.contains("@Environment(\\.font)"), "支持调用处 .font(...)（环境字体，零新参数）")
+        XCTAssertTrue(kv.contains(".font(envFont ?? AppFont.headline)"),
+                      "有副行时主值：环境字体优先，默认 17/600 AppFont.headline")
         XCTAssertTrue(kv.contains(".font(Font.footnote)"), "副行 13/400（Font.footnote 语义字号）")
-        XCTAssertTrue(kv.contains("AppColor.textSecondary"), "副行 secondary 色")
+        // 主值降到 13 后主副同字号 → 副行降一档色（tertiary）保住主次
+        XCTAssertFalse(kv.contains("AppColor.textSecondary"), "副行不再是 secondary（主副同字号会没层级）")
+        XCTAssertTrue(kv.contains("AppColor.textTertiary"), "副行 13/400 tertiary 色")
         // 无障碍：有副行合成一条
         XCTAssertTrue(kv.contains(".accessibilityElement(children: .ignore)"))
         XCTAssertTrue(kv.contains(".accessibilityLabel(Self.accessibilityText(label: label, value: value, subvalue: subvalue))"))
         // 无副行路径逐字保留（legacy）
         XCTAssertTrue(kv.contains("legacySingleValueBody"), "无副行走 T758 单值原路径（不改像素）")
+    }
+
+    // MARK: - 结构：Review Order details 值统一 13/400 secondary（T770 追加）
+
+    /// 用户真机：「这里的字可以全部小一点，和声明的姓名电话一样大小就好」。
+    /// 做法 = T758 的「调用处表达」（零新参数）：
+    ///   · `.font(Font.footnote)`（环境字体）→ 行内 label + 值都 13pt；
+    ///   · `valueTint: AppColor.textSecondary` + 外部 `.foregroundStyle(AppColor.textSecondary)` → 两列同 secondary；
+    ///   · Item 副行在 AppKeyValueRow 内改 tertiary（已由上一测试断言）。
+    /// 地址块的联系人/区域（`AppFont.subheadline` + textSecondary）与金额卡不动。
+    func testReviewOrderDetailsValuesDownToFootnoteSecondary() throws {
+        let body = try codeLines(of: "Sources/OnwayUI/Send/SendReviewView.swift").joined(separator: "\n")
+        XCTAssertTrue(body.contains("valueTint: AppColor.textSecondary,"),
+                      "Order details 的行值色 = secondary（与姓名电话同色）")
+        XCTAssertTrue(body.contains(".font(Font.footnote)"),
+                      "Order details 的行字号 = footnote 13pt（与姓名电话同级）")
+        XCTAssertTrue(body.contains(".foregroundStyle(AppColor.textSecondary)"),
+                      "外部 foregroundStyle 让 LabeledContent 的 label 也走 secondary")
+        // 字号只包 Order details 那一处 AppKeyValueRow：全文件 `.font(Font.footnote)` 恰好 1 次
+        XCTAssertEqual(body.components(separatedBy: ".font(Font.footnote)").count - 1, 1,
+                       "只包住 Order details 一处，别处不得误降字号")
+        // 地址块联系人 / 区域保持 AppFont.subheadline + textSecondary（L3 = 用户说的「姓名电话」）
+        // 全文件 3 处 `.font(AppFont.subheadline)`：region(390)、contact(404)、金额说明(546，未动)
+        // —— 地址块这两处未动。
+        XCTAssertEqual(body.components(separatedBy: ".font(AppFont.subheadline)").count - 1, 3,
+                       "region + contact + 金额说明仍是 AppFont.subheadline（未动）")
+        XCTAssertTrue(body.contains("Text(contact)"))
+        XCTAssertTrue(body.contains(".truncationMode(.tail)"),
+                      "联系人单行截断口径不变（lineLimit(1) + tail）")
+        // 金额卡不动（大字 AppFont.title.weight(.bold) 仍在）
+        XCTAssertTrue(body.contains(".font(AppFont.title.weight(.bold))"))
+        // Note 仍 2 行 clamp（3 行满排 393×852 净空 16pt <24 → 不放宽）
+        XCTAssertTrue(body.contains("DetailRow(id: \"note\", label: SendReviewCopy.note, value: noteText, lineLimit: 2)"),
+                      "Note 保持 2 行 clamp（3 行满排净空 16pt <24）")
     }
 
     /// T770 铁律：旧调用零改 —— `AppKeyValueRow(` 在 Sources 里仍是 16 处，且只有

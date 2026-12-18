@@ -462,11 +462,19 @@ public struct SendReviewContent: View {
                         // `subvalue = nil` 仍走 T758 的单值路径（像素不变）。
                         // 行数上限：Note 2 行 clamp + 尾部省略（可点展开留给 T771），
                         // 其余沿用 3 行。
+                        // T770 追加（用户：「这里的字可以全部小一点，和声明的姓名电话一样大小就好」）：
+                        // Order details 的值整块降到 13/400 secondary（= 地址块联系人行的字号/字重/色）。
+                        // 做法 = T758 的「调用处表达」：`.font(Font.footnote)` 走 SwiftUI 环境字体
+                        // （无需给 AppKeyValueRow 加参数）；secondary 色由 `valueTint` 传值 +
+                        // 外部 `.foregroundStyle` 让 label 也统一成 secondary。只包住 Order details。
                         AppKeyValueRow(
                             label: row.label,
                             value: row.value,
+                            valueTint: AppColor.textSecondary,
                             subvalue: row.subvalue
                         )
+                        .font(Font.footnote)
+                        .foregroundStyle(AppColor.textSecondary)
                         .lineLimit(row.lineLimit)
                         .truncationMode(.tail)
                     }
@@ -495,6 +503,9 @@ public struct SendReviewContent: View {
 
         return [
             DetailRow(id: "item", label: SendReviewCopy.item, value: item.name, subvalue: item.spec),
+            // T770 追加：值降到 13 后腾出空间，评估过把 Note 放宽到 3 行 —— 实测
+            // **3 行满排时** 393×852 净空只剩 16pt（<24，402×874 是 35pt）→ 不放宽，
+            // **保持 2 行 clamp**（长备注实测 2 行时 393×852 净空 28pt 仍 ≥24）。
             DetailRow(id: "note", label: SendReviewCopy.note, value: noteText, lineLimit: 2),
             DetailRow(id: "sendAs", label: SendReviewCopy.sendAs, value: draft.serviceMode?.title ?? "—"),
             DetailRow(id: "pickup", label: SendReviewCopy.pickup, value: pickupText),
