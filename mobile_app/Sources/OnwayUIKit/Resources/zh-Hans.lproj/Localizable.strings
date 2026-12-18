@@ -552,10 +552,20 @@
 	<string>承运</string>
 	<key>home.segment.send</key>
 	<string>寄件</string>
+	<key>home.send.dropoff.hint</key>
+	<string>这个包裹要送到哪里？</string>
+	<key>home.send.dropoff.placeholder</key>
+	<string>送达地点</string>
+	<key>home.send.empty.hint</key>
+	<string>添加取件和送达地点后继续。</string>
 	<key>home.send.entry.action</key>
 	<string>发布寄件请求</string>
 	<key>home.send.next</key>
 	<string>下一步</string>
+	<key>home.send.pickup.hint</key>
+	<string>搜索地点，或在地图上选点</string>
+	<key>home.send.pickup.placeholder</key>
+	<string>取件地点</string>
 	<key>home.send.recipient.add</key>
 	<string>添加收件人信息</string>
 	<key>home.tab.carry</key>

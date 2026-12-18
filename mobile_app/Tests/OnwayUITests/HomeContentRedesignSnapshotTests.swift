@@ -35,6 +35,29 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         )
     }
 
+    /// T787：空态（设计稿 `01-home-empty-light.png`）——P/D 两侧 `name` 为空触发。
+    /// 占位主行 ink3/500 + 引导副行 + 虚线 thread + Next 禁用 + 提示行。
+    @MainActor
+    func testHomeSendEmpty() throws {
+        try SnapshotHarness.assert(
+            stage(HomeContent(pickup: HomeSendAddress(name: ""), dropoff: HomeSendAddress(name: ""))),
+            name: "HomeContent_empty",
+            size: canvasSize,
+            tolerance: 0.02
+        )
+    }
+
+    @MainActor
+    func testHomeSendEmptyDark() throws {
+        try SnapshotHarness.assert(
+            stage(HomeContent(pickup: HomeSendAddress(name: ""), dropoff: HomeSendAddress(name: ""))),
+            name: "HomeContent_empty_dark",
+            size: canvasSize,
+            scheme: .dark,
+            tolerance: 0.02
+        )
+    }
+
     @MainActor
     func testHomeSendDefaultDark() throws {
         try SnapshotHarness.assert(

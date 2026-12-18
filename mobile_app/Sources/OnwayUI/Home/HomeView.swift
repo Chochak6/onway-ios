@@ -208,13 +208,17 @@ public struct HomeView: View {
 
     /// 首页 Send 段地址卡 P 行（定稿 01/08/13 帧）。
     ///
-    /// 初始值＝设计稿样例：账号本人联系人预填（Meng Gzuze · +60 12-345 6789）。
-    /// 真实账号 / 地址簿接入后换数据源。点整块改姓名/电话（Sender details 抽屉），
-    /// 点右侧地图钮走 `MapPickerView` 选点回填地名。
-    @State private var pickupAddress: HomeSendAddress = .samplePickup
+    /// **T787：初始为空（设计稿 `01-home-empty-light.png` 的空态）** —— 用户要的是
+    /// 「进去就是空态，我自己选地址」。空态由 `HomeSendAddress(name: "")` 触发
+    /// （`HomeContent` 判 `name` trim 后为空即该侧未填）。
+    /// 之前写死 `.samplePickup`，导致真机永远看不到空态、只有快照里能造。
+    ///
+    /// 点整块改姓名/电话（Sender details 抽屉），点右侧地图钮走 `MapPickerView` 选点回填地名。
+    @State private var pickupAddress = HomeSendAddress(name: "")
     /// 首页 Send 段地址卡 D 行。联系人未填（`contactName/contactPhone == nil`）时
     /// 卡面显示「+ Add recipient details *」；填了显示联系人行（定稿 13 帧）。
-    @State private var dropoffAddress: HomeSendAddress = .sampleDropoff
+    /// T787：同 P 行，初始为空。
+    @State private var dropoffAddress = HomeSendAddress(name: "")
     /// Send as 选择（T732 `SendServiceMode`）：Pooled / Charter。
     @State private var sendServiceMode: SendServiceMode = .pooled
     /// 打开中的联系人抽屉：Sender details / Recipient details（`AppSheet`）。

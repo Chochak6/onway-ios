@@ -552,10 +552,20 @@
 	<string>Carry</string>
 	<key>home.segment.send</key>
 	<string>Send</string>
+	<key>home.send.dropoff.hint</key>
+	<string>Where should this parcel be delivered?</string>
+	<key>home.send.dropoff.placeholder</key>
+	<string>Drop-off location</string>
+	<key>home.send.empty.hint</key>
+	<string>Add a pickup and a drop-off to continue.</string>
 	<key>home.send.entry.action</key>
 	<string>Create a send request</string>
 	<key>home.send.next</key>
 	<string>Next</string>
+	<key>home.send.pickup.hint</key>
+	<string>Search for a place, or pick it on the map</string>
+	<key>home.send.pickup.placeholder</key>
+	<string>Pickup location</string>
 	<key>home.send.recipient.add</key>
 	<string>Add recipient details</string>
 	<key>home.tab.carry</key>
