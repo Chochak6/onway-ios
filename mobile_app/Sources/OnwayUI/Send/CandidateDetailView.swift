@@ -349,7 +349,6 @@ public struct CandidateDetailContent: View {
                     AppKeyValueRow(
                         label: row.label,
                         value: row.value,
-                        symbol: row.symbol
                     )
                 }
             }

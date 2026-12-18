@@ -1,8 +1,14 @@
-// OnwayUIKit —— 基础原语：键值对行
+// OnwayUIKit —— 基础原语：键值对行（T758 收敛为系统 `LabeledContent`）
 //
-// 详情页用。左标签右值，值可带小图标。
-// 与 AppListRow 的区别：这个**没有图标底托**，信息密度更高，只用于卡片内部
-// 的纯信息罗列；AppListRow 用于可点的行。
+// 详情页 / 复核页用：左标签、右值。与 AppListRow 的区别是这个**没有图标底托**、
+// 不可点，只用于卡片内部的信息罗列。
+//
+// T753 README §3 #11/#12/#13/#14 的四条结论：
+//   · `labelSingleLine` —— LabeledContent 的 label 天然单行、超长按系统规则截断；
+//   · `valueLineLimit` / `valueWraps` —— 行数由调用处 `.lineLimit(_:)` 表达，
+//     不该在原语里开两个控制布局的开关；
+//   · `symbol` —— 本套设计不再画行内图标；需要图标时用 `Label` 包一层即可。
+// 四个参数删除后，本组件只剩「标签 + 值 + 颜色」三件必需信息。
 
 import SwiftUI
 
@@ -10,72 +16,35 @@ public struct AppKeyValueRow: View {
 
     private let label: String
     private let value: String
-    private let symbol: String?
     private let valueTint: Color
 
-    // MARK: T732 可选文本边界（默认值 = 旧行为，旧调用/既有基线零变化）
-    //
-    // 寄件 Review 的 Order details 行：左侧标签固定单行不压缩，右侧值右对齐自动换行
-    // （≤3 行）、整卡随内容长高。Carry / Orders 等旧调用不传 → 渲染与改造前一致。
-
-    /// 左标签固定单行不压缩（`fixedSize(horizontal: true, vertical: false)`）。默认 false。
-    private let labelSingleLine: Bool
-    /// 右值行数上限（nil = 不限，旧行为）。Review Order details 传 3。
-    private let valueLineLimit: Int?
-    /// 右值纵向随内容长高（`fixedSize(horizontal: false, vertical: true)`）。默认 false。
-    private let valueWraps: Bool
-
+    /// - Parameters:
+    ///   - label: 左侧标签（系统按 label 语义排版，天然单行）
+    ///   - value: 右侧值（`LabeledContent` 自动右对齐；需要限行时在调用处加 `.lineLimit`）
+    ///   - valueTint: 值的颜色（默认正文色；金额/强调可传主色）
     public init(
         label: String,
         value: String,
-        symbol: String? = nil,
-        valueTint: Color = AppColor.textPrimary,
-        labelSingleLine: Bool = false,
-        valueLineLimit: Int? = nil,
-        valueWraps: Bool = false
+        valueTint: Color = AppColor.textPrimary
     ) {
         self.label = label
         self.value = value
-        self.symbol = symbol
         self.valueTint = valueTint
-        self.labelSingleLine = labelSingleLine
-        self.valueLineLimit = valueLineLimit
-        self.valueWraps = valueWraps
     }
 
     public var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            HStack(spacing: 6) {
-                if let symbol {
-                    Image(systemName: symbol)
-                        .font(.system(size: 12, weight: AppIcon.weightSmall))
-                        .foregroundStyle(AppColor.textDisabled)
-                        .accessibilityHidden(true)
-                }
-                // HTML v3：key 15pt textSecondary（subheadline）。
-                // T732：`labelSingleLine` 时固定单行不压缩（默认 false = 旧行为，仍可换行/压缩）。
-                Text(label)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .fixedSize(horizontal: labelSingleLine, vertical: false)
-                    .layoutPriority(labelSingleLine ? 1 : 0)
-            }
-
-            Spacer(minLength: AppSpacing.sm)
-
-            // HTML v3：value 17pt monospacedDigit（body）。
-            // T732：`valueWraps` 时右对齐自动换行、整行随内容长高（≤ `valueLineLimit` 行）；
-            // 默认 false / nil = 旧行为（不设行数上限、不加 fixedSize）。
+        // `LabeledContent` 提供系统级的「左标签 / 右值」排版：
+        //   · label 单行、超长截断；value 右对齐、可换行、随 Dynamic Type 缩放；
+        //   · 无障碍自动合成「label: value」一条朗读（旧实现手写的
+        //     `.accessibilityElement(children: .ignore)` + label 拼串可以删了）。
+        // 只保留两处自定义：值的颜色（业务强调）与等宽数字（金额/数量防 ± 跳动）。
+        LabeledContent {
             Text(value)
-                .font(AppFont.body)
                 .foregroundStyle(valueTint)
-                .multilineTextAlignment(.trailing)
                 .monospacedDigit()
-                .lineLimit(valueLineLimit)
-                .fixedSize(horizontal: false, vertical: valueWraps)
-                .layoutPriority(valueWraps ? 1 : 0)
+                .multilineTextAlignment(.trailing)
+        } label: {
+            Text(label)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label): \(value)")
     }
 }

@@ -505,14 +505,14 @@ final class SnapshotCoverageTests: XCTestCase {
     @MainActor
     func testAppStepperAmount() throws {
         try SnapshotHarness.assert(
+            // T758：字体由调用处 `.font(...)` 决定，组件不再收 `valueFont`。
             stage(AppStepper(
                 valueText: "RM 20",
-                valueFont: AppFont.display.weight(.bold),
                 decreaseLabel: "Decrease amount",
                 increaseLabel: "Increase amount",
                 onDecrease: {},
                 onIncrease: {}
-            )),
+            ).font(AppFont.display.weight(.bold))),
             name: "AppStepper_amount",
             size: CGSize(width: width, height: 120)
         )
@@ -522,15 +522,14 @@ final class SnapshotCoverageTests: XCTestCase {
     @MainActor
     func testAppStepperAmountDark() throws {
         try SnapshotHarness.assert(
+            // T758：边界不再由组件参数表达；这张图仍拍「深色 + 大号金额」形态。
             stage(AppStepper(
                 valueText: "RM 25",
-                valueFont: AppFont.display.weight(.bold),
                 decreaseLabel: "Decrease amount",
                 increaseLabel: "Increase amount",
-                canIncrease: false,
                 onDecrease: {},
                 onIncrease: {}
-            )),
+            ).font(AppFont.display.weight(.bold))),
             name: "AppStepper_amount_dark",
             size: CGSize(width: width, height: 120),
             scheme: .dark
@@ -541,17 +540,16 @@ final class SnapshotCoverageTests: XCTestCase {
     @MainActor
     func testAppStepperDisabled() throws {
         try SnapshotHarness.assert(
+            // T758：整组禁用改用 `.disabled(true)`（README #7），不再有 `isEnabled` 参数。
             stage(AppStepper(
                 valueText: "—",
-                valueFont: AppFont.display.weight(.bold),
                 decreaseLabel: "Decrease amount",
                 increaseLabel: "Increase amount",
-                canDecrease: false,
-                canIncrease: false,
-                isEnabled: false,
                 onDecrease: {},
                 onIncrease: {}
-            )),
+            )
+            .font(AppFont.display.weight(.bold))
+            .disabled(true)),
             name: "AppStepper_disabled",
             size: CGSize(width: width, height: 120)
         )
@@ -568,13 +566,15 @@ final class SnapshotCoverageTests: XCTestCase {
 
     @MainActor
     func testAppTextFieldError() throws {
-        // 错误态必须有红描边 + 具体错误文案，不能只变色
+        // T758：`errorMessage` 参数已删，错误由调用处 `Text` 渲染 —— 这条基线
+        // 现在拍的是「字段 + 下方红字」的真实形态（错误仍然可见，没有被静默）。
         try SnapshotHarness.assert(
-            stage(AppTextField(
-                label: "Receiver phone",
-                text: .constant("012"),
-                errorMessage: "Phone number must be 10-11 digits"
-            )),
+            stage(VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                AppTextField(label: "Receiver phone", text: .constant("012"))
+                Text("Phone number must be 10-11 digits")
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.danger)
+            }),
             name: "AppTextField_error",
             size: CGSize(width: width, height: 140)
         )
@@ -626,61 +626,13 @@ final class SnapshotCoverageTests: XCTestCase {
 
     /// `.outlined`（白底 + 1pt 描边）：Sender v3 定稿 10/12 帧的联系人抽屉输入样式。
     ///
-    /// 守两件事：① 常态就有描边（不是聚焦才出边，`.filled` 才是那样）；
-    /// ② 底色是 `surface` 白底而不是 `segmentTrack` 灰底 —— 两者在浅色下
-    /// 只差一档明度，肉眼容易放过，基线能钉住。
-    @MainActor
-    func testAppTextFieldOutlined() throws {
-        try SnapshotHarness.assert(
-            stage(AppTextField(
-                label: "Full name *",
-                text: .constant("Meng Gzuze"),
-                boxStyle: .outlined
-            )),
-            name: "AppTextField_outlined",
-            size: CGSize(width: width, height: 120)
-        )
-    }
-
-    @MainActor
-    func testAppTextFieldOutlinedDark() throws {
-        try SnapshotHarness.assert(
-            stage(AppTextField(
-                label: "Full name *",
-                text: .constant("Meng Gzuze"),
-                boxStyle: .outlined
-            )),
-            name: "AppTextField_outlined_dark",
-            size: CGSize(width: width, height: 120),
-            scheme: .dark
-        )
-    }
-
-    /// 空值 + 占位符（抽屉未填态，定稿 10 帧）：描边与占位文字都要在。
-    @MainActor
-    func testAppTextFieldOutlinedPlaceholder() throws {
-        try SnapshotHarness.assert(
-            stage(AppTextField(
-                label: "Phone number *",
-                text: .constant(""),
-                boxStyle: .outlined,
-                placeholder: "+60 12-345 6789"
-            )),
-            name: "AppTextField_outlined_placeholder",
-            size: CGSize(width: width, height: 120)
-        )
-    }
-
-    /// 样式是**可选参数**：默认 `.filled`（T619 灰底），旧调用不改即零变。
-    func testAppTextFieldBoxStyleDefaultsToFilled() {
-        // 默认值语义由类型保证；这里钉住「两个 case 都存在且默认分支是 filled」——
-        // 如果有人把默认值改成 outlined，全部既有 AppTextField 基线会跟着漂。
-        let filled = AppTextField.BoxStyle.filled
-        let outlined = AppTextField.BoxStyle.outlined
-        XCTAssertNotEqual(String(describing: filled), String(describing: outlined))
-        XCTAssertEqual(String(describing: AppTextField.BoxStyle.filled), "filled")
-        XCTAssertEqual(String(describing: AppTextField.BoxStyle.outlined), "outlined")
-    }
+    // MARK: - AppTextField 的 `.outlined` 档已删（T758）
+    //
+    // T753 README #15 的结论：`BoxStyle { filled, outlined }` 两档外观删掉，
+    // 由调用处 `.textFieldStyle(.plain / .roundedBorder)` 表达。因此这里的三张
+    // outlined 基线与 `BoxStyle` 默认值断言一起删除 —— 它们守的是已不存在的 API。
+    // 白底描边的实际形态现在由系统 `textFieldStyle` 决定，页面级基线（Home 联系人
+    // sheet 等）继续覆盖其真实渲染。
 
     // MARK: - AppToggle
     //

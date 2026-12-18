@@ -244,18 +244,15 @@ public struct TaskDetailContent: View {
                 AppKeyValueRow(
                     label: TaskDetailCopy.pickup,
                     value: task.pickupLabel,
-                    symbol: AppIcon.Field.pickup
                 )
                 AppKeyValueRow(
                     label: TaskDetailCopy.deliver,
                     value: task.dropoffLabel,
-                    symbol: AppIcon.Field.dropoff
                 )
                 if let windowText = task.windowText {
                     AppKeyValueRow(
                         label: TaskDetailCopy.window,
                         value: windowText,
-                        symbol: AppIcon.Field.clock
                     )
                 }
                 // 顺路判定：绿色 valueTint 是这一行唯一的颜色信号，
@@ -269,7 +266,6 @@ public struct TaskDetailContent: View {
                     AppKeyValueRow(
                         label: TaskDetailCopy.fitsRoute,
                         value: fitsRouteValue,
-                        symbol: AppIcon.Field.distance,
                         valueTint: AppColor.success
                     )
                 }

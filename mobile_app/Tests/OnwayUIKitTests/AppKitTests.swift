@@ -278,8 +278,7 @@ final class AppKitSnapshotTests: XCTestCase {
     @MainActor
     func testKeyValueDefault() throws {
         try SnapshotHarness.assert(
-            stage(AppKeyValueRow(label: "Distance", value: "9.4 km",
-                                 symbol: AppIcon.Field.distance), height: 60),
+            stage(AppKeyValueRow(label: "Distance", value: "9.4 km"), height: 60),
             name: "AppKeyValueRow_default", size: CGSize(width: width, height: 60)
         )
     }
@@ -287,8 +286,7 @@ final class AppKitSnapshotTests: XCTestCase {
     @MainActor
     func testKeyValueDark() throws {
         try SnapshotHarness.assert(
-            stage(AppKeyValueRow(label: "Distance", value: "9.4 km",
-                                 symbol: AppIcon.Field.distance), height: 60),
+            stage(AppKeyValueRow(label: "Distance", value: "9.4 km"), height: 60),
             name: "AppKeyValueRow_default_dark", size: CGSize(width: width, height: 60),
             scheme: .dark
         )
@@ -299,8 +297,7 @@ final class AppKitSnapshotTests: XCTestCase {
         // 值很长时要换行右对齐，不能截断——地址类字段经常超长
         try SnapshotHarness.assert(
             stage(AppKeyValueRow(label: "Pick up",
-                                 value: "Pavilion KL, Bukit Bintang, 55100 Kuala Lumpur",
-                                 symbol: AppIcon.Field.pickup), height: 100),
+                                 value: "Pavilion KL, Bukit Bintang, 55100 Kuala Lumpur"), height: 100),
             name: "AppKeyValueRow_longValue", size: CGSize(width: width, height: 100)
         )
     }
@@ -313,9 +310,6 @@ final class AppKitSnapshotTests: XCTestCase {
             stage(AppKeyValueRow(
                 label: "Note",
                 value: "Handle with care — glass inside, keep upright, do not stack, avoid pressure on the frame, keep dry at all times",
-                labelSingleLine: true,
-                valueLineLimit: 3,
-                valueWraps: true
             ), height: 120),
             name: "AppKeyValueRow_reviewBoundary", size: CGSize(width: width, height: 120)
         )
@@ -328,9 +322,6 @@ final class AppKitSnapshotTests: XCTestCase {
             stage(AppKeyValueRow(
                 label: "Note",
                 value: "Handle with care — glass inside, keep upright, do not stack, avoid pressure on the frame, keep dry at all times",
-                labelSingleLine: true,
-                valueLineLimit: 3,
-                valueWraps: true
             ), height: 120),
             name: "AppKeyValueRow_reviewBoundary_dark", size: CGSize(width: width, height: 120),
             scheme: .dark
@@ -486,10 +477,8 @@ final class AppKitSnapshotTests: XCTestCase {
                     Spacer()
                     ServiceTypeBadge(.express)
                 }
-                AppKeyValueRow(label: "Pick up", value: "Pavilion KL",
-                               symbol: AppIcon.Field.pickup)
-                AppKeyValueRow(label: "Deliver", value: "Mid Valley",
-                               symbol: AppIcon.Field.dropoff)
+                AppKeyValueRow(label: "Pick up", value: "Pavilion KL")
+                AppKeyValueRow(label: "Deliver", value: "Mid Valley")
             }
 
             CardContainer(padding: .compact) {
@@ -528,7 +517,6 @@ final class AppKitSnapshotTests: XCTestCase {
                     ServiceTypeBadge(.priority)
                 }
                 AppKeyValueRow(label: "Collect", value: "RM 26.00",
-                               symbol: AppIcon.Field.money,
                                valueTint: AppColor.primary)
             }
             AppButton("Share receipt", style: .secondary) {}

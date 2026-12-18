@@ -125,7 +125,7 @@ final class SendParcelNoteSheetTests: XCTestCase {
             "SendParcelNoteSheet(",
             "note: $noteDraft",
             "note = noteDraft.trimmingCharacters(in: .whitespacesAndNewlines)",
-            "boxStyle: .outlined",
+            ".textFieldStyle(.roundedBorder)",
         ] {
             XCTAssertTrue(body.contains(expected), "SendParcelView 缺 \(expected)")
         }

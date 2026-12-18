@@ -199,12 +199,14 @@ public struct LoginStepContent: View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             CardContainer {
                 VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                    // T758：`errorMessage` 参数已删（README #16）。错误仍可见——
+                    // 由调用处在字段下方用 `inlineFieldError` 渲染同一文案。
                     AppTextField(
                         label: LoginStepCopy.emailLabel,
                         text: emailBinding,
-                        errorMessage: emailInlineError,
                         placeholder: LoginStepCopy.emailPlaceholder
                     )
+                    inlineFieldError(emailInlineError)
                 }
             }
 
@@ -309,9 +311,9 @@ public struct LoginStepContent: View {
                     AppTextField(
                         label: LoginStepCopy.passwordLabel,
                         text: $password,
-                        kind: .secure,
-                        errorMessage: passwordInlineError
+                        kind: .secure
                     )
+                    inlineFieldError(passwordInlineError)
                 }
             }
 
@@ -406,6 +408,27 @@ public struct LoginStepContent: View {
             }
         }
     }
+    /// 字段级错误行（T758 取代 `AppTextField.errorMessage`）。
+    ///
+    /// 为什么放在调用处而不是组件里：README #16 的结论是「错误展示由页面用
+    /// `FieldErrorText` / `Text` 承担」，组件不再持有校验语义。文案来源不变
+    /// （`FieldErrorText`），只是渲染位置从组件内部挪到字段下方一行 —— 用户看到的
+    /// 仍是同一句红字，错误没有被静默。
+    @ViewBuilder
+    private func inlineFieldError(_ message: String?) -> some View {
+        if let message, !message.isEmpty {
+            HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+                Image(systemName: "exclamationmark.circle")
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.danger)
+                    .accessibilityHidden(true)
+                Text(message)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
 }
 
 // MARK: - 外壳
@@ -489,4 +512,5 @@ private struct LoginStepPreviewRepository: AuthRepository {
         ),
         prefilledEmail: "siti.aminah@example.com"
     )
+
 }

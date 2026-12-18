@@ -150,17 +150,17 @@ private struct HomeContactSheet: View {
                 label: "\(HomeCopy.fullNameLabel) *",
                 text: $name,
                 kind: .plain,
-                boxStyle: .outlined,
                 placeholder: isRecipient ? HomeCopy.recipientNamePlaceholder : ""
             )
+            .textFieldStyle(.roundedBorder)
 
             AppTextField(
                 label: "\(HomeCopy.phoneLabel) *",
                 text: $phone,
                 kind: .plain,
-                boxStyle: .outlined,
                 placeholder: HomeCopy.phonePlaceholder
             )
+            .textFieldStyle(.roundedBorder)
 
             AppButton(HomeCopy.contactSave, style: .primary, isEnabled: canSave) {
                 onSave(trimmedName, trimmedPhone)

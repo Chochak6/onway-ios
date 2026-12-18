@@ -418,13 +418,15 @@ public struct SendReviewContent: View {
                                 .fill(AppColor.hairline)
                                 .frame(height: AppStroke.hairline)
                         }
+                        // T758：三个文本边界参数已删（AppKeyValueRow 改用 LabeledContent）。
+                        // 「值最多 3 行」这条 plan §4 规则改由调用处 `.lineLimit(3)` 表达，
+                        // 与 README #12「行数由调用处决定」一致；label 单行与换行由
+                        // LabeledContent 的系统排版承担，不再需要两个 Bool 控制布局。
                         AppKeyValueRow(
                             label: row.label,
-                            value: row.value,
-                            labelSingleLine: true,
-                            valueLineLimit: 3,
-                            valueWraps: true
+                            value: row.value
                         )
+                        .lineLimit(3)
                         .padding(.vertical, AppSpacing.sm)
                     }
                 }
@@ -465,17 +467,19 @@ public struct SendReviewContent: View {
             sectionTitle(SendReviewCopy.sectionAmount)
             CardContainer {
                 VStack(spacing: AppSpacing.sm) {
+                    // T758：字体/边界/禁用四个参数已删，改由调用处表达：
+                    //   · 字号 → `.font(...)`（金额大号是页面的事）；
+                    //   · 边界 → 到界时不回调（`adjustAmount` 内部已用 `stepped` 夹住）；
+                    //   · 无推荐值 → 整组 `.disabled(amountRM == nil)`，系统自动灰化。
                     AppStepper(
                         valueText: SendReviewAmount.displayText(amountRM),
-                        valueFont: AppFont.display.weight(.bold),
                         decreaseLabel: SendReviewCopy.amountDecrease,
                         increaseLabel: SendReviewCopy.amountIncrease,
-                        canDecrease: canDecreaseAmount,
-                        canIncrease: canIncreaseAmount,
-                        isEnabled: amountRM != nil,
                         onDecrease: { adjustAmount(by: -1) },
                         onIncrease: { adjustAmount(by: 1) }
                     )
+                    .font(AppFont.display.weight(.bold))
+                    .disabled(amountRM == nil)
 
                     VStack(spacing: AppSpacing.xs) {
                         if let suggestedLine {

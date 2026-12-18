@@ -113,12 +113,15 @@ func renderAll() {
             Cell("AppTextField") {
                 AppTextField(label: "邮箱地址", text: .constant("name@example.com"))
             }
+            // T758：`errorMessage` 参数已删 —— 错误态由调用处 `Text` 承担，
+            // 预览里直接画「字段 + 下方红字」这一真实形态，不再依赖组件内建展示。
             Cell("AppTextField · 错误态（行内错误贴字段下方）") {
-                AppTextField(
-                    label: "邮箱地址",
-                    text: .constant("abc@"),
-                    errorMessage: "邮箱格式不正确"
-                )
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    AppTextField(label: "邮箱地址", text: .constant("abc@"))
+                    Text("邮箱格式不正确")
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.danger)
+                }
             }
             Cell("AppToggle") {
                 AppToggle(label: "接收推送通知", isOn: .constant(true))

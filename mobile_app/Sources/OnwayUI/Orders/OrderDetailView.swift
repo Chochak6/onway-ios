@@ -333,12 +333,10 @@ public struct OrderDetailContent: View {
                 AppKeyValueRow(
                     label: OrderDetailCopy.routePickup,
                     value: detail.pickupLabel,
-                    symbol: AppIcon.Field.pickup
                 )
                 AppKeyValueRow(
                     label: OrderDetailCopy.routeDeliver,
                     value: detail.dropoffLabel,
-                    symbol: AppIcon.Field.dropoff
                 )
 
                 // 距离算不出来就整行不显示。显示 `0 km` 是假数据，
@@ -347,7 +345,6 @@ public struct OrderDetailContent: View {
                     AppKeyValueRow(
                         label: OrderDetailCopy.routeDistance,
                         value: distanceText,
-                        symbol: AppIcon.Field.distance
                     )
                 }
 
@@ -355,7 +352,6 @@ public struct OrderDetailContent: View {
                     AppKeyValueRow(
                         label: OrderDetailCopy.routeWindow,
                         value: windowText,
-                        symbol: AppIcon.Field.clock
                     )
                 }
         }
@@ -398,7 +394,6 @@ public struct OrderDetailContent: View {
                 AppKeyValueRow(
                     label: OrderDetailCopy.cargoWeight,
                     value: detail.weightText,
-                    symbol: AppIcon.Field.weight
                 )
 
                 // 物品备注没有就不显示这一行，不显示空串。
@@ -406,7 +401,6 @@ public struct OrderDetailContent: View {
                     AppKeyValueRow(
                         label: OrderDetailCopy.cargoItem,
                         value: itemNote,
-                        symbol: AppIcon.Field.parcel
                     )
                 }
         }
