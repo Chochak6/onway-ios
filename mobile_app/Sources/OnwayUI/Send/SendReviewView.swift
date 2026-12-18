@@ -504,7 +504,9 @@ public struct SendReviewContent: View {
     // MARK: - ③ Recommended amount
 
     private var amountSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+        // T770（净空）：金额卡这段的标题 → 分组 → 说明间距 sm(8) → xs(4)（两处各省 4pt）。
+        // 只动金额卡这一组；其它段的 lg/sm 不动。
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
             sectionTitle(SendReviewCopy.sectionAmount)
             AppInsetGroupedSection {
                 AppInsetGroupedRow(isFirst: true) {
@@ -523,25 +525,30 @@ public struct SendReviewContent: View {
                     .disabled(amountRM == nil)
                 }
             }
-            // T760（帧3）：Suggested / cash 两句从卡内移到**分组下方**——
-            // 系统分组列表的说明文字就在 Section footer 位置，与设计稿一致。
-            VStack(spacing: AppSpacing.xs) {
-                if let suggestedLine {
-                    Text(suggestedLine)
-                        .font(AppFont.subheadline)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Text(SendReviewCopy.amountCashNote)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, AppSpacing.xs)
+            // T760（帧3）：说明文字在**分组下方**（Section footer 位置）。
+            // T770（净空）：原「Suggested / cash 两句 = 两行 VStack + xs 间距」按设计稿
+            // T769 `review-final-light.png` **合并成一个 Text**（一句一行）—— 省掉
+            // 一整行的行高 + 4pt 行间距；文案键与顺序不变：
+            //   `Paid in cash on delivery · Suggested RM 20 · You can adjust the amount`
+            // （设计稿顺序：cash note 在前、adjust 在后；无推荐值时只有固定句，不编 Suggested）。
+            Text(amountFootnote)
+                .font(AppFont.subheadline)
+                .foregroundStyle(AppColor.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, AppSpacing.xs)
         }
+    }
+
+    /// T770（净空）：金额卡下方的一行说明 —— 两句用 ` · ` 连接成**同一个 Text**。
+    ///
+    /// 顺序按设计稿 T769 `review-final-light.png`：`Paid in cash on delivery · You can adjust.`
+    /// → 固定句 `amountCashNote` 在前，动态 `suggestedLine`（含 RM 金额）在后。
+    /// 无推荐值（`suggestedLine == nil`）→ 只剩固定句（不编造 Suggested，T732 口径）。
+    private var amountFootnote: String {
+        guard let suggestedLine else { return SendReviewCopy.amountCashNote }
+        return "\(SendReviewCopy.amountCashNote) · \(suggestedLine)"
     }
 
     /// 小字第一行：`Suggested RM 20 · You can adjust the amount`（有推荐值才有；参考 06b 调整后仍提示原推荐值）。

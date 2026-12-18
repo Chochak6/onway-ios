@@ -92,7 +92,9 @@ public struct AppKeyValueRow: View {
                 Text(subvalue)
                     // 13pt 语义字号（= 设计稿 13/400 secondary 的 `AppFont.footnote`）。
                     // 现 `AppTypography.swift` 还没有 footnote 一档、也不在本卡 allowed：
-                    // 先用系统语义 `Font.footnote`（将来补 token 时等价替换即可）。
+                    // 先用系统语义 `Font.footnote`（iOS 13pt / macOS 快照宿主 10pt —— 跨平台有差异）。
+                    // TODO(T771): 在 AppTypography 补 `AppFont.footnote`（13pt 语义字号）后改回
+                    // `AppFont.footnote`，消除 iOS/macOS 基线字号不一致的隐患。
                     .font(Font.footnote)
                     .foregroundStyle(AppColor.textSecondary)
                     .multilineTextAlignment(.trailing)
