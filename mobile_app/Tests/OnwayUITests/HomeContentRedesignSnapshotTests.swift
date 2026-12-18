@@ -309,20 +309,30 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         let body = lines.joined(separator: "\n")
         for expected in [
             "private var sendContent: some View",
-            "private var addressCard: some View",
+            // T760：地址区改成 inset-grouped 分组语汇（旧的 `addressCard` + `CardContainer`
+            // + 点线 `connector` + 浮层 `swapButton` 已删除 —— 它们互引但无人调用，
+            // 是本 PR 遗留的死代码簇；断言跟着实现搬，不是放宽看守）。
+            "private var addressSection: some View",
+            "AppInsetGroupedSection {",
+            "AppInsetGroupedRow(isFirst: true)",
             "private func addressTile(",
             "private func addressBadge(",
             "private func contactRow(",
             "private func mapButton(",
-            "private var connector: some View",
-            "private var swapButton: some View",
             "private var sendAsRow: some View",
             "private var nextButton: some View",
             "AppButton(HomeCopy.nextTitle, style: .primary)",
-            "CardContainer {",
             "AppSegmentedControl(",
         ] {
             XCTAssertTrue(body.contains(expected), "HomeContent.swift 缺 \(expected)")
+        }
+        // T760：旧地址卡死代码簇不得回来（互引闭环、零调用；Swap 已改为分组内一行）。
+        for removed in [
+            "private var addressCard",
+            "private var connector",
+            "private var swapButton",
+        ] {
+            XCTAssertFalse(body.contains(removed), "T760 已删除的旧地址卡成员又出现了：\(removed)")
         }
         // 旧 Send 段（问候/入口卡/三行入口/进行中列表/四态样例）不得残留
         for removed in [

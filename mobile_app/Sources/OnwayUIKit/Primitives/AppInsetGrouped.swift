@@ -37,7 +37,7 @@
 //
 //   · 分组底：`AppColor.surface`，圆角 `AppRadius.md`（10pt，系统分组圆角）
 //   · 分组内边距：`AppSpacing.lg`（16pt）—— 系统 insetGrouped 的左右内缩
-//   · 行间分隔线：`AppStroke.hairline`（0.5pt）、`AppColor.hairline`、
+//   · 行间分隔线：`AppStroke.hairline`（1pt，既有 token）、`AppColor.hairline`、
 //     **左侧内缩 16pt**（系统在文字左缘起画，不在分组边缘起画）
 //   · 分组之间：`AppSpacing.xl`（24pt）
 //   · 全部走既有 token，无裸数值、无新配色。
