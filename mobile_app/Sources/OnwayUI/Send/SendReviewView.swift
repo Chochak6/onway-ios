@@ -812,7 +812,10 @@ public struct SendReviewView: View {
     public var body: some View {
         AppScreen(
             title: SendReviewCopy.title,
-            subtitle: SendReviewCopy.subtitle,
+            // T785：删掉 `Step 3 of 3` 副标题（用户反馈「这个 step 提示就不要了，没必要留着」）。
+            // 步骤进度已由顶部 Route Thread 的三个圆点 + 标签表达，文字重复且占一行高度。
+            // 无障碍标签（routeThread 的 accessibilityLabel）仍保留完整语义，读屏用户不受影响。
+            subtitle: nil,
             titleDisplayMode: titleDisplayMode,
             content: {
                 SendReviewContent(
