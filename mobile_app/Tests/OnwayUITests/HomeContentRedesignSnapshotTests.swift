@@ -341,11 +341,19 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         XCTAssertTrue(body.contains("let name = point.displayText"))
         XCTAssertTrue(body.contains("pickupAddress.region = \"\""))
         XCTAssertTrue(body.contains("dropoffAddress.region = \"\""))
-        // T758：`boxStyle` 已删，白底描边改由系统 `.textFieldStyle(.roundedBorder)` 表达
+        // T758：`boxStyle` 已删，白底描边改由系统 `.textFieldStyle(.roundedBorder)` 表达。
+        // T802：两个输入框随 HomeContactSheet 下沉到 AppContactSheet（OnwayUIKit），
+        // 所以样式断言改在原语里数（仍是 2 处：姓名 + 电话），HomeView 只留接线。
         XCTAssertEqual(
             body.components(separatedBy: ".textFieldStyle(.roundedBorder)").count - 1,
+            0,
+            "T802：HomeView 不再自带输入框（已下沉 AppContactSheet）"
+        )
+        let contactSheet = try codeLines(of: "Sources/OnwayUIKit/Primitives/AppContactSheet.swift").joined(separator: "\n")
+        XCTAssertEqual(
+            contactSheet.components(separatedBy: ".textFieldStyle(.roundedBorder)").count - 1,
             2,
-            "Sender/Recipient 两个输入框都要用系统 roundedBorder 样式"
+            "Sender/Recipient 两个输入框都要用系统 roundedBorder 样式（AppContactSheet 内）"
         )
     }
 
@@ -469,10 +477,8 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             // Sheets：AppSheet + AppTextField + Save 校验
             ".appSheet(",
             "config: contactSheetConfig",
-            "HomeContactSheet(",
-            "AppTextField(",
-            "isEnabled: canSave",
-            "private var canSave: Bool",
+            "AppContactSheet(",
+            "HomeContactSheetCopy.value(isSender: isSender)",
             "MapPickerView(",
             "lockedRole: target == .pickup ? .pickup : .dropoff",
             "onConfirmSingle: { point in",
