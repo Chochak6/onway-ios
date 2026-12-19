@@ -100,74 +100,21 @@ enum HomeMapTarget: String, Identifiable, Equatable {
     var id: String { rawValue }
 }
 
-/// Sender details / Recipient details 抽屉内容（T733）。
-///
-/// 在既有 `AppSheet`（标题 + grabber）+ `AppTextField`（Full name* / Phone number*）
-/// + `AppButton.primary`（Save）上组装：副标题说明句 → 两个必填输入 → Save。
-/// 两栏去空白后均非空才可点；预填值由 `HomeView` 传入，Save 回调写回地址卡联系人。
-private struct HomeContactSheet: View {
-    let subtitle: String
-    let isRecipient: Bool
-    let onSave: (String, String) -> Void
 
-    @State private var name: String
-    @State private var phone: String
+// MARK: - T802：联系人弹层文案（下沉后的 AppContactSheet 由本页注入）
 
-    init(
-        subtitle: String,
-        isRecipient: Bool,
-        initialName: String,
-        initialPhone: String,
-        onSave: @escaping (String, String) -> Void
-    ) {
-        self.subtitle = subtitle
-        self.isRecipient = isRecipient
-        self.onSave = onSave
-        _name = State(initialValue: initialName)
-        _phone = State(initialValue: initialPhone)
-    }
-
-    private var trimmedName: String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-    private var trimmedPhone: String {
-        phone.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-    private var canSave: Bool {
-        !trimmedName.isEmpty && !trimmedPhone.isEmpty
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            Text(subtitle)
-                .font(AppFont.body)
-                .foregroundStyle(AppColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            // 定稿 10/12 帧：抽屉里的输入是白底 + 1pt 描边（T737 新增的 `.outlined`），
-            // 与抽屉白底同层；灰底 `.filled` 仍是全项目默认，其它页不受影响。
-            AppTextField(
-                label: "\(HomeCopy.fullNameLabel) *",
-                text: $name,
-                kind: .plain,
-                placeholder: isRecipient ? HomeCopy.recipientNamePlaceholder : ""
-            )
-            .textFieldStyle(.roundedBorder)
-
-            AppTextField(
-                label: "\(HomeCopy.phoneLabel) *",
-                text: $phone,
-                kind: .plain,
-                placeholder: HomeCopy.phonePlaceholder
-            )
-            .textFieldStyle(.roundedBorder)
-
-            AppButton(HomeCopy.contactSave, style: .primary, isEnabled: canSave) {
-                onSave(trimmedName, trimmedPhone)
-            }
-            .padding(.top, AppSpacing.xs)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+/// 联系人弹层的文案。原 `HomeContactSheet` 里直接引用 `HomeCopy`，下沉成 UIKit 原语后
+/// 文案改由调用方注入（组件不认页面文案命名空间）。
+private enum HomeContactSheetCopy {
+    static func value(isSender: Bool) -> AppContactSheetCopy {
+        AppContactSheetCopy(
+            subtitle: isSender ? HomeCopy.senderSheetSubtitle : HomeCopy.recipientSheetSubtitle,
+            nameLabel: HomeCopy.fullNameLabel,
+            namePlaceholder: isSender ? "" : HomeCopy.recipientNamePlaceholder,
+            phoneLabel: HomeCopy.phoneLabel,
+            phonePlaceholder: HomeCopy.phonePlaceholder,
+            saveTitle: HomeCopy.contactSave
+        )
     }
 }
 
@@ -482,9 +429,8 @@ public struct HomeView: View {
         let target = contactSheetTarget ?? .sender
         let isSender = target == .sender
         let address = isSender ? pickupAddress : dropoffAddress
-        HomeContactSheet(
-            subtitle: isSender ? HomeCopy.senderSheetSubtitle : HomeCopy.recipientSheetSubtitle,
-            isRecipient: !isSender,
+        AppContactSheet(
+            copy: HomeContactSheetCopy.value(isSender: isSender),
             initialName: address.contactName ?? "",
             initialPhone: address.contactPhone ?? "",
             onSave: { name, phone in

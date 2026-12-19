@@ -240,8 +240,12 @@ final class SendReviewStructureTests: XCTestCase {
         XCTAssertFalse(lines.contains { $0.contains("SendReviewCopy.sectionAddress") },
                        "T778：设计稿 addr_block 没有 Address 段标题")
         // T772：金额卡按设计稿 T769 review-final：44pt 描边圆钮（`.rb`）+ hero 34/700。
-        XCTAssertTrue(lines.contains { $0.contains("AmountStepButton(") },
-            "金额 ± 走 T772 设计稿 44pt 描边圆钮 AmountStepButton")
+        // T802：页面自造的 AmountStepButton 已下沉为 OnwayUIKit 的 AppIconButton
+        // （原生 Button + .buttonStyle(.plain)，不再靠 onTapGesture 绕 G-14）。
+        XCTAssertTrue(lines.contains { $0.contains("AppIconButton(") },
+            "金额 ± 走 AppIconButton（T802 下沉后的 44pt 描边圆钮）")
+        XCTAssertFalse(lines.contains { $0.contains("AmountStepButton") },
+            "T802：页面不得再留自造的圆钮组件")
         XCTAssertTrue(lines.contains { $0.contains("AppFont.amountHero") },
             "金额用 AppFont.amountHero（34/700，设计稿 .amt）")
         XCTAssertTrue(lines.contains { $0.contains("send.review.amount.suggested") }

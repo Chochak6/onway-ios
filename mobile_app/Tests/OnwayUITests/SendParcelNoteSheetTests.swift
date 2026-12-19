@@ -122,13 +122,26 @@ final class SendParcelNoteSheetTests: XCTestCase {
             "L10n.text(\"send.parcel.note.sheetTitle\")",
             "detents: [.medium, .large]",
             "showsCloseButton: false",
-            "SendParcelNoteSheet(",
+            // T802：备注弹层已下沉为 OnwayUIKit 的 AppNoteSheet（页面只留调用 + 文案注入）
+            "AppNoteSheet(",
+            "copy: SendParcelNoteSheetCopy.value",
             "note: $noteDraft",
             "note = noteDraft.trimmingCharacters(in: .whitespacesAndNewlines)",
-            ".textFieldStyle(.roundedBorder)",
         ] {
             XCTAssertTrue(body.contains(expected), "SendParcelView 缺 \(expected)")
         }
+        // T802：弹层内部（输入框 / roundedBorder / 超限提示 / Save·Cancel 按钮）住在原语里。
+        let noteSheet = try codeLines(of: "Sources/OnwayUIKit/Primitives/AppNoteSheet.swift").joined(separator: "\n")
+        for expected in [
+            "AppTextField(",
+            ".textFieldStyle(.roundedBorder)",
+            "AppButton(copy.saveTitle, style: .primary, isEnabled: canSave)",
+            "AppButton(copy.cancelTitle, style: .secondary)",
+            "copy.tooLongText",
+        ] {
+            XCTAssertTrue(noteSheet.contains(expected), "AppNoteSheet 缺 \(expected)")
+        }
+        XCTAssertFalse(body.contains("SendParcelNoteSheet("), "T802：页面不得再留自造的备注弹层组件")
         // 旧内嵌输入路径仍在组件里（其它调用保旧行为）
         let options = try codeLines(of: "Sources/OnwayUIKit/Primitives/AppParcelOptions.swift")
         let optionsBody = options.joined(separator: "\n")
