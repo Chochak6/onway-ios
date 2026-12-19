@@ -10,7 +10,8 @@
 //           + 标题「正在匹配订单」（17/600 textPrimary）
 //           + 两行路线摘要（15/400 textSecondary）：`起点 → 终点` / `今天 15:00 出发 · 四轮 · 20 kg`
 //           + 右侧 chevron `>`（18 字号档 textDisabled）；
-//   · 只读展示，不编造可点行为（本流程未定义点它去哪；收起态留给后续）。
+//   · 整卡可点 → 匹配列表（`.carryAvailable`，T843：用户真机反馈点它没反应）。
+//     点击由外层 `AppPlainButton` 的原生 `Button` 承担，外观原样不动。
 //
 // 文案走 L10n：固定标题 `carry.order.matching.title`（T830 已入库）；两行摘要由字段拼装。
 
@@ -23,6 +24,8 @@ public struct CarryMatchingCard: View {
     private let draft: CarryOrderDraft
     /// 「今天」的判定基准。默认当前时刻；快照/测试注入固定日，避免跨日漂移。
     private let referenceDate: Date
+    /// 点整卡回调（T843）。默认空闭包保既有调用/快照；HomeView 传 `path.append(.carryAvailable)`。
+    private let onTap: () -> Void
 
     // MARK: - 设计稿度量（§7.5 原值，集中声明）
 
@@ -47,12 +50,27 @@ public struct CarryMatchingCard: View {
     /// - Parameters:
     ///   - draft: 刚发布成功的草稿（起终点名 / 出发时刻 / 车辆类型 / 可载容量）。
     ///   - referenceDate: 判定「今天」的基准时刻；默认 `Date()`。
-    public init(draft: CarryOrderDraft, referenceDate: Date = Date()) {
+    ///   - onTap: 点整卡的回调；默认空闭包（只展示时无动作，快照不变）。
+    public init(
+        draft: CarryOrderDraft,
+        referenceDate: Date = Date(),
+        onTap: @escaping () -> Void = {}
+    ) {
         self.draft = draft
         self.referenceDate = referenceDate
+        self.onTap = onTap
     }
 
     public var body: some View {
+        AppPlainButton(action: onTap) {
+            cardContent
+        }
+        // 读屏语：原生 Button 给「按钮」角色与双击激活；label 仍念出「标题 + 两行摘要」。
+        .accessibilityLabel("\(CarryOrderCopy.matchingTitle), \(routeLine), \(detailLine)")
+    }
+
+    /// 纯视觉卡片内容（原样，不含点击判定——点击由外层 `AppPlainButton` 原生 Button 承担）。
+    private var cardContent: some View {
         HStack(alignment: .center, spacing: AppSpacing.md) {
             iconTile
 
@@ -103,8 +121,7 @@ public struct CarryMatchingCard: View {
             x: 0,
             y: Metrics.shadowY
         )
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(CarryOrderCopy.matchingTitle), \(routeLine), \(detailLine)")
+        .contentShape(Rectangle())
     }
 
     // MARK: - 图标托

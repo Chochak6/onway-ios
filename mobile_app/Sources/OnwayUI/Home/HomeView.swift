@@ -1046,8 +1046,9 @@ public struct HomeView: View {
             }
             // T832/T829：发布成功后回承运首页 + Tab bar 上方悬浮卡「正在匹配订单」
             // （只在承运段显示；Sender 的浮卡与它互不抢：各自按各自信号出现）。
+            // T843：整卡可点 → 匹配列表（`.carryAvailable`，恢复 T832 换新主页后丢的入口）。
             if carryMatchingCardVisible, segmentState == .carry {
-                CarryMatchingCard(draft: carryOrderDraft)
+                CarryMatchingCard(draft: carryOrderDraft, onTap: { path.append(.carryAvailable) })
             }
         }
         // 整段藏起导航栏（T487）：大标题与导航栏底线、标准栏高都不留。
