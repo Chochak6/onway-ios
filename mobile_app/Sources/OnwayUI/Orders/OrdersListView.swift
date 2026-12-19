@@ -454,60 +454,59 @@ public struct OrdersListContent: View {
     /// 这里用 `CardContainer` + 既有 `StatusChip` / `ServiceTypeBadge` 按设计图的
     /// 行序拼，不新造任何视觉部件。
     private func orderCard(_ order: OrdersListOrder) -> some View {
-        CardContainer {
-            VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                // 1. 状态 + 单号
-                HStack(spacing: AppSpacing.sm) {
-                    StatusChip(status: order.status, hasCandidates: order.hasCandidates)
-                    Spacer(minLength: AppSpacing.sm)
-                    Text(order.id)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textDisabled)
-                        .monospacedDigit()
-                }
+        AppPlainButton(action: { onSelectOrder(order.id) }) {
+            CardContainer {
+                VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                    // 1. 状态 + 单号
+                    HStack(spacing: AppSpacing.sm) {
+                        StatusChip(status: order.status, hasCandidates: order.hasCandidates)
+                        Spacer(minLength: AppSpacing.sm)
+                        Text(order.id)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.textDisabled)
+                            .monospacedDigit()
+                    }
 
-                // 2. 货物 · 重量 —— 服务类型
-                HStack(spacing: AppSpacing.xs) {
-                    Text(order.cargo)
-                        .font(AppFont.body.weight(.medium))
-                        .foregroundStyle(AppColor.textPrimary)
-                        .lineLimit(1)
-                    Text("·")
-                        .font(AppFont.subheadline)
-                        .foregroundStyle(AppColor.textDisabled)
-                        .accessibilityHidden(true)
-                    Text(order.weight)
-                        .font(AppFont.subheadline)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .lineLimit(1)
-                    Spacer(minLength: AppSpacing.sm)
-                    ServiceTypeBadge(order.serviceType)
-                }
+                    // 2. 货物 · 重量 —— 服务类型
+                    HStack(spacing: AppSpacing.xs) {
+                        Text(order.cargo)
+                            .font(AppFont.body.weight(.medium))
+                            .foregroundStyle(AppColor.textPrimary)
+                            .lineLimit(1)
+                        Text("·")
+                            .font(AppFont.subheadline)
+                            .foregroundStyle(AppColor.textDisabled)
+                            .accessibilityHidden(true)
+                        Text(order.weight)
+                            .font(AppFont.subheadline)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .lineLimit(1)
+                        Spacer(minLength: AppSpacing.sm)
+                        ServiceTypeBadge(order.serviceType)
+                    }
 
-                // 3. 起终点
-                routeRow(pickup: order.pickup, dropoff: order.dropoff)
+                    // 3. 起终点
+                    routeRow(pickup: order.pickup, dropoff: order.dropoff)
 
-                // 4. 发丝线
-                Divider().overlay(AppColor.border)
+                    // 4. 发丝线
+                    Divider().overlay(AppColor.border)
 
-                // 5. 时间说明 —— 价格
-                HStack(spacing: AppSpacing.sm) {
-                    Text(order.note.text)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .lineLimit(1)
-                    Spacer(minLength: AppSpacing.sm)
-                    Text(order.amountText)
-                        .font(AppFont.subheadline.weight(.semibold))
-                        .foregroundStyle(AppColor.textPrimary)
-                        .monospacedDigit()
+                    // 5. 时间说明 —— 价格
+                    HStack(spacing: AppSpacing.sm) {
+                        Text(order.note.text)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .lineLimit(1)
+                        Spacer(minLength: AppSpacing.sm)
+                        Text(order.amountText)
+                            .font(AppFont.subheadline.weight(.semibold))
+                            .foregroundStyle(AppColor.textPrimary)
+                            .monospacedDigit()
+                    }
                 }
             }
+            .contentShape(Rectangle())
         }
-        .contentShape(Rectangle())
-        .onTapGesture { onSelectOrder(order.id) }
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isButton)
     }
 
     /// 起终点一行。两端各自截断、不换行 ——

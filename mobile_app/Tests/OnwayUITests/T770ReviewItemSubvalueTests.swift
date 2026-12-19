@@ -81,19 +81,19 @@ final class T770ReviewItemSubvalueTests: XCTestCase {
                       "AppKeyValueRow 调用处透传 symbol / chips")
         XCTAssertTrue(body.contains(".truncationMode(.tail)"),
                       "尾部省略显式写出")
-        // Note 展开：可点 More（onTapGesture）+ 状态切换
+        // Note 展开：可点 More（T804 起走 `AppPlainButton`，原生 Button + .plain）+ 状态切换
         XCTAssertTrue(body.contains("@State private var isNoteExpanded = false"),
                       "Note 展开态 @State")
         XCTAssertTrue(body.contains("isNoteExpanded.toggle()"),
                       "点击 More/Less 真的切换展开")
         XCTAssertTrue(body.contains("Text(isNoteExpanded ? \"Less\" : \"More\")"),
                       "折叠态 More、展开态 Less")
-        XCTAssertTrue(body.contains(".onTapGesture { isNoteExpanded.toggle() }"),
-                      "More 可点（不是纯视觉）")
+        XCTAssertTrue(body.contains("AppPlainButton(action: { isNoteExpanded.toggle() })"),
+                      "More 可点：原生按钮 AppPlainButton（T804，不再用点击手势伪装）")
         XCTAssertTrue(body.contains(".lineLimit(isNoteExpanded ? nil : 2)"),
                       "展开后取消 2 行 clamp")
-        XCTAssertTrue(body.contains(".accessibilityAddTraits(.isButton)"),
-                      "More 的按钮无障碍特征")
+        XCTAssertTrue(body.contains(".accessibilityLabel(isNoteExpanded ? \"Less\" : \"More\")"),
+                      "More/Less 的读屏文案保留（isButton 语义由原生 Button 给，不再手补）")
     }
 
     // MARK: - 结构：AppKeyValueRow 新签名（带默认值，旧 16 处零改）

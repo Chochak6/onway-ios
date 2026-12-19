@@ -507,30 +507,30 @@ public struct HomeContent<CarryContent: View>: View {
 
     /// `.swap{width:36px;height:36px;border-radius:50%;background:var(--surface);
     /// border:1px solid var(--line);box-shadow:0 3px 8px rgba(15,23,42,.09);color:var(--brand)}`
-    /// —— 白圆底 + 发丝边 + 主色箭头；用 Image + onTapGesture（页面层禁裸 Button，G-14）。
+    /// —— 白圆底 + 发丝边 + 主色箭头；原用 Image + onTapGesture（页面层禁裸 Button，G-14）。
+    /// T804：改走 `AppPlainButton`（原生 Button + `.buttonStyle(.plain)`），按钮语义由系统给。
     private var swapButton: some View {
-        Image(systemName: AppIcon.Field.swap)
-            .font(AppFont.body.weight(.semibold))
-            .foregroundStyle(AppColor.primary)
-            .frame(width: AddressTileSpec.swapSize, height: AddressTileSpec.swapSize)
-            .background {
-                Circle()
-                    .fill(AppColor.surface)
-                    .shadow(
-                        color: AppColor.textPrimary.opacity(0.09),
-                        radius: AddressTileSpec.swapShadowRadius,
-                        x: 0,
-                        y: AddressTileSpec.swapShadowY
-                    )
-            }
-            .overlay {
-                Circle().strokeBorder(AppColor.hairline, lineWidth: AppStroke.hairline)
-            }
-            .contentShape(Circle())
-            .onTapGesture(perform: onSwap)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(L10n.text("send.place.swap"))
-            .accessibilityAddTraits(.isButton)
+        AppPlainButton(action: onSwap) {
+            Image(systemName: AppIcon.Field.swap)
+                .font(AppFont.body.weight(.semibold))
+                .foregroundStyle(AppColor.primary)
+                .frame(width: AddressTileSpec.swapSize, height: AddressTileSpec.swapSize)
+                .background {
+                    Circle()
+                        .fill(AppColor.surface)
+                        .shadow(
+                            color: AppColor.textPrimary.opacity(0.09),
+                            radius: AddressTileSpec.swapShadowRadius,
+                            x: 0,
+                            y: AddressTileSpec.swapShadowY
+                        )
+                }
+                .overlay {
+                    Circle().strokeBorder(AppColor.hairline, lineWidth: AppStroke.hairline)
+                }
+                .contentShape(Circle())
+        }
+        .accessibilityLabel(L10n.text("send.place.swap"))
     }
 
     /// 2pt 竖线：D 未填 → 虚线（`primaryBorderSoft`），已填 → 点线（`primary`）。
@@ -563,59 +563,58 @@ public struct HomeContent<CarryContent: View>: View {
         onTapMap: @escaping () -> Void
     ) -> some View {
         HStack(alignment: .top, spacing: AddressTileSpec.contentGap) {
-            HStack(alignment: .top, spacing: AddressTileSpec.contentGap) {
-                addressBadge(letter: letter, isPickup: isPickup)
-                    .fixedSize()
-                    .layoutPriority(0)
+            AppPlainButton(action: onTapRow) {
+                HStack(alignment: .top, spacing: AddressTileSpec.contentGap) {
+                    addressBadge(letter: letter, isPickup: isPickup)
+                        .fixedSize()
+                        .layoutPriority(0)
 
-                VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                    if isEmpty(address) {
-                        // T787 空态（设计稿 `01-home-empty-light.png` / `render.py` `filled=False`）：
-                        // 主行是**占位文案** `Pickup location` / `Drop-off location`，
-                        // `.tx b.ph{color:var(--ink3);font-weight:500}` —— ink3 色 + 500 字重
-                        //（已填态是 ink + 600）。副行是引导句。空态**没有**联系人行。
-                        Text(isPickup ? HomeCopy.pickupPlaceholder : HomeCopy.dropoffPlaceholder)
-                            .font(AppFont.title.weight(.medium))
-                            .foregroundStyle(AppColor.textTertiary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .multilineTextAlignment(.leading)
-
-                        Text(isPickup ? HomeCopy.pickupHint : HomeCopy.dropoffHint)
-                            .font(AppFont.footnote)
-                            .foregroundStyle(AppColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .multilineTextAlignment(.leading)
-                    } else {
-                        Text(address.name)
-                            .font(AppFont.title.weight(.semibold))
-                            .foregroundStyle(AppColor.textPrimary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .multilineTextAlignment(.leading)
-
-                        if let region = trimmed(address.region) {
-                            Text(region)
-                                .font(AppFont.footnote)
-                                .foregroundStyle(AppColor.textSecondary)
+                    VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                        if isEmpty(address) {
+                            // T787 空态（设计稿 `01-home-empty-light.png` / `render.py` `filled=False`）：
+                            // 主行是**占位文案** `Pickup location` / `Drop-off location`，
+                            // `.tx b.ph{color:var(--ink3);font-weight:500}` —— ink3 色 + 500 字重
+                            //（已填态是 ink + 600）。副行是引导句。空态**没有**联系人行。
+                            Text(isPickup ? HomeCopy.pickupPlaceholder : HomeCopy.dropoffPlaceholder)
+                                .font(AppFont.title.weight(.medium))
+                                .foregroundStyle(AppColor.textTertiary)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .multilineTextAlignment(.leading)
-                        }
 
-                        contactRow(for: address, isPickup: isPickup)
+                            Text(isPickup ? HomeCopy.pickupHint : HomeCopy.dropoffHint)
+                                .font(AppFont.footnote)
+                                .foregroundStyle(AppColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.leading)
+                        } else {
+                            Text(address.name)
+                                .font(AppFont.title.weight(.semibold))
+                                .foregroundStyle(AppColor.textPrimary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.leading)
+
+                            if let region = trimmed(address.region) {
+                                Text(region)
+                                    .font(AppFont.footnote)
+                                    .foregroundStyle(AppColor.textSecondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .multilineTextAlignment(.leading)
+                            }
+
+                            contactRow(for: address, isPickup: isPickup)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .layoutPriority(1)
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
-            .onTapGesture(perform: onTapRow)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
 
             mapButton(action: onTapMap)
         }
@@ -881,14 +880,16 @@ public struct HomeQuickEntries: View {
             AppFormDivider()
 
             if let onSavedRoutes {
-                AppListRow(
-                    symbol: AppIcon.Field.saved,
-                    title: HomeCopy.savedRoutesTitle,
-                    showsChevron: true
-                )
-                .padding(.vertical, AppSpacing.sm)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onSavedRoutes)
+                AppPlainButton(action: onSavedRoutes) {
+                    AppListRow(
+                        symbol: AppIcon.Field.saved,
+                        title: HomeCopy.savedRoutesTitle,
+                        showsChevron: true,
+                        announcesAsButton: false
+                    )
+                    .padding(.vertical, AppSpacing.sm)
+                    .contentShape(Rectangle())
+                }
             } else {
                 AppListRow(
                     symbol: AppIcon.Field.saved,
@@ -902,14 +903,16 @@ public struct HomeQuickEntries: View {
             AppFormDivider()
 
             if let onHistory {
-                AppListRow(
-                    symbol: AppIcon.Field.timeline,
-                    title: HomeCopy.historyTitle,
-                    showsChevron: true
-                )
-                .padding(.vertical, AppSpacing.sm)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onHistory)
+                AppPlainButton(action: onHistory) {
+                    AppListRow(
+                        symbol: AppIcon.Field.timeline,
+                        title: HomeCopy.historyTitle,
+                        showsChevron: true,
+                        announcesAsButton: false
+                    )
+                    .padding(.vertical, AppSpacing.sm)
+                    .contentShape(Rectangle())
+                }
             } else {
                 AppListRow(
                     symbol: AppIcon.Field.timeline,
