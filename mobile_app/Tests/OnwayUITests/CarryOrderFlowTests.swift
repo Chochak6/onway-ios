@@ -292,7 +292,10 @@ final class CarryOrderFlowTests: XCTestCase {
         XCTAssertTrue(home.contains("routes.publishRoute(routeDraft)"), "发布必须复用既有 RouteRepository.publishRoute")
         XCTAssertTrue(home.contains("carryOrderPublished = true"))
         XCTAssertTrue(home.contains("carryMatchingCardVisible = true"))
-        XCTAssertTrue(home.contains("CarryMatchingCard(draft: carryOrderDraft)"), "发布成功回首页显示悬浮卡")
+        XCTAssertTrue(
+            home.contains("CarryMatchingCard(draft: carryOrderDraft, onTap: { path.append(.carryAvailable) })"),
+            "T843：发布成功回首页显示悬浮卡，整卡可点进匹配列表"
+        )
         XCTAssertTrue(home.contains("mapPickerTarget = .carryOrigin"))
         XCTAssertTrue(home.contains("mapPickerTarget = .carryDestination"))
         XCTAssertTrue(home.contains("carry.order.publishFailed"), "失败文案走 L10n key")
@@ -366,5 +369,57 @@ final class CarryOrderFlowTests: XCTestCase {
             XCTAssertNotEqual(text, key, "\(key) 未解析，界面会显示 key 原文")
         }
         XCTAssertEqual(L10n.text("carry.order.matching.departingToday", ["15:00"]).contains("15:00"), true)
+    }
+
+    // MARK: - T843 悬浮卡整卡可点 → 匹配列表
+
+    /// 整卡用 `AppPlainButton`（原生 `Button`）包住，不手写手势；默认参数保快照不变。
+    func testCarryMatchingCardIsNativePlainButton() throws {
+        let card = try source("Sources/OnwayUI/Carry/CarryMatchingCard.swift")
+        XCTAssertTrue(
+            card.contains("AppPlainButton(action: onTap)"),
+            "T843：整卡必须用 AppPlainButton（原生 Button）包住"
+        )
+        XCTAssertTrue(
+            card.contains("onTap: @escaping () -> Void = {}"),
+            "T843：onTap 参数默认空闭包（既有快照/预览调用不需改）"
+        )
+        XCTAssertTrue(card.contains(".accessibilityLabel("), "T843：保留读屏 label")
+        XCTAssertTrue(
+            card.contains("CarryOrderCopy.matchingTitle"),
+            "T843：读屏 label 仍念出标题"
+        )
+        XCTAssertFalse(card.contains("onTapGesture"), "T843：不得用 onTapGesture 伪装按钮")
+        XCTAssertFalse(card.contains("\nButton("), "T843：不得裸 Button(（用 AppPlainButton）")
+    }
+
+    /// 行为：卡确实持有并转发 `onTap`（默认空闭包；传入闭包可被触发一次）。
+    func testCarryMatchingCardForwardsOnTap() {
+        var taps = 0
+        let card = CarryMatchingCard(draft: readyDraft(), onTap: { taps += 1 })
+        let storedAction = Mirror(reflecting: card).children
+            .first { $0.label == "onTap" }?.value as? () -> Void
+        XCTAssertNotNil(storedAction, "T843：CarryMatchingCard 必须持有 onTap 回调")
+        storedAction?()
+        XCTAssertEqual(taps, 1, "T843：onTap 必须可触发且只触发一次")
+
+        let defaultCard = CarryMatchingCard(draft: readyDraft())
+        XCTAssertNotNil(
+            Mirror(reflecting: defaultCard).children.first { $0.label == "onTap" }?.value as? () -> Void,
+            "T843：不传 onTap 时也必须有默认空闭包（快照/预览安全）"
+        )
+    }
+
+    /// 接线：HomeView 浮卡 `onTap` 推 `.carryAvailable`；匹配列表的返回/更换路线仍走既有路由。
+    func testHomeViewMatchingCardTapOpensCarryAvailable() throws {
+        let home = try source("Sources/OnwayUI/Home/HomeView.swift")
+        XCTAssertTrue(
+            home.contains("CarryMatchingCard(draft: carryOrderDraft, onTap: { path.append(.carryAvailable) })"),
+            "T843：点浮卡 → 进匹配列表（.carryAvailable）"
+        )
+        XCTAssertTrue(home.contains("case .carryAvailable:"), "既有匹配列表路由/页面仍在")
+        let afterChangeRoute = home.components(separatedBy: "onChangeRoute: {").last ?? ""
+        XCTAssertTrue(afterChangeRoute.contains("segmentState = .carry"), "T837：更换路线仍回承运段")
+        XCTAssertTrue(afterChangeRoute.contains("path.removeAll()"), "T837：更换路线仍清栈回首页")
     }
 }
