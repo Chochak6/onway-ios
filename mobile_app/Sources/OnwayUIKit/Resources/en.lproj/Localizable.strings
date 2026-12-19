@@ -696,6 +696,52 @@
 	<string>Request submitted · waiting to be accepted</string>
 	<key>home.active.waiting</key>
 	<string>Waiting to be accepted</string>
+	<key>home.address.detail.addressLabel</key>
+	<string>Address</string>
+	<key>home.address.detail.addressPlaceholder</key>
+	<string>Search for an address</string>
+	<key>home.address.detail.close</key>
+	<string>Close</string>
+	<key>home.address.detail.confirm</key>
+	<string>Confirm</string>
+	<key>home.address.detail.contactNameLabel</key>
+	<string>Contact name</string>
+	<key>home.address.detail.contactPhoneLabel</key>
+	<string>Contact number</string>
+	<key>home.address.detail.dropoffTitle</key>
+	<string>Dropoff details</string>
+	<key>home.address.detail.floorLabel</key>
+	<string>Floor and unit no.</string>
+	<key>home.address.detail.floorPlaceholder</key>
+	<string>e.g. 12-08, Tower B</string>
+	<key>home.address.detail.namePlaceholder</key>
+	<string>Full name</string>
+	<key>home.address.detail.phonePlaceholder</key>
+	<string>Phone number</string>
+	<key>home.address.detail.pickupTitle</key>
+	<string>Pickup details</string>
+	<key>home.address.search.chooseOnMap</key>
+	<string>Choose on map</string>
+	<key>home.address.search.clear</key>
+	<string>Clear</string>
+	<key>home.address.search.close</key>
+	<string>Close</string>
+	<key>home.address.search.dropoffTitle</key>
+	<string>Edit dropoff address</string>
+	<key>home.address.search.emptyPrompt</key>
+	<string>Search for an address or choose it on the map.</string>
+	<key>home.address.search.failed</key>
+	<string>Search failed. Please try again.</string>
+	<key>home.address.search.loading</key>
+	<string>Searching…</string>
+	<key>home.address.search.noResults</key>
+	<string>No matching places found.</string>
+	<key>home.address.search.pickupTitle</key>
+	<string>Edit pickup address</string>
+	<key>home.address.search.placeholder</key>
+	<string>Search for an address</string>
+	<key>home.address.search.retry</key>
+	<string>Retry</string>
 	<key>home.card.inProgressCount</key>
 	<string>%@ in progress</string>
 	<key>home.card.pickedUpArriving</key>

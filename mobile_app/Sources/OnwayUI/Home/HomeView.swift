@@ -82,16 +82,7 @@ struct SendRequestValidationError: Error {
     let message: String
 }
 
-// MARK: - 首页 Send 段：联系人抽屉 / 地图选点目标（T733）
-
-/// 首页 Send 段地址卡打开中的联系人抽屉。
-enum HomeContactTarget: String, Identifiable, Equatable {
-    /// P 行 → Sender details（预填当前寄件联系人 = 账号本人姓名电话）。
-    case sender
-    /// D 行 → Recipient details（未填时两栏空白、Save 禁用）。
-    case recipient
-    var id: String { rawValue }
-}
+// MARK: - 首页 Send 段：地址详情 / 地图选点目标（T733 · T842）
 
 /// 首页 Send 段地图选点目标（P / D 右侧地图圆钮）。
 enum HomeMapTarget: String, Identifiable, Equatable {
@@ -103,23 +94,6 @@ enum HomeMapTarget: String, Identifiable, Equatable {
     var id: String { rawValue }
 }
 
-
-// MARK: - T802：联系人弹层文案（下沉后的 AppContactSheet 由本页注入）
-
-/// 联系人弹层的文案。原 `HomeContactSheet` 里直接引用 `HomeCopy`，下沉成 UIKit 原语后
-/// 文案改由调用方注入（组件不认页面文案命名空间）。
-private enum HomeContactSheetCopy {
-    static func value(isSender: Bool) -> AppContactSheetCopy {
-        AppContactSheetCopy(
-            subtitle: isSender ? HomeCopy.senderSheetSubtitle : HomeCopy.recipientSheetSubtitle,
-            nameLabel: HomeCopy.fullNameLabel,
-            namePlaceholder: isSender ? "" : HomeCopy.recipientNamePlaceholder,
-            phoneLabel: HomeCopy.phoneLabel,
-            phonePlaceholder: HomeCopy.phonePlaceholder,
-            saveTitle: HomeCopy.contactSave
-        )
-    }
-}
 
 public struct HomeView: View {
 
@@ -163,7 +137,8 @@ public struct HomeView: View {
     /// （`HomeContent` 判 `name` trim 后为空即该侧未填）。
     /// 之前写死 `.samplePickup`，导致真机永远看不到空态、只有快照里能造。
     ///
-    /// 点整块改姓名/电话（Sender details 抽屉），点右侧地图钮走 `MapPickerView` 选点回填地名。
+    /// T842：点地址行打开地址详情弹窗（地址 + 楼层 + 联系人 + 电话），点右侧地图钮仍走
+    /// `MapPickerView` 快路径只改地址。
     @State private var pickupAddress = HomeSendAddress(name: "")
     /// 首页 Send 段地址卡 D 行。联系人未填（`contactName/contactPhone == nil`）时
     /// 卡面显示「+ Add recipient details *」；填了显示联系人行（定稿 13 帧）。
@@ -171,8 +146,16 @@ public struct HomeView: View {
     @State private var dropoffAddress = HomeSendAddress(name: "")
     /// Send as 选择（T732 `SendServiceMode`）：Pooled / Charter。
     @State private var sendServiceMode: SendServiceMode = .pooled
-    /// 打开中的联系人抽屉：Sender details / Recipient details（`AppSheet`）。
-    @State private var contactSheetTarget: HomeContactTarget?
+    /// T842：打开中的地址详情弹窗（取件 / 送达）。nil = 没开。
+    @State private var addressEditTarget: HomeAddressSide?
+    /// 地址详情草稿：楼层 / 联系人 / 电话与地址一起在这份值里，Confirm 才写回。
+    @State private var addressDraft = HomeAddressDetailDraft()
+    /// 详情弹窗里叠的搜索抽屉（`.appSheet(glass:true)` 承载；nil = 没开）。
+    @State private var addressSearchSide: HomeAddressSide?
+    /// 详情弹窗里叠的单点地图（原生 `.sheet(item:)`；nil = 没开）。
+    @State private var addressMapSide: HomeAddressSide?
+    /// 点 `Choose on map` 先关搜索抽屉，等 dismiss 完再打开单点地图的接力状态。
+    @State private var pendingAddressMapSide: HomeAddressSide?
     /// 打开中的地图选点：复用既有 `MapPickerView` 单字段入口。
     @State private var mapPickerTarget: HomeMapTarget?
     /// 复核页 `onAmountChange` 回传整数 RM 换算出的出价。
@@ -410,40 +393,208 @@ public struct HomeView: View {
         self.routes = routes
     }
 
-    // MARK: - Send 段·联系人抽屉 / 地图选点（T733）
+    // MARK: - Send 段·地址详情弹窗 / 地图选点（T733 · T842 接线）
 
-    /// 联系人抽屉配置（`AppSheet`）：标题按当前目标切换；定稿 10/12 帧无关闭叉（只有 grabber）。
-    private var contactSheetConfig: AppSheetConfig {
-        let isSender = (contactSheetTarget ?? .sender) == .sender
-        return AppSheetConfig(
-            title: isSender ? HomeCopy.senderSheetTitle : HomeCopy.recipientSheetTitle,
-            detents: [.medium, .large],
-            showsCloseButton: false
+    /// T842：点地址行 → 打开地址详情（T796 方案 B 底层），从当前首页地址载入草稿。
+    private func openAddressEdit(_ side: HomeAddressSide) {
+        addressDraft = HomeAddressDetailDraft(
+            address: side == .pickup ? pickupAddress : dropoffAddress
+        )
+        pendingAddressMapSide = nil
+        addressSearchSide = nil
+        addressMapSide = nil
+        addressEditTarget = side
+    }
+
+    /// T842：关闭地址详情（右上 × / 取消 / Confirm 之后）。三个状态一起清，避免下次串层。
+    private func dismissAddressEdit() {
+        addressSearchSide = nil
+        addressMapSide = nil
+        pendingAddressMapSide = nil
+        addressEditTarget = nil
+    }
+
+    /// T842：详情里 `Confirm` → 把草稿写回对应一侧的首页地址，然后关详情。
+    private func confirmAddressEdit(for side: HomeAddressSide) {
+        let updated = addressDraft.applyingToHomeAddress()
+        if side == .pickup {
+            pickupAddress = updated
+        } else {
+            dropoffAddress = updated
+        }
+        dismissAddressEdit()
+    }
+
+    /// T842：搜索抽屉选中一条建议 → 只回填地址三字段（`applyAddressSelection` 不碰楼层/联系人）。
+    private func applyAddressSearchResult(_ result: AppSearchResult) {
+        let coordinate = result.coordinate.flatMap {
+            GeoPoint(latitude: $0.latitude, longitude: $0.longitude)
+        }
+        addressDraft.applyAddressSelection(
+            name: result.name,
+            region: result.detail ?? "",
+            coordinate: coordinate
         )
     }
 
-    /// 联系人抽屉内容：预填/空白取当前地址行，Save 写回（去空白后姓名/电话均非空才可点）。
-    @ViewBuilder
-    private var contactSheetContent: some View {
-        let target = contactSheetTarget ?? .sender
-        let isSender = target == .sender
-        let address = isSender ? pickupAddress : dropoffAddress
-        AppContactSheet(
-            copy: HomeContactSheetCopy.value(isSender: isSender),
-            initialName: address.contactName ?? "",
-            initialPhone: address.contactPhone ?? "",
-            onSave: { name, phone in
-                if isSender {
-                    pickupAddress.contactName = name
-                    pickupAddress.contactPhone = phone
-                } else {
-                    dropoffAddress.contactName = name
-                    dropoffAddress.contactPhone = phone
+    /// 地址详情的标题/字段文案（T796 注入式文案；L10n key 在 `home.address.detail.*`）。
+    private func addressDetailCopy(for side: HomeAddressSide) -> HomeAddressDetailCopy {
+        let isPickup = side == .pickup
+        return HomeAddressDetailCopy(
+            title: L10n.text(isPickup ? "home.address.detail.pickupTitle" : "home.address.detail.dropoffTitle"),
+            addressLabel: L10n.text("home.address.detail.addressLabel"),
+            addressPlaceholder: L10n.text("home.address.detail.addressPlaceholder"),
+            floorLabel: L10n.text("home.address.detail.floorLabel"),
+            floorPlaceholder: L10n.text("home.address.detail.floorPlaceholder"),
+            contactNameLabel: L10n.text("home.address.detail.contactNameLabel"),
+            contactPhoneLabel: L10n.text("home.address.detail.contactPhoneLabel"),
+            namePlaceholder: L10n.text("home.address.detail.namePlaceholder"),
+            phonePlaceholder: L10n.text("home.address.detail.phonePlaceholder"),
+            confirmTitle: L10n.text("home.address.detail.confirm")
+        )
+    }
+
+    /// 搜索抽屉文案（`home.address.search.*`）：标题按取件/送达切换，其余共用。
+    private func addressSearchCopy(for side: HomeAddressSide) -> HomeAddressSearchCopy {
+        HomeAddressSearchCopy(
+            title: L10n.text(side == .pickup ? "home.address.search.pickupTitle" : "home.address.search.dropoffTitle"),
+            searchPlaceholder: L10n.text("home.address.search.placeholder"),
+            chooseOnMapTitle: L10n.text("home.address.search.chooseOnMap"),
+            emptyPrompt: L10n.text("home.address.search.emptyPrompt"),
+            loadingText: L10n.text("home.address.search.loading"),
+            noResultsText: L10n.text("home.address.search.noResults"),
+            failedText: L10n.text("home.address.search.failed"),
+            retryText: L10n.text("home.address.search.retry"),
+            closeLabel: L10n.text("home.address.search.close"),
+            clearLabel: L10n.text("home.address.search.clear")
+        )
+    }
+
+    /// 搜索抽屉的呈现绑定（`.appSheet` 要 `Binding<Bool>`）。
+    private var addressSearchPresented: Binding<Bool> {
+        Binding(
+            get: { addressSearchSide != nil },
+            set: { if !$0 { addressSearchSide = nil } }
+        )
+    }
+
+    /// 搜索抽屉配置：T893 复审后由 `AppSheet`（玻璃档）承载 —— 标题/关闭走原生 toolbar、
+    /// 抓手用系统 `.presentationDragIndicator(.visible)`、圆角 36 与玻璃画布由 AppSheet 自带。
+    private func addressSearchSheetConfig(for side: HomeAddressSide) -> AppSheetConfig {
+        AppSheetConfig(
+            title: addressSearchCopy(for: side).title,
+            detents: [.large],
+            showsCloseButton: true,
+            glass: true
+        )
+    }
+
+    /// T842 地址详情弹窗：原生 `.sheet` + `NavigationStack`；标题与关闭由原生 toolbar 承担
+    /// （T796 方向纠正：不再自造弹窗壳/圆角/grabber）。圆角 36（T893 P2）。
+    private func addressEditorSheet(for side: HomeAddressSide) -> some View {
+        NavigationStack {
+            // T860：详情内容铺在玻璃画布上（玻璃输入槽/主按钮透出画布光斑）。
+            // topLeading：ZStack 默认垂直居中会把表单悬在屏幕中间（实测顶部空出 ~120pt）。
+            ZStack(alignment: .topLeading) {
+                AppGlassCanvas()
+                HomeAddressEditSheet(
+                    copy: addressDetailCopy(for: side),
+                    side: side,
+                    draft: $addressDraft,
+                    onTapAddress: {
+                        // 点 Address 行 → 叠纯搜索抽屉（T842 方案 B；AppSheet glass 承载）。
+                        addressSearchSide = side
+                    },
+                    onTapMap: {
+                        // 地址行右侧地图小钮 = 选点快路径（只换地址，楼层/联系人由草稿保留）。
+                        addressMapSide = side
+                    },
+                    onConfirm: {
+                        confirmAddressEdit(for: side)
+                    }
+                )
+            }
+            .navigationTitle(addressDetailCopy(for: side).title)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    AppPlainButton(action: { dismissAddressEdit() }) {
+                        AppGlyphView(.close, size: 16, weight: .semibold)
+                            .foregroundStyle(AppGlassColor.ink)
+                            .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(L10n.text("home.address.search.close"))
                 }
-                contactSheetTarget = nil
+            }
+            // T893：搜索抽屉改由 `AppSheet(glass:true)` 承载 —— HomeAddressSearchSheet 是纯内容层，
+            // 不再自绘 grabber / 标题 / 圆形关闭钮。子层仍挂在详情弹窗自己的视图上，底层详情不销毁。
+            .appSheet(
+                isPresented: addressSearchPresented,
+                config: addressSearchSheetConfig(for: side),
+                onClose: { addressSearchSide = nil }
+            ) {
+                HomeAddressSearchSheet(
+                    copy: addressSearchCopy(for: side),
+                    initialQuery: addressDraft.addressName,
+                    onPick: { result in
+                        applyAddressSearchResult(result)
+                        addressSearchSide = nil
+                    },
+                    onChooseOnMap: {
+                        // 先关搜索抽屉；它收起后（onDisappear）再接力开地图。
+                        pendingAddressMapSide = side
+                        addressSearchSide = nil
+                    }
+                )
+                .onDisappear { presentPendingAddressMap() }
+            }
+            // 单点地图：原生 `.sheet(item:)`，圆角 36（T893 P2；`AppRadius.sheet` = 36，
+            // 与 AppGlassRadius.sheet 同值 —— 既有 CornerRadiusConsistencyTests 只认 AppRadius.sheet）。
+            .sheet(item: $addressMapSide) { mapSide in
+                addressMapPicker(for: mapSide)
+                    .presentationCornerRadius(AppRadius.sheet)
+            }
+        }
+        .presentationDetents([.large])
+        .presentationCornerRadius(AppRadius.sheet)
+    }
+
+    /// 搜索抽屉收起后若用户点的是 `Choose on map`，接力打开单点地图。
+    /// `.appSheet` 没有 onDismiss 回调，由内容的 `onDisappear` 触发；等收起动画走完再 present。
+    private func presentPendingAddressMap() {
+        guard let side = pendingAddressMapSide else { return }
+        pendingAddressMapSide = nil
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            addressMapSide = side
+        }
+    }
+
+    /// 详情弹窗里的单点地图（`lockedRole` + `onConfirmSingle`）：只回填地址三字段
+    /// （`applyAddressSelection`），楼层/联系人保留。
+    private func addressMapPicker(for side: HomeAddressSide) -> some View {
+        MapPickerView(
+            locationProvider: locationProvider,
+            lockedRole: side == .pickup ? .pickup : .dropoff,
+            initialPoint: addressDraft.coordinate.map {
+                MapPickerPoint(coordinate: $0, address: addressDraft.addressName)
+            },
+            onConfirmSingle: { point in
+                addressDraft.applyAddressSelection(
+                    name: point.displayText,
+                    region: "",
+                    coordinate: point.coordinate
+                )
+                addressMapSide = nil
+            },
+            onBack: {
+                addressMapSide = nil
             }
         )
-        .id(target)
+        .ignoresSafeArea(edges: .bottom)
     }
 
     /// 地图选点（复用既有 `MapPickerView` 单字段入口：`lockedRole` + `onConfirmSingle`）：
@@ -599,16 +750,9 @@ public struct HomeView: View {
         .sheet(item: $mapPickerTarget) { target in
             mapPickerSheet(for: target)
         }
-        // T733：联系人抽屉（Sender details / Recipient details，走既有 AppSheet）。
-        .appSheet(
-            isPresented: Binding(
-                get: { contactSheetTarget != nil },
-                set: { if !$0 { contactSheetTarget = nil } }
-            ),
-            config: contactSheetConfig,
-            onClose: { contactSheetTarget = nil }
-        ) {
-            contactSheetContent
+        // T842：点首页地址行 → 地址详情弹窗（T796 方案 B 底层；Address 行再叠搜索抽屉）。
+        .sheet(item: $addressEditTarget) { side in
+            addressEditorSheet(for: side)
         }
     }
 
@@ -950,31 +1094,13 @@ public struct HomeView: View {
         //
         // 问候语副标题：T733 起按 Sender v3 定稿 01/08/13 帧**已移除** ——
         // 首页顶部只有 `Send / Carry` 分段，不再有问候语行（`subtitle: nil`）。
-        AppScreen(title: "", subtitle: nil, titleDisplayMode: .inline) {
-            // ─────────────────────────────────────────────────────────────
-            // ⚠ 与 T170 的交接契约（本卡先按目标形态写，见下）
-            // ─────────────────────────────────────────────────────────────
-            // 这里调的是 **T170 落地后的** `HomeContent` 契约：
-            //
-            //     public init(onSendEntry: @escaping () -> Void = {})
-            //
-            // 两个变化，都由「承运变成第二个 Tab」直接推出：
-            //
-            //   1. `segment:` 消失 —— 分段不存在了，内容层不该再被问「你是哪一段」。
-            //      内容层只剩一种内容：寄件首页。
-            //
-            //   2. `onCarryEntry` 消失 —— 本页**没有**承运入口了（它在 Carry Tab）。
-            //      一个所有调用方都只能传 `{}` 的参数是死参数：它不表达任何意图，
-            //      却会让人以为「这里本该有承运入口，只是没接」。
-            //      按「用类型把错法堵死」的口径，它必须删掉而不是留着占位。
-            //
-            // 当前 `HomeContent.swift` 仍是旧签名（`segment:` + `onCarryEntry`），
-            // 所以本文件与它在 T170 落地前**编不过**。这是卡面明确接受的中间态：
-            // 本卡负责的范围内（`HomeView` / `OnwayApp` / Tests）
-            // 不存在任何残留的分段引用；唯一编不过的位置在 T170 的 `HomeContent.swift`。
-            //
-            // 为什么不在本卡顺手把 `HomeContent` 也改了：它正被 T170 并行改造，
-            // 两边同时改同一个文件必然互相覆盖。
+        // T860（玻璃重设计 ④）：旧 `AppScreen(title: "")` 外壳（纯色 canvas + 隐藏导航栏）
+        // 换成玻璃页面骨架：`AppGlassCanvas` 底 + ScrollView 内容流。分段落进 `HomeContent`
+        // 内部（它同时是大标题 `Send` 的渲染点），底部悬浮条照旧走 `AppFooterBar`。
+        ZStack {
+            AppGlassCanvas()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
             HomeContent(
                 segment: segmentState,
                 onSelectSegment: { selected in
@@ -1010,8 +1136,8 @@ public struct HomeView: View {
                 pickup: pickupAddress,
                 dropoff: dropoffAddress,
                 serviceMode: sendServiceMode,
-                onTapPickup: { contactSheetTarget = .sender },
-                onTapDropoff: { contactSheetTarget = .recipient },
+                onTapPickup: { openAddressEdit(.pickup) },
+                onTapDropoff: { openAddressEdit(.dropoff) },
                 onPickupMap: { mapPickerTarget = .pickup },
                 onDropoffMap: { mapPickerTarget = .dropoff },
                 onSwap: {
@@ -1030,33 +1156,47 @@ public struct HomeView: View {
                     path.append(.sendParcel)
                 }
             )
-        } footer: {
-            // 进行中小卡（T424）：刚提交完一单时贴在 TabBar 上方浮一层。
-            //
-            // 形态按用户最新定稿：**透明原生底栏上的浮层**，不加灰底横条——
-            // 底栏本身的透明化由 T427 恢复系统半透明材质，本卡不碰。
-            // 小卡只做轻浮层：半透明材质底 + 一行文案 + chevron，高度 ≤44。
-            // `AppScreen` 的 footer 走 `safeAreaInset(.bottom)`，内容自动避让、
-            // 键盘弹起时一起上顶，不需要手算避让高度。
-            //
-            // 没有在途单（`submittedOrderId == nil`）时整条不渲染：
-            // 小卡是「我刚发了单」的信号，不是常驻入口。
-            if submittedOrderId != nil {
-                inProgressCard
+                }
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.top, AppSpacing.lg)
+                .padding(.bottom, AppSpacing.xxl + AppSpacing.xxl)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            // T832/T829：发布成功后回承运首页 + Tab bar 上方悬浮卡「正在匹配订单」
-            // （只在承运段显示；Sender 的浮卡与它互不抢：各自按各自信号出现）。
-            // T843：整卡可点 → 匹配列表（`.carryAvailable`，恢复 T832 换新主页后丢的入口）。
-            if carryMatchingCardVisible, segmentState == .carry {
-                CarryMatchingCard(draft: carryOrderDraft, onTap: { path.append(.carryAvailable) })
-            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        // 整段藏起导航栏（T487）：大标题与导航栏底线、标准栏高都不留。
-        // 子页面（push 进来）会按自己的需要恢复导航栏 ——
-        // `.toolbar(.hidden)` 只在这一页生效，push 后子页有自己的栏。
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            AppFooterBar { homeFooter }
+        }
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
+    }
+
+    /// T860：首页底部悬浮条（进行中小卡 / 承运匹配卡）。
+    /// 旧写法挂在 `AppScreen` 的 footer 槽；换玻璃页壳后仍走 `AppFooterBar` +
+    /// `safeAreaInset(.bottom)` —— 悬浮位置与「只有有信号时才渲染」的规则不动。
+    @ViewBuilder
+    private var homeFooter: some View {
+        // 进行中小卡（T424）：刚提交完一单时贴在 TabBar 上方浮一层。
+        //
+        // 形态按用户最新定稿：**透明原生底栏上的浮层**，不加灰底横条——
+        // 底栏本身的透明化由 T427 恢复系统半透明材质，本卡不碰。
+        // 小卡只做轻浮层：半透明材质底 + 一行文案 + chevron，高度 ≤44。
+        // `AppScreen` 的 footer 走 `safeAreaInset(.bottom)`，内容自动避让、
+        // 键盘弹起时一起上顶，不需要手算避让高度。
+        //
+        // 没有在途单（`submittedOrderId == nil`）时整条不渲染：
+        // 小卡是「我刚发了单」的信号，不是常驻入口。
+        if submittedOrderId != nil {
+            inProgressCard
+        }
+        // T832/T829：发布成功后回承运首页 + Tab bar 上方悬浮卡「正在匹配订单」
+        // （只在承运段显示；Sender 的浮卡与它互不抢：各自按各自信号出现）。
+        // T843：整卡可点 → 匹配列表（`.carryAvailable`，恢复 T832 换新主页后丢的入口）。
+        if carryMatchingCardVisible, segmentState == .carry {
+            CarryMatchingCard(draft: carryOrderDraft, onTap: { path.append(.carryAvailable) })
+        }
     }
 
     /// 匹配悬浮卡（T697 拆层，T707 放大/可收窗）：状态标题 + 单号路线副行。
