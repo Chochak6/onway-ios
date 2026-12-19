@@ -1,30 +1,3 @@
-// OnwayUIKit —— 基础原语：底部抽屉
-//
-// 规格来源：COMPONENTS.md §2.9（AppSheet）
-//
-// 底部抽屉与全屏模态。出现页面：B10 取消确认（若用 sheet 形态）、
-// B3 时间窗选择（`Schedule pickup` 抽屉）、C3 货物限制多选。
-//
-// 五态（规格 §2.9.4）：
-// - default  可下拉关闭
-// - loading  **禁用关闭**（interactiveDismissDisabled(true)）；内容区显示 loading
-// - disabled 关闭按钮仍可用（**不许把用户关在里面**）
-// - error    抽屉内行内错误 + 重试，**抽屉不关**
-// - empty    N/A
-//
-// 一个真正的坑（规格 §2.9.4 的 loading 与 disabled 相邻但含义相反）：
-//   loading  → 禁止用户用下拉手势关掉，因为操作正在进行
-//   disabled → 必须允许关闭，否则用户被困住
-// 两者同时出现时，**可关闭优先**（用户不能被关在里面），因此
-// interactiveDismissDisabled 只在 loading 且未 disabled 时生效。
-//
-// AX3：`.medium` detent 可能装不下 → 自动切 `.large`（规格 §2.9.7）。
-//
-// T869（玻璃重设计 02b）：`AppSheetConfig` 加 **additive** `glass: Bool = false`。
-//   · 默认 `false` = 旧 `AppColor.surface` 底 + 旧标题字阶（**一字未改**，旧页面/旧基线零漂移）；
-//   · `true` = 抽屉底铺 T857 `AppGlassCanvas`、顶部圆角 `AppGlassRadius.sheet`（36）、
-//     正文标题 `t22/ink`、关闭 `xmark` 用 `ink2`（设计板 `components/11-sheet.png`）。
-
 import SwiftUI
 
 /// 抽屉配置。与视图分离，便于单测与预览。
@@ -93,10 +66,6 @@ public struct AppSheetModifier<SheetContent: View>: ViewModifier {
     }
 
     private var sheetBody: some View {
-        // T795（用户硬要求：弹窗一律基于 iOS 原生组件，不自造）：
-        //   · grabber → **系统** `.presentationDragIndicator(.visible)`（不再手绘 Capsule）；
-        //   · header 标题 + 关闭 → **原生** `NavigationStack` + `.toolbar`
-        //     （`ToolbarItem(placement: .cancellationAction)`），不再手搓 28pt 圆按钮。
         NavigationStack {
             sheetContent
                 .navigationTitle(config.title)
@@ -106,7 +75,6 @@ public struct AppSheetModifier<SheetContent: View>: ViewModifier {
                 .toolbar {
                     if config.showsCloseButton {
                         ToolbarItem(placement: .cancellationAction) {
-                            // 关闭按钮始终可用 —— 包括 disabled 态（规格 §2.9.4：不许把用户关在里面）
                             Button(L10n.text("a11y.close")) {
                                 onClose()
                                 isPresented = false
@@ -123,16 +91,12 @@ public struct AppSheetModifier<SheetContent: View>: ViewModifier {
             }
         }
         .presentationDetents(effectiveDetents)
-        // T795：顶部大圆角 = `AppRadius.sheet`（36pt，Apple Maps iOS 26 浮层抽屉观感）。
-        // T869：玻璃档走同为 36 的 `AppGlassRadius.sheet`。
         .presentationCornerRadius(config.glass ? AppGlassRadius.sheet : AppRadius.sheet)
-        // 系统画的抓手，替代原手绘 Capsule。
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(shouldBlockDismiss)
         .accessibilityAddTraits(.isModal)
     }
 
-    /// 抽屉内容区（标题与关闭已在原生 toolbar 里，这里只剩正文）。
     private var sheetContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AppSpacing.md) {
@@ -168,7 +132,6 @@ public struct AppSheetModifier<SheetContent: View>: ViewModifier {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
-            // 规格 §2.9.4：error 态抽屉不关，只给重试
             AppButton(retryTitle, style: .secondary, action: onRetry)
                 .frame(maxWidth: AppSpacing.xxl * 6)
         }
@@ -177,16 +140,12 @@ public struct AppSheetModifier<SheetContent: View>: ViewModifier {
 
     // MARK: - 派生行为
 
-    /// 禁止下拉关闭的条件：
-    /// 1. 正在进行中（isDismissible == false 是调用方表达这个意图的方式）
-    /// 2. 且当前不是「内容已失败」——失败时要让用户能退出
     private var shouldBlockDismiss: Bool {
         guard !config.isDismissible else { return false }
         if case .error = phase { return false }
         return true
     }
 
-    /// AX3 下 `.medium` 可能装不下，自动补上 `.large`（规格 §2.9.7）。
     private var effectiveDetents: Set<PresentationDetent> {
         guard dynamicTypeSize >= .accessibility1 else { return config.detents }
         return config.detents.union([.large])
@@ -217,10 +176,6 @@ extension View {
 }
 
 // MARK: - 独立可渲染的抽屉内容体
-//
-// 系统 sheet 是运行时弹层，静态 Preview / snapshot 抓不到弹层本身。
-// 所以把「抽屉内部长什么样」抽成一个可直接渲染的视图：
-// 这样 Preview 与 snapshot 都能真实拍到内容，而不是拍一个空宿主。
 
 public struct AppSheetBody<Content: View>: View {
     private let config: AppSheetConfig
@@ -243,10 +198,6 @@ public struct AppSheetBody<Content: View>: View {
         self.content = content
     }
 
-    // 注意：本结构体仅供 Preview / 快照。内容用裸 VStack 是刻意的——
-    // ImageRenderer 不布局 ScrollView 内容（仓内已实测，见 gate.sh EXEMPT 说明），
-    // 若在此包 ScrollView，快照只剩标题、正文整块消失，基线变假测试。
-    // 真实运行时的 sheet 走 AppSheetModifier.sheetBody，那里有 ScrollView。
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
             header
@@ -308,19 +259,12 @@ public struct AppSheetBody<Content: View>: View {
 }
 
 // MARK: - Previews
-//
-// 规格 §2.9.8 基线清单：medium / loading_nondismissible / error / medium_dark / medium_ax3
 
 private let scheduleConfig = AppSheetConfig(
     title: "Schedule pickup",
     detents: [.medium, .large]
 )
 
-/// Preview 画布高度。
-///
-/// 这里**必须**给定高度：系统 sheet 是运行时弹层，Preview 里没有真实弹层可用，
-/// 只能把抽屉内容体放进一个固定大小的画布来观察。这个高度用于模拟 `.medium` detent
-/// 的可视区，**不是**给文字容器限高（规格 §1.2 禁止的是后者）。
 private let previewSheetHeight: CGFloat = 420
 
 #Preview("Medium") {

@@ -1,18 +1,3 @@
-// OnwayUIKit —— 基础原语：布尔开关
-//
-// 规格来源：COMPONENTS.md §2.4（AppToggle）
-//
-// 出现页面：C3「不限制」互斥项、D1/D2 偏好项。
-//
-// 五态（规格 §2.4.4）：
-// - default  系统开关
-// - loading  N/A —— 开关无异步操作，写操作由上层按钮承担
-// - disabled .disabled(true)
-// - error    N/A —— 布尔值不存在校验失败
-// - empty    N/A
-//
-// AX3：标签过长时改为上下排布（标签在上、开关在下），不让开关被挤出屏幕。
-
 import SwiftUI
 
 public struct AppToggle: View {
@@ -20,7 +5,6 @@ public struct AppToggle: View {
     private let label: String
     @Binding private var isOn: Bool
     private let isEnabled: Bool
-    /// T858 玻璃外观：默认 `false` 保持系统 switch（旧外观/旧快照不变）。
     private let glass: Bool
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -32,7 +16,6 @@ public struct AppToggle: View {
         self.glass = glass
     }
 
-    /// AX3 下改为上下排布。
     private var isAccessibilitySize: Bool {
         dynamicTypeSize >= .accessibility1
     }
@@ -46,7 +29,6 @@ public struct AppToggle: View {
         }
     }
 
-    /// 旧外观：原生系统 switch（与加 `glass` 参数前逐字一致）。
     private var classicBody: some View {
         Group {
             if isAccessibilitySize {
@@ -60,8 +42,6 @@ public struct AppToggle: View {
 
     // MARK: - T858 玻璃开关（additive，仅 glass == true）
 
-    /// 原生 `Toggle` + `AppGlassSwitchToggleStyle`：交互/读屏仍由系统 Toggle 提供，
-    /// 轨道与滑块是纯 SwiftUI 图形（ImageRenderer 可拍、无系统 switch 黄条占位）。
     private var glassBody: some View {
         Group {
             if isAccessibilitySize {
@@ -110,7 +90,6 @@ public struct AppToggle: View {
     private var verticalLayout: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             labelText
-            // 上下排布时仍用 Toggle 承载开关本体，只是把标签挪走
             Toggle(isOn: $isOn) {
                 EmptyView()
             }
@@ -130,8 +109,6 @@ public struct AppToggle: View {
 }
 
 // MARK: - Previews
-//
-// 规格 §2.4.8 基线清单：on / off / disabled / on_dark / on_ax3
 
 #Preview("On") {
     StatefulToggle(initial: true) { binding in

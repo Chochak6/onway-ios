@@ -1,18 +1,3 @@
-// OnwayUIKit —— 基础原语：日期时间选择
-//
-// 规格来源：COMPONENTS.md §2.5（AppDatePicker）
-//
-// 出现页面：B3 期望时间窗、C1 出行时间。
-//
-// 五态（规格 §2.5.4）：
-// - default  显示当前值，`12 Dec 2026, 14:30` 格式
-// - loading  N/A —— 选择器无异步
-// - disabled .disabled(true)
-// - error    过去时间 / 超出范围 → 描边 danger + 行内「时间不能早于现在」
-// - empty    N/A —— 必须有值才有意义；未选时显示占位「Select time」
-//
-// 深色：系统选择器自带深色，**不自绘日历**（规格 §2.5.6）。
-
 import SwiftUI
 
 public struct AppDatePicker: View {
@@ -30,11 +15,9 @@ public struct AppDatePicker: View {
     private let range: ClosedRange<Date>?
     private let errorMessage: String?
     private let isEnabled: Bool
-    /// T858：玻璃槽外观（外层 L1 卡片 + 内层 L2 48pt 输入槽 + 时钟图标）。默认 `false` 旧外观不变。
     private let glass: Bool
 
     /// T841/T858：系统选择器面板的开关。由整行原生 Button 打开（**不再**用 opacity(0.02) 的隐形
-    /// DatePicker 做命中区 —— 那种叠法只有极小的可点区域、且会透出 2% 鬼影）。
     @State private var showPicker = false
 
     public init(
@@ -55,10 +38,6 @@ public struct AppDatePicker: View {
         self.glass = glass
     }
 
-    /// 规格要求的展示格式：`12 Dec 2026, 14:30`
-    ///
-    /// 固定 en_MY 与显式格式，不用 `DateFormatter.dateStyle` 简写——
-    /// 后者在 AX3 / 地区切换下会变成完全不同的串，导致快照天天漂移。
     static let displayFormat = "dd MMM yyyy, HH:mm"
 
     private var formattedValue: String {
@@ -92,7 +71,6 @@ public struct AppDatePicker: View {
                 Spacer(minLength: AppSpacing.xs)
 
                 if !isEnabled {
-                    // 禁用态给非颜色提示（规格 §1.6：禁用除颜色外必须有提示）
                     Text(L10n.text("common.notEditable"))
                         .font(AppFont.caption)
                         .foregroundStyle(AppColor.textDisabled)
@@ -121,15 +99,6 @@ public struct AppDatePicker: View {
         }
     }
 
-    /// 旧外观的值槽：视觉仍是「格式化值文字 + 布局占位」，但**命中区不再是隐形 DatePicker**。
-    ///
-    /// T841/T858 修复：旧实现靠 `DatePicker.opacity(0.02)` 自己吃点击 —— 它只有很小的
-    /// 原生按钮命中区（点行的大部分没反应），还会透出 2% 的「3:00 PM」鬼影。
-    /// 现在：
-    ///   · 布局占位 `datePickerControl.labelsHidden().hidden()`：不画任何像素（无鬼影）、
-    ///     不参与命中（`.allowsHitTesting(false)`），只保留旧基线的槽几何；
-    ///   · 整块槽叠一层透明的原生 `AppPlainButton`（Button + plain）覆盖全部宽度/高度，
-    ///     点整行 → `presentPicker()` → 原生系统 `DatePicker` 面板（popover）。
     private var picker: some View {
         ZStack(alignment: .leading) {
             HStack(spacing: AppSpacing.xs) {
@@ -144,7 +113,7 @@ public struct AppDatePicker: View {
 
             datePickerControl
                 .labelsHidden()
-                .hidden()                     // 只作布局占位：不可见、无鬼影、不参与命中
+                .hidden()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
@@ -166,8 +135,6 @@ public struct AppDatePicker: View {
 
     // MARK: - T858 玻璃日期槽（additive，仅 glass == true）
 
-    /// 玻璃日期槽：外层 L1 玻璃卡（label 在上）+ 内层 L2 48pt 输入槽（时钟/日历 + 日期值）。
-    /// 点击任何一处（整块卡）弹系统选择器；错误 danger 边 + 行内提示；禁用变弱字。
     private var glassBody: some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             glassPickerButton
@@ -251,8 +218,6 @@ public struct AppDatePicker: View {
         showPicker = true
     }
 
-    /// 系统 `DatePicker` 本体：仅由原生 popover 承载。日期/日期时间用 `.graphical` 日历+时间，
-    /// 纯时间用系统 `.wheel`。不自绘任何日历/滚轮。
     @ViewBuilder
     private var nativePickerPanel: some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
@@ -264,8 +229,6 @@ public struct AppDatePicker: View {
         }
         .padding(AppSpacing.lg)
         .background(AppGlassColor.canvas)
-        // iPhone 上 compact popover 会按 anchor（值槽内文字）宽度压缩内容 → 系统日历左右被裁。
-        // 给定总宽 356（iPhone 393/402 均留 ≥18pt 边距）：graphical 日历/时间轮都完整显示。
         .frame(width: 356)
     }
 
@@ -305,13 +268,10 @@ public struct AppDatePicker: View {
             content.datePickerStyle(.graphical)
         }
         #else
-        // macOS 测试宿主没有 .wheel（iOS 专有）；macOS 本就不承载这个交互路径，用图形日历即可。
         content.datePickerStyle(.graphical)
         #endif
     }
 
-    /// 系统 compact `DatePicker` 本体：**仅作旧基线的布局占位**（hidden + allowsHitTesting false）。
-    /// 实际弹出的选择器是 `nativePickerControl`（graphical/wheel 的系统 DatePicker）。
     @ViewBuilder
     private var datePickerControl: some View {
         if let range {
@@ -342,10 +302,7 @@ public struct AppDatePicker: View {
 }
 
 // MARK: - Previews
-//
-// 规格 §2.5.8 基线清单：dateTime / error / disabled / dateTime_dark / dateTime_ax3
 
-/// 固定基准时间，避免快照随时间漂移（规格要求 mock 时间固定）。
 private func sampleDate() -> Date {
     var components = DateComponents()
     components.year = 2026
