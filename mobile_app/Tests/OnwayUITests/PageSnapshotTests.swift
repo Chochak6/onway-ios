@@ -41,7 +41,7 @@ import OnwaySnapshotSupport
 /// 高度按内容实际高度给足并留余量：**高度不足会把内容裁掉，然后被误读成布局回归**。
 final class PageSnapshotTests: XCTestCase {
 
-    private let width: CGFloat = 358
+    private let width: CGFloat = 393
 
     // MARK: - 共用脚手架
 
@@ -49,11 +49,16 @@ final class PageSnapshotTests: XCTestCase {
     ///
     /// 为什么要套 `AppColor.background`：不套的话画布是透明的，
     /// 深色基线在透明底上肉眼分不出深色到底生效没有。
+    /// T859：玻璃重设计后基线舞台 = 整屏 `AppGlassCanvas` 画布 + 与 AppScreen
+    /// 同口径的左右 20pt 页边距。LoginContent / RegisterContent / AuthBrandHeader
+    /// 的玻璃外观都画在这张画布上（深浅由画布自动切换）。
     private func stage<V: View>(_ view: V) -> some View {
-        view
-            .padding(AppSpacing.pageHorizontal)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
+        ZStack {
+            AppGlassCanvas()
+            view
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
     }
 
     /// 基线用的 ViewModel。
@@ -77,7 +82,7 @@ final class PageSnapshotTests: XCTestCase {
         try SnapshotHarness.assert(
             stage(AuthBrandHeader(tagline: "Shared delivery, on your way")),
             name: "AuthBrandHeader_default",
-            size: CGSize(width: width, height: 220)
+            size: CGSize(width: width, height: 240)
         )
     }
 
@@ -86,7 +91,7 @@ final class PageSnapshotTests: XCTestCase {
         try SnapshotHarness.assert(
             stage(AuthBrandHeader()),
             name: "AuthBrandHeader_default_dark",
-            size: CGSize(width: width, height: 200),
+            size: CGSize(width: width, height: 240),
             scheme: .dark
         )
     }
@@ -101,7 +106,7 @@ final class PageSnapshotTests: XCTestCase {
                 )
             ),
             name: "RegisterContent_default",
-            size: CGSize(width: width, height: 510)
+            size: CGSize(width: width, height: 852)
         )
     }
 
@@ -115,7 +120,7 @@ final class PageSnapshotTests: XCTestCase {
                 )
             ),
             name: "RegisterContent_default_dark",
-            size: CGSize(width: width, height: 510),
+            size: CGSize(width: width, height: 852),
             scheme: .dark
         )
     }
@@ -132,7 +137,7 @@ final class PageSnapshotTests: XCTestCase {
                 )
             ),
             name: "LoginContent_default",
-            size: CGSize(width: width, height: 350)
+            size: CGSize(width: width, height: 852)
         )
     }
 
@@ -146,7 +151,7 @@ final class PageSnapshotTests: XCTestCase {
                 )
             ),
             name: "LoginContent_default_dark",
-            size: CGSize(width: width, height: 350),
+            size: CGSize(width: width, height: 852),
             scheme: .dark
         )
     }

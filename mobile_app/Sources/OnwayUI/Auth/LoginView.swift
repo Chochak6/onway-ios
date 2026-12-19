@@ -30,6 +30,10 @@ import OnwayUIKit
 /// 登录页全部可见文案。
 public enum LoginCopy {
 
+    /// T859：新设计 03-auth-login 的大标题 / 副标（catalog 既有键，`allStrings` 口径不变）。
+    public static var title: String { L10n.text("auth.login.title") }
+    public static var subtitle: String { L10n.text("auth.login.subtitle") }
+
     public static var emailLabel: String { L10n.text("auth.login.emailLabel") }
     public static var emailPlaceholder: String { L10n.text("auth.login.emailPlaceholder") }
     public static var passwordLabel: String { L10n.text("auth.login.passwordLabel") }
@@ -115,14 +119,14 @@ public struct LoginView: View {
         // 导航栏不写标题，T162 方案②）。品牌头在内容流里，键盘挤压时跟着
         // 滚动/压缩，不会压住输入框（避开 T162 重叠坑）；且只有一个品牌字，
         // 不会出现导航栏+页内双标题（T611）。
-        AppScreen(
-            title: "",
+        AuthGlassScreen(
             content: {
                 LoginContent(
                     viewModel: viewModel,
                     form: form,
                     onCreateAccount: onCreateAccount
                 )
+                .frame(maxWidth: .infinity, alignment: .leading)
             },
             footer: {
                 // ── 主按钮固定在底栏，不在内容流里 ──────────────────────
@@ -133,15 +137,34 @@ public struct LoginView: View {
                 //   按钮相对屏幕的 y 坐标 = f(内容总高度)，内容越高它越靠上，
                 //   位置完全由布局推导出来 —— 用户看到的就是"按钮在跑"。
                 //
-                // 新位置：`AppScreen` 把它放进 `safeAreaInset(edge: .bottom)`。
-                //   键盘弹出时系统把整个底栏顶到键盘上方，按钮相对键盘的距离恒定；
-                //   键盘收起时回到底部安全区。这是平台行为，不靠任何手算补偿量。
-                AppButton(
-                    LoginCopy.submitTitle,
-                    isLoading: viewModel.phase.isSubmitting,
-                    isEnabled: !viewModel.phase.isSubmitting
-                ) {
-                    submit()
+                // 新位置：`AuthGlassScreen`（同 AppScreen 的 T747/T840 口径）把它放进
+                //   `safeAreaInset(edge: .bottom)`，键盘弹出时视觉钉回物理屏底 +
+                //   内容 inset 留缓冲。这是平台行为，不靠任何手算补偿量。
+                VStack(spacing: AppSpacing.xs) {
+                    AppButton(
+                        LoginCopy.submitTitle,
+                        isLoading: viewModel.phase.isSubmitting,
+                        isEnabled: !viewModel.phase.isSubmitting,
+                        glass: true
+                    ) {
+                        submit()
+                    }
+
+                    // T859：注册入口移到主按钮下方（新设计 03-auth-login 的位置）：
+                    // 「还没有账号？」ink2 t13 + 动作 teal t15/600 文字链（原生 AppPlainButton）。
+                    HStack(spacing: AppSpacing.xs) {
+                        Text(LoginCopy.createAccountPrompt)
+                            .appGlassType(.t13)
+                            .foregroundStyle(AppGlassColor.ink2)
+
+                        AppPlainButton(action: onCreateAccount) {
+                            Text(LoginCopy.createAccountAction)
+                                .appGlassType(.t15)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(AppGlassColor.teal)
+                                .frame(minHeight: AppTouchTarget.minimum, alignment: .leading)
+                        }
+                    }
                 }
             }
         )

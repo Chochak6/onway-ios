@@ -129,9 +129,15 @@ final class A1WelcomeStructureTests: XCTestCase {
             lines.contains { $0.contains("style: .primary") },
             "「Create an account」必须是主按钮"
         )
+        // T859 玻璃重设计（pages/01-auth-welcome）：次级入口从旧描边胶囊改为
+        // 主按钮下方一行 teal 文字链 —— 仍是 AppButton(.text)、仍走 glass 皮肤。
         XCTAssertTrue(
-            lines.contains { $0.contains("style: .secondary") },
-            "「I already have one」必须是次按钮（描边，不是实心）"
+            lines.contains { $0.contains("style: .text") },
+            "「I already have one」必须是次级文字入口（新设计 01：主按钮下 teal 文字链）"
+        )
+        XCTAssertTrue(
+            lines.contains { $0.contains("glass: true") },
+            "两个 AppButton 都走玻璃皮肤（glass: true）"
         )
 
         let forbiddenPatterns: [(String, String)] = [
@@ -166,14 +172,16 @@ final class A1WelcomeStructureTests: XCTestCase {
     func testIconsComeFromAppIcon() throws {
         let lines = try codeLines(of: viewPath)
 
-        // 本页有两处图标：品牌区的货物箱、底部隐私说明的锁
+        // T859 玻璃重设计（T857 图标抽象）：本页两处图标改走 `AppGlyphView` 语义 key
+        // —— `.box`（= shippingbox，与旧 AppIcon.Cargo.box 同一符号）、`.lock`（= lock.shield）；
+        // 现在仍是 SF Symbols，将来换图只改 AppGlyph 一处。不得裸写 SF Symbol 字符串。
         XCTAssertTrue(
-            lines.contains { $0.contains("AppIcon.Cargo.box") },
-            "品牌区图标必须取 AppIcon.Cargo.box，不能写裸字符串"
+            lines.contains { $0.contains("AppGlyphView(.box") },
+            "品牌区图标必须走 AppGlyphView(.box)（语义 key，不写裸字符串）"
         )
         XCTAssertTrue(
-            lines.contains { $0.contains("AppIcon.Field.lock") },
-            "隐私说明的锁图标必须取 AppIcon.Field.lock"
+            lines.contains { $0.contains("AppGlyphView(.lock") },
+            "隐私说明的锁图标必须走 AppGlyphView(.lock)"
         )
 
         // 任何 `Image(systemName:` 后面紧跟双引号字面量 = 裸符号名
@@ -309,17 +317,21 @@ final class A1WelcomeStructureTests: XCTestCase {
     // 拍的是**内容层**：外壳的 body 是 AppScreen → ScrollView，
     // ImageRenderer 不布局 scroll content，拍外壳只剩背景（门禁会判假测试）。
 
-    private let snapshotWidth: CGFloat = 358
+    private let snapshotWidth: CGFloat = 393
 
     /// 给内容层套上页面底色与页边距。
     ///
     /// 不套 `AppColor.background` 的话画布是透明的，
     /// 深色基线在透明底上肉眼分不出深色到底生效没有。
+    /// T859：内容层自己铺 `AppGlassCanvas`（玻璃重设计）；快照舞台只给页面
+    /// 左右 20pt 边距（与 AppScreen 的 stack 同口径），画布由内容层外扩铺满 393pt。
     private func stage<V: View>(_ view: V) -> some View {
-        view
-            .padding(AppSpacing.pageHorizontal)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
+        ZStack {
+            AppGlassCanvas()
+            view
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
     }
 
     /// 默认态基线。
@@ -333,7 +345,7 @@ final class A1WelcomeStructureTests: XCTestCase {
         try SnapshotHarness.assert(
             stage(A1WelcomeContent()),
             name: "A1WelcomeContent_default",
-            size: CGSize(width: snapshotWidth, height: 700)
+            size: CGSize(width: snapshotWidth, height: 852)
         )
     }
 
@@ -347,7 +359,7 @@ final class A1WelcomeStructureTests: XCTestCase {
         try SnapshotHarness.assert(
             stage(A1WelcomeContent()),
             name: "A1WelcomeContent_default_dark",
-            size: CGSize(width: snapshotWidth, height: 700),
+            size: CGSize(width: snapshotWidth, height: 852),
             scheme: .dark
         )
     }

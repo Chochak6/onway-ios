@@ -57,13 +57,34 @@ public struct LoginContent: View {
     // MARK: - Body
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            // T649 品牌头：图标托 + Onway（替代已删的导航大标题「Welcome back」）。
-            // 头部在内容流顶部，键盘弹起靠滚动避让，不压输入框（T162 口径）。
-            AuthBrandHeader()
-            formCard
+        // T859 玻璃重设计（pages/03-auth-login）：
+        //   大标题 `t40` ink（Welcome back）+ `t15` ink2 副标 → 两个 `AppTextField(glass:)`
+        //   独立玻璃槽（label 在槽上方）→ 整页失败提示玻璃卡；注册入口移到外壳 footer
+        //   主按钮下方（设计同款位置）。交互/字段/校验/文案全部沿用旧实现。
+        VStack(alignment: .leading, spacing: 0) {
+            titleBlock
+            formFields
+                .padding(.top, AppSpacing.xxl)
             failureSection
-            createAccountRow
+                .padding(.top, AppSpacing.lg)
+        }
+        .padding(.top, AppSpacing.xl)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// 新设计登录页的大标题块（T859）。文案键 `auth.login.title` / `auth.login.subtitle`
+    /// 早已落库（T649 前曾展示、本次按新设计重新上屏，没有新增 key）。
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            Text(LoginCopy.title)
+                .appGlassType(.t40)
+                .foregroundStyle(AppGlassColor.ink)
+                .accessibilityAddTraits(.isHeader)
+
+            Text(LoginCopy.subtitle)
+                .appGlassType(.t15)
+                .foregroundStyle(AppGlassColor.ink2)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -80,61 +101,36 @@ public struct LoginContent: View {
     //   就取决于内容多高，必然上漂（Owner 实测反馈的原缺陷）。
     //   底栏走 safeAreaInset(edge: .bottom)，位置相对键盘恒定。
 
-    private var formCard: some View {
-        CardContainer {
-            VStack(spacing: 0) {
-                AppFormRow(
-                    icon: AppIcon.Field.email,
-                    label: LoginCopy.emailLabel,
-                    errorMessage: serverErrorText(for: AuthValidation.Field.email)
-                        ?? form.emailError
-                ) {
-                    AppTextField.bareInput(
-                        kind: .plain,
-                        text: Binding(
-                            get: { form.email },
-                            set: { form.email = $0; form.clearAttemptFlag() }
-                        ),
-                        placeholder: LoginCopy.emailPlaceholder
-                    )
-                }
+    /// 表单（T859 玻璃版）：两个独立的 `AppTextField(glass: true)` 玻璃槽，
+    /// 标签在各自槽上方（t13 ink2）；行内错误由槽自带 `errorMessage` 渲染（同一文案来源）。
+    /// 旧实现的 `CardContainer` + `AppFormRow` + `bareInput` 在玻璃页上换成官方 glass 槽。
+    private var formFields: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            AppTextField(
+                label: LoginCopy.emailLabel,
+                text: Binding(
+                    get: { form.email },
+                    set: { form.email = $0; form.clearAttemptFlag() }
+                ),
+                placeholder: LoginCopy.emailPlaceholder,
+                glass: true,
+                errorMessage: serverErrorText(for: AuthValidation.Field.email)
+                    ?? form.emailError
+            )
 
-                AppFormDivider()
-
-                AppFormRow(
-                    icon: AppIcon.Field.password,
-                    label: LoginCopy.passwordLabel,
-                    errorMessage: serverErrorText(for: AuthValidation.Field.password)
-                        ?? form.passwordError
-                ) {
-                    AppTextField.bareInput(
-                        kind: .secure,
-                        text: Binding(
-                            get: { form.password },
-                            set: { form.password = $0; form.clearAttemptFlag() }
-                        ),
-                        // H3（UI-AUDIT-20261212）：这里原本没传 placeholder，
-                        // 于是密码行是个**纯空白行** —— 而上面邮箱行有
-                        // `you@example.com` 示例值，两行并排看，密码那行像
-                        // 「没加载出来」。占位提示不是装饰：它告诉用户
-                        // 「这一行是等你要填的」。
-                        placeholder: LoginCopy.passwordPlaceholder
-                    )
-                }
-            }
+            AppTextField(
+                label: LoginCopy.passwordLabel,
+                text: Binding(
+                    get: { form.password },
+                    set: { form.password = $0; form.clearAttemptFlag() }
+                ),
+                kind: .secure,
+                placeholder: LoginCopy.passwordPlaceholder,
+                glass: true,
+                errorMessage: serverErrorText(for: AuthValidation.Field.password)
+                    ?? form.passwordError
+            )
         }
-    }
-
-    private var createAccountRow: some View {
-        VStack(spacing: AppSpacing.xs) {
-            Text(LoginCopy.createAccountPrompt)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
-            AppButton(LoginCopy.createAccountAction, style: .text) {
-                onCreateAccount()
-            }
-        }
-        .frame(maxWidth: .infinity)
     }
 
     // MARK: - 行内错误
@@ -163,15 +159,15 @@ public struct LoginContent: View {
     private var failureSection: some View {
         if case .loginFailed(let failure) = viewModel.phase,
            let message = FieldErrorText.text(forLogin: failure) {
-            CardContainer(padding: .compact) {
+            // T859：整页失败提示 → L1 玻璃卡（CardContainer glass:.glass）+ 玻璃 danger 字阶。
+            CardContainer(padding: .compact, glass: .glass) {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-                    Image(systemName: AppIcon.Field.warning)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.danger)
+                    AppGlyphView(.warning, size: 13, weight: .regular)
+                        .foregroundStyle(AppGlassColor.danger)
                         .accessibilityHidden(true)
                     Text(message)
-                        .font(AppFont.subheadline)
-                        .foregroundStyle(AppColor.danger)
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.danger)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

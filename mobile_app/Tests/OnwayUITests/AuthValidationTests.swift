@@ -663,7 +663,9 @@ final class AuthValidationTests: XCTestCase {
         //
         // 只匹配 `AppTextField(` 会把这种合法形态判成「没在组件库里取」。
         // 注意用的是 `AppTextField` 前缀匹配，不是精确串：两种出口都算数。
-        let requiredComponents = ["AppScreen(", "AppTextField", "AppButton(", "CardContainer("]
+        // T859：认证页外壳从 AppScreen 换成 Auth 模块的玻璃页壳 `AuthGlassScreen`
+        //（GlassScreen 壳：同 AppScreen 滚动/T840 键盘口径，背景为 AppGlassCanvas、隐藏系统栏）。
+        let requiredComponents = ["AuthGlassScreen(", "AppTextField", "AppButton(", "CardContainer("]
 
         for group in pageGroups {
             let pageName = group.name
@@ -680,7 +682,7 @@ final class AuthValidationTests: XCTestCase {
             let forbiddenPatterns: [(String, String)] = [
                 ("(?<!App)TextField\\(", "裸 TextField（应用 AppTextField）"),
                 ("(?<!App)SecureField\\(", "裸 SecureField（应用 AppTextField kind: .secure）"),
-                ("(?<!App)Button\\(", "裸 Button（应用 AppButton）"),
+                ("(?<!App)(?<!Plain)Button\\(", "裸 Button（应用 AppButton / AppPlainButton）"),
                 ("RoundedRectangle\\(", "手搓 RoundedRectangle（容器用 CardContainer）"),
                 ("Color\\(", "直接写 Color（颜色只能取 AppColor）"),
                 ("Font\\.system\\(", "写死字号（会断开 Dynamic Type，用 AppFont）"),

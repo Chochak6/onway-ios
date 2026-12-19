@@ -89,17 +89,18 @@ public struct A1WelcomeContent: View {
     // MARK: - Body
 
     public var body: some View {
-        VStack(spacing: 0) {
-            // 上留白由 Spacer 承担：设计图里品牌区在视觉中心偏上，
-            // 不是「距顶固定 N 点」。用固定 padding 会在不同屏高上漂。
-            Spacer(minLength: AppSpacing.xl)
-
+        // T859 玻璃重设计（pages/01-auth-welcome）：品牌区改为左对齐大标题块贴顶，
+        // 操作区留在底部；画布 AppGlassCanvas 由内容层铺满（外扩抵消 AppScreen 的
+        // 20pt 页边距），A1WelcomeView 的 AppScreen 整页因此呈现玻璃底。
+        VStack(alignment: .leading, spacing: 0) {
             brandBlock
+                .padding(.top, AppSpacing.xxl * 2)
 
             Spacer(minLength: AppSpacing.xl)
 
             actionBlock
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - 品牌区
@@ -109,41 +110,40 @@ public struct A1WelcomeContent: View {
     }
 
 
-    // MARK: - 操作区
+    // MARK: - 操作区（T859：主按钮玻璃主色胶囊 + 次级入口改 13/600 teal 文字链）
 
     private var actionBlock: some View {
-        VStack(spacing: AppSpacing.md) {
-            AppButton(A1WelcomeCopy.createAccount, style: .primary) {
+        VStack(spacing: AppSpacing.sm) {
+            AppButton(A1WelcomeCopy.createAccount, style: .primary, glass: true) {
                 onCreateAccount()
             }
 
-            AppButton(A1WelcomeCopy.signIn, style: .secondary) {
+            AppButton(A1WelcomeCopy.signIn, style: .text, height: AppTouchTarget.minimum, glass: true) {
                 onSignIn()
             }
 
             privacyNoteRow
         }
         .padding(.bottom, AppSpacing.xxl)
+        .frame(maxWidth: .infinity)
     }
 
-    /// 「No payment goes through the app」+ 锁图标。
+    /// 「No payment goes through the app」+ 锁图标（T859：玻璃 t13 ink2 + `AppGlyphView`）。
     ///
     /// 这行不是装饰文案：它是这个产品最容易被误解的一点（用户会以为 App 代收货款），
-    /// 所以放在两个按钮正下方、按钮与它之间留 `AppSpacing.md` 的距离，
-    /// 让它在视觉上属于「操作区」而不是「页面页脚」。
+    /// 所以放在两个动作正下方，让它在视觉上属于「操作区」而不是「页面页脚」。
     private var privacyNoteRow: some View {
         HStack(spacing: AppSpacing.xs) {
-            Image(systemName: AppIcon.Field.lock)
-                .font(AppFont.caption)
+            AppGlyphView(.lock, size: 13, weight: .regular)
                 .accessibilityHidden(true)
 
             Text(A1WelcomeCopy.privacyNote)
-                .font(AppFont.caption)
+                .appGlassType(.t13)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(AppColor.textSecondary)
+        .foregroundStyle(AppGlassColor.ink2)
         .frame(maxWidth: .infinity)
-        .padding(.top, AppSpacing.md)
+        .padding(.top, AppSpacing.xs)
     }
 }
 
@@ -202,36 +202,19 @@ public struct A1WelcomeView: View {
     // MARK: - Body
 
     public var body: some View {
-        AppScreen(title: "") {
+        // T859：玻璃页外壳 `AuthGlassScreen`（Auth 目录内的 GlassScreen 壳）——
+        // 背景 `AppGlassCanvas` 铺满整屏（含状态栏与页脚下方，不再被 ScrollView
+        // 视口裁掉）、隐藏系统导航栏（旧 AppScreen 的同一语义）、沿用 AppScreen
+        // 的滚动口径；欢迎页无输入框、无 footer。
+        AuthGlassScreen(content: {
             A1WelcomeContent(
                 onCreateAccount: onCreateAccount,
                 onSignIn: onSignIn
             )
             .containerRelativeFrame(.vertical)
-        }
-        // 整条导航栏隐藏。
-        //
-        // 为什么不是「传个空标题就完了」：`title: ""` 在 iOS 上**仍然占大标题区的高度** ——
-        // 空串不是「没有标题」，是「标题是空的那几个字」。设计稿 `01-welcome.png`
-        // 顶部没有任何标题区，所以那一段高度必须真的消失。
-        //
-        // 为什么不改成「不套 AppScreen」：`AppScreen` 不只提供导航栏，它还提供
-        //   · `AppBackdrop()` —— 玻璃材质的采样底，少了它整页的 Liquid Glass 退化成白卡
-        //   · 统一页边距与底部留白
-        //   · `ScrollView` + `.scrollDismissesKeyboard`
-        // 欢迎页没有输入框，但前两条是必须的。为了去掉一段导航栏高度而把这三样
-        // 在页面层重新写一遍，等于复制 `AppScreen` 的实现 —— 那正是门禁 G-13
-        // 要挡的「每页自己组一套 UI」，而且 `AppScreen` 一改这里就会悄悄漂。
-        //
-        // `.toolbar(.hidden, for:)` 是平台提供的「整条栏隐藏」语义，不是把标题变空，
-        // 所以那一段高度真的归零。iOS 16+ 的 API，本机目标版本满足。
-        // `#if os(iOS)`：`ToolbarPlacement.navigationBar` 在 macOS 上**不存在**，
-        // 不加条件编译整个 OnwayUI 在快照宿主（macOS）上编不过 ——
-        // 与 `AppScreen` 里 `navigationBarTitleDisplayMode` / `.toolbar` 的处理同一取舍。
-        #if os(iOS)
-        .toolbar(.hidden, for: .navigationBar)
-        #endif
+        })
     }
+
 }
 
 
@@ -248,49 +231,43 @@ public struct AuthBrandHeader: View {
 
     private let tagline: String?
 
+    /// 图标托边长（@ScaledMetric：大字号跟随放大；圆角取新玻璃 token `AppGlassRadius.card` 28）。
     @ScaledMetric(relativeTo: .largeTitle) private var tileSide: CGFloat = 96
-    @ScaledMetric(relativeTo: .largeTitle) private var tileRadius: CGFloat = 28
 
     public init(tagline: String? = nil) {
         self.tagline = tagline
     }
 
     public var body: some View {
-        VStack(spacing: AppSpacing.lg) {
+        // T859：改为新设计 01-auth-welcome 的左对齐品牌块 ——
+        // 96pt 玻璃图标托（glassStrong / 28 圆角）+ `t40` 700 ink 品牌字 + `t15` ink2 标语。
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
             iconTile
 
-            VStack(spacing: AppSpacing.sm) {
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 Text(L10n.text("app.name"))
-                    .font(AppFont.display)
-                    .fontWeight(.bold)
-                    .foregroundStyle(AppColor.textPrimary)
+                    .appGlassType(.t40)
+                    .foregroundStyle(AppGlassColor.ink)
                     .accessibilityAddTraits(.isHeader)
 
                 if let tagline {
                     Text(tagline)
-                        .font(AppFont.subheadline)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .multilineTextAlignment(.center)
+                        .appGlassType(.t15)
+                        .foregroundStyle(AppGlassColor.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// 玻璃图标托：`AppGlyphView(.box)`（与旧 `AppIcon.Cargo.box` 同一 shippingbox 符号，不换图）。
     private var iconTile: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: tileRadius, style: .continuous)
-                .fill(AppColor.primaryContainer)
-                .frame(width: tileSide, height: tileSide)
-
-            Image(systemName: AppIcon.Cargo.box)
-                .font(AppFont.display)
-                .imageScale(.large)
-                .fontWeight(AppIcon.weightLarge)
-                .foregroundStyle(AppColor.primary)
-        }
-        .accessibilityHidden(true)
+        AppGlyphView(.box, size: 42, weight: .regular)
+            .foregroundStyle(AppGlassColor.teal)
+            .frame(width: tileSide, height: tileSide)
+            .glassSurface(.glassStrong, radius: AppGlassRadius.card)
+            .accessibilityHidden(true)
     }
 }
 
