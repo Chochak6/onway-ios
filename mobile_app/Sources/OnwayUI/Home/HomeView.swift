@@ -52,7 +52,7 @@ import OnwayUIKit
 ///
 /// ⚠ 这一页**不是**「寄件人的首页」，它是**寄件这条工作流的首页**。
 ///   区分很重要：前者暗示「你以寄件人身份登录」，后者只是「你在这里发起寄件」。
-///   同一个 User 账号同时拥有本页与 `CarryHomeView`，不存在身份切换
+///   同一个 User 账号同时拥有寄件与承运两种能力，不存在身份切换
 ///   （IA-FLOW §3.1）。所以本页没有「当前模式」指示器，也没有切换确认。
 // MARK: - 定位注入
 
@@ -195,12 +195,8 @@ public struct HomeView: View {
     /// 复核页 Order details 回显。
     @State private var sendParcel: SendParcelDraft = SendParcelDraft()
 
-    // MARK: - 承运流程草稿
-    @State private var carryCapacity: CarryCapacityDraft = CarryCapacityDraft()
-    /// 地址+时间草稿（T481）：第 2 步地址与第 3 步时间共用一份，时间页提交后写回。
-    @State private var carryRoute: CarryRouteDraft = CarryRouteDraft()
-
     // MARK: - Carrier 三步下单草稿（T832 · Sender 同款三步）
+    // T837：旧承运流程草稿 `carryCapacity` / `carryRoute` 已随旧 C 链一并删除。
 
     /// 承运主页 / Step 1 运力 / Step 2 时间 / Step 3 核对 四页共用的一份草稿（T830 类型）。
     @State private var carryOrderDraft: CarryOrderDraft = CarryOrderDraft()
@@ -327,20 +323,6 @@ public struct HomeView: View {
     /// 与 `acceptState` 分开存：状态机只回答「现在什么阶段」，
     /// 不回答「哪一单」——成功后要 push 的是这单一单的详情。
     @State private var acceptingRequestId: String?
-
-    // MARK: - 承运发布状态（T579）
-
-    /// 第 4 步 Publish 正在发（`true` 时按钮转 loading、不可再点）。
-    /// 状态放宿主而不是内容层：内容层保持无状态，发布结果由这里回填。
-    @State private var carryPublishing = false
-
-    /// 本次发布已成功。成功后成功横幅停留当前页（不清栈、不闪退）；
-    /// 同时 `CarryRestrictionsView` 的连点防护读这一份，防重复发。
-    @State private var carryPublishSucceeded = false
-
-    /// 发布失败信息（4xx / 网络 / 坐标缺失等）。非 nil 时第 4 步留页展示，
-    /// 用户可改完重试；`nil` 表示无错误（初态或已成功）。
-    @State private var carryPublishError: String?
 
     /// 匹配结果（T464）。原来是**写死的样例值**，现在由仓储驱动。
     ///
@@ -988,7 +970,7 @@ public struct HomeView: View {
             //
             // 当前 `HomeContent.swift` 仍是旧签名（`segment:` + `onCarryEntry`），
             // 所以本文件与它在 T170 落地前**编不过**。这是卡面明确接受的中间态：
-            // 本卡负责的范围内（`HomeView` / `OnwayApp` / `CarryHomeView` / Tests）
+            // 本卡负责的范围内（`HomeView` / `OnwayApp` / Tests）
             // 不存在任何残留的分段引用；唯一编不过的位置在 T170 的 `HomeContent.swift`。
             //
             // 为什么不在本卡顺手把 `HomeContent` 也改了：它正被 T170 并行改造，
@@ -1001,8 +983,7 @@ public struct HomeView: View {
                 carryContent: {
                     // T832：承运 Tab 可见路径全部走新三步下单（Sender 同款）：
                     // 主页 → Step 1 运力 → Step 2 时间 → Step 3 核对 → 发布回首页 + 悬浮卡。
-                    // 旧 `CarryHomeContent` 及其 C1–C4 页面文件保留（其它入口还在用），
-                    // 但承运 Tab 里不再渲染旧主页。
+                    // T837：旧承运主页与 C1–C4 已删除，这里是承运段唯一入口。
                     CarryOrderHomeContent(
                         draft: carryOrderDraft,
                         onSwap: {
@@ -1508,40 +1489,6 @@ public struct HomeView: View {
                 finishEdit(orderId: orderId)
             }
 
-        // ── 承运流程 C1 → C2 → C3 ──
-        case .carryRoute(let seedDraft):
-            // T481 四步链第 2 步（地址）：只收地址两项，时间在第 3 步独立页。
-            // 草稿从路由关联值取（T456）：入参与 destination 求值同源，无 @State 时序问题。
-            CarryRouteView(
-                initialDraft: seedDraft ?? CarryRouteDraft(),
-                locationProvider: locationProvider
-            ) { draft in
-                carryRoute = draft
-                path.append(.carryTime(draft))
-            }
-            .id(seedDraft?.origin ?? "__new__")
-        case .carryCapacity:
-            // T658 五步链第 1 步（运力）：选完车先去「可带什么」（第 2 步，
-            // 可空过），再由那页进地址步——不在选车页塞可带三段。
-            // T685：改 @Binding 直连 $carryCapacity（与可带页同口径）——
-            // 本页不再整份写回，返回再点 Next 不再盖掉可带页已写的值。
-            CarryCapacityView(draft: $carryCapacity) {
-                path.append(.carryCanCarry)
-            }
-        case .carryCanCarry:
-            // T658 五步链第 2 步（可带什么）：复用同一份 carryCapacity 草稿的
-            // carry* 七字段（不新建第二份草稿类）。T678 改 Binding 直连：
-            // 本页字段变更即写回 carryCapacity，返回再进不丢（原本地副本只在
-            // Next 写回，返回丢 501）。全空放行（validateCanCarry）。
-            CarryCanCarryView(draft: $carryCapacity) {
-                path.append(.carryRoute(carryRoute))
-            }
-        case .carryTime(let draft):
-            // T481 四步链第 3 步（时间）：直接调用 T478 共享组件（role:.carry）。
-            CarryTimeView(initial: draft) { updated in
-                carryRoute = updated
-                path.append(.carryRestrictions)
-            }
         // ── 顺路带：可接任务列表 C4 / 任务详情 / 送达确认 ──
         case .carryAvailable:
             // T585 接线：C4 内容层（已验收规格）此前只有快照测试在拍，
@@ -1580,8 +1527,12 @@ public struct HomeView: View {
                         ),
                     ]
                 ),
-                // 路线头「Change」→ C1 改路线（IA：C4 在承运链内，改路线回 C1）。
-                onChangeRoute: { path.append(.carryRoute(carryRoute)) },
+                // T837：旧 C1 改路线页已删除；路线头「Change」回承运主页（新三步入口）。
+                // 显式切回承运段是防御式兜底，清栈交给根视图统一收口。
+                onChangeRoute: {
+                    segmentState = .carry
+                    path.removeAll()
+                },
                 // 点单条 → 既有 C5 任务详情（按 id 取数）。
                 onSelectJob: { id in path.append(.carryTaskDetail(id)) }
             )
@@ -1742,27 +1693,6 @@ public struct HomeView: View {
                 )
             } else {
                 EmptyView()
-            }
-
-        case .carryRestrictions:
-            CarryRestrictionsView(
-                initial: CarryRestrictionsDraft(
-                    capacitySummary: carryCapacity.capacityText.isEmpty
-                        ? ""
-                        : "\(carryCapacity.capacityText) kg"
-                ),
-                isPublishing: carryPublishing,
-                summary: carryPublishSummary,
-                publishSucceeded: $carryPublishSucceeded,
-                errorMessage: carryPublishError,
-                // 发布人本人（T632）：当前用户就是发布人，格内标 You；
-                // 承运方未接单前 carrier 留 nil，整块单格渲染。
-                sender: PartyBrief(
-                    displayName: CarryRestrictionsCopy.youLabel,
-                    avatarSymbol: AppIcon.Field.person
-                )
-            ) { draft in
-                publishCarryRoute(restrictionsDraft: draft)
             }
 
         // ── Carrier 下单三步（T832 · Sender 同款）──
@@ -1926,153 +1856,6 @@ public struct HomeView: View {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    // MARK: - 承运发布（T579）
-
-    /// 第 5 步复核区汇总：起终点（文字）/ 出发到达 / 容量 / 可带（T659）。
-    ///
-    /// 字段取草稿实值：地址空串 → nil（整行不渲染）；时间 nil → 时段文案
-    /// 走空串；容量取型号区间文本；可带取第 2 步草稿已填项拼串（见
-    /// `carryCanCarrySummary`，全空 → nil 整行不渲染）。不造数——草稿没填的就不显示。
-    private var carryPublishSummary: CarryPublishSummary {
-        let departureText = carryRoute.departure.map { carryTimeText($0) } ?? ""
-        let arrivalText = carryRoute.arrival.map { carryTimeText($0) } ?? ""
-        return CarryPublishSummary(
-            origin: carryRoute.origin.isEmpty ? nil : carryRoute.origin,
-            destination: carryRoute.destination.isEmpty ? nil : carryRoute.destination,
-            departure: departureText.isEmpty ? nil : departureText,
-            arrival: arrivalText.isEmpty ? nil : arrivalText,
-            capacity: carryCapacity.dimensions?.volume,
-            canCarry: carryCanCarrySummary
-        )
-    }
-
-    /// 「可带」复核行拼串（T659）：读 `carryCapacity` 草稿已填项——
-    /// 尺寸（preset 档三维优先，无预设时手填非空项）、重量（kg）、物品类型
-    /// （本地化标签；Other 显示品名）。全空返回 nil（整行不渲染，不造占位）。
-    private var carryCanCarrySummary: String? {
-        var parts: [String] = []
-
-        if let preset = carryCapacity.carryPreset, let dims = preset.dimensions {
-            parts.append("\(dims.length)×\(dims.width)×\(dims.height) cm")
-        } else {
-            let filled = [carryCapacity.carryLength, carryCapacity.carryWidth, carryCapacity.carryHeight]
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
-            if !filled.isEmpty {
-                parts.append(filled.joined(separator: "×") + " cm")
-            }
-        }
-
-        let weight = carryCapacity.carryWeight.trimmingCharacters(in: .whitespaces)
-        if !weight.isEmpty {
-            parts.append("\(weight) kg")
-        }
-
-        let kindRaw = carryCapacity.carryKindRaw.trimmingCharacters(in: .whitespaces)
-        if !kindRaw.isEmpty {
-            if kindRaw == ParcelKind.other.rawValue {
-                let name = carryCapacity.carryOtherName.trimmingCharacters(in: .whitespaces)
-                parts.append(name.isEmpty ? L10n.text(ParcelKind.other.titleKey) : name)
-            } else if let kind = ParcelKind(rawValue: kindRaw) {
-                parts.append(L10n.text(kind.titleKey))
-            }
-        }
-
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    /// 时间窗展示文字（复核区用）。用本地化短格式，不自拼上午下午。
-    private func carryTimeText(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.dateStyle = .medium
-        f.timeStyle = .short
-        return f.string(from: date)
-    }
-
-    /// 第 4 步 Publish：组 `RouteDraft` → 真发布（Mock/Live 同一注入仓储）。
-    ///
-    /// - 坐标缺失（手输地址 / 搜索解析失败）→ 直接拦，留页给明确错误，
-    ///   让用户回上一步用地图重新选点；绝不伪造坐标。
-    /// - 成功 → 回填 `carryPublishSucceeded`（横幅停留当前页，不清栈）；
-    /// - 失败 → 留页错误态可重试（按钮不锁死，改完再点）。
-    private func publishCarryRoute(restrictionsDraft: CarryRestrictionsDraft) {
-        guard !carryPublishing, !carryPublishSucceeded else { return }
-
-        guard let origin = carryRoute.originPoint,
-              let destination = carryRoute.destinationPoint else {
-            carryPublishError = L10n.text("carry.restrictions.publishError.noCoordinate")
-            return
-        }
-        guard let departure = carryRoute.departure,
-              let arrival = carryRoute.arrival else {
-            carryPublishError = L10n.text("carry.restrictions.publishError.noTime")
-            return
-        }
-        guard let liters = carryCapacityLiters else {
-            carryPublishError = L10n.text("carry.restrictions.publishError.noCapacity")
-            return
-        }
-
-        let restrictions = restrictionsDraft.selected.compactMap { item -> String? in
-            switch item {
-            case .smallCargo: return "SMALL_CARGO"
-            case .coldChain: return "COLD_CHAIN"
-            case .noFragile: return "NO_FRAGILE"
-            case .other, .noLimit: return nil
-            }
-        }
-
-        let routeDraft = RouteDraft(
-            origin: origin,
-            destination: destination,
-            departureTime: departure,
-            arrivalWindow: DateInterval(start: departure, end: arrival),
-            transportMode: carryTransportMode,
-            capacityLiters: liters,
-            restrictions: restrictions
-        )
-
-        carryPublishing = true
-        carryPublishError = nil
-        Task {
-            do {
-                _ = try await routes.publishRoute(routeDraft)
-                carryPublishSucceeded = true
-            } catch {
-                carryPublishError = L10n.text("carry.restrictions.publishError.failed")
-            }
-            carryPublishing = false
-        }
-    }
-
-    /// 车型 → 运输方式（`RouteDraft.transportMode`）。
-    private var carryTransportMode: TransportMode {
-        switch carryCapacity.vehicle {
-        case .motorcycle: return .motorcycle
-        case .car, .small, .fourWheel, .miniVan, .van, .medium, .large, .iveco:
-            return .car
-        case .microCargo: return .bicycle
-        }
-    }
-
-    /// 容量换算：型号体积区间文本（如 "4.0–6.0m³"）→ 升取**下限**。
-    ///
-    /// 口径说明：区间下限是「至少能装这么多」，取它不会对寄件方承诺
-    /// 超过车辆实际能装的量；解析不出的任意文本返回 nil 走错误态，
-    /// 不猜。上限口径若有产品定夺再改这一处。
-    private var carryCapacityLiters: PositiveInt? {
-        guard let volume = carryCapacity.dimensions?.volume else { return nil }
-        let lower = volume
-            .components(separatedBy: "–")
-            .first?
-            .trimmingCharacters(in: .whitespaces)
-            .replacingOccurrences(of: "m³", with: "")
-            .replacingOccurrences(of: ",", with: "")
-        guard let lower, let value = Double(lower) else { return nil }
-        let liters = Int((value * 1000).rounded(.down))
-        return PositiveInt(liters)
-    }
-
     // MARK: - Carrier 三步下单发布（T832 · 复用既有 publishRoute）
 
     /// 承运主页「下一步」→ Step 1 运力。按钮已按 `isHomeValid` 置灰；这里再守一道
@@ -2095,7 +1878,7 @@ public struct HomeView: View {
     ///   · `capacityLiters`：既有契约只收正整数升数，新流程收的是「可载容量」kg 档位 ——
     ///       `<1 kg` → 1 L、`5 kg` → 5 L、`20 kg` → 20 L、自定义 → 合法数值向上取整（至少 1 L）。
     ///       **1 kg ≈ 1 L 的名义换算**，待后端补容量字段后替换本适配；不伪造 0 或随机值。
-    ///   · `restrictions`：与旧 `publishCarryRoute` 同一 tag 口径（NO_LIMIT/其他 → 不提交）。
+    ///   · `restrictions`：与旧承运发布同一 tag 口径（NO_LIMIT/其他 → 不提交）。
     func makeCarryOrderRouteDraft(from draft: CarryOrderDraft) -> RouteDraft? {
         guard draft.isReadyToPublish,
               let origin = draft.originPoint,

@@ -285,7 +285,7 @@ public struct HomeSendAddress: Equatable, Sendable {
 ///       → 发丝分隔线 → 卡底内嵌 `Send as [Pooled | Charter]`
 ///   · 地址卡正下方约 16pt：`Next` 全宽主按钮（深底胶囊，`AppButton.primary`）。
 ///     **不再沉底**（T733 用户反馈），也不再有问候语 / 旧入口卡 / 进行中订单列表。
-///   · Carry 段原样由调用方传入 `CarryHomeContent()`（本文件不认识该类型）。
+///   · Carry 段内容由调用方传入（本文件不认识具体内容类型）。
 ///
 /// 文本边界（plan §4）：地名 / 区域 `lineLimit(2)` + 纵向 `fixedSize`；联系人行
 /// `lineLimit(1)` + `.truncationMode(.tail)` + `.layoutPriority(1)`；圆标 28pt

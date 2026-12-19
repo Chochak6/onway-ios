@@ -128,7 +128,8 @@ final class T804AppPlainButtonTests: XCTestCase {
                       "T804：页面层不得再留 onTapGesture 伪装按钮（丢原生双击/读屏按钮语义）：\(offenders)")
     }
 
-    /// 19 处原 tap 站点的 11 个文件都改为调 `AppPlainButton`（不是删掉交互）。
+    /// 原 tap 站点所在且仍存活的页面文件都改为调 `AppPlainButton`（不是删掉交互）。
+    /// T837：旧承运视图已删除，清单同步移除对应两项。
     func testFormerTapSitesNowUsePlainButton() throws {
         let files = [
             "Sources/OnwayUI/Home/HomeContent.swift",
@@ -136,9 +137,7 @@ final class T804AppPlainButtonTests: XCTestCase {
             "Sources/OnwayUI/Home/HomeAddressEditSheet.swift",
             "Sources/OnwayUI/Orders/OrdersListView.swift",
             "Sources/OnwayUI/Orders/OrderDetailView.swift",
-            "Sources/OnwayUI/Carry/CarryHomeView.swift",
             "Sources/OnwayUI/Carry/CarryAvailableView.swift",
-            "Sources/OnwayUI/Carry/CarryRouteView.swift",
             "Sources/OnwayUI/Carry/OrderProgressView.swift",
             "Sources/OnwayUI/Map/MapPickerView.swift",
             "Sources/OnwayUI/Send/SendReviewView.swift"

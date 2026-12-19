@@ -15,10 +15,6 @@ import Foundation
 /// 用 enum 而不是字符串：新增一个页面时 `destination(for:)` 的 switch
 /// 会编译报错，逼着人把目标页补上。字符串路由漏一个只会静默什么都不发生。
 ///
-/// ⚠ `carryRoute` 保留是有意的：首页承运段的 `Edit`（路线摘要卡右上，
-///   修改现有 C1 路线）通过它进入 C1。T337 撤掉 Carry 独立 Tab 后，
-///   首页承运段是 app 内进入 C1 的入口，
-///   删掉这个 case 就等于关掉「修改路线」这条路。
 enum HomeRoute: Hashable {
     /// `/send/parcel` —— B1 包裹信息（T163）
     ///
@@ -30,29 +26,7 @@ enum HomeRoute: Hashable {
     case sendTime
     /// `/send/review` —— B4 核对与提交
     case sendReview
-    /// `/carry/route/places` —— C1 路线起终点与出行时间（T164）
-    ///
-    /// 带草稿（T456）：从首页路线行进入时回填现有路线，从「发布路线」进入时为空。
-    /// 草稿放进路由而**不放进 @State**：destination 与状态写在同一次更新里求值时，
-    /// `@State` 的写入对 destination 不可见（T425 在同一栈上实测过），
-    /// 路由关联值是求值入参本身，没有这个时序问题。
-    case carryRoute(CarryRouteDraft?)
-    /// `/carry/route/capacity` —— 承运① 运力（车类/型号/容量只读）
-    case carryCapacity
-    /// `/carry/route/cancarriage` —— 承运② 可带什么（可选，T658 五步化拆出）
-    ///
-    /// 不带参数：草稿经 HomeView 的 `carryCapacity` @State 透传（与
-    /// `.carryCapacity` 同源一份），不新建第二份草稿类。
-    case carryCanCarry
-    /// `/carry/route/time` —— 承运③ 时间（T481，调 T478 TimeModeContent）
-    ///
-    /// 带草稿（T481）：第 2 步地址草稿（含回填的 departure/arrival）从这里传进来，
-    /// 时间页按映射回填（departure→exact、arrival→latest），提交时写回。
-    case carryTime(CarryRouteDraft)
-    /// `/carry/route/restrictions` —— 承运④ 复核（货物限制与发布）
-    case carryRestrictions
-
-    // ── Carrier 三步下单（T832 · Sender 同款；旧 C 链保留给其它入口）──
+    // ── Carrier 三步下单（T832 · Sender 同款；T837 起唯一承运下单链）──
     /// `/carry/order/capacity` —— Carrier 三步 ① 运力（Step 1 of 3，T832）
     case carryOrderCapacity
     /// `/carry/order/time` —— Carrier 三步 ② 时间（Step 2 of 3，T832）

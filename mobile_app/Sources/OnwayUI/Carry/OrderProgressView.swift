@@ -233,7 +233,7 @@ public struct OrderProgressContent: View {
     private let onInvalidAdvance: () -> Void
     private let onCall: (String) -> Void
     /// 推进失败提示（T591）：装配层回填，非 nil 时在按钮卡上方留页展示
-    /// 错误横幅（照 `CarryRestrictionsView` 的 errorBanner 先例）。
+    /// 错误横幅沿用既有承运页面同款 errorBanner 款式（T591）。
     /// 内容层不持有「失败了」这件事本身——它只画出来，状态仍不变、
     /// 按钮仍可再点（留页可重试）。
     private let errorMessage: String?
@@ -282,7 +282,7 @@ public struct OrderProgressContent: View {
 
     // MARK: 推进失败横幅（T591）
 
-    /// 失败横幅。照 `CarryRestrictionsView.errorBanner` 同款：
+    /// 失败横幅（T591 既有 errorBanner 同款）：
     /// dangerBg 底 + danger 三角图标 + 正文色文字，非 nil 才渲染，
     /// nil 时整块不存在（不是画一条空横幅）。
     @ViewBuilder
