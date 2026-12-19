@@ -2,6 +2,8 @@
 
 **Onway** 是一个「顺路带」共享配送 App：寄件方发布请求，承运方发布自己的路线与运力，系统把顺路的人和货匹配起来。界面为 SwiftUI（iOS），后端为独立服务。本文件是全项目**唯一文档入口**。
 
+**CI 文档完整性检查只要求 4 份必存在**：`SOP.md`、`product/PRODUCT.md`、`api/BACKEND-SPEC.md`、`design/COMPONENTS.md`。其余为配套（README 索引、mobile 概览、backend 桩、roles.json 机读配置）。
+
 ## 保留的文档
 
 | 文档 | 讲什么 |

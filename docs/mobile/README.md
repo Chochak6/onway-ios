@@ -10,7 +10,7 @@ Swift Package（`mobile_app/Package.swift`）+ Xcode App 工程（`mobile_app/On
 |---|---|
 | `OnwayDomain` | 纯 Swift 领域类型与规则：订单状态机、四态 UI 状态、匹配结果联合类型、错误类型。**不得 import UI** |
 | `OnwayData` | Repository 协议实现：Live（HTTP）+ Mock（本地样例）；认证、路线、请求 |
-| `OnwayUIKit` | 设计系统：`Tokens/`（AppColor / AppFont / AppSpacing / AppIcon…）、`Primitives/`、`Components/` |
+| `OnwayUIKit` | 设计系统：`Tokens/`（8 个：AppColor / AppTypography / AppSpacing / AppIcon / AppHaptic / AppShadow / AppGlass / AppGlyph）、`Primitives/`（33）、`Components/`（11，含 AppGlassTabBar）。现行页面走玻璃体系 `AppGlass*`（`glass: true` 档），旧实色 token 并存 |
 | `OnwayUI` | 页面与流程：`Auth/` `Home/` `Send/` `Carry/` `Orders/` `History/` `SavedRoutes/` `Profile/` `Map/` `Protocols/` |
 | `OnwayApp` | App 入口：`MainTabView`（Home / Orders / Me 三个 Tab）、路由宿主与依赖装配 |
 | `PreviewRenderer` | 设计稿渲染工具（独立可执行目标） |
@@ -29,7 +29,7 @@ Swift Package（`mobile_app/Package.swift`）+ Xcode App 工程（`mobile_app/On
 
 - **入口**：A1 欢迎 → A2 注册 / A3 登录 → 主 Tab（Home / Orders / Me）。邮箱 + 密码，校验失败行内报错；注册成功自动登录。
 - **寄件（Sender）三步**：Step 1 包裹与车辆 → Step 2 时间 → Step 3 核对与提交。提交后进入匹配候选；订单进入「进行中」。
-- **承运（Carrier）三步**：Step 1 运力（车型/容量）→ Step 2 时间 → Step 3 核对并发布路线。发布后回首页，顶部显示悬浮匹配卡（「正在匹配订单」）。
+- **承运（Carrier）四步**：Step 1 运力（Capacity）→ Step 2 时间（Time）→ Step 3 联系信息（Contact details）→ Step 4 核对（Review）并发布路线。均走 `SendGlassScreen` + `AppGlassPageHeader`（`AppStepBar(glass: true)`，第 4 步用内联头）。发布后回首页，顶部显示悬浮匹配卡（「正在匹配订单」）。
 - **其他**：订单列表（Active / Completed 分段）、订单详情（状态头 + 四里程碑 + 路线/货物/承运人/价格 + 时间线/取消）、进行中履约（只给一个「下一步」）、可接任务与任务详情（含「已被接走 409」分支）、订单历史、已保存路线、我的（账号与登出）、地图选点（定位是主功能，可手输/搜索兜底，单字段选点）。
 - **首页**：`HomeView` 的 `NavigationStack(path:)` 是路由宿主；**草稿放在栈宿主（HomeView）的 `@State` 或路由关联值里**，不放子页面 `@Observable`。
 
