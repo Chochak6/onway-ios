@@ -227,19 +227,27 @@ public struct HomeSendAddress: Equatable, Sendable {
     /// 只在 `MapPickerView` 确认后写入，**样例地址不预置坐标**（不编造位置）。
     /// 再次打开该字段的地图时用它作 `initialPoint`，回到用户上次选的位置。
     public var coordinate: GeoPoint?
+    /// 楼层 / 单元号（选填，T842 地址详情弹窗新增）。
+    ///
+    /// 之前 `HomeSendAddress` 没有这个字段，T796 的详情弹窗草稿也就无处写回；
+    /// 现在随地址详情 `Confirm` 一起保存、随首页 ↔ 详情往返原样带回（默认空串，
+    /// 既有样例与快照的渲染不受影响——首页地址卡不显示这一行）。
+    public var floorUnit: String
 
     public init(
         name: String,
         region: String = "",
         contactName: String? = nil,
         contactPhone: String? = nil,
-        coordinate: GeoPoint? = nil
+        coordinate: GeoPoint? = nil,
+        floorUnit: String = ""
     ) {
         self.name = name
         self.region = region
         self.contactName = contactName
         self.contactPhone = contactPhone
         self.coordinate = coordinate
+        self.floorUnit = floorUnit
     }
 
     /// 地址卡联系人行（`姓名 · 电话`）。姓名或电话任一为空 → nil（不造假行）。

@@ -171,7 +171,8 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             .padding(.horizontal, AppSpacing.pageHorizontal)
             .padding(.top, AppSpacing.lg)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
+            // T860：玻璃化后的内容层要看在玻璃画布上（旧纯色 background 已不是本页的底）。
+            .background(AppGlassCanvas())
     }
 
     // MARK: - 草稿数据 / 文案单元
@@ -374,14 +375,19 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             "private var swapButton: some View",
             "private var verticalThread: some View",
             "private func addressRowContent(",
-            "AppColor.addressTileFill",
+            "glassSurface(.glass, radius: AppGlassRadius.card)",
             "private func addressBadge(",
             "private func contactRow(",
             "private func mapButton(",
             "private var sendAsRow: some View",
             "private var nextButton: some View",
-            "AppButton(HomeCopy.nextTitle, style: .primary)",
+            "AppButton(HomeCopy.nextTitle, style: .primary, glass: true)",
             "AppSegmentedControl(",
+            // T860 玻璃化：页面大标题 + 分段玻璃档 + 图标走 AppGlyphView
+            "private var titleBlock: some View",
+            "glass: true",
+            "AppGlyphView(.swap",
+            "AppGlyphView(.map",
         ] {
             XCTAssertTrue(body.contains(expected), "HomeContent.swift 缺 \(expected)")
         }
@@ -461,8 +467,9 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             "pickup: pickupAddress",
             "dropoff: dropoffAddress",
             "serviceMode: sendServiceMode",
-            "onTapPickup: { contactSheetTarget = .sender }",
-            "onTapDropoff: { contactSheetTarget = .recipient }",
+            // T842：点 P/D 地址行 → 地址详情弹窗（方案 B），不再是旧的 Name/Phone 联系人抽屉。
+            "onTapPickup: { openAddressEdit(.pickup) }",
+            "onTapDropoff: { openAddressEdit(.dropoff) }",
             "onPickupMap: { mapPickerTarget = .pickup }",
             "onDropoffMap: { mapPickerTarget = .dropoff }",
             "onSwap: {",
@@ -474,18 +481,21 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             "onNext: {",
             "onSendEntry()",
             "path.append(.sendParcel)",
-            // Sheets：AppSheet + AppTextField + Save 校验
-            ".appSheet(",
-            "config: contactSheetConfig",
-            "AppContactSheet(",
-            "HomeContactSheetCopy.value(isSender: isSender)",
+            // T842 Sheets：地址详情 `.sheet` → Address 行再叠纯搜索抽屉（原生 sheet + 既有原语）
+            ".sheet(item: $addressEditTarget)",
+            "HomeAddressEditSheet(",
+            "item: $addressSubRoute",
+            "HomeAddressSearchSheet(",
             "MapPickerView(",
             "lockedRole: target == .pickup ? .pickup : .dropoff",
             "onConfirmSingle: { point in",
             "mapPickerTarget = nil",
             ".sheet(item: $mapPickerTarget)",
             // 问候语 / 旧状态清理
-            "AppScreen(title: \"\", subtitle: nil, titleDisplayMode: .inline)",
+            // T860：AppScreen 玻璃页壳 → AppGlassCanvas + ScrollView + AppFooterBar
+            "AppGlassCanvas()",
+            "AppFooterBar { homeFooter }",
+            "scrollBounceBehavior(.basedOnSize)",
             "if submittedOrderId != nil",
             "inProgressCard",
         ] {
@@ -494,6 +504,9 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         for removed in [
             "greetingSubtitle", "homePhase", "HomeSampleData.activeOrders",
             "onSeeAllOrders:", "onSelectServiceMode: nil",
+            // T842：旧联系人抽屉链路已换为地址详情弹窗
+            "contactSheetTarget", "HomeContactTarget", "AppContactSheet(",
+            "HomeContactSheetCopy", "contactSheetConfig", ".appSheet(",
         ] {
             XCTAssertFalse(body.contains(removed), "T733 已删的旧状态/旧 call site 仍在 HomeView.swift：\(removed)")
         }
