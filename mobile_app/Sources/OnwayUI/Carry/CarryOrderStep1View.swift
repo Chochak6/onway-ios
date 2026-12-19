@@ -1,29 +1,3 @@
-// OnwayUI —— T864 玻璃重设计 ⑧ · Carrier 4 步下单 · Step 1 of 4「运力」
-//
-// ═══════════════════════════════════════════════════════════════════════════
-// 这一页画什么（设计页 `pages/21-carry-step1-capacity`，T864 改版）
-// ═══════════════════════════════════════════════════════════════════════════
-//
-//   玻璃页头（`AppGlassPageHeader`）：返回圆钮 + 「运力」t34 + 「第 1 步，共 4 步」+
-//   `AppStepBar(glass: true)`（4 段，第 1 段已达）
-//   ├─ 顶部分段（`AppSegmentedControl(glass: true)`）：汽车 / 步行 / 骑行
-//   │     · 汽车 = 常规车辆类；步行 = `vehicleType = .walking`；骑行 = `.cycling`
-//   │     · 选步行/骑行 → 车型自动落在「小」（映射：小 = 步行 / 骑行 / 摩托车）
-//   ├─ 车型 *        → 4 个 76pt 玻璃圆 chip：小 / 中 / 大 / 厢（大字短名 + 小字全名）
-//   │                  · 切车型 → 当前车辆类型不在新选项集 → 清空 nil（`selectVehicleSize`）
-//   ├─ 车辆类型 *    → 玻璃胶囊 chip（`CarryOrderVehicleType.options(for: size)`）：
-//   │                  小=步行/骑行/摩托车；中=轿车/四轮；大=面包车/小厢货；厢=厢货/依维柯
-//   │                  + 联动提示：车辆类型随「车型」联动：中型可选轿车 / 四轮。
-//   ├─ 可载容量 *    → 4 个玻璃胶囊 chip：<1 kg / 5 kg / 20 kg / 自定义
-//   │                  └ 选中「自定义」→ 下方 `AppTextField(glass: true)`（kg）；非法 → 行内红字
-//   ├─ 件数          → `AppStepper(glass: true)`（L2 胶囊外框 52pt）+ 右侧虚线「＋ 备注」玻璃钮
-//   │                  → `AppSheet(glass: true)` + `AppNoteSheet(glass: true)`（≤500 字）
-//   └─ 底部主按钮 `AppButton(glass: true)`「下一步」+ 置灰说明句（`draft.capacityBlocker`）
-//
-// 校验一律走 `CarryOrderDraft`（T830 骨架 + T864 联系信息/联动扩展）：本文件只把
-// `capacityFieldError` / `noteFieldError` / `capacityBlocker` 画出来。文案走 L10n
-// （`carry.order.*`）；颜色/字号走 `AppGlassColor` / `AppGlassType`；图标走 `AppGlyphView`。
-
 import SwiftUI
 import OnwayUIKit
 
@@ -46,7 +20,6 @@ private enum CarryVehicleKind: Hashable, CaseIterable {
 public struct CarryOrderStep1Content: View {
 
     @Binding private var draft: CarryOrderDraft
-    /// 点过「下一步」才露错误（Sender `hasAttemptedNext` 口径）。
     @Binding private var hasAttemptedNext: Bool
     private let onTapNote: () -> Void
 
@@ -103,7 +76,6 @@ public struct CarryOrderStep1Content: View {
 
     // MARK: - 顶部分段：汽车 / 步行 / 骑行
 
-    /// 分段选中态由 `draft.vehicleType` 投影：步行 → `.walk`，骑行 → `.cycle`，其余（含未选）→ `.car`。
     private var selectedKind: CarryVehicleKind {
         switch draft.vehicleType {
         case .walking: return .walk
@@ -123,9 +95,6 @@ public struct CarryOrderStep1Content: View {
         )
     }
 
-    /// 选「汽车 / 步行 / 骑行」：
-    ///   · 步行 / 骑行 → 车型落在「小」（映射表：小 = 步行 / 骑行 / 摩托车），车辆类型设为对应值；
-    ///   · 汽车 → 若当前是步行/骑行则清空车辆类型，由用户在「小」的可选集（含摩托车）里重选。
     private func selectKind(_ kind: CarryVehicleKind) {
         switch kind {
         case .walk:
@@ -223,7 +192,6 @@ public struct CarryOrderStep1Content: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Metrics.hintGap)
             } else {
-                // 还没选车型：不替用户乱列类型，提示先选车型（T864 新增 L10n key）。
                 Text(L10n.text("carry.order.vehicleType.pickSizeFirst"))
                     .appGlassType(.t13)
                     .foregroundStyle(AppGlassColor.ink2)
@@ -232,7 +200,6 @@ public struct CarryOrderStep1Content: View {
         }
     }
 
-    /// 「车辆类型随『车型』联动：中型可选轿车 / 四轮。」（模板 `carry.order.vehicleType.linkedHint`）。
     private func linkedHint(size: CarryOrderVehicleSize, options: [CarryOrderVehicleType]) -> String {
         L10n.text(
             "carry.order.vehicleType.linkedHint",
@@ -299,7 +266,6 @@ public struct CarryOrderStep1Content: View {
         }
     }
 
-    /// 自定义输入框绑定。非自定义态 get 返回空串（此时输入框不渲染）。
     private var customCapacityBinding: Binding<String> {
         Binding(
             get: {
@@ -310,7 +276,6 @@ public struct CarryOrderStep1Content: View {
         )
     }
 
-    /// 行内容量错误：自定义且非法时。空白输入尚未动手不报；非空即报（Sender weight 同口径）。
     private var capacityErrorText: String? {
         guard let error = draft.capacityFieldError else { return nil }
         let raw = draft.capacity?.customInput?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -356,7 +321,6 @@ public struct CarryOrderStep1Content: View {
         }
     }
 
-    /// 虚线备注钮（设计页 21 件数行右侧「＋ 备注」）：空 → 「＋ 备注」；已填 → 「备注 · 内容」单行。
     private var noteButton: some View {
         AppPlainButton(action: onTapNote) {
             HStack(spacing: AppSpacing.xs) {
@@ -413,7 +377,6 @@ public struct CarryOrderStep1Content: View {
 
     // MARK: - 公用小件
 
-    /// 字段标题（设计页 21：小号灰字 + 必填星号）。
     private func fieldLabel(_ title: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
             Text(title)
@@ -428,8 +391,6 @@ public struct CarryOrderStep1Content: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// 玻璃胶囊 chip（车辆类型 / 可载容量共用）：高 44、左右 16、全胶囊。
-    /// 选中：`soft` 柔底 + teal 1.5pt 描边 + teal 半粗字；未选：`soft` 玻璃底 + glassBorder 1pt + ink 字。
     private func pill(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         AppPlainButton(action: action) {
             Text(title)
@@ -541,7 +502,6 @@ public struct CarryOrderStep1View: View {
         self._draft = State(initialValue: initial)
     }
 
-    /// 与按钮启用态同源：校验不过直接禁用（T830 `capacityBlocker`）。
     private var isNextEnabled: Bool {
         draft.isCapacityStepValid
     }
@@ -597,7 +557,6 @@ public struct CarryOrderStep1View: View {
                 glass: true
             ),
             onClose: {
-                // 下滑关闭等同取消：丢弃编辑副本，不动 draft.note。
                 isNoteSheetPresented = false
             }
         ) {
@@ -605,7 +564,6 @@ public struct CarryOrderStep1View: View {
                 copy: Self.noteSheetCopy,
                 note: $noteDraft,
                 onSave: {
-                    // 与 Sender 同一口径：trim 后写回；空串保存 = 清空备注。
                     draft.note = noteDraft.trimmingCharacters(in: .whitespacesAndNewlines)
                     isNoteSheetPresented = false
                 },
@@ -618,14 +576,12 @@ public struct CarryOrderStep1View: View {
         .modifier(HidesTabBarOnPush())
     }
 
-    /// 「下一步」：首次点按才让行内错误显形（`hasAttemptedNext`）；校验不过不回调。
     private func submitNext() {
         hasAttemptedNext = true
         guard isNextEnabled else { return }
         onNext(draft)
     }
 
-    /// 备注弹层文案（`AppNoteSheet` 只认注入的 copy，不认页面文案命名空间）。
     private static var noteSheetCopy: AppNoteSheetCopy {
         AppNoteSheetCopy(
             subtitle: L10n.text("carry.order.note.sheetSubtitle"),
@@ -641,10 +597,6 @@ public struct CarryOrderStep1View: View {
 // MARK: - 底部固定条（internal：既有页面用，也让快照能用「扁平整页构图」拍出与真页一致的底栏）
 
 /// 底部主按钮 `AppButton(glass: true)` + 置灰说明句 + 顶部淡出（避免滚动内容贴字）。
-///
-/// 独立成 internal（非 public）子视图：`CarryOrderStep1View` 用 `safeAreaInset` 钉住它；
-/// `CarryOrderFlowSnapshotTests` 截图时把「页头 + 内容层 + 本底栏」放进同一 VStack
-/// 出整页静态基线（ImageRenderer 不布局 ScrollView 内容，直接拍外壳只剩画布）。
 struct CarryOrderStep1Footer: View {
 
     let isNextEnabled: Bool

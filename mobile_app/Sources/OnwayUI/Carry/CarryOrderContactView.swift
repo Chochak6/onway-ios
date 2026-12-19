@@ -1,25 +1,3 @@
-// OnwayUI —— T865 玻璃重设计 ⑨ · Carrier 4 步下单 · Step 3 of 4「联系信息」
-//
-// ═══════════════════════════════════════════════════════════════════════════
-// 这一页画什么（设计页 `pages/23-carry-step3-contact` / `24-carry-step3-contact-walk`）
-// ═══════════════════════════════════════════════════════════════════════════
-//
-//   玻璃页头（`SendGlassScreen` → `AppGlassPageHeader`）：返回圆钮 + 「联系信息」t34 +
-//   「第 3 步，共 4 步」+ `AppStepBar(glass: true)`（4 段，第 3 段已达）
-//   ├─ 车辆类别行：软玻璃 chip「汽车 / 步行 / 骑行」+ 提示句
-//   │     · 非步行 → 「取件时对方会联系你」
-//   │     · 步行    → 「步行配送无需车牌」
-//   ├─ 姓名 *     → `AppTextField(glass: true)`（`contactName`）
-//   ├─ 手机号 *   → `AppTextField(glass: true)`（`contactPhone`，格式非法立即行内红字）
-//   ├─ 车牌号码 * → `AppTextField(glass: true)`（`plateNumber`，**步行不渲染此字段、不校验**）
-//   │               + 「仅驾驶车辆时需要填写。」；
-//   │               步行 → 玻璃提示卡（pin 图标托 + 「选择「步行」时不显示车牌号码字段。」）
-//   └─ 底部主按钮 `AppButton(glass: true)`「下一步」+ 置灰说明句（`draft.contactBlocker`）
-//
-// 校验一律读 `CarryOrderDraft`（T864 契约）：`contactNameError` / `contactPhoneError` /
-// `plateNumberError` / `isContactStepValid` / `contactBlocker`；本文件不复制校验逻辑。
-// 文案走 `CarryOrderCopy`（T864 已入 carry.xcstrings）；颜色/字号走 `AppGlass*`。
-
 import SwiftUI
 import OnwayUIKit
 
@@ -28,7 +6,6 @@ import OnwayUIKit
 public struct CarryOrderContactContent: View {
 
     @Binding private var draft: CarryOrderDraft
-    /// 点过「下一步」才让必填类行内错误显形（与 Step 1 同口径）；手机号格式非法立即提示。
     @Binding private var hasAttemptedNext: Bool
 
     private enum Metrics {
@@ -71,7 +48,6 @@ public struct CarryOrderContactContent: View {
 
     private var isWalking: Bool { draft.vehicleType == .walking }
 
-    /// 车辆类别 chip 文案：步行 / 骑行用车辆类型名，其余（汽车/未选）→ 「汽车」。
     private var kindTitle: String {
         switch draft.vehicleType {
         case .walking: return CarryOrderVehicleType.walking.title
@@ -147,7 +123,6 @@ public struct CarryOrderContactContent: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// 步行态：不渲染车牌输入，改一张 L1 玻璃提示卡（pin 图标托 34 + `contactWalkNotice`）。
     private var walkNotice: some View {
         HStack(alignment: .center, spacing: AppSpacing.sm) {
             AppGlyphView(.pin, size: 16, weight: .medium)
@@ -194,7 +169,6 @@ public struct CarryOrderContactContent: View {
         error.map { L10n.text($0.messageKey) }
     }
 
-    /// 必填星号（ASCII `*`，不产生本地化字面量）。
     private func requiredLabel(_ title: String) -> String {
         "\(title) *"
     }
@@ -217,7 +191,6 @@ public struct CarryOrderContactView: View {
         self._draft = State(initialValue: initial)
     }
 
-    /// 与按钮启用态同源：联系信息全过（**步行不校验车牌**）。
     private var isNextEnabled: Bool {
         draft.isContactStepValid
     }

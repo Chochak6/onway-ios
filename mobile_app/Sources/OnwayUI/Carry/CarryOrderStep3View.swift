@@ -1,22 +1,3 @@
-// OnwayUI —— T865 玻璃重设计 ⑨ · Carrier 4 步下单 · Step 4 of 4「核对」
-//
-// ═══════════════════════════════════════════════════════════════════════════
-// 这一页画什么（设计页 `pages/25-carry-step4-review`）
-// ═══════════════════════════════════════════════════════════════════════════
-//
-//   外壳 `SendGlassScreen(showsHeader: false)`（玻璃画布 + 隐藏系统导航栏），页内自绘
-//   inline 页头：居中「核对」t17/600 + 左侧 44pt 玻璃返回圆钮（`AppGlassBackButton`）
-//   ├─ Route thread 四节点：运力（done）— 时间（done）— 联系（done）— 核对（current + soft 光环）
-//   ├─ 玻璃地址卡：P（soft2 柔底青字）/ D（teal 实底 btnInk 字）+ 起终点名
-//   ├─ 玻璃「路线详情」卡：车型（`四轮 · 中型`）/ 可载容量 / 可带限制 / 出发时间
-//   │    + 玻璃分隔线 + 联系人 / 手机号 / 车牌（步行不显示车牌行）
-//   ├─ 玻璃「推荐收益」卡：`推荐收益` t13 teal + 大号 RM 20 + 玻璃圆钮 − / +（`AppIconButton(glyph:)`）
-//   │    + 小字「线下现金结算 · 建议 RM 20 · 您可以调整金额」
-//   └─ footer：玻璃主按钮「发布路线」（发布中 → 「发布中…」兼禁用）+ 前置不全置灰说明句
-//
-// 校验单纯读 `CarryOrderDraft`（T830 + T864 联系信息）：`isReadyToPublish` / `publishBlocker`；
-// 收益 ± 复用 `SendReviewAmount.stepped`（1...999_999，回调整数 RM，由 HomeView 写回 draft）。
-
 import Foundation
 import SwiftUI
 import OnwayUIKit
@@ -110,7 +91,6 @@ public struct CarryOrderStep3Content: View {
     private let draft: CarryOrderDraft
     private let onAmountChange: ((Int) -> Void)?
 
-    // 设计稿度量（`pages/25-carry-step4-review`，集中声明）
     private enum Metrics {
         static let threadHeight: CGFloat = 35
         static let threadDot: CGFloat = 12
@@ -148,7 +128,6 @@ public struct CarryOrderStep3Content: View {
 
     private enum StepState { case done, current }
 
-    /// 四节点（等分排列；圆心在 width/8、3/8、5/8、7/8，连线缩进 width/8）。
     private var threadLabels: [String] {
         [CarryOrderCopy.step1Title, CarryOrderCopy.step2Title, CarryOrderCopy.threadContact, CarryOrderCopy.step4Title]
     }
@@ -185,7 +164,6 @@ public struct CarryOrderStep3Content: View {
                 .frame(width: Metrics.threadDot, height: Metrics.threadDot)
                 .background {
                     if state == .current {
-                        // halo：`0 0 0 4px var(--soft)` → 在 12pt 点外圈 6pt `soft` 光环。
                         Circle()
                             .fill(AppGlassColor.soft)
                             .frame(
@@ -303,7 +281,6 @@ public struct CarryOrderStep3Content: View {
         return value.isEmpty ? CarryOrderDisplay.dash : value
     }
 
-    /// 一行详情（玻璃档）：左标签 t15/ink2 + 右值 t17/ink（等宽不换行，窄屏缩字）。
     private func detailRow(label: String, value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
             Text(label)
@@ -358,7 +335,6 @@ public struct CarryOrderStep3Content: View {
         }
     }
 
-    /// 大号 `RM` + 数字（设计页 25 `.amt`：RM 22/600、数字 34/700，等宽防跳动）。
     private var amountHeroText: some View {
         let text = SendReviewAmount.displayText(draft.offeredPriceRM)
         return HStack(alignment: .firstTextBaseline, spacing: Metrics.amountCurrencyGap) {
@@ -377,7 +353,6 @@ public struct CarryOrderStep3Content: View {
         .accessibilityLabel(text)
     }
 
-    /// 「线下现金结算 · 建议 RM 20 · 您可以调整金额」（复用 Sender 三条既有文案键，不自造）。
     private var amountFootnote: String {
         let suggested = L10n.text(
             "send.review.amount.suggested",
@@ -386,7 +361,6 @@ public struct CarryOrderStep3Content: View {
         return "\(SendReviewCopy.amountCashNote) · \(suggested) · \(SendReviewCopy.amountAdjust)"
     }
 
-    /// ± 步进 1 RM（夹在 `SendReviewAmount.minimumRM...maximumRM`）；回调由 HomeView 写回 draft。
     private func adjustAmount(by delta: Int) {
         guard let next = SendReviewAmount.stepped(draft.offeredPriceRM, by: delta),
               next != draft.offeredPriceRM else { return }
@@ -417,8 +391,6 @@ public struct CarryOrderStep3View: View {
         self.onSubmit = onSubmit
     }
 
-    /// 与按钮启用态同源：前置全过才可发布（T830 + T864 `isReadyToPublish` 含联系信息）；
-    /// 发布中禁用防连点。
     private var canSubmit: Bool {
         draft.isReadyToPublish && !isPublishing
     }
@@ -448,8 +420,7 @@ public struct CarryOrderStep3View: View {
 
 // MARK: - 页内 inline 页头 / 底栏（internal：生产用 + 整页扁平构图快照复用）
 
-/// 玻璃页居中 inline 页头：左侧 44pt 毛玻璃返回圆钮 + 居中标题「核对」（设计页 25；
-/// 同 `SendReviewView` T861 口径）。不传 `AppGlassPageHeader`（那是左对齐大标题 + step bar）。
+/// 玻璃页居中 inline 页头：左侧 44pt 毛玻璃返回圆钮 + 居中标题「核对」（设计页 25；…
 struct CarryOrderReviewInlineHeader: View {
     let onBack: () -> Void
 
