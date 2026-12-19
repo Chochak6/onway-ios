@@ -1,0 +1,47 @@
+# G-14 已知待修白名单（T803）
+#
+# 为什么有这份文件：T803 把 G-14 从「只认括号 Button(」修成同时抓
+#   尾随闭包 Button { / Toggle { / Picker { / DatePicker { / onTapGesture，
+#   主干立刻暴露 34 处历史欠账（14 控件 + 20 手势）。门禁不许放宽，也不许
+#   静默放过，所以逐条按 文件:行号 显式登记，带理由、到期、跟踪卡。
+#
+# 规则（lint-g14-native-controls.py 执行）：
+#   - 未登记的命中 → 红；
+#   - 登记了但已不命中 → 也红（提醒删行，防「修好了还留豁免」）；
+#   - 到期日只是给人看的，守卫不解析、不会因过期自动放行。
+#
+# 格式：Sources/OnwayUI/...swift:行号  # 理由｜到期｜跟踪卡
+Sources/OnwayUI/Carry/CarryAvailableView.swift:210  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Carry/CarryAvailableView.swift:276  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Carry/CarryCapacityView.swift:455  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
+Sources/OnwayUI/Carry/CarryHomeView.swift:423  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Carry/CarryHomeView.swift:465  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Carry/CarryHomeView.swift:573  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Carry/CarryRestrictionsView.swift:525  # 裸 Toggle→AppToggle（T801）｜到期 2027-01-31｜跟踪卡 T801
+Sources/OnwayUI/Carry/CarryRestrictionsView.swift:566  # 裸 Toggle→AppToggle（T801）｜到期 2027-01-31｜跟踪卡 T801
+Sources/OnwayUI/Carry/CarryRouteView.swift:624  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Carry/OrderProgressView.swift:436  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Home/HomeAddressEditSheet.swift:234  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Home/HomeAddressEditSheet.swift:245  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Home/HomeContent.swift:530  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Home/HomeContent.swift:616  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Home/HomeContent.swift:683  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
+Sources/OnwayUI/Home/HomeContent.swift:891  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Home/HomeContent.swift:912  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Home/HomeView.swift:1265  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Home/HomeView.swift:1300  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Map/AddressSearchPanel.swift:266  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
+Sources/OnwayUI/Map/AddressSearchPanel.swift:392  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
+Sources/OnwayUI/Map/MapPickerView.swift:609  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Orders/CancelOrderSheet.swift:215  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
+Sources/OnwayUI/Orders/OrderDetailView.swift:448  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Orders/OrdersListView.swift:508  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Profile/AccountSubpages.swift:318  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
+Sources/OnwayUI/Send/SendPlaceView.swift:437  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
+Sources/OnwayUI/Send/SendPlaceView.swift:527  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
+Sources/OnwayUI/Send/SendPlaceView.swift:571  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
+Sources/OnwayUI/Send/SendReviewView.swift:642  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Send/SendReviewView.swift:903  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Send/SendTimeView.swift:246  # 裸 DatePicker→AppDatePicker（T801）｜到期 2027-01-31｜跟踪卡 T801
+Sources/OnwayUI/Send/SendTimeView.swift:258  # 裸 DatePicker→AppDatePicker（T801）｜到期 2027-01-31｜跟踪卡 T801
+Sources/OnwayUI/Send/SendTimeView.swift:274  # 裸 DatePicker→AppDatePicker（T801）｜到期 2027-01-31｜跟踪卡 T801
