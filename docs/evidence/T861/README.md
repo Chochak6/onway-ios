@@ -68,6 +68,6 @@
 ## 验证
 
 - `swift build`：exit 0。
-- `swift test`：**UITests 475 tests / 0 failures**（470 旧 + 5 新 `T861SendGlassTests`；含 4 个改后的结构断言、11 张重录基线比对、T804/T770/T774/T745 等既有断言全绿）；UIKit 305 / Integration 9 / Domain 118 / Data 77 除 `testBannerGlass` 外全绿。`testBannerGlass`（T870 的 `AppBanner_glass_default`）在「跑整个 OnwayUIKitTests 模块」时顺序相关失败，单跑 `T870GlassFeedbackSearchSnapshotTests` 全过，且在干净 `96e99ed` 检出同样复现 → **主干既有 flake（已开 T890），与 T861 无关**。
-- `bash scripts/gate.sh`：本卡页面壳已不再是 `AppScreen`，G-16 的 `is_shell_view()` 暂只认 `AppScreen` → 报三页 0 基线；已由 lead 开 T889 集中扩展门禁（把 `*GlassScreen` 壳按结构判为 shell 免像素基线），**不改 gate.sh/EXEMPT**；T889 合入后 rebase 复跑。
+- `swift test`（已 rebase 到主干 `04a7ef7`，含 T864/T889）：**UITests 487 tests / 0 failures**（470 旧 + T864 新增 12 + 5 新 `T861SendGlassTests`；含 4 个改后的结构断言、11 张重录基线比对、T804/T770/T774/T745 等既有断言全绿）；UIKit 305 / Integration 9 / Domain 118 / Data 77 除 `testBannerGlass` 外全绿。`testBannerGlass`（T870 的 `AppBanner_glass_default`）在「跑整个 OnwayUIKitTests 模块」时顺序相关失败，单跑 `T870GlassFeedbackSearchSnapshotTests` 全过，且在干净 `96e99ed` 检出同样复现 → **主干既有 flake（已开 T890），与 T861 无关**。
+- `bash scripts/gate.sh`：**T889 合入主干（`04a7ef7`）并 rebase 后复跑 → exit 0（全部门禁通过）**。T889 前本卡页面壳已不再是 `AppScreen`，旧 G-16 的 `is_shell_view()` 只认 `AppScreen` 会报三页 0 基线；由 T889 集中把 `*GlassScreen` 壳按结构判为 shell 免像素基线，**本卡未改 gate.sh/EXEMPT**（仅用 T889 的版本在临时树预演过，已删）。
 - 最终提交不含临时截图钩子（`grep -rn "t861-verify" Sources` → 0 命中；仅本 README 的说明文字）。
