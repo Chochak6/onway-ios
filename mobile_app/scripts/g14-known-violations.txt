@@ -23,8 +23,6 @@ Sources/OnwayUI/Carry/CarryCapacityView.swift:455  # 页面层裸 Button→改 A
 Sources/OnwayUI/Carry/CarryHomeView.swift:423  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
 Sources/OnwayUI/Carry/CarryHomeView.swift:465  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
 Sources/OnwayUI/Carry/CarryHomeView.swift:573  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Carry/CarryRestrictionsView.swift:525  # 裸 Toggle→AppToggle（T801）｜到期 2027-01-31｜跟踪卡 T801
-Sources/OnwayUI/Carry/CarryRestrictionsView.swift:566  # 裸 Toggle→AppToggle（T801）｜到期 2027-01-31｜跟踪卡 T801
 Sources/OnwayUI/Carry/CarryRouteView.swift:626  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
 Sources/OnwayUI/Carry/OrderProgressView.swift:436  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
 Sources/OnwayUI/Home/HomeAddressEditSheet.swift:234  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
@@ -48,6 +46,3 @@ Sources/OnwayUI/Send/SendPlaceView.swift:529  # 页面层裸 Button→改 AppBut
 Sources/OnwayUI/Send/SendPlaceView.swift:573  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
 Sources/OnwayUI/Send/SendReviewView.swift:640  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
 Sources/OnwayUI/Send/SendReviewView.swift:901  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Send/SendTimeView.swift:246  # 裸 DatePicker→AppDatePicker（T801）｜到期 2027-01-31｜跟踪卡 T801
-Sources/OnwayUI/Send/SendTimeView.swift:258  # 裸 DatePicker→AppDatePicker（T801）｜到期 2027-01-31｜跟踪卡 T801
-Sources/OnwayUI/Send/SendTimeView.swift:274  # 裸 DatePicker→AppDatePicker（T801）｜到期 2027-01-31｜跟踪卡 T801
