@@ -212,6 +212,110 @@
 	<string>This month</string>
 	<key>carry.home.willingToCarry</key>
 	<string>Carries</string>
+	<key>carry.order.capacity.custom</key>
+	<string>Custom</string>
+	<key>carry.order.capacity.hint</key>
+	<string>Select the vehicle and capacity to continue.</string>
+	<key>carry.order.capacity.kg20</key>
+	<string>20 kg</string>
+	<key>carry.order.capacity.kg5</key>
+	<string>5 kg</string>
+	<key>carry.order.capacity.mustBePositive</key>
+	<string>Capacity must be greater than 0</string>
+	<key>carry.order.capacity.under1kg</key>
+	<string>&lt;1 kg</string>
+	<key>carry.order.continue</key>
+	<string>Continue</string>
+	<key>carry.order.count.decrease</key>
+	<string>Decrease pieces</string>
+	<key>carry.order.count.increase</key>
+	<string>Increase pieces</string>
+	<key>carry.order.dispatch.charter</key>
+	<string>Charter</string>
+	<key>carry.order.dispatch.label</key>
+	<string>Departure type</string>
+	<key>carry.order.dispatch.pooled</key>
+	<string>Pooled</string>
+	<key>carry.order.field.capacity</key>
+	<string>Capacity</string>
+	<key>carry.order.field.departureTime</key>
+	<string>Departure time</string>
+	<key>carry.order.field.note</key>
+	<string>Note</string>
+	<key>carry.order.field.offeredPrice</key>
+	<string>Recommended earnings</string>
+	<key>carry.order.field.parcelCount</key>
+	<string>Pieces</string>
+	<key>carry.order.field.restrictions</key>
+	<string>Restrictions</string>
+	<key>carry.order.field.vehicleSize</key>
+	<string>Vehicle size</string>
+	<key>carry.order.field.vehicleType</key>
+	<string>Vehicle type</string>
+	<key>carry.order.home.hint</key>
+	<string>Set the route and capacity to publish.</string>
+	<key>carry.order.matching.title</key>
+	<string>Matching orders</string>
+	<key>carry.order.next</key>
+	<string>Next</string>
+	<key>carry.order.note.placeholder</key>
+	<string>Add a note (optional)</string>
+	<key>carry.order.note.tooLong</key>
+	<string>Note is too long (500 characters max)</string>
+	<key>carry.order.publish</key>
+	<string>Publish route</string>
+	<key>carry.order.publishFailed</key>
+	<string>Couldn't publish the route. Please try again.</string>
+	<key>carry.order.publishing</key>
+	<string>Publishing…</string>
+	<key>carry.order.review.hint</key>
+	<string>Go back and complete the missing details.</string>
+	<key>carry.order.review.routeDetails</key>
+	<string>Route details</string>
+	<key>carry.order.step1.caption</key>
+	<string>These details help match requests along your route.</string>
+	<key>carry.order.step1.subtitle</key>
+	<string>Step 1 of 3</string>
+	<key>carry.order.step1.title</key>
+	<string>Capacity</string>
+	<key>carry.order.step2.subtitle</key>
+	<string>Step 2 of 3</string>
+	<key>carry.order.step2.title</key>
+	<string>Time</string>
+	<key>carry.order.step3.subtitle</key>
+	<string>Step 3 of 3</string>
+	<key>carry.order.step3.title</key>
+	<string>Review</string>
+	<key>carry.order.time.hint</key>
+	<string>Select a departure time to continue.</string>
+	<key>carry.order.time.latestBeforeEarliest</key>
+	<string>The latest time cannot be earlier than the earliest time</string>
+	<key>carry.order.vehicleSize.large</key>
+	<string>Large</string>
+	<key>carry.order.vehicleSize.large.short</key>
+	<string>L</string>
+	<key>carry.order.vehicleSize.medium</key>
+	<string>Medium</string>
+	<key>carry.order.vehicleSize.medium.short</key>
+	<string>M</string>
+	<key>carry.order.vehicleSize.small</key>
+	<string>Small</string>
+	<key>carry.order.vehicleSize.small.short</key>
+	<string>S</string>
+	<key>carry.order.vehicleSize.van</key>
+	<string>Van</string>
+	<key>carry.order.vehicleSize.van.short</key>
+	<string>V</string>
+	<key>carry.order.vehicleType.cargoVan</key>
+	<string>Box van</string>
+	<key>carry.order.vehicleType.fourWheel</key>
+	<string>Four-wheel</string>
+	<key>carry.order.vehicleType.miniCargoVan</key>
+	<string>Mini box van</string>
+	<key>carry.order.vehicleType.motorcycle</key>
+	<string>Motorcycle</string>
+	<key>carry.order.vehicleType.sedan</key>
+	<string>Sedan</string>
 	<key>carry.progress.advance.delivered</key>
 	<string>Mark as delivered</string>
 	<key>carry.progress.advance.failed</key>
