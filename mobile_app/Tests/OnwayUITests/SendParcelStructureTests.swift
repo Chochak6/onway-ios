@@ -416,10 +416,20 @@ final class SendParcelStructureTests: XCTestCase {
             lines.contains { $0.contains(".overlay(alignment: .bottom)") && $0.contains("footerBar") },
             "footer 不得再走 overlay(alignment:.bottom) —— 它不参与布局，会压住内容"
         )
-        // 键盘口径（T640 footer 不上浮）必须在。
+        // T840 键盘口径：根不得再 `.ignoresSafeArea(.keyboard)` —— 那是 T840
+        // 真机「聚焦框被键盘盖住、无法自动滚」的根因；ScrollView 必须尊重键盘。
+        // footer 仍在 safeAreaInset 内，键盘可见时用键盘位移钉回物理屏底
+        //（T640/T655：footer 不随键盘上浮）。
+        let code = lines.filter {
+            !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//")
+        }
+        XCTAssertFalse(
+            code.contains { $0.contains(".ignoresSafeArea(.keyboard") },
+            "T840：AppScreen 不得再对根挂 ignoresSafeArea(.keyboard) —— ScrollView 要尊重键盘自动缩/滚动聚焦框"
+        )
         XCTAssertTrue(
-            lines.contains { $0.contains(".ignoresSafeArea(.keyboard") },
-            "T640 键盘口径（footer 不随键盘上浮）不能因改 footer 实现而丢"
+            code.contains { $0.contains(".offset(y: footerKeyboardOffset)") },
+            "T840：footer 必须按键盘位移钉回物理屏底（T640/T655 footer 不随键盘上浮）"
         )
         // T749：点按收集器已从 AppScreen 的 overlay 提到**窗口层**（RootView），
         // 因此这里反过来断言：AppScreen 不再自己挂收集器（避免双 recognizer），

@@ -36,11 +36,15 @@
 //     否则注释会继续为一个已经不存在的取舍辩护。
 //
 //   · 底部主操作**固定在底栏**，走 `safeAreaInset(edge: .bottom)`。
-//     键盘弹出时系统把底栏顶到键盘上方，按钮相对键盘的位置恒定；
-//     键盘收起时它回到底部安全区。这是平台行为，不靠任何手算补偿量。
-//     顺带解决两件事：
-//       - Tab 内页面的底栏自动避开 Tab Bar（旧版是硬编码 96pt，猜错的页面被压住）
-//       - 内容滚动时底栏不跟着滚走（主操作永远在，不用往上翻去找）
+//     T840 更正键盘口径（取代这里旧版「系统把底栏顶到键盘上方」）：
+//       · 根不再 `.ignoresSafeArea(.keyboard)` —— ScrollView 尊重键盘，键盘弹起时
+//         视口缩到键盘顶，系统自动把聚焦框滚进可视区；
+//       · footer 仍在 `safeAreaInset(edge: .bottom)`（T747：内容为它让出高度），
+//         键盘可见时这段 inset 给聚焦框下方留出缓冲，行内错误/下一字段不被键盘切掉；
+//       · footer 自己不能随键盘上浮（T640/T655：钉在屏幕底部被键盘盖住可以）——
+//         监听键盘 frame 算出位移，用 `.offset(y:)` 把它视觉移回物理屏底；
+//         键盘收起位移归 0，布局/绘制与原状完全一致（离屏快照不含键盘，零影响）。
+//     顺带解决两件事：Tab 内页面底栏自动避开 Tab Bar；内容滚动时底栏不跟着滚走。
 //
 //   · Tab 根页内容底部预留避让（T422 V6/V7）：浮动 TabBar 不在滚动几何里，
 //     系统安全区只避让到栏顶边；内容尾行若只留 xl(24) 会被药丸压住。
@@ -56,6 +60,9 @@
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
+#endif
+#if canImport(Combine)
+import Combine
 #endif
 
 /// 导航标题形态（T422 V5，T747 提到文件级）。
@@ -104,6 +111,10 @@ public struct AppScreen<Content: View, Footer: View>: View {
 
     @Environment(\.dismiss) private var dismiss
 
+    /// T840：键盘可见时把 footerBar 视觉下移回屏幕物理底部（盖在键盘下面）的距离。
+    /// 键盘收起时恒为 0 —— 此时布局/绘制与 T747 完全一致，离屏基线不受影响。
+    @State private var footerKeyboardOffset: CGFloat = 0
+
     /// 底栏是否真的存在。
     ///
     /// 用类型判断而不是再加一个 `hasFooter: Bool` 参数：多一个参数就多一条
@@ -119,7 +130,8 @@ public struct AppScreen<Content: View, Footer: View>: View {
     ///   - trailing: 导航栏右侧操作
     ///   - content: 可滚动的内容区
     ///   - footer: **固定在底部**的主操作区（通常是主按钮）。
-    ///     不传即无底栏。键盘弹出时它被顶到键盘上方，位置相对键盘恒定。
+    ///     不传即无底栏。T840：键盘弹起时底栏不随键盘上浮（钉在物理屏底、
+    ///     被键盘盖住；下方仍保留 safeAreaInset 给内容缓冲）；键盘收起回到底部安全区。
     public init(
         title: String,
         subtitle: String? = nil,
@@ -164,7 +176,7 @@ public struct AppScreen<Content: View, Footer: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    public var body: some View {
+    private var scrollContent: some View {
         // ── 顶部避让：完全交给系统，只避让一次（T522）──────────────────
         //
         // 历史：T477 曾在此加一层 GeometryReader 手算补量
@@ -234,38 +246,32 @@ public struct AppScreen<Content: View, Footer: View>: View {
             AppBackdrop()
                 .ignoresSafeArea()
         }
-        // 键盘收起（T749）：**不再挂在这一页**。收集器统一装在窗口层
-        // （`RootView` 的 `.keyboardDismissOnOutsideTap()`），覆盖所有页面、
-        // AppSheet 抽屉、弹窗与 overlay —— 同一套规则、只装一次。
-        // T640/T655 的口径不变：footer 不随键盘上浮（见下方 safeAreaInset +
-        // `.ignoresSafeArea(.keyboard)`），点输入框不退焦（见判定纯函数）。
-        // ── 底栏：**只让滚动内容避让，不盖内容**（T747）───────────────
-        //
-        // 历史（T640）：footer 曾放 `.overlay(alignment: .bottom)`，目的是让底栏
-        // 「不随键盘上浮」。overlay 不参与布局 —— 内容区不会为它让出高度，
-        // 于是最后一张卡被压在底栏下面（用户真机：Review 的金额卡被「提交请求」遮住，
-        // 且必须下滑才能看到全部）。`stack` 底部那 56pt 只是尾部呼吸距，
-        // 而 `AppFooterBar` 实测高约 69pt（44 按钮 + 12+12 padding + 0.5 分隔线），
-        // 56 < 69，正好差一截。
-        //
-        // 修法：`.safeAreaInset(edge: .bottom)` —— 内容区由系统自动让出底栏高度，
-        // 滚到底时最后一张卡完整可见，且**底栏仍然固定**（不是随内容滚走）。
-        //
-        // 键盘口径保持不变（T640/T655 两条都还在，只是不再靠 overlay 实现）：
-        //   · 整页根继续 `.ignoresSafeArea(.keyboard, edges: .bottom)`：键盘弹起时
-        //     ScrollView frame 不缩，底栏锚点不动 —— 即「footer 不随键盘上浮」；
-        //   · 聚焦框可见性仍靠 ScrollView 系统滚动 + `.scrollDismissesKeyboard`；
-        //   · T655 的 `KeyboardDismissTapCatcher` 已由 RootView 的
-        //     `keyboardDismissOnOutsideTap()` 在窗口层统一安装（T749）。
-        // 换句话说：safeAreaInset 只负责「内容别被盖」，键盘行为一行没改。
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if hasFooter {
-                footerBar
+    }
+
+    public var body: some View {
+        scrollContent
+            // T840：Footer 仍走 `safeAreaInset(edge: .bottom)`（T747：内容为它避让），
+            // 键盘弹起时这段 inset 继续给 ScrollView 提供聚焦框下方的缓冲，行内错误/下一字段
+            // 不被键盘切掉。ScrollView 的视口收缩与聚焦框滚动完全交给系统（根不再忽略键盘）。
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if hasFooter {
+                    footerBar
+                        .offset(y: footerKeyboardOffset)
+                }
             }
-        }
-        #if os(iOS)
-        .ignoresSafeArea(.keyboard, edges: .bottom)
-        #endif
+            #if os(iOS)
+            // T840：键盘通知只用于量 footer 的视觉位移（让底栏仍钉在屏底、盖在键盘下面，
+            // 不随键盘上浮）；不手算 ScrollView inset / 不 scrollTo 聚焦框。
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+                updateFooterKeyboardOffset(from: note, animation: true)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                updateFooterKeyboardOffset(from: note, animation: true)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { note in
+                resetFooterKeyboardOffset(from: note)
+            }
+            #endif
         .navigationTitle(title)
         // navigationBarTitleDisplayMode / topBarLeading / topBarTrailing 都是 iOS 专有。
         // 快照测试跑在 macOS 宿主上，不加条件编译整个组件库在那里编不过——
@@ -322,6 +328,61 @@ public struct AppScreen<Content: View, Footer: View>: View {
         #endif
     }
 
+    // MARK: - 键盘避让（T840）
+
+    /// 纯函数：键盘可见时 footer 需要视觉下移的距离（仅底部停靠、横跨整窗的系统键盘）。
+    ///
+    /// - 当前布局：根尊重键盘 → footer 被键盘安全区顶到键盘顶 `keyboardFrame.minY`；
+    /// - 目标位置：屏幕物理底部减去窗口底部安全区（home indicator）—— 与键盘收起时一致；
+    /// - 位移 = `overlap - windowBottomSafeArea`（overlap = windowBounds.maxY - keyboardFrame.minY）。
+    ///
+    /// 浮动 / 拆分键盘（宽度小于整窗）不压缩 ScrollView，也不位移 footer（返回 0）。
+    static func footerKeyboardOffset(
+        keyboardFrameInWindow: CGRect,
+        windowBounds: CGRect,
+        windowBottomSafeArea: CGFloat
+    ) -> CGFloat {
+        guard keyboardFrameInWindow.width >= windowBounds.width - 1 else { return 0 }
+        let overlap = windowBounds.maxY - keyboardFrameInWindow.minY
+        guard overlap > windowBottomSafeArea else { return 0 }
+        return overlap - windowBottomSafeArea
+    }
+
+    #if os(iOS)
+    private static func keyboardAnimationDuration(from notification: Notification) -> Double {
+        (notification.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? NSNumber)?.doubleValue ?? 0.25
+    }
+
+    private func updateFooterKeyboardOffset(from notification: Notification, animation: Bool) {
+        guard hasFooter,
+              let window = UIApplication.shared.connectedScenes
+                  .compactMap({ $0 as? UIWindowScene })
+                  .flatMap(\.windows)
+                  .first(where: { $0.isKeyWindow }),
+              let screenFrame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+        else { return }
+        let duration = Self.keyboardAnimationDuration(from: notification)
+        let frameInWindow = window.convert(screenFrame, from: nil)
+        let target = Self.footerKeyboardOffset(
+            keyboardFrameInWindow: frameInWindow,
+            windowBounds: window.bounds,
+            windowBottomSafeArea: window.safeAreaInsets.bottom
+        )
+        guard target != footerKeyboardOffset else { return }
+        if animation {
+            withAnimation(.easeOut(duration: duration)) { footerKeyboardOffset = target }
+        } else {
+            footerKeyboardOffset = target
+        }
+    }
+
+    private func resetFooterKeyboardOffset(from notification: Notification) {
+        guard footerKeyboardOffset != 0 else { return }
+        let duration = Self.keyboardAnimationDuration(from: notification)
+        withAnimation(.easeOut(duration: duration)) { footerKeyboardOffset = 0 }
+    }
+    #endif
+
     // MARK: - 底栏
 
     private var footerBar: some View {
@@ -346,7 +407,9 @@ public struct AppScreen<Content: View, Footer: View>: View {
 /// 主按钮 / 进行中小卡本身悬浮在页面内容之上，内容滚到下面时从按钮
 /// 两侧透出（这正是定版要的形态）。此前不透明 canvas 底 + hairline
 /// 是一整块「背板」盯住底栏，用户明确不要。
-/// 键盘避让仍靠外层 `safeAreaInset(.bottom)` 把整条顶上去，行为不变。
+/// 键盘避让（T840）：外层 `AppScreen` 仍用 `safeAreaInset(.bottom)` 为内容保留底栏高度的
+/// 滚动缓冲；键盘弹起时 `AppScreen` 用 `offset` 把底栏视觉移回物理屏底（被键盘盖住、
+/// 不上浮，T640/T655），键盘收起 offset 归零、位置/渲染与基线一致。
 public struct AppFooterBar<Content: View>: View {
 
     private let content: Content
