@@ -17,9 +17,12 @@ docs/
 │   ├── README.md          总览：功能清单、模块索引、阅读顺序
 │   ├── _TEMPLATE.md       客户端功能文档模板
 │   └── <功能名>.md        该功能的客户端规格
-└── product/  design/  features/  qa/  api/  reviews/  screenshots/
+└── product/  design/  features/  qa/  api/  reviews/
                           既有文档，按主题分类，不在本次规范范围内
 ```
+
+> 设计资产：`docs/design/` 已清理旧版设计文档（2026-12-19，见 [`design/CLEANUP.md`](design/CLEANUP.md)）。
+> `design/glass-shots-v2/`、`design/glass-shots/` 是**旧版英文界面**，仅保留作风格参考，**不是当前 App 的 UI 依据**；当前界面以主干源码与真机截图为准。
 
 **`docs/backend/` 与 `docs/mobile/` 是两个独立目录，各自成文，不合并为单一长文档。**
 
@@ -137,3 +140,4 @@ docs/
 | [`mobile/ARCHITECTURE.md`](mobile/ARCHITECTURE.md) | 2026-12-08 的框架选型论证。**历史文档**，框架已定为 SwiftUI |
 | [`product/PRODUCT.md`](product/PRODUCT.md) | 产品需求，12 个模块的依赖关系 |
 | [`DEVELOPMENT-WORKFLOW.md`](DEVELOPMENT-WORKFLOW.md) | 开发流程 |
+| [`design/CLEANUP.md`](design/CLEANUP.md) | 设计文档/旧截图/旧预览工程清理记录（基准 `bb4cbec`，2026-12-19）；含保留的风格参考目录说明 |
