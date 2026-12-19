@@ -40,7 +40,13 @@ public struct AppIconButton: View {
     private let symbol: String
     private let accessibilityLabel: String
     private let style: Style
+    /// T858：`true` 时走玻璃圆钮（L2 玻璃圆 + AppGlyphView 图标），默认 `false` 旧外观不变。
+    private let glass: Bool
+    /// 走 `AppGlyph` 语义 key 时直接持有；旧 `symbol:` 入口为 nil（玻璃态下按反查桥映射）。
+    private let glyphOverride: AppGlyph?
     private let action: () -> Void
+
+    @Environment(\.isEnabled) private var envEnabled
 
     /// - Parameters:
     ///   - symbol: SF Symbol 名（走 `AppIcon` 登记名，不写裸字符串）。
@@ -51,32 +57,80 @@ public struct AppIconButton: View {
         symbol: String,
         accessibilityLabel: String,
         style: Style = .outlined,
+        glass: Bool = false,
         action: @escaping () -> Void
     ) {
         self.symbol = symbol
         self.accessibilityLabel = accessibilityLabel
         self.style = style
+        self.glass = glass
+        self.glyphOverride = nil
+        self.action = action
+    }
+
+    /// T858 玻璃圆钮：语义图标入口（推荐）。默认 `glass: true`，图标走 `AppGlyphView`。
+    ///
+    /// - Parameters:
+    ///   - glyph: 语义图标 key（`AppGlyph`）；以后换图只改 AppGlyph 资源映射。
+    ///   - accessibilityLabel: 读屏名字（纯图标按钮必填）。
+    ///   - glass: 默认 `true`；传 `false` 可退回旧描边圆钮（旧外观）。
+    ///   - action: 点按回调。
+    public init(
+        glyph: AppGlyph,
+        accessibilityLabel: String,
+        glass: Bool = true,
+        action: @escaping () -> Void
+    ) {
+        self.symbol = glyph.symbolName
+        self.accessibilityLabel = accessibilityLabel
+        self.style = .outlined
+        self.glass = glass
+        self.glyphOverride = glyph
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(AppFont.title.weight(.medium))
-                .foregroundStyle(AppColor.primary)
-                .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
-                .background {
-                    Circle().fill(AppColor.surface)
-                }
-                .overlay {
-                    switch style {
-                    case .outlined:
-                        Circle().strokeBorder(AppColor.primaryBorderSoft, lineWidth: 1.5)
+            if glass {
+                glassIcon
+            } else {
+                Image(systemName: symbol)
+                    .font(AppFont.title.weight(.medium))
+                    .foregroundStyle(AppColor.primary)
+                    .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
+                    .background {
+                        Circle().fill(AppColor.surface)
                     }
-                }
-                .contentShape(Circle())
+                    .overlay {
+                        switch style {
+                        case .outlined:
+                            Circle().strokeBorder(AppColor.primaryBorderSoft, lineWidth: 1.5)
+                        }
+                    }
+                    .contentShape(Circle())
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
+    }
+
+    /// T858 玻璃圆钮：44pt 圆 + L2 glassStrong + AppGlyphView（换图标只改 AppGlyph）。
+    @ViewBuilder
+    private var glassIcon: some View {
+        Group {
+            if let glyphOverride {
+                AppGlyphView(glyphOverride, size: 20, weight: .semibold)
+            } else if let glyph = AppGlyph(symbolName: symbol) {
+                AppGlyphView(glyph, size: 20, weight: .semibold)
+            } else {
+                // 极少数无 AppGlyph 语义的旧符号保留 SF Symbol 现状。
+                Image(systemName: symbol)
+                    .font(.system(size: 20, weight: .semibold))
+            }
+        }
+        .foregroundStyle(envEnabled ? AppGlassColor.teal : AppGlassColor.ink3)
+        .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
+        .glassSurface(.glassStrong, radius: AppTouchTarget.minimum / 2)
+        .contentShape(Circle())
     }
 }

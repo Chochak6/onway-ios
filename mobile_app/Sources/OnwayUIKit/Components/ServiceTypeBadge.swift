@@ -29,22 +29,36 @@ import OnwayDomain
 public struct ServiceTypeBadge: View {
 
     private let serviceType: ServiceType
+    /// T858：玻璃 chip 外观（L4 软玻璃胶囊 + AppGlyphView）；默认 `false` 旧文字外观不变。
+    private let glass: Bool
 
     /// 按规格 §3.2.2 的参数名构造（`serviceType:`）。
     ///
     /// 保留这个带标签的形式，是因为规格的 API 表写的就是 `serviceType`，
     /// 页面与预览渲染器都按这个名字调用；下面再给一个无标签的便捷构造，
     /// 让 `ServiceTypeBadge(.express)` 这种短写法也能用。
-    public init(serviceType: ServiceType) {
+    public init(serviceType: ServiceType, glass: Bool = false) {
         self.serviceType = serviceType
+        self.glass = glass
     }
 
     /// 便捷构造：`ServiceTypeBadge(.express)`。
-    public init(_ serviceType: ServiceType) {
+    public init(_ serviceType: ServiceType, glass: Bool = false) {
         self.serviceType = serviceType
+        self.glass = glass
     }
 
+    @ViewBuilder
     public var body: some View {
+        if glass {
+            glassBody
+        } else {
+            classicBody
+        }
+    }
+
+    /// 旧外观（与加 `glass` 前逐字一致）。
+    private var classicBody: some View {
         HStack(spacing: AppSpacing.xs) {
             // 图标 + 文字，**不做胶囊**。
             // 服务器类型也做成胶囊的话，屏幕上就有两种胶囊（状态 + 服务），
@@ -60,6 +74,28 @@ public struct ServiceTypeBadge: View {
             // 不横向挤压、不截断（§3.2.7）。这里只允许纵向撑开。
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel("Service type: \(label)")
+    }
+
+    /// T858 玻璃芯片：L4 软玻璃胶囊 + 1pt 玻璃描边 + AppGlyphView 服务图标 + t13 ink2 文字。
+    private var glassBody: some View {
+        HStack(spacing: AppSpacing.xs) {
+            AppGlassGlyph(symbol: symbol, size: 12, weight: AppIcon.weightSmall)
+                .accessibilityHidden(true)
+            Text(label)
+                .appGlassType(.t13)
+        }
+        .foregroundStyle(AppGlassColor.ink2)
+        .padding(.horizontal, 10)
+        .padding(.vertical, AppSpacing.xs)
+        .frame(minHeight: 28)
+        .glassSurface(.soft, radius: AppRadius.capsule)
+        .overlay {
+            Capsule(style: .continuous)
+                .strokeBorder(AppGlassColor.glassBorder,
+                              lineWidth: AppGlassControlMetrics.hairline)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityLabel("Service type: \(label)")
     }
 
     // MARK: - 五值文字

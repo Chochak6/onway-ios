@@ -80,6 +80,8 @@ public struct AppChoiceGrid<Value: Hashable>: View {
 
     private let tiles: [AppChoiceTile<Value>]
     @Binding private var selection: Value
+    /// T858：`true` 时用玻璃 chip（圆形尺寸档/胶囊标签的玻璃变体）；默认 `false` 旧外观不变。
+    private let glass: Bool
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -88,9 +90,10 @@ public struct AppChoiceGrid<Value: Hashable>: View {
     ///   - selection: 当前选中项。非可选 —— 这个组件表达的是「单选」，
     ///     「什么都没选」由调用方用 `Optional` 当 `Value` 来表达
     ///     （例如 `Value == ParcelKind?`），而不是让组件内部有第三种状态。
-    public init(tiles: [AppChoiceTile<Value>], selection: Binding<Value>) {
+    public init(tiles: [AppChoiceTile<Value>], selection: Binding<Value>, glass: Bool = false) {
         self.tiles = tiles
         self._selection = selection
+        self.glass = glass
     }
 
     public var body: some View {
@@ -132,7 +135,17 @@ public struct AppChoiceGrid<Value: Hashable>: View {
 
     // MARK: - 一格
 
+    @ViewBuilder
     private func tileView(_ tile: AppChoiceTile<Value>) -> some View {
+        if glass {
+            glassTileView(tile)
+        } else {
+            classicTileView(tile)
+        }
+    }
+
+    /// 旧外观：与加 `glass` 参数前逐字一致。
+    private func classicTileView(_ tile: AppChoiceTile<Value>) -> some View {
         let isSelected = tile.value == selection
 
         // 用 `Button` 而不是 `onTapGesture`：这里需要「双击触发、读屏念按钮」
@@ -191,6 +204,55 @@ public struct AppChoiceGrid<Value: Hashable>: View {
         .buttonStyle(.plain)
         // 读屏：念「标签，已选中 / 未选中」而不是只念标签。
         // `.isSelected` 是标准 trait，VoiceOver 会自动播报「已选中」。
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityLabel(tile.label)
+    }
+
+    // MARK: - T858 玻璃 chip 变体（additive，仅 glass == true）
+
+    /// 玻璃 chip：未选 L4 软玻璃 + 1pt 玻璃描边（ink2 字/图标）；选中 teal 柔底 + 1.5pt teal 描边 +
+    /// teal 字/图标（不靠颜色单独表意：描边粗细与底色同时变化，另有 `.isSelected` 读屏 trait）。
+    /// 图标走 AppGlyphView（经 AppGlassGlyph 反查桥；自定义模板图仍优先）。
+    private func glassTileView(_ tile: AppChoiceTile<Value>) -> some View {
+        let isSelected = tile.value == selection
+        return Button {
+            selection = tile.value
+        } label: {
+            VStack(spacing: AppSpacing.xs) {
+                if let templateImageName = tile.templateImageName {
+                    AppIcon.templateImage(named: templateImageName)
+                        .frame(height: AppChoiceGrid.iconSlotHeight)
+                        .accessibilityHidden(true)
+                } else {
+                    AppGlassGlyph(symbol: tile.symbol, size: 22, weight: .medium)
+                        .frame(height: AppChoiceGrid.iconSlotHeight)
+                        .accessibilityHidden(true)
+                }
+
+                Text(tile.label)
+                    .appGlassType(.t13)
+                    .lineLimit(1)
+                    .minimumScaleFactor(AppChoiceGrid.labelMinScale)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, AppSpacing.sm)
+            .padding(.horizontal, AppSpacing.xs)
+            .foregroundStyle(isSelected ? AppGlassColor.teal : AppGlassColor.ink2)
+            .background {
+                RoundedRectangle(cornerRadius: AppGlassRadius.field, style: .continuous)
+                    .fill(isSelected ? AnyShapeStyle(AppGlassColor.soft) : AppGlassLevel.soft.fill)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: AppGlassRadius.field, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? AppGlassColor.teal : AppGlassColor.glassBorder,
+                        lineWidth: isSelected ? AppGlassControlMetrics.errorBorderWidth
+                            : AppGlassControlMetrics.hairline
+                    )
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityLabel(tile.label)
     }

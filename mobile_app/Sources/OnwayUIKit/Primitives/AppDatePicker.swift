@@ -30,6 +30,12 @@ public struct AppDatePicker: View {
     private let range: ClosedRange<Date>?
     private let errorMessage: String?
     private let isEnabled: Bool
+    /// T858：玻璃槽外观（外层 L1 卡片 + 内层 L2 48pt 输入槽 + 时钟图标）。默认 `false` 旧外观不变。
+    private let glass: Bool
+
+    /// T841/T858：系统选择器面板的开关。由整行原生 Button 打开（**不再**用 opacity(0.02) 的隐形
+    /// DatePicker 做命中区 —— 那种叠法只有极小的可点区域、且会透出 2% 鬼影）。
+    @State private var showPicker = false
 
     public init(
         label: String,
@@ -37,7 +43,8 @@ public struct AppDatePicker: View {
         mode: Mode = .dateTime,
         range: ClosedRange<Date>? = nil,
         errorMessage: String? = nil,
-        isEnabled: Bool = true
+        isEnabled: Bool = true,
+        glass: Bool = false
     ) {
         self.label = label
         self._selection = selection
@@ -45,6 +52,7 @@ public struct AppDatePicker: View {
         self.range = range
         self.errorMessage = errorMessage
         self.isEnabled = isEnabled
+        self.glass = glass
     }
 
     /// 规格要求的展示格式：`12 Dec 2026, 14:30`
@@ -61,7 +69,18 @@ public struct AppDatePicker: View {
         return formatter.string(from: selection)
     }
 
+    @ViewBuilder
     public var body: some View {
+        if glass {
+            glassBody
+        } else {
+            classicBody
+        }
+    }
+
+    // MARK: - 旧外观（交互修好，视觉保持）
+
+    private var classicBody: some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             Text(label)
                 .font(AppFont.subheadline)
@@ -102,16 +121,21 @@ public struct AppDatePicker: View {
         }
     }
 
-    @ViewBuilder
+    /// 旧外观的值槽：视觉仍是「格式化值文字 + 布局占位」，但**命中区不再是隐形 DatePicker**。
+    ///
+    /// T841/T858 修复：旧实现靠 `DatePicker.opacity(0.02)` 自己吃点击 —— 它只有很小的
+    /// 原生按钮命中区（点行的大部分没反应），还会透出 2% 的「3:00 PM」鬼影。
+    /// 现在：
+    ///   · 布局占位 `datePickerControl.labelsHidden().hidden()`：不画任何像素（无鬼影）、
+    ///     不参与命中（`.allowsHitTesting(false)`），只保留旧基线的槽几何；
+    ///   · 整块槽叠一层透明的原生 `AppPlainButton`（Button + plain）覆盖全部宽度/高度，
+    ///     点整行 → `presentPicker()` → 原生系统 `DatePicker` 面板（popover）。
     private var picker: some View {
-        // 值文字与选择器叠在一起：点击文字区域即弹出系统选择器，
-        // 这样既能控制显示格式（规格要求的 dd MMM yyyy, HH:mm），又不自绘日历。
         ZStack(alignment: .leading) {
             HStack(spacing: AppSpacing.xs) {
                 Text(formattedValue)
                     .font(AppFont.body)
                     .foregroundStyle(isEnabled ? AppColor.textPrimary : AppColor.textDisabled)
-                    // 数字等宽，避免秒级跳动
                     .monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -120,12 +144,174 @@ public struct AppDatePicker: View {
 
             datePickerControl
                 .labelsHidden()
-                .opacity(0.02)   // 不可见但仍可点；系统控件负责真正的选择交互
-                .accessibilityLabel(label)
+                .hidden()                     // 只作布局占位：不可见、无鬼影、不参与命中
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
+        .overlay {
+            AppPlainButton(action: presentPicker) {
+                Color.clear
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+            }
+        }
+        .accessibilityLabel(label)
+        .accessibilityValue(formattedValue)
+        .accessibilityAddTraits(.isButton)
         .disabled(!isEnabled)
+        .popover(isPresented: $showPicker) {
+            nativePickerPopover
+        }
     }
 
+    // MARK: - T858 玻璃日期槽（additive，仅 glass == true）
+
+    /// 玻璃日期槽：外层 L1 玻璃卡（label 在上）+ 内层 L2 48pt 输入槽（时钟/日历 + 日期值）。
+    /// 点击任何一处（整块卡）弹系统选择器；错误 danger 边 + 行内提示；禁用变弱字。
+    private var glassBody: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            glassPickerButton
+
+            if let errorMessage {
+                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+                    AppGlassGlyph(symbol: "exclamationmark.circle", size: 13, weight: .regular)
+                        .foregroundStyle(AppGlassColor.danger)
+                        .accessibilityHidden(true)
+                    Text(errorMessage)
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private var glassPickerButton: some View {
+        AppPlainButton(action: presentPicker) {
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                Text(label)
+                    .appGlassType(.t13)
+                    .foregroundStyle(isEnabled ? AppGlassColor.ink2 : AppGlassColor.ink3)
+                    .lineLimit(1)
+
+                HStack(spacing: AppSpacing.sm) {
+                    AppGlyphView(glyphIcon, size: 20, weight: .medium)
+                        .foregroundStyle(isEnabled ? AppGlassColor.teal : AppGlassColor.ink3)
+                        .accessibilityHidden(true)
+                    Text(formattedValue)
+                        .appGlassType(.t15)
+                        .foregroundStyle(isEnabled ? AppGlassColor.ink : AppGlassColor.ink3)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, AppGlassControlMetrics.fieldHorizontalPadding)
+                .frame(minHeight: AppGlassControlMetrics.controlHeight)
+                .glassSurface(isEnabled ? .glassStrong : .solid, radius: AppGlassRadius.field)
+                .overlay {
+                    if errorMessage != nil {
+                        RoundedRectangle(cornerRadius: AppGlassRadius.field, style: .continuous)
+                            .strokeBorder(AppGlassColor.danger,
+                                          lineWidth: AppGlassControlMetrics.errorBorderWidth)
+                    }
+                }
+            }
+            .padding(AppSpacing.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassSurface(.glass, radius: AppGlassRadius.card)
+            .overlay {
+                if errorMessage != nil {
+                    RoundedRectangle(cornerRadius: AppGlassRadius.card, style: .continuous)
+                        .strokeBorder(AppGlassColor.danger,
+                                      lineWidth: AppGlassControlMetrics.errorBorderWidth)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
+        .accessibilityValue(formattedValue)
+        .disabled(!isEnabled)
+        .popover(isPresented: $showPicker) {
+            nativePickerPopover
+        }
+    }
+
+    private var glyphIcon: AppGlyph {
+        switch mode {
+        case .date: return .calendar
+        case .time, .dateTime: return .clock
+        }
+    }
+
+    // MARK: - 原生系统选择器面板（T841 修复）
+
+    private func presentPicker() {
+        guard isEnabled else { return }
+        showPicker = true
+    }
+
+    /// 系统 `DatePicker` 本体：仅由原生 popover 承载。日期/日期时间用 `.graphical` 日历+时间，
+    /// 纯时间用系统 `.wheel`。不自绘任何日历/滚轮。
+    @ViewBuilder
+    private var nativePickerPanel: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.md) {
+            Text(label)
+                .appGlassType(.t17)
+                .foregroundStyle(AppGlassColor.ink)
+                .lineLimit(2)
+            nativePickerControl
+        }
+        .padding(AppSpacing.lg)
+        .background(AppGlassColor.canvas)
+        // iPhone 上 compact popover 会按 anchor（值槽内文字）宽度压缩内容 → 系统日历左右被裁。
+        // 给定总宽 356（iPhone 393/402 均留 ≥18pt 边距）：graphical 日历/时间轮都完整显示。
+        .frame(width: 356)
+    }
+
+    private var nativePickerPopover: some View {
+        nativePickerPanel
+            .presentationCompactAdaptation(.popover)
+    }
+
+    @ViewBuilder
+    private var nativePickerControl: some View {
+        if let range {
+            styledNativePicker(
+                DatePicker(
+                    label,
+                    selection: $selection,
+                    in: range,
+                    displayedComponents: displayedComponents
+                )
+            )
+        } else {
+            styledNativePicker(
+                DatePicker(
+                    label,
+                    selection: $selection,
+                    displayedComponents: displayedComponents
+                )
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func styledNativePicker<Content: View>(_ content: Content) -> some View {
+        #if os(iOS)
+        if mode == .time {
+            content.datePickerStyle(.wheel)
+        } else {
+            content.datePickerStyle(.graphical)
+        }
+        #else
+        // macOS 测试宿主没有 .wheel（iOS 专有）；macOS 本就不承载这个交互路径，用图形日历即可。
+        content.datePickerStyle(.graphical)
+        #endif
+    }
+
+    /// 系统 compact `DatePicker` 本体：**仅作旧基线的布局占位**（hidden + allowsHitTesting false）。
+    /// 实际弹出的选择器是 `nativePickerControl`（graphical/wheel 的系统 DatePicker）。
     @ViewBuilder
     private var datePickerControl: some View {
         if let range {

@@ -162,6 +162,8 @@ public struct AppParcelOptions: View {
     private let sectionOrder: [SectionOrder]?
     /// Item type 胶囊顺序覆盖（rawValue 列表）；nil = 旧序 documents/parcel/box/fragile/other。
     private let kindOrder: [String]?
+    /// T858 玻璃重设计：尺寸圆 chip / 重量与物品类型胶囊 / 数量胶囊走 AppGlass* token；默认 `false` 旧外观不变。
+    private let glass: Bool
 
     /// - Parameters:
     ///   - preset: 当前尺寸档；nil = 未选。s/m/l 选中时三维文本由组件写回预设值；
@@ -194,7 +196,8 @@ public struct AppParcelOptions: View {
         note: Binding<String>? = nil,
         onTapNote: (() -> Void)? = nil,
         sectionOrder: [SectionOrder]? = nil,
-        kindOrder: [String]? = nil
+        kindOrder: [String]? = nil,
+        glass: Bool = false
     ) {
         _preset = preset
         _lengthText = lengthText
@@ -219,6 +222,7 @@ public struct AppParcelOptions: View {
         self.onTapNote = onTapNote
         self.sectionOrder = sectionOrder
         self.kindOrder = kindOrder
+        self.glass = glass
     }
 
     /// 实际段序：nil = 既有旧序（size → weight → kind，Carry 等旧调用不变）。
@@ -294,6 +298,7 @@ public struct AppParcelOptions: View {
                 valueText: "\(current)",
                 decreaseLabel: L10n.text("send.parcel.quantity.decrease"),
                 increaseLabel: L10n.text("send.parcel.quantity.increase"),
+                glass: glass,
                 // 点按回调读绑定的**实时**值（不捕获渲染期快照 `current`）：
                 // 连点两下时第一下已写入，第二下必须基于新值再走一步，不能丢步。
                 onDecrease: {
@@ -309,12 +314,24 @@ public struct AppParcelOptions: View {
             .fixedSize(horizontal: true, vertical: false)
             .padding(AppSpacing.xs)
             .background {
-                Capsule(style: .continuous)
-                    .fill(AppColor.surface)
-                    .overlay {
-                        Capsule(style: .continuous)
-                            .stroke(AppColor.outline, lineWidth: AppStroke.hairline)
-                    }
+                if glass {
+                    Capsule(style: .continuous)
+                        .fill(AppGlassLevel.glassStrong.fill)
+                        .overlay {
+                            Capsule(style: .continuous)
+                                .strokeBorder(AppGlassColor.glassBorder,
+                                              lineWidth: AppGlassControlMetrics.hairline)
+                        }
+                        .shadow(color: AppGlassLevel.glassStrong.shadowColor,
+                                radius: 10, x: 0, y: 4)
+                } else {
+                    Capsule(style: .continuous)
+                        .fill(AppColor.surface)
+                        .overlay {
+                            Capsule(style: .continuous)
+                                .stroke(AppColor.outline, lineWidth: AppStroke.hairline)
+                        }
+                }
             }
         }
     }
@@ -454,29 +471,45 @@ public struct AppParcelOptions: View {
         return Button {
             selectPreset(item)
         } label: {
-            VStack(spacing: 1) {
-                Text(item.shortLabel)
-                    .font(AppFont.body.weight(.bold))
-                    .lineLimit(1)
-                Text(L10n.text(item.captionKey))
-                    .font(AppFont.captionSmall.weight(.medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-            }
-            .foregroundStyle(isSelected ? AppColor.primary : AppColor.textSecondary)
-            .frame(width: 64, height: 64)
-            .background {
-                Circle()
-                    .fill(isSelected ? AppColor.primaryContainerSoft : AppColor.segmentTrack)
-                    .overlay {
-                        if isSelected {
-                            // T767 `.sz.on{box-shadow:inset 0 0 0 1.5px var(--brand)}` —— 真内描边。
-                            Circle()
-                                .strokeBorder(AppColor.primary, lineWidth: 1.5)
+            if glass {
+                VStack(spacing: 1) {
+                    Text(item.shortLabel)
+                        .appGlassType(.t17)
+                        .lineLimit(1)
+                    Text(L10n.text(item.captionKey))
+                        .appGlassType(.t11)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                .foregroundStyle(isSelected ? AppGlassColor.teal : AppGlassColor.ink2)
+                .frame(width: 64, height: 64)
+                .background(AppGlassChipBackground(isSelected: isSelected, isCircular: true))
+                .contentShape(Circle())
+            } else {
+                VStack(spacing: 1) {
+                    Text(item.shortLabel)
+                        .font(AppFont.body.weight(.bold))
+                        .lineLimit(1)
+                    Text(L10n.text(item.captionKey))
+                        .font(AppFont.captionSmall.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                .foregroundStyle(isSelected ? AppColor.primary : AppColor.textSecondary)
+                .frame(width: 64, height: 64)
+                .background {
+                    Circle()
+                        .fill(isSelected ? AppColor.primaryContainerSoft : AppColor.segmentTrack)
+                        .overlay {
+                            if isSelected {
+                                // T767 `.sz.on{box-shadow:inset 0 0 0 1.5px var(--brand)}` —— 真内描边。
+                                Circle()
+                                    .strokeBorder(AppColor.primary, lineWidth: 1.5)
+                            }
                         }
-                    }
+                }
+                .contentShape(Circle())
             }
-            .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
@@ -617,30 +650,50 @@ public struct AppParcelOptions: View {
     private func chipLabel(_ title: String, isSelected: Bool, symbol: String? = nil) -> some View {
         HStack(spacing: AppSpacing.xs) {
             if let symbol {
-                Image(systemName: symbol)
-                    .font(AppFont.subheadline)
-                    .accessibilityHidden(true)
+                if glass {
+                    AppGlassGlyph(symbol: symbol, size: 15, weight: .regular)
+                        .accessibilityHidden(true)
+                } else {
+                    Image(systemName: symbol)
+                        .font(AppFont.subheadline)
+                        .accessibilityHidden(true)
+                }
             }
-            Text(title)
-                .font(
-                    isSelected
-                        ? AppFont.subheadline.weight(.semibold)
-                        : AppFont.subheadline.weight(.medium)
-                )
-                .lineLimit(1)
+            if glass {
+                Text(title)
+                    .appGlassType(.t15)
+                    .fontWeight(isSelected ? .semibold : .medium)
+                    .lineLimit(1)
+            } else {
+                Text(title)
+                    .font(
+                        isSelected
+                            ? AppFont.subheadline.weight(.semibold)
+                            : AppFont.subheadline.weight(.medium)
+                    )
+                    .lineLimit(1)
+            }
         }
-        .foregroundStyle(isSelected ? AppColor.primary : AppColor.textSecondary)
+        .foregroundStyle(
+            glass
+                ? (isSelected ? AppGlassColor.teal : AppGlassColor.ink2)
+                : (isSelected ? AppColor.primary : AppColor.textSecondary)
+        )
         .padding(.horizontal, AppSpacing.md)
         .padding(.vertical, AppSpacing.sm)
         .background {
-            Capsule(style: .continuous)
-                .fill(isSelected ? AppColor.primaryContainerSoft : AppColor.segmentTrack)
-                .overlay {
-                    if isSelected {
-                        Capsule(style: .continuous)
-                            .strokeBorder(AppColor.primary, lineWidth: 1.5)
+            if glass {
+                AppGlassChipBackground(isSelected: isSelected)
+            } else {
+                Capsule(style: .continuous)
+                    .fill(isSelected ? AppColor.primaryContainerSoft : AppColor.segmentTrack)
+                    .overlay {
+                        if isSelected {
+                            Capsule(style: .continuous)
+                                .strokeBorder(AppColor.primary, lineWidth: 1.5)
+                        }
                     }
-                }
+            }
         }
         .frame(minHeight: 36)
         .contentShape(Capsule(style: .continuous))
@@ -812,8 +865,12 @@ public struct AppStepper: View {
     private let valueText: String
     private let decreaseLabel: String
     private let increaseLabel: String
+    /// T858 玻璃步进器：默认 `false` 旧外观不变。
+    private let glass: Bool
     private let onDecrease: () -> Void
     private let onIncrease: () -> Void
+
+    @Environment(\.isEnabled) private var envEnabled
 
     /// - Parameters:
     ///   - valueText: 中间显示的当前值（已格式化，如 `2` / `RM 20` / `—`）。
@@ -829,17 +886,29 @@ public struct AppStepper: View {
         valueText: String,
         decreaseLabel: String,
         increaseLabel: String,
+        glass: Bool = false,
         onDecrease: @escaping () -> Void,
         onIncrease: @escaping () -> Void
     ) {
         self.valueText = valueText
         self.decreaseLabel = decreaseLabel
         self.increaseLabel = increaseLabel
+        self.glass = glass
         self.onDecrease = onDecrease
         self.onIncrease = onIncrease
     }
 
+    @ViewBuilder
     public var body: some View {
+        if glass {
+            glassBody
+        } else {
+            classicBody
+        }
+    }
+
+    /// 旧外观（与加 `glass` 参数前逐字一致）。
+    private var classicBody: some View {
         HStack(spacing: 0) {
             stepButton(symbol: "minus", label: decreaseLabel, action: onDecrease)
 
@@ -854,6 +923,44 @@ public struct AppStepper: View {
 
             stepButton(symbol: "plus", label: increaseLabel, action: onIncrease)
         }
+    }
+
+    // MARK: - T858 玻璃步进器（additive，仅 glass == true）
+
+    /// 玻璃步进器：42pt L4 软玻璃圆钮 + AppGlyphView(.minus/.plus) + 等宽数字值。
+    /// 数量外框（52pt 胶囊 L2）由调用处 `AppParcelOptions` 或页面铺；金额卡内直接放在玻璃卡里。
+    private var glassBody: some View {
+        HStack(spacing: 0) {
+            glassStepButton(glyph: .minus, label: decreaseLabel, action: onDecrease)
+
+            Spacer(minLength: AppSpacing.sm)
+
+            Text(valueText)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+
+            Spacer(minLength: AppSpacing.sm)
+
+            glassStepButton(glyph: .plus, label: increaseLabel, action: onIncrease)
+        }
+    }
+
+    private func glassStepButton(
+        glyph: AppGlyph,
+        label: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            AppGlyphView(glyph, size: 15, weight: .semibold)
+                .foregroundStyle(envEnabled ? AppGlassColor.teal : AppGlassColor.ink3)
+                .frame(width: AppGlassControlMetrics.stepperButton,
+                       height: AppGlassControlMetrics.stepperButton)
+                .glassSurface(.soft, radius: AppGlassControlMetrics.stepperButton / 2)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     /// 圆钮。禁用/灰化交给调用处的 `.disabled(...)`：

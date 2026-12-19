@@ -36,6 +36,8 @@ public struct StatusChip: View {
     /// 只对 `PENDING` 生效——订单仍是 PENDING，系统已算出候选时附加的旁挂提示。
     /// 它不是第 7 个状态，**不代表任何流转**，也不参与筛选（DESIGN-SYSTEM §6.3）。
     private let hasCandidates: Bool
+    /// T858 玻璃重设计：L4 软玻璃胶囊 + AppGlyphView 状态图标；默认 `false` 旧外观不变。
+    private let glass: Bool
 
     // MARK: - 尺寸（跟随 Dynamic Type）
 
@@ -47,9 +49,10 @@ public struct StatusChip: View {
 
     // MARK: - 初始化
 
-    public init(status: OrderStatus, hasCandidates: Bool = false) {
+    public init(status: OrderStatus, hasCandidates: Bool = false, glass: Bool = false) {
         self.status = status
         self.hasCandidates = hasCandidates
+        self.glass = glass
     }
 
     // MARK: - 视图
@@ -77,7 +80,17 @@ public struct StatusChip: View {
 
     // MARK: - 胶囊本体
 
+    @ViewBuilder
     private var pill: some View {
+        if glass {
+            glassPill
+        } else {
+            classicPill
+        }
+    }
+
+    /// 旧外观（与加 `glass` 参数前逐字一致）。
+    private var classicPill: some View {
         HStack(spacing: 5) {
             // 状态的区分交给**图标形状**，不交给颜色。
             // 六个符号轮廓完全不同（钟 / 勾 / 箱 / 车 / 印章 / 八角），
@@ -96,6 +109,38 @@ public struct StatusChip: View {
         .padding(.vertical, AppSpacing.xs)
         .padding(.horizontal, 10)
         .background(Capsule(style: .continuous).fill(palette.background))
+    }
+
+    /// T858 玻璃状态胶囊：L4 软玻璃底 + 1pt 玻璃描边；语义色沿用旧三档（delivered=ok、
+    /// cancelled=ink3、其余 ink2），图标走 AppGlyphView（无对应语义的旧符号回退原 SF Symbol）。
+    private var glassPill: some View {
+        HStack(spacing: 5) {
+            AppGlassGlyph(symbol: icon, size: 11, weight: AppIcon.weightSmall)
+                .accessibilityHidden(true)
+            Text(label)
+                .appGlassType(.t13)
+                .fontWeight(.semibold)
+        }
+        .foregroundStyle(glassForeground)
+        .padding(.vertical, AppSpacing.xs)
+        .padding(.horizontal, 10)
+        .glassSurface(.soft, radius: AppRadius.capsule)
+        .overlay {
+            Capsule(style: .continuous)
+                .strokeBorder(AppGlassColor.glassBorder,
+                              lineWidth: AppGlassControlMetrics.hairline)
+        }
+    }
+
+    private var glassForeground: Color {
+        switch status {
+        case .delivered:
+            return AppGlassColor.ok
+        case .cancelled:
+            return AppGlassColor.ink3
+        case .pending, .accepted, .pickedUp, .inTransit:
+            return AppGlassColor.ink2
+        }
     }
 
     // MARK: - 候选标记

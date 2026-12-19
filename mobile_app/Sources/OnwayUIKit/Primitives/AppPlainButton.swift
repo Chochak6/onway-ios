@@ -29,19 +29,37 @@ import SwiftUI
 /// 通用内容按钮：原生 `Button` + `.buttonStyle(.plain)`，外观由 `label` 决定。
 public struct AppPlainButton<Label: View>: View {
     private let action: () -> Void
+    /// T858：传 `.glass` / `.glassStrong` / `.soft` 时把 label 包进玻璃表面（默认 nil = 旧行为零变化）。
+    private let glassLevel: AppGlassLevel?
+    private let glassRadius: CGFloat
     private let label: Label
 
     /// - Parameters:
     ///   - action: 点按回调。
+    ///   - glassLevel: 玻璃表面层级；`nil` 时不铺底（旧行为）。整卡/整行玻璃按钮传 `.glass` 或 `.glassStrong`。
+    ///   - glassRadius: 玻璃圆角（默认 `AppGlassRadius.card`；胶囊用 `AppRadius.capsule`）。
     ///   - label: 按钮内容；视觉原样沿用调用处（不在这里加任何底色/内边距/字号）。
-    public init(action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
+    public init(
+        action: @escaping () -> Void,
+        glassLevel: AppGlassLevel? = nil,
+        glassRadius: CGFloat = AppGlassRadius.card,
+        @ViewBuilder label: () -> Label
+    ) {
         self.action = action
+        self.glassLevel = glassLevel
+        self.glassRadius = glassRadius
         self.label = label()
     }
 
     public var body: some View {
         Button(action: action) {
-            label
+            if let glassLevel {
+                label
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassSurface(glassLevel, radius: glassRadius)
+            } else {
+                label
+            }
         }
         .buttonStyle(.plain)
     }
