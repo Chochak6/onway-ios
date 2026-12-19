@@ -4,6 +4,7 @@ import XCTest
 /// T914 · 取消订单后：从「进行中」移除，并入「已完成」段（`.cancelled`），静态 Completed 两单保留。
 /// 断言纯派生 `OrdersListSampleData.orders(in:cancelledIds:)`（OrdersListView.orders 直接调用它），
 /// 并钉住视图确实传入 `cancelledIds`（避免只修 helper 不接线）。
+/// 模拟器实测证据（取消 GP-2609 后 Active 3 / Completed 3 含 Cancelled）见 `~/.dsh/evidence/T914/` 5 张截图。
 final class T914CancelledOrderVisibilityTests: XCTestCase {
 
     private let cancelledId = "GP-2609"
