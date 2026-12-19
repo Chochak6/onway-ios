@@ -1,39 +1,9 @@
-// OnwayUIKit —— 业务组件：订单摘要卡
-//
-// 规格来源：docs/design/COMPONENTS.md §3.4（OrderCard）
-// 实拍依据：docs/product/assets/figures/p122.png（寄件方视角，Fig 4.13b）
-//           docs/product/assets/figures/p133.png（承运方视角，Fig 4.15b）
-//
-// 同一张卡在两处实拍里的差别只有两处，都在本组件内用 `role` 一个参数解决：
-// - 金额：寄件方 `RM 194.90`，承运方 `+ RM 168.00`
-// - 地址行：寄件方看 D（Drop-off，货要送到哪），承运方看 P（Pickup，货要在哪取）
-//
-// ⚠️ 截图里的三处违约，一律不照抄（COMPONENTS.md §4 / SCREENS.md §4.1）：
-// 1. `Completed` → 状态由 StatusChip 的 `OrderStatus` 枚举决定，`completed` 构造不出来。
-//    本组件不认识任何状态字符串，只把枚举透传给 StatusChip。
-// 2. `In Service` → 同样不出现。6 值里没有它，按 `IN_TRANSIT` 处理。
-// 3. p133 的 `Active` 是订单 Tab 的**分组名**，不是状态（§4.1）。它是 `OrderGroup`，
-//    只出现在 Tab 标签上，**不进本组件、更不进 StatusChip**。
-// 4. 顶部 `Sender` / `Carrier` 分段不是角色切换（一人一号两工作流），
-//    它对应 O1 的关系筛选 `OrderRelationship`。本组件的 `role` 只是「这一行数据用哪个视角展示」，
-//    不提供任何切换 UI。
-//
-// 五态（规格 §3.4.4）：
-// - default  完整展示，整卡可点
-// - loading  N/A —— 列表加载用 AppList 骨架屏，单卡没有独立 loading
-// - disabled N/A —— 订单卡恒可点（只读详情）
-// - error    数据缺失时该卡显示占位 `--`，**不整卡报错**（见 OrderCardModel 的可选字段）
-// - empty    N/A —— 空列表由 EmptyStateView 承担
-
 import SwiftUI
 import OnwayDomain
 
 // MARK: - 视角
 
 /// 这一行数据用哪个视角展示。
-///
-/// 与「角色切换」无关：订单归属由服务端决定，客户端不切身份（W1 §3）。
-/// 命名沿用规格 §3.4.2 的 `OrderRole`。
 public enum OrderRole: Sendable, Equatable, CaseIterable {
     /// 寄件方：看送达地址，金额是支出（无前缀）
     case sender
@@ -44,15 +14,6 @@ public enum OrderRole: Sendable, Equatable, CaseIterable {
 // MARK: - 输入模型
 
 /// 订单卡的展示模型。
-///
-/// **为什么不叫 `OrderSummary`**：`OnwayDomain` 已有同名的实体类型（orderId / status /
-/// suggestedPrice …），本模块 import 了 Domain，同名会造成模块内二义。
-/// 本类型是**视图投影**——它带 cargoType / serviceType / 地址文案这些 Domain 实体里没有的
-/// 展示字段，两者职责不同，故不同名。
-///
-/// 金额与地址字段是**可选**的：规格 §3.4.4 的 error 态要求「数据缺失时显示占位 `--`，
-/// 不整卡报错」。用 Optional 表达「字段缺失」，而不是用空字符串或 0 表达——后者无法区分
-/// 「确实是 0」与「没拿到」。
 public struct OrderCardModel: Equatable, Sendable {
 
     public let orderId: String
@@ -101,9 +62,6 @@ public struct OrderCardModel: Equatable, Sendable {
 extension OrderRole {
 
     /// 该视角看哪个地址端点。
-    ///
-    /// 寄件方关心货**送到哪**（D），承运方关心货**在哪取**（P）。
-    /// 这与 p122 / p133 实拍一致：左侧圆标在寄件方是 D、在承运方是 P。
     public var addressKind: AddressKind {
         switch self {
         case .sender:  return .dropoff
@@ -115,10 +73,6 @@ extension OrderRole {
 extension OrderCardModel {
 
     /// 金额文案。
-    ///
-    /// - 寄件方：`RM 194.90`
-    /// - 承运方：`+ RM 168.00`（p133 实拍带 `+`，表示这是收入）
-    /// - 缺失：`--`（§3.4.4 error 态占位，不显示 `RM 0.00` 那种假值）
     public func amountText(for role: OrderRole) -> String {
         guard let amountRM else { return Self.placeholder }
         switch role {
@@ -134,17 +88,11 @@ extension OrderCardModel {
     }
 
     /// 地址主文案。缺失时按 §3.4.4 显示占位 `--`。
-    ///
-    /// 为什么不用 `AddressInputRow` 的 placeholder 引导语（`Enter unloading address`）：
-    /// 那是 **B2/C1 可编辑表单**的 empty 态写法；订单卡里地址是只读的，
-    /// 写「Enter ...」会给出一个点不动的假入口（W7 §2.2 无入口不画）。
-    /// 规格对本组件的要求就是占位 `--`，与金额口径一致。
     public var addressTitleText: String {
         isAddressMissing ? Self.placeholder : (addressTitle ?? "")
     }
 
     /// 地址副文案。缺失时给空串——副文案本来就可以没有，
-    /// 两行都填东西会让读屏重复念一遍。
     public var addressDetailText: String {
         guard !isAddressMissing, let addressDetail, !addressDetail.isEmpty else { return "" }
         return addressDetail
@@ -169,10 +117,6 @@ public struct OrderCard: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// - Parameters:
-    ///   - model: 展示模型
-    ///   - role: 视角（影响金额前缀与地址端点）
-    ///   - onTap: 整卡点击，进详情
     public init(
         model: OrderCardModel,
         role: OrderRole = .sender,
@@ -183,7 +127,6 @@ public struct OrderCard: View {
         self.onTap = onTap
     }
 
-    /// AX3 及以上的降级开关（§1.5 / §3.4.7）。
     private var isAccessibilitySize: Bool {
         dynamicTypeSize >= .accessibility1
     }
@@ -197,7 +140,6 @@ public struct OrderCard: View {
                 amountRow
             }
         }
-        // 整卡可点的两条底线：无障碍可点 + 视觉可点（否则只有右上一个 chevron 是死的线索）
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
         .accessibilityElement(children: .contain)
@@ -211,7 +153,6 @@ public struct OrderCard: View {
     @ViewBuilder
     private var titleRow: some View {
         if isAccessibilitySize {
-            // AX3：三段挤压改两行——第一行标题，第二行状态胶囊 + chevron（§3.4.7 第 1 条）
             VStack(alignment: .leading, spacing: AppSpacing.xs) {
                 titleText
                 HStack(spacing: AppSpacing.sm) {
@@ -229,12 +170,6 @@ public struct OrderCard: View {
         }
     }
 
-    /// `Small Cargo · Express`。
-    ///
-    /// 服务类型**复用 `ServiceTypeBadge`**，不在本组件重画一遍——同一视觉元素两处各画一次
-    /// 是 §5.3 打回项 10。代价是它与货物类型字号不同（badge 是 `.caption1`，标题是 `.subheadline`），
-    /// 这是规格内部的口径：§3.2 把「服务类型长什么样」的归属明确给了 ServiceTypeBadge。
-    /// §3.2.7 要求 AX3 下两者上下两行，所以 AX3 分支里拆成两行而不是继续连写。
     @ViewBuilder
     private var titleText: some View {
         if isAccessibilitySize {
@@ -247,7 +182,6 @@ public struct OrderCard: View {
             }
         } else {
             HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-                // 标题允许截断（§1.2 明确把「卡片副标题」列为可截断的少数项之一）
                 Text(model.cargoType)
                     .font(AppFont.subheadline)
                     .foregroundStyle(AppColor.textPrimary)
@@ -265,7 +199,6 @@ public struct OrderCard: View {
         Image(systemName: "chevron.right")
             .font(AppFont.caption)
             .foregroundStyle(AppColor.textSecondary)
-            // 纯装饰：整卡已经是 button，读屏再念一次箭头是噪音
             .accessibilityHidden(true)
     }
 
@@ -275,14 +208,12 @@ public struct OrderCard: View {
         Text(model.subtitle)
             .font(AppFont.caption)
             .foregroundStyle(AppColor.textSecondary)
-            // 副标允许截断（§1.2 允许的少数项之一），但 AX3 下要给两行空间
             .lineLimit(isAccessibilitySize ? 3 : 1)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: 地址行
 
-    /// 只读地址行：`onTap` 传 nil，不显示 chevron、不响应点击——点击整卡才是进详情（§3.6）。
     private var addressRow: some View {
         AddressInputRow(
             kind: role.addressKind,
@@ -294,8 +225,6 @@ public struct OrderCard: View {
 
     // MARK: 金额
 
-    /// 金额始终在地址行下方独立一行、右对齐（§3.4.3）。
-    /// AX3 下本来就是这个位置，不需要额外分支——这一点与 CandidateCard 不同。
     private var amountRow: some View {
         HStack(spacing: 0) {
             Spacer(minLength: 0)
@@ -308,8 +237,6 @@ public struct OrderCard: View {
 
     // MARK: 无障碍
 
-    /// 合并朗读：货物 + 服务 + 状态 + 时间 + 地址 + 金额，一次听完。
-    /// 状态与金额都带文字，不靠颜色表意（DESIGN-SYSTEM §6.4）。
     private var accessibilityCardLabel: String {
         var parts: [String] = [
             model.cargoType,
@@ -332,11 +259,6 @@ public struct OrderCard: View {
 }
 
 // MARK: - 读屏用的状态与类型名
-//
-// 状态与类型的**可读名**只在这里出现一次。
-// 为什么不能直接用 `status.rawValue`：那是 `DELIVERED` / `SAME_DAY`，
-// 读屏念出来是缩写词而非人话；而 StatusChip 的显示文案在它自己的私有函数里，
-// 本组件拿不到。这里只做读屏口径，不影响任何视觉。
 
 extension OrderStatus {
 
@@ -416,7 +338,6 @@ private enum OrderCardPreviewData {
         amountRM: Money(cents: 22_218)
     )
 
-    /// error 态：金额与地址都缺失，卡片显示占位，不整卡报错。
     static let missingData = OrderCardModel(
         orderId: "o-5",
         cargoType: "Small Cargo",

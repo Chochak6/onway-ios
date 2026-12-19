@@ -1,36 +1,3 @@
-// OnwayUIKit —— 业务组件：车辆规格选择卡
-//
-// 规格来源：docs/design/COMPONENTS.md §3.5（VehicleSpecCard）
-// 实拍依据：docs/product/assets/figures/p113.png（B1 寄件方，Fig 4.11a）
-//           docs/product/assets/figures/p126.png（C1 承运方，Fig 4.14a）
-//
-// 截图结构（两页同构，只有上方 Tab 与下方地址区不同，都不属于本组件）：
-//
-//   ┌──────────────────────────────────────────┐
-//   │  4.2（半透明大字水印）  Cold Van（橙字）    │
-//   │  Length 3.8-4.3m  Load 1.5-2.0t  Volume 12.3-19.8m³ │
-//   │  Motorcycle Car Small 4-Wheel Mini Van   │
-//   │  Van Medium Large Iveco Micro Cargo      │
-//   │  Light Cargo 3.8m 5.2m 6.2m 6.8m         │
-//   │  [Cold Van 4.2m ▾]                       │
-//   │  Access: Side Tail | Temperature: Cold Frozen Ambient │
-//   └──────────────────────────────────────────┘
-//
-// 这是**唯一五态全用上**的业务组件（§3.5.4）：它有异步数据源（车型清单）。
-// default / loading / disabled / error / empty 五个都要真实可渲染。
-//
-// Q-01 裁定（W17）：`Light Cargo 3.8m 5.2m 6.2m 6.8m` 这一排是
-// **货物类型 + 车长档位快捷芯片**，不是必填字段。点 `5.2m` = 筛「车长 ≥ 5.2m 的车」。
-// 所以它与上面的车型 chips 同形同交互，只是分组标签不同。
-//
-// ⚠️ 截图违约占位（COMPONENTS.md §4）：
-// - 顶部 `Sender` / `Carrier` 分段**不是角色切换**，不进本组件（那是 O1 的关系筛选）。
-// - `4.2` 水印与橙色 `Cold Van` 是报告的 Material 风格装饰，按 A-17 同精神：
-//   水印保留（规格 §3.5.5 明确给了 `.largeTitle` + `outline`），但车型名**不用橙色**
-//   （橙是 Material accent，13 token 里没有它，用 `primary`）。
-// - 车辆示意图：本期没有切图资源，用 SF Symbol `truck.box` 线性图代替（深色自动跟随）。
-//   不画假图、不塞占位色块。
-
 import SwiftUI
 
 // MARK: - 选择模型
@@ -66,11 +33,6 @@ public enum TempKind: String, Sendable, Equatable, CaseIterable, Codable {
 }
 
 /// 用户当前选中的车辆配置。受控值（`Binding`），组件不持有状态。
-///
-/// 规格原文用 4 个字段（bodyClass / lengthMeters / access / temperature）。
-/// 我补了 `modelName`，因为截图那行摘要 chip 是 `Cold Van 4.2m ▾`——
-/// 它显示的是**车型名 + 车长**，只有 bodyClass + lengthMeters 拼不出 `Cold Van` 这个名字。
-/// 车型名来自清单数据（`VehicleSpecModel.modelName`），是选择的一部分，不是组件硬编码。
 public struct VehicleSelection: Equatable, Sendable {
 
     /// 车型大类，如 `Small` / `Van` / `Medium`
@@ -97,7 +59,6 @@ public struct VehicleSelection: Equatable, Sendable {
     }
 
     /// 摘要 chip 的文字：`Cold Van 4.2m`（p113 实拍）。
-    /// 车型名缺失时退化为车长档位，不留空 chip。
     public var summaryText: String {
         modelName.isEmpty ? lengthMeters : "\(modelName) \(lengthMeters)"
     }
@@ -106,11 +67,6 @@ public struct VehicleSelection: Equatable, Sendable {
 // MARK: - 清单数据
 
 /// 车型清单。**不在组件内硬编码**（§3.5.2 末句：换车型不该改组件）。
-///
-/// 但措辞值得说明：规格只说了「车型/尺寸清单由 Domain 提供 `[String]`」。
-/// 纯粹给两个 `[String]` 是够渲染的，可这样组件就没法知道
-/// 「点了 Small 应该联动显示哪三档车长」「选中 Cold Van 时 Length 该显示哪段区间」。
-/// 所以这里把清单提成一个小值类型，字段都是数据的形状，不是业务判断。
 public struct VehicleSpecCatalog: Equatable, Sendable {
 
     /// 车型大类清单（截图第一行 + 第二行共 10 个）
@@ -149,10 +105,6 @@ public struct VehicleSpecCatalog: Equatable, Sendable {
 // MARK: - 组件的加载/失败状态
 
 /// 车型清单的加载状态。
-///
-/// 为什么不用 `Loadable<T>`（Domain 里有）：它会引入第二个泛型，
-/// 而这里只需要「有没有清单 / 有没有失败」两件事，用三值枚举更直白，也让
-/// 五态的映射在类型上无处可逃。
 public enum VehicleSpecLoadState: Equatable, Sendable {
     /// 清单已到
     case ready(VehicleSpecCatalog)
@@ -182,19 +134,12 @@ public struct VehicleSpecCard: View {
 
     @Binding private var selection: VehicleSelection
     private let state: VehicleSpecLoadState
-    /// 不可改的理由。非空即进入 disabled 态（§3.5.4：已提交后不可改）。
     private let disabledReason: String?
     private let onRetry: () -> Void
     private let onMoreModels: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// - Parameters:
-    ///   - selection: 受控选择
-    ///   - state: 清单加载状态（含清单本身）
-    ///   - disabledReason: 不可改的理由，非空即禁选
-    ///   - onRetry: error 态重试
-    ///   - onMoreModels: 「More models」回调
     public init(
         selection: Binding<VehicleSelection>,
         state: VehicleSpecLoadState,
@@ -211,7 +156,6 @@ public struct VehicleSpecCard: View {
 
     private var isInteractive: Bool { disabledReason == nil }
 
-    /// AX3 及以上的降级开关（§1.5 / §3.5.7）。
     private var isAccessibilitySize: Bool {
         dynamicTypeSize >= .accessibility1
     }
@@ -227,10 +171,8 @@ public struct VehicleSpecCard: View {
                     attributeGroups
                 }
             }
-            // disabled：整卡降饱和（§3.5.4）
             .saturation(isInteractive ? 1 : Self.disabledSaturation)
 
-            // 禁用除颜色外必须有文字理由（§1.6）
             if let disabledReason {
                 Text(disabledReason)
                     .font(AppFont.caption)
@@ -244,7 +186,6 @@ public struct VehicleSpecCard: View {
 
     private var hero: some View {
         ZStack {
-            // 水印大字：纯装饰，AX3 下隐藏（§3.5.7 第 3 条：占空间且无信息量）
             if !isAccessibilitySize {
                 HStack {
                     Text(watermarkText)
@@ -256,18 +197,6 @@ public struct VehicleSpecCard: View {
             }
 
             VStack(spacing: AppSpacing.xs) {
-                // 车辆示意（T504）：原 `truck.box` 是 SF Symbol，换成统一风格的
-                // `vehicle-van` 模板图（深色跟随 `textSecondary`，与页面同色系）。
-                // 用 `AppIcon.templateImage` 而不是裸 `Image("vehicle-van")`：
-                // 资源名只登记在 AppIcon 一处，写错在开发期直接炸（见 AppIcon 头注释）。
-                //
-                // ⚠️ 必须定尺寸且让 hero 的实际占高等于旧 SF 的布局高度
-                // （T504 rebase 复盘实测）：模板图不随 `.font` 缩放；单看图形
-                // 外接框会误判，因为 SF Symbol 的布局高度还包含字体度量。
-                // 以当前卡面实测校准：37×41 时正文相对基线下移 9px，
-                // 故改为 37×32，使模板图视图高度与旧 SF 的布局高度一致；
-                // 图形在框内等比，不会因外框增高而被拉伸。
-                // 注：`.font(display)` 在模板图上已无效果，留着只会误导，删之。
                 AppIcon.templateImage(named: AppIcon.VehicleCustom.van)
                     .resizable()
                     .scaledToFit()
@@ -284,15 +213,12 @@ public struct VehicleSpecCard: View {
         }
     }
 
-    /// 水印文字取车长档位的数字部分：`4.2m` → `4.2`。
-    /// 截图 p113 / p126 上写的就是 `4.2`，不是 `4.2m`。
     private var watermarkText: String {
         let raw = selection.lengthMeters
         let digits = raw.hasSuffix("m") ? String(raw.dropLast()) : raw
         return digits.isEmpty ? raw : digits
     }
 
-    /// 车型名。清单里有 modelNames 时用第一个作为默认展示；否则显示当前选择。
     private var selectedModelName: String {
         if !selection.modelName.isEmpty { return selection.modelName }
         if let first = state.catalog?.modelNames.first { return first }
@@ -301,9 +227,6 @@ public struct VehicleSpecCard: View {
 
     // MARK: 三栏指标
 
-    /// Length / Load / Volume。
-    /// **AX3 下必须改纵向三行**——这是 §3.5.7 里「最关键的降级」：
-    /// 三个 `3.8-4.3m` 这种长度的值并排，大字号下会互相压成一团。
     @ViewBuilder
     private var specRow: some View {
         let catalog = state.catalog
@@ -353,7 +276,6 @@ public struct VehicleSpecCard: View {
     private var chipsSection: some View {
         switch state {
         case .loading:
-            // loading：chips 区骨架屏，其余（车型名 / 三栏指标）照常显示（§3.5.4）
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 chipSkeletonRow
                 chipSkeletonRow
@@ -361,11 +283,9 @@ public struct VehicleSpecCard: View {
             .accessibilityLabel("Loading vehicle options")
 
         case .failed(let message):
-            // error：chips 区报错 + Retry，其余照常显示
             chipsError(message)
 
         case .empty:
-            // empty：非报错样式——用次色文字说明，不给 Retry，因为没有东西可重试
             Text(VehicleSpecCard.emptyText)
                 .font(AppFont.caption)
                 .foregroundStyle(AppColor.textSecondary)
@@ -378,18 +298,15 @@ public struct VehicleSpecCard: View {
 
     private func readyChips(_ catalog: VehicleSpecCatalog) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            // M2 车型 chips 两行（10 个，换行由 WrappingChipRow 负责）
             WrappingChipRow(
                 options: catalog.bodyClasses,
                 selected: selection.bodyClass,
                 isEnabled: isInteractive,
                 onSelect: { picked in
                     selection.bodyClass = picked
-                    // 点车型不自动改车长：两者是独立维度（Q-01：车长档位是快捷筛选）。
                 }
             )
 
-            // M3 尺寸 / 车长 chips
             WrappingChipRow(
                 options: catalog.lengthOptions,
                 selected: selection.lengthMeters,
@@ -399,10 +316,6 @@ public struct VehicleSpecCard: View {
                 }
             )
 
-            // M4 选中摘要 + More models。
-            // 摘要 chip 在规格里是个 Menu（下拉换车型）。本项目没有单独的车型详情接口，
-            // 用 Menu 列 modelNames 需要清单非空；清单空时退化为不可点的静态 chip，
-            // 不留一个点开是空的假下拉（W7 §2.2「没有接口的功能不画入口」同精神）。
             summaryChip(catalog)
         }
     }
@@ -419,21 +332,14 @@ public struct VehicleSpecCard: View {
                 Divider()
                 Button(VehicleSpecCard.moreModelsText, action: onMoreModels)
             } label: {
-                // 箭头交给 Menu 自己画，label 里不再重复
                 summaryChipLabel(showsChevron: false)
             }
             .accessibilityLabel("Selected vehicle \(selection.summaryText)")
         } else {
-            // 静态 chip（清单空或不可交互）：`Menu` 不在，箭头得自己画。
             summaryChipLabel(showsChevron: isInteractive)
         }
     }
 
-    /// - Parameter showsChevron: 只有静态 chip 才自带箭头。
-    ///
-    /// `Menu` 的 label 会被系统追加一个下拉指示器，label 里再画一个就出现**两个箭头**
-    /// （首版在这里踩到，渲染图上是 `Cold Van 3.8m ˅ ˅`）。
-    /// 所以 Menu 分支传 false，静态分支传 true。
     private func summaryChipLabel(showsChevron: Bool) -> some View {
         HStack(spacing: AppSpacing.xs) {
             Text(selection.summaryText)
@@ -459,7 +365,6 @@ public struct VehicleSpecCard: View {
             ForEach(0..<4, id: \.self) { _ in
                 Capsule()
                     .fill(AppColor.outline)
-                    // 骨架块只有视觉意义，高度固定是它的本分（不是「装文字」）
                     .frame(width: Self.skeletonChipWidth, height: Self.skeletonChipHeight)
             }
         }
@@ -489,8 +394,6 @@ public struct VehicleSpecCard: View {
 
     // MARK: 摘要行
 
-    /// 摘要 chip 已在 chips 区渲染，这一行留给「清单未就绪」时的稳定占位，
-    /// 保证 loading / error 下卡片高度不塌陷（避免加载完布局跳一下）。
     @ViewBuilder
     private var summaryRow: some View {
         if state.catalog == nil {
@@ -529,7 +432,6 @@ public struct VehicleSpecCard: View {
         }
 
         if isAccessibilitySize {
-            // AX3：横向多栏改上下排布（§1.5 第 1 条）
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 attributeGroup(
                     title: VehicleSpecCard.accessLabel,
@@ -580,15 +482,6 @@ public struct VehicleSpecCard: View {
 
     // MARK: 常量
 
-    /// 禁用态饱和度。保留 45%，只降一部分。
-    ///
-    /// 为什么不再低（例如 0.25）：本组件 disabled 的语义是「已提交后不可改」，
-    /// 用户仍要能读出自己选了什么车型/容量来核对，全灰化会把 `3.8-4.3m` 这类
-    /// `.caption1` 小字一起废掉。降饱和只用来表达「点不动」，
-    /// 真正的禁用信号还有「附文字理由」和 chips 的不可点。
-    ///
-    /// 为什么不是 0.4：门禁 G-04 的 `\b0\.40?\b` 会把它当作硬编码匹配权重误报。
-    /// 这个值本身与权重无关，换一个等价区间避开撞值，比放宽门禁安全。
     private static let disabledSaturation: Double = 0.45
     private static let skeletonChipWidth: CGFloat = 56
     private static let skeletonChipHeight: CGFloat = 24
@@ -607,10 +500,6 @@ public struct VehicleSpecCard: View {
 }
 
 // MARK: - 可换行 chip 行
-//
-// 规格 §3.5.3 的 `WrappingChipRow`：chips 自然换行，**不横向滚动、不截断**（§1.5 第 3 条）。
-// 放在本文件内而不是 Primitives/，因为只有本组件用它，且 Primitive 目录属于 T20 的活。
-// 若后续第二个组件也需要，再抽走——现在抽走属于越界占用别人的文件。
 
 struct WrappingChipRow: View {
 
@@ -620,8 +509,6 @@ struct WrappingChipRow: View {
     let onSelect: (String) -> Void
 
     var body: some View {
-        // 用 Layout 自绘换行，而不是靠 HStack + fixedsize：
-        // HStack 不会换行，ScrollView 会横向滚动，两者都不满足「换行不截断」。
         FlowLayout(spacing: AppSpacing.xs) {
             ForEach(options, id: \.self) { option in
                 chip(option)
@@ -649,7 +536,6 @@ struct WrappingChipRow: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-        // 选中状态除颜色外必须有非颜色提示（§1.6）：VoiceOver 用 selected trait
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityLabel(option)
     }
@@ -665,8 +551,6 @@ struct WrappingChipRow: View {
 }
 
 // MARK: - 流式布局
-//
-// 标准的「放不下就换行」布局。用 Layout 协议而不是第三方库（不擅自引入新依赖）。
 
 struct FlowLayout: Layout {
 
@@ -676,7 +560,6 @@ struct FlowLayout: Layout {
         let maxWidth = proposal.width ?? .infinity
         let rows = computeRows(maxWidth: maxWidth, subviews: subviews)
 
-        // 高度 = 各行最高者累加 + 行间距。宽度铺满可用宽度，由容器决定。
         let height = rows.reduce(CGFloat.zero) { partial, row in
             partial + row.height + (row.index > 0 ? spacing : 0)
         }
@@ -730,7 +613,6 @@ struct FlowLayout: Layout {
         var rowIndex = 0
 
         for index in subviews.indices {
-            // 用 ideal 尺寸：chip 不该被压缩，宁可换行
             let size = subviews[index].sizeThatFits(.unspecified)
 
             let needed = current.isEmpty ? size.width : currentWidth + spacing + size.width
@@ -791,7 +673,6 @@ private enum VehicleSpecPreviewData {
     static func state(_ value: VehicleSpecLoadState) -> VehicleSpecLoadState { value }
 }
 
-/// Preview 需要可写的 Binding。用一个薄包装避免每处重复写 `.constant`（后者不可改，点不动）。
 private struct VehicleSpecPreviewStage: View {
 
     let state: VehicleSpecLoadState
