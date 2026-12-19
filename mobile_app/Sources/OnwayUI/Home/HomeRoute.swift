@@ -51,6 +51,14 @@ enum HomeRoute: Hashable {
     case carryTime(CarryRouteDraft)
     /// `/carry/route/restrictions` —— 承运④ 复核（货物限制与发布）
     case carryRestrictions
+
+    // ── Carrier 三步下单（T832 · Sender 同款；旧 C 链保留给其它入口）──
+    /// `/carry/order/capacity` —— Carrier 三步 ① 运力（Step 1 of 3，T832）
+    case carryOrderCapacity
+    /// `/carry/order/time` —— Carrier 三步 ② 时间（Step 2 of 3，T832）
+    case carryOrderTime
+    /// `/carry/order/review` —— Carrier 三步 ③ 核对与发布（Step 3 of 3，T832）
+    case carryOrderReview
     /// `/carry/jobs` —— C4 可接任务列表（T585 接线）
     ///
     /// 只存一个 case 不存参数：内容由 `HomeView` 按种子样例口径组装

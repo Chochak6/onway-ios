@@ -97,6 +97,9 @@ enum HomeContactTarget: String, Identifiable, Equatable {
 enum HomeMapTarget: String, Identifiable, Equatable {
     case pickup
     case dropoff
+    /// T832：Carrier 三步下单的起点 / 终点（同一 `MapPickerView` 单字段入口）。
+    case carryOrigin
+    case carryDestination
     var id: String { rawValue }
 }
 
@@ -196,6 +199,20 @@ public struct HomeView: View {
     @State private var carryCapacity: CarryCapacityDraft = CarryCapacityDraft()
     /// 地址+时间草稿（T481）：第 2 步地址与第 3 步时间共用一份，时间页提交后写回。
     @State private var carryRoute: CarryRouteDraft = CarryRouteDraft()
+
+    // MARK: - Carrier 三步下单草稿（T832 · Sender 同款三步）
+
+    /// 承运主页 / Step 1 运力 / Step 2 时间 / Step 3 核对 四页共用的一份草稿（T830 类型）。
+    @State private var carryOrderDraft: CarryOrderDraft = CarryOrderDraft()
+    /// 发布成功 → 回承运首页 + Tab bar 上方悬浮卡「正在匹配订单」（T829）。
+    @State private var carryMatchingCardVisible = false
+    /// 发布请求进行中：Step 3 主按钮换成「发布中…」+ 禁用防连点。
+    @State private var isPublishingCarryOrder = false
+    /// 发布成功的信号（同 Sender `submittedOrderId` 的根视图退栈口径）：true → 根视图清栈。
+    @State private var carryOrderPublished = false
+    /// 发布失败：留 Step 3 + 一次性可读 Toast（不伪造成功、不写成功态）。
+    @State private var carryPublishErrorMessage: String?
+    @State private var showsCarryPublishError = false
 
 
     // MARK: 初始化
@@ -450,36 +467,70 @@ public struct HomeView: View {
     /// 地图选点（复用既有 `MapPickerView` 单字段入口：`lockedRole` + `onConfirmSingle`）：
     /// 确认后把 `point.displayText`（有反查地址用地址，否则坐标串）回填地名，区域清空
     /// （新地点没有区域数据，不保留旧地点的区域造成错配）。
+    @ViewBuilder
     private func mapPickerSheet(for target: HomeMapTarget) -> some View {
-        let address = target == .pickup ? pickupAddress : dropoffAddress
-        return MapPickerView(
-            locationProvider: locationProvider,
-            lockedRole: target == .pickup ? .pickup : .dropoff,
-            // T737：该字段已在地图上选过点 → 带着坐标重开，落点回到用户上次选的位置
-            // （地名一并带上，反查前就能显示上次选的地名）。没有坐标时 nil，行为同旧版。
-            initialPoint: address.coordinate.map {
-                MapPickerPoint(coordinate: $0, address: address.name)
-            },
-            onConfirmSingle: { point in
-                let name = point.displayText
-                // displayText 回填地名、清空旧区域（新地点没有区域数据）；
-                // 坐标一并存下（T737），供重开地图与互换使用。
-                if target == .pickup {
-                    pickupAddress.name = name
-                    pickupAddress.region = ""
-                    pickupAddress.coordinate = point.coordinate
-                } else {
-                    dropoffAddress.name = name
-                    dropoffAddress.region = ""
-                    dropoffAddress.coordinate = point.coordinate
+        switch target {
+        case .pickup, .dropoff:
+            let address = target == .pickup ? pickupAddress : dropoffAddress
+            MapPickerView(
+                locationProvider: locationProvider,
+                lockedRole: target == .pickup ? .pickup : .dropoff,
+                // T737：该字段已在地图上选过点 → 带着坐标重开，落点回到用户上次选的位置
+                // （地名一并带上，反查前就能显示上次选的地名）。没有坐标时 nil，行为同旧版。
+                initialPoint: address.coordinate.map {
+                    MapPickerPoint(coordinate: $0, address: address.name)
+                },
+                onConfirmSingle: { point in
+                    let name = point.displayText
+                    // displayText 回填地名、清空旧区域（新地点没有区域数据）；
+                    // 坐标一并存下（T737），供重开地图与互换使用。
+                    if target == .pickup {
+                        pickupAddress.name = name
+                        pickupAddress.region = ""
+                        pickupAddress.coordinate = point.coordinate
+                    } else {
+                        dropoffAddress.name = name
+                        dropoffAddress.region = ""
+                        dropoffAddress.coordinate = point.coordinate
+                    }
+                    mapPickerTarget = nil
+                },
+                onBack: {
+                    mapPickerTarget = nil
                 }
-                mapPickerTarget = nil
-            },
-            onBack: {
-                mapPickerTarget = nil
-            }
-        )
-        .ignoresSafeArea(edges: .bottom)
+            )
+            .ignoresSafeArea(edges: .bottom)
+
+        case .carryOrigin, .carryDestination:
+            // T832：Carrier 三步下单的起/终点点位。同一 `MapPickerView` 单字段入口
+            // （lockedRole 复用取件/送达语义：起=取件徽章色、终=送达徽章色）；
+            // 确认后回填「展示名 + 坐标」到共享草稿 `carryOrderDraft`。
+            let isOrigin = target == .carryOrigin
+            let name = isOrigin ? carryOrderDraft.origin : carryOrderDraft.destination
+            let coordinate = isOrigin ? carryOrderDraft.originPoint : carryOrderDraft.destinationPoint
+            MapPickerView(
+                locationProvider: locationProvider,
+                lockedRole: isOrigin ? .pickup : .dropoff,
+                initialPoint: coordinate.map {
+                    MapPickerPoint(coordinate: $0, address: name)
+                },
+                onConfirmSingle: { point in
+                    let pickedName = point.displayText
+                    if isOrigin {
+                        carryOrderDraft.origin = pickedName
+                        carryOrderDraft.originPoint = point.coordinate
+                    } else {
+                        carryOrderDraft.destination = pickedName
+                        carryOrderDraft.destinationPoint = point.coordinate
+                    }
+                    mapPickerTarget = nil
+                },
+                onBack: {
+                    mapPickerTarget = nil
+                }
+            )
+            .ignoresSafeArea(edges: .bottom)
+        }
     }
 
     // MARK: - Body
@@ -512,6 +563,14 @@ public struct HomeView: View {
                         // T707：新单从展开大卡起步（上一单收成的小窗不复用）。
                         isMatchCardCollapsed = false
                     }
+                }
+                // T832：Carrier 三步发布成功 → 清栈回承运首页，并亮出悬浮卡「正在匹配订单」。
+                // 在根视图改 `path`（同 T424 口径）：destination 闭包里清栈只能退一级。
+                .onChange(of: carryOrderPublished) { _, published in
+                    guard published else { return }
+                    path.removeAll()
+                    carryMatchingCardVisible = true
+                    carryOrderPublished = false
                 }
         }
         // 进匹配页时查一次（T464，卡面「进页与下拉各刷一次」）。
@@ -546,6 +605,12 @@ public struct HomeView: View {
         .appToast(
             isPresented: $showsSubmitError,
             message: submitErrorMessage ?? L10n.text("send.review.submitFailed"),
+            tone: .info
+        )
+        // T832：Carrier 发布失败的一次性提示（文案与 interaction-spec §6 一致：路线没发出去，请重试）。
+        .appToast(
+            isPresented: $showsCarryPublishError,
+            message: carryPublishErrorMessage ?? L10n.text("carry.order.publishFailed"),
             tone: .info
         )
         // T733：地图选点（复用既有 MapPickerView，单字段锁 P 或 D）。
@@ -934,42 +999,30 @@ public struct HomeView: View {
                     segmentState = selected
                 },
                 carryContent: {
-                    CarryHomeContent(
-                        // 行内 Edit 与整行点击统一走「带草稿回填」。
-                        onEditRoute: {
-                            path.append(.carryRoute(CarryHomeSampleData.routeDraft))
+                    // T832：承运 Tab 可见路径全部走新三步下单（Sender 同款）：
+                    // 主页 → Step 1 运力 → Step 2 时间 → Step 3 核对 → 发布回首页 + 悬浮卡。
+                    // 旧 `CarryHomeContent` 及其 C1–C4 页面文件保留（其它入口还在用），
+                    // 但承运 Tab 里不再渲染旧主页。
+                    CarryOrderHomeContent(
+                        draft: carryOrderDraft,
+                        onSwap: {
+                            // 互换起点/终点（含各自落点坐标）。
+                            let previousOrigin = carryOrderDraft.origin
+                            let previousOriginPoint = carryOrderDraft.originPoint
+                            carryOrderDraft.origin = carryOrderDraft.destination
+                            carryOrderDraft.originPoint = carryOrderDraft.destinationPoint
+                            carryOrderDraft.destination = previousOrigin
+                            carryOrderDraft.destinationPoint = previousOriginPoint
                         },
-                        // 顺路任务整卡 → C4 可接任务列表（T585 接线；
-                        // 此前候选列表页未接进真实 App，这里写死单条详情）。
-                        // 列表里点哪一条，再由列表页 push `.carryTaskDetail(id)`。
-                        onSelectJob: { path.append(.carryAvailable) },
-                        // `I have delivered it` → 送达确认（T347）。
-                        // 传首页正在显示的那一单，保证「点进去的」和「卡上写的」一致。
-                        onDeliver: {
-                            path.append(.carryOrderProgress(CarryHomeSampleData.activeJob.orderNumber))
+                        onTapOrigin: { mapPickerTarget = .carryOrigin },
+                        onTapDestination: { mapPickerTarget = .carryDestination },
+                        onSelectDispatchMode: { mode in
+                            carryOrderDraft.dispatchMode = mode
                         },
-                        // 顶端「发布路线」→ C1（空草稿，T365）。与 `Edit` 同一条路由：
-                        // `CarryRouteView` 的 `initialDraft` 默认就是全空草稿，
-                        // 所以「空态进入」不需要额外参数，也不该为它另开一条路由
-                        // —— 两条路由指向同一个页面，只会让「返回后回哪」变难解释。
-                        // 发布新路线：清空待回填草稿，进 C1 是全空草稿。
-                        onPublishRoute: {
-                            // T481 四步：发布路线从第 1 步（运力）进入。
-                            carryRoute = CarryRouteDraft()
-                            path.append(.carryCapacity)
-                        },
-                        // 点路线行：带现有路线草稿进 C1（T456 工单要求）。
-                        // 先提交状态、下一 runloop 再压栈：同一事务里「先写 @State 再
-                        // append path」会让 destination 求值时读到旧值（T425 实测过的坑）。
-                        onOpenRoute: { draft in
-                            path.append(.carryRoute(draft))
-                        },
-                        // HomeQuickEntries 落 CarryHome 分流层（T658 定，依据
-                        // T654 README）：三行入口本属「进向导前先分流」，不再占
-                        // 选车首屏。第一行「重复上一次」沿 T664 只读（历史列表
-                        // 未接线，无落点假可点）；另两行接真路由。
-                        onSavedRoutes: { path.append(.savedRoutes) },
-                        onHistory: { path.append(.history) }
+                        // 方法引用而非字面量 `onNext: {` —— 既有结构测试按第一个
+                        // `onNext: {` 定位寄件段 Next 闭包（SendParcelStructureTests），
+                        // 这里不抢那个锚点；行为不变：未落点拦截（双保险），落点齐 → push Step 1。
+                        onNext: advanceToCarryOrderCapacity
                     )
                 },
                 // ── T733（Sender v3 · 3/3）：地址卡数据 + 接线 ──
@@ -1009,6 +1062,11 @@ public struct HomeView: View {
             // 小卡是「我刚发了单」的信号，不是常驻入口。
             if submittedOrderId != nil {
                 inProgressCard
+            }
+            // T832/T829：发布成功后回承运首页 + Tab bar 上方悬浮卡「正在匹配订单」
+            // （只在承运段显示；Sender 的浮卡与它互不抢：各自按各自信号出现）。
+            if carryMatchingCardVisible, segmentState == .carry {
+                CarryMatchingCard(draft: carryOrderDraft)
             }
         }
         // 整段藏起导航栏（T487）：大标题与导航栏底线、标准栏高都不留。
@@ -1707,6 +1765,33 @@ public struct HomeView: View {
                 publishCarryRoute(restrictionsDraft: draft)
             }
 
+        // ── Carrier 下单三步（T832 · Sender 同款）──
+        // 运力 → 时间 → 核对：与 Sender B1→B3→Review 同一台交互机，输入换成 Carrier 字段。
+        case .carryOrderCapacity:
+            // initial 取共享草稿：返回再进时已选（车型/类型/容量/件数/备注）不丢。
+            CarryOrderStep1View(initial: carryOrderDraft) { draft in
+                carryOrderDraft = draft
+                path.append(.carryOrderTime)
+            }
+        case .carryOrderTime:
+            CarryOrderStep2View(initial: carryOrderDraft) { draft in
+                carryOrderDraft = draft
+                path.append(.carryOrderReview)
+            }
+        case .carryOrderReview:
+            // 核对页只读渲染 draft；金额 ± 回调写回共享草稿（T830 offeredPriceRM）；
+            // 发布走 `publishCarryOrder()`（复用 RouteRepository.publishRoute）。
+            CarryOrderStep3View(
+                draft: carryOrderDraft,
+                isPublishing: isPublishingCarryOrder,
+                onAmountChange: { amount in
+                    carryOrderDraft.offeredPriceRM = amount
+                },
+                onSubmit: {
+                    publishCarryOrder()
+                }
+            )
+
         // ── 全部订单（T382）──
         case .allOrders:
             // ⚠️ **不要 push `OrdersListView`**：它自带
@@ -1986,6 +2071,122 @@ public struct HomeView: View {
         guard let lower, let value = Double(lower) else { return nil }
         let liters = Int((value * 1000).rounded(.down))
         return PositiveInt(liters)
+    }
+
+    // MARK: - Carrier 三步下单发布（T832 · 复用既有 publishRoute）
+
+    /// 承运主页「下一步」→ Step 1 运力。按钮已按 `isHomeValid` 置灰；这里再守一道
+    /// （同 Sender `guard isNextEnabled` 双保险口径）。
+    private func advanceToCarryOrderCapacity() {
+        guard carryOrderDraft.isHomeValid else { return }
+        path.append(.carryOrderCapacity)
+    }
+
+    /// 新草稿 → 既有发布契约 `RouteDraft` 的适配（纯函数，便于单测）。
+    ///
+    /// 字段映射（T832 取舍，全部写在此处供审）：
+    ///   · `origin` / `destination`：草稿落点坐标（未落点 → nil 不发）；
+    ///   · `departureTime` / `arrivalWindow`：
+    ///       `.exact` → 出发时刻 `exact`，窗口 `[exact, exact + 1h]`（同 Sender `expectedPickupWindow`
+    ///                   的 exact → [t, t+1h] 口径）；
+    ///       `.window` → 出发 `earliest`，窗口 `[earliest, latest]`（校验已保证 strict >）；
+    ///   · `transportMode`：`RouteDraft` 只有 car/motorcycle/van/bicycle/walking 五档 ——
+    ///       轿车 → `.car`；摩托车 → `.motorcycle`；四轮 / 厢货 / 小厢货 → `.van`（最接近的载货档）；
+    ///   · `capacityLiters`：既有契约只收正整数升数，新流程收的是「可载容量」kg 档位 ——
+    ///       `<1 kg` → 1 L、`5 kg` → 5 L、`20 kg` → 20 L、自定义 → 合法数值向上取整（至少 1 L）。
+    ///       **1 kg ≈ 1 L 的名义换算**，待后端补容量字段后替换本适配；不伪造 0 或随机值。
+    ///   · `restrictions`：与旧 `publishCarryRoute` 同一 tag 口径（NO_LIMIT/其他 → 不提交）。
+    func makeCarryOrderRouteDraft(from draft: CarryOrderDraft) -> RouteDraft? {
+        guard draft.isReadyToPublish,
+              let origin = draft.originPoint,
+              let destination = draft.destinationPoint else { return nil }
+
+        let departure: Date
+        let window: DateInterval
+        switch draft.timeMode {
+        case .exact:
+            guard let exact = draft.exact else { return nil }
+            departure = exact
+            window = DateInterval(start: exact, duration: 3600)
+        case .window:
+            guard let earliest = draft.earliest, let latest = draft.latest, latest > earliest else { return nil }
+            departure = earliest
+            window = DateInterval(start: earliest, end: latest)
+        }
+
+        guard let capacity = draft.capacity,
+              let liters = Self.carryOrderCapacityLiters(capacity) else { return nil }
+
+        let restrictions = draft.restrictions.selected.compactMap { item -> String? in
+            switch item {
+            case .smallCargo: return "SMALL_CARGO"
+            case .coldChain: return "COLD_CHAIN"
+            case .noFragile: return "NO_FRAGILE"
+            case .other, .noLimit: return nil
+            }
+        }
+
+        return RouteDraft(
+            origin: origin,
+            destination: destination,
+            departureTime: departure,
+            arrivalWindow: window,
+            transportMode: Self.carryOrderTransportMode(draft.vehicleType),
+            capacityLiters: liters,
+            restrictions: restrictions
+        )
+    }
+
+    /// 车辆类型 → `TransportMode`（既有契约五档；详见 `makeCarryOrderRouteDraft` 注释）。
+    private static func carryOrderTransportMode(_ type: CarryOrderVehicleType?) -> TransportMode {
+        switch type {
+        case .motorcycle: return .motorcycle
+        case .sedan: return .car
+        default: return .van
+        }
+    }
+
+    /// 可载容量档 → 正整数升数（名义换算，contract 适配；详见 `makeCarryOrderRouteDraft` 注释）。
+    private static func carryOrderCapacityLiters(_ option: CarryOrderCapacityOption) -> PositiveInt? {
+        switch option {
+        case .under1kg: return PositiveInt(1)
+        case .kg5: return PositiveInt(5)
+        case .kg20: return PositiveInt(20)
+        case .custom:
+            guard let kilograms = option.customKilograms else { return nil }
+            let roundedUp = Int(kilograms.rounded(.up))
+            return PositiveInt(max(1, roundedUp))
+        }
+    }
+
+    /// Step 3 「发布路线」：复用既有 `routes.publishRoute(_:)`（`RouteRepository` 同一注入实例）。
+    ///
+    /// - 成功：写 `carryOrderPublished = true` → 根视图 onChange 清栈回承运首页 +
+    ///   `carryMatchingCardVisible = true` 显示悬浮卡（T829；不 push 独立结果页）。
+    /// - 失败：留 Step 3、`isPublishingCarryOrder` 复位、AppToast 给「路线没发出去，请重试」，
+    ///   草稿原样保留可重试；不写成功态、不编造成功。
+    private func publishCarryOrder() {
+        guard !isPublishingCarryOrder, !carryOrderPublished else { return }
+        guard let routeDraft = makeCarryOrderRouteDraft(from: carryOrderDraft) else {
+            // 按钮本就按 `isReadyToPublish` 置灰；双保险：不完整不发请求、给通用失败提示。
+            carryPublishErrorMessage = L10n.text("carry.order.publishFailed")
+            showsCarryPublishError = true
+            return
+        }
+
+        isPublishingCarryOrder = true
+        carryPublishErrorMessage = nil
+        Task {
+            do {
+                _ = try await routes.publishRoute(routeDraft)
+                isPublishingCarryOrder = false
+                carryOrderPublished = true
+            } catch {
+                isPublishingCarryOrder = false
+                carryPublishErrorMessage = L10n.text("carry.order.publishFailed")
+                showsCarryPublishError = true
+            }
+        }
     }
 
     // MARK: - 建单提交（T739）

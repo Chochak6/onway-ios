@@ -1,0 +1,339 @@
+import XCTest
+import SwiftUI
+@testable import OnwayUI
+import OnwayDomain
+import OnwayUIKit
+
+/// T832 · Carrier 三步下单流程：展示拼装 / 发布适配（`makeCarryOrderRouteDraft`）/ 接线结构 单测。
+final class CarryOrderFlowTests: XCTestCase {
+
+    // MARK: - 夹具
+
+    private func point(_ latitude: Double = 3.1579, _ longitude: Double = 101.7123) -> GeoPoint {
+        GeoPoint(latitude: latitude, longitude: longitude)!
+    }
+
+    private func fixedDate(hour: Int) -> Date {
+        var c = DateComponents()
+        c.year = 2026
+        c.month = 12
+        c.day = 12
+        c.hour = hour
+        c.minute = 0
+        return Calendar(identifier: .gregorian).date(from: c)!
+    }
+
+    /// 三步全过的设计态：中型 / 四轮 / 20 kg、1 件、出发预约 15:00、默认「不限制」、RM 20。
+    private func readyDraft() -> CarryOrderDraft {
+        CarryOrderDraft(
+            origin: "Pavilion Kuala Lumpur",
+            originPoint: point(),
+            destination: "Mid Valley Megamall",
+            destinationPoint: point(3.1184, 101.6767),
+            dispatchMode: .pooled,
+            vehicleSize: .medium,
+            vehicleType: .fourWheel,
+            capacity: .kg20,
+            parcelCount: 1,
+            note: "",
+            timeMode: .exact,
+            exact: fixedDate(hour: 15),
+            earliest: nil,
+            latest: nil,
+            restrictions: CarryRestrictionsDraft(selected: [.noLimit]),
+            offeredPriceRM: 20
+        )
+    }
+
+    private func packageRoot() -> URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+    }
+
+    private func source(_ relative: String) throws -> String {
+        try String(contentsOf: packageRoot().appendingPathComponent(relative), encoding: .utf8)
+    }
+
+    // MARK: - 展示拼装（CarryOrderDisplay）
+
+    func testCapacityDisplayTextPresetsAndCustom() {
+        XCTAssertEqual(CarryOrderDisplay.capacityText(nil), "—")
+        XCTAssertEqual(CarryOrderDisplay.capacityText(.under1kg), "<1 kg")
+        XCTAssertEqual(CarryOrderDisplay.capacityText(.kg5), "5 kg")
+        XCTAssertEqual(CarryOrderDisplay.capacityText(.kg20), "20 kg")
+        XCTAssertEqual(CarryOrderDisplay.capacityText(.custom("12")), "12 kg", "合法自定义回显输入 + kg")
+        XCTAssertEqual(CarryOrderDisplay.capacityText(.custom(" 7.5 ")), "7.5 kg")
+        XCTAssertEqual(CarryOrderDisplay.capacityText(.custom("0")), L10n.text("carry.order.capacity.custom"), "非法自定义只回档位名")
+        XCTAssertEqual(CarryOrderDisplay.capacityText(.custom("")), L10n.text("carry.order.capacity.custom"))
+    }
+
+    func testVehicleTypeDisplayText() {
+        XCTAssertEqual(CarryOrderDisplay.vehicleTypeText(nil), "—")
+        XCTAssertEqual(CarryOrderDisplay.vehicleTypeText(.fourWheel), L10n.text("carry.order.vehicleType.fourWheel"))
+        XCTAssertEqual(CarryOrderDisplay.vehicleTypeText(.motorcycle), L10n.text("carry.order.vehicleType.motorcycle"))
+    }
+
+    func testRestrictionsDisplayText() {
+        let noLimit = L10n.text("carry.restrictions.noLimit")
+        XCTAssertEqual(CarryOrderDisplay.restrictionsText(CarryRestrictionsDraft(selected: [.noLimit])), noLimit)
+        XCTAssertEqual(CarryOrderDisplay.restrictionsText(CarryRestrictionsDraft()), noLimit, "空集合同样表示不限制")
+        let two = CarryRestrictionsDraft(selected: [.coldChain, .noFragile])
+        let text = CarryOrderDisplay.restrictionsText(two)
+        XCTAssertTrue(text.contains(L10n.text("carry.restrictions.coldChain")))
+        XCTAssertTrue(text.contains(L10n.text("carry.restrictions.noFragile")))
+        XCTAssertTrue(text.contains(" · "))
+        XCTAssertNotEqual(text, noLimit)
+    }
+
+    func testDepartureMomentFollowsTimeMode() {
+        var draft = readyDraft()
+        draft.exact = fixedDate(hour: 15)
+        draft.earliest = fixedDate(hour: 9)
+        draft.latest = fixedDate(hour: 12)
+        draft.timeMode = .exact
+        XCTAssertEqual(CarryOrderDisplay.departureMoment(draft), draft.exact)
+        draft.timeMode = .window
+        XCTAssertEqual(CarryOrderDisplay.departureMoment(draft), draft.earliest, "window 取最早出发时刻")
+        draft.earliest = nil
+        XCTAssertNil(CarryOrderDisplay.departureMoment(draft))
+    }
+
+    func testDateTextIsLocalizedAndDeterministic() {
+        let date = fixedDate(hour: 15)
+        let dateTime = CarryOrderDisplay.dateTimeText(date)
+        XCTAssertFalse(dateTime.isEmpty)
+        XCTAssertTrue(dateTime.contains("12"), "应含日期数字 12：\(dateTime)")
+        XCTAssertTrue(dateTime.contains("15"), "24h 地区输出 15；12h 地区输出 03，至少含 3/15：\(dateTime)")
+        let time = CarryOrderDisplay.timeText(date)
+        XCTAssertTrue(time.contains("15") || time.contains("3"), "时刻应来自传入日期：\(time)")
+        XCTAssertEqual(CarryOrderDisplay.dateTimeText(nil), "—")
+    }
+
+    func testRouteLineAndTrim() {
+        XCTAssertEqual(CarryOrderDisplay.routeLine(origin: "Pavilion KL", destination: "Mid Valley"), "Pavilion KL → Mid Valley")
+        let originPlaceholder = L10n.text("carry.order.home.originPlaceholder")
+        let destinationPlaceholder = L10n.text("carry.order.home.destinationPlaceholder")
+        XCTAssertEqual(CarryOrderDisplay.routeLine(origin: "  ", destination: ""), "\(originPlaceholder) → \(destinationPlaceholder)")
+        XCTAssertEqual(CarryOrderDisplay.routeLine(origin: " A ", destination: " B "), "A → B")
+    }
+
+    // MARK: - 发布适配：makeCarryOrderRouteDraft
+
+    @MainActor
+    func testExactMappingUsesExactTimeAndOneHourArrivalWindow() throws {
+        let view = HomeView()
+        let draft = readyDraft()
+        let route = try XCTUnwrap(view.makeCarryOrderRouteDraft(from: draft))
+
+        XCTAssertEqual(route.origin, draft.originPoint)
+        XCTAssertEqual(route.destination, draft.destinationPoint)
+        XCTAssertEqual(route.departureTime, fixedDate(hour: 15))
+        XCTAssertEqual(route.arrivalWindow, DateInterval(start: fixedDate(hour: 15), duration: 3600),
+                       "同 Sender expectedPickupWindow：exact → [t, t+1h]")
+        XCTAssertTrue(route.isArrivalWindowValid)
+        XCTAssertEqual(route.transportMode, .van, "四轮 → 既有五项里最接近的载货档")
+        XCTAssertEqual(route.capacityLiters.value, 20, "20 kg 档 → 20 L（名义换算）")
+        XCTAssertEqual(route.restrictions, [], "默认不限制 → 不提交任何 restriction tag")
+        XCTAssertEqual(draft.dispatchMode, .pooled)
+    }
+
+    @MainActor
+    func testWindowMappingUsesEarliestAsDepartureAndFullWindow() throws {
+        var draft = readyDraft()
+        draft.timeMode = .window
+        draft.exact = nil
+        draft.earliest = fixedDate(hour: 9)
+        draft.latest = fixedDate(hour: 12)
+        let route = try XCTUnwrap(HomeView().makeCarryOrderRouteDraft(from: draft))
+        XCTAssertEqual(route.departureTime, fixedDate(hour: 9))
+        XCTAssertEqual(route.arrivalWindow, DateInterval(start: fixedDate(hour: 9), end: fixedDate(hour: 12)))
+        XCTAssertTrue(route.isArrivalWindowValid)
+    }
+
+    @MainActor
+    func testWindowIgnoresStaleExactAndExactIgnoresStaleWindow() throws {
+        var exactMode = readyDraft()
+        exactMode.exact = fixedDate(hour: 15)
+        exactMode.earliest = fixedDate(hour: 12)
+        exactMode.latest = fixedDate(hour: 9) // 脏且非法：.exact 不参与
+        let exactRoute = try XCTUnwrap(HomeView().makeCarryOrderRouteDraft(from: exactMode))
+        XCTAssertEqual(exactRoute.departureTime, fixedDate(hour: 15))
+
+        var windowMode = readyDraft()
+        windowMode.timeMode = .window
+        windowMode.exact = nil // .window 不看 exact
+        windowMode.earliest = fixedDate(hour: 9)
+        windowMode.latest = fixedDate(hour: 11)
+        let windowRoute = try XCTUnwrap(HomeView().makeCarryOrderRouteDraft(from: windowMode))
+        XCTAssertEqual(windowRoute.departureTime, fixedDate(hour: 9))
+    }
+
+    @MainActor
+    func testTransportModeAndCapacityLitersMapping() throws {
+        let view = HomeView()
+        let modes: [(CarryOrderVehicleType, TransportMode)] = [
+            (.sedan, .car), (.motorcycle, .motorcycle),
+            (.fourWheel, .van), (.cargoVan, .van), (.miniCargoVan, .van),
+        ]
+        for (type, expected) in modes {
+            var draft = readyDraft()
+            draft.vehicleType = type
+            let route = try XCTUnwrap(view.makeCarryOrderRouteDraft(from: draft))
+            XCTAssertEqual(route.transportMode, expected, "\(type) → \(expected)")
+        }
+
+        let capacities: [(CarryOrderCapacityOption, Int)] = [
+            (.under1kg, 1), (.kg5, 5), (.kg20, 20), (.custom("7.2"), 8), (.custom("0.2"), 1),
+        ]
+        for (capacity, expected) in capacities {
+            var draft = readyDraft()
+            draft.capacity = capacity
+            let route = try XCTUnwrap(view.makeCarryOrderRouteDraft(from: draft))
+            XCTAssertEqual(route.capacityLiters.value, expected, "\(capacity) → \(expected) L")
+        }
+    }
+
+    @MainActor
+    func testRestrictionTagsFollowLegacyPublishMapping() throws {
+        var draft = readyDraft()
+        draft.restrictions = CarryRestrictionsDraft(selected: [.smallCargo, .coldChain, .noFragile])
+        let route = try XCTUnwrap(HomeView().makeCarryOrderRouteDraft(from: draft))
+        XCTAssertEqual(Set(route.restrictions), ["SMALL_CARGO", "COLD_CHAIN", "NO_FRAGILE"])
+
+        draft.restrictions = CarryRestrictionsDraft(selected: [.noLimit, .other])
+        XCTAssertEqual(routeFor(draft).restrictions, [], "NO_LIMIT / 其他 不映射成 tag")
+    }
+
+    @MainActor
+    private func routeFor(_ draft: CarryOrderDraft) -> RouteDraft {
+        // 用 XCTAssertNoThrow 包裹避免强制解包掩盖失败；失败直接 XCTFail。
+        guard let route = HomeView().makeCarryOrderRouteDraft(from: draft) else {
+            XCTFail("应可组装 RouteDraft")
+            return RouteDraft(
+                origin: point(), destination: point(), departureTime: fixedDate(hour: 15),
+                arrivalWindow: DateInterval(start: fixedDate(hour: 15), duration: 3600),
+                transportMode: .van, capacityLiters: PositiveInt(1)!, restrictions: []
+            )
+        }
+        return route
+    }
+
+    @MainActor
+    func testIncompleteDraftsReturnNilWithoutFabricating() {
+        let view = HomeView()
+        let breakers: [(String, (inout CarryOrderDraft) -> Void)] = [
+            ("缺起点落点", { $0.originPoint = nil }),
+            ("缺终点落点", { $0.destinationPoint = nil }),
+            ("exact 模式无时刻", { $0.exact = nil }),
+            ("window 缺最早", { $0.timeMode = .window; $0.earliest = nil; $0.latest = self.fixedDate(hour: 12) }),
+            ("window 缺最晚", { $0.timeMode = .window; $0.earliest = self.fixedDate(hour: 9); $0.latest = nil }),
+            ("window 最晚早于最早", { $0.timeMode = .window; $0.earliest = self.fixedDate(hour: 12); $0.latest = self.fixedDate(hour: 9) }),
+            ("window 最晚等于最早", { $0.timeMode = .window; $0.earliest = self.fixedDate(hour: 9); $0.latest = self.fixedDate(hour: 9) }),
+            ("车型未选", { $0.vehicleSize = nil }),
+            ("车辆类型未选", { $0.vehicleType = nil }),
+            ("容量未选", { $0.capacity = nil }),
+            ("自定义容量非法", { $0.capacity = .custom("0") }),
+            ("自定义容量非数字", { $0.capacity = .custom("abc") }),
+            ("备注超长", { $0.note = String(repeating: "a", count: 501) }),
+        ]
+        for (name, mutate) in breakers {
+            var draft = readyDraft()
+            mutate(&draft)
+            XCTAssertNil(view.makeCarryOrderRouteDraft(from: draft), "\(name)：不得组装 RouteDraft、不伪造值")
+        }
+    }
+
+    // MARK: - 接线结构（源码锚点，防被回退）
+
+    func testHomeViewWiresCarrierThreeStepFlowAndMatchingCard() throws {
+        let home = try source("Sources/OnwayUI/Home/HomeView.swift")
+        XCTAssertTrue(home.contains("CarryOrderHomeContent("), "承运段内容层必须换成 CarryOrderHomeContent")
+        XCTAssertFalse(home.contains("CarryHomeContent("), "旧承运首页不再作为承运段内容渲染")
+        XCTAssertTrue(home.contains("path.append(.carryOrderCapacity)"))
+        XCTAssertTrue(home.contains("path.append(.carryOrderTime)"))
+        XCTAssertTrue(home.contains("path.append(.carryOrderReview)"))
+        XCTAssertTrue(home.contains("CarryOrderStep1View(initial: carryOrderDraft)"))
+        XCTAssertTrue(home.contains("CarryOrderStep2View(initial: carryOrderDraft)"))
+        XCTAssertTrue(home.contains("CarryOrderStep3View("))
+        XCTAssertTrue(home.contains("makeCarryOrderRouteDraft(from:"))
+        XCTAssertTrue(home.contains("routes.publishRoute(routeDraft)"), "发布必须复用既有 RouteRepository.publishRoute")
+        XCTAssertTrue(home.contains("carryOrderPublished = true"))
+        XCTAssertTrue(home.contains("carryMatchingCardVisible = true"))
+        XCTAssertTrue(home.contains("CarryMatchingCard(draft: carryOrderDraft)"), "发布成功回首页显示悬浮卡")
+        XCTAssertTrue(home.contains("mapPickerTarget = .carryOrigin"))
+        XCTAssertTrue(home.contains("mapPickerTarget = .carryDestination"))
+        XCTAssertTrue(home.contains("carry.order.publishFailed"), "失败文案走 L10n key")
+    }
+
+    func testHomeRouteHasTheThreeNewCases() throws {
+        let route = try source("Sources/OnwayUI/Home/HomeRoute.swift")
+        for token in ["case carryOrderCapacity", "case carryOrderTime", "case carryOrderReview"] {
+            XCTAssertTrue(route.contains(token), "HomeRoute 缺 \(token)")
+        }
+    }
+
+    func testCarrierFlowFilesUseExistingPrimitivesOnly() throws {
+        let files = [
+            "Sources/OnwayUI/Carry/CarryOrderHomeContent.swift",
+            "Sources/OnwayUI/Carry/CarryOrderStep1View.swift",
+            "Sources/OnwayUI/Carry/CarryOrderStep2View.swift",
+            "Sources/OnwayUI/Carry/CarryOrderStep3View.swift",
+            "Sources/OnwayUI/Carry/CarryMatchingCard.swift",
+        ]
+        for file in files {
+            let text = try source(file)
+            let code = text.split(separator: "\n", omittingEmptySubsequences: false)
+                .map(String.init)
+                .filter { line in
+                    let t = line.trimmingCharacters(in: .whitespaces)
+                    return !t.hasPrefix("//") && !t.hasPrefix("/*") && !t.hasPrefix("*")
+                }
+                .joined(separator: "\n")
+            XCTAssertFalse(code.contains("onTapGesture"), "\(file) 不许 onTapGesture")
+            XCTAssertFalse(code.contains("\nButton("), "\(file) 不许裸 Button(（用 AppPlainButton/AppButton/AppIconButton）")
+            XCTAssertFalse(code.contains("\nToggle("), "\(file) 不许裸 Toggle(")
+            XCTAssertFalse(code.contains("Color("), "\(file) 不许直接 Color(...)")
+            XCTAssertFalse(code.contains("Font.system(size:"), "\(file) 不许 Font.system(size:)")
+        }
+    }
+
+    func testStepViewsAreAppScreenShellsHidingTabBar() throws {
+        for (file, content) in [
+            ("Sources/OnwayUI/Carry/CarryOrderStep1View.swift", "CarryOrderStep1Content"),
+            ("Sources/OnwayUI/Carry/CarryOrderStep2View.swift", "CarryOrderStep2Content"),
+            ("Sources/OnwayUI/Carry/CarryOrderStep3View.swift", "CarryOrderStep3Content"),
+        ] {
+            let text = try source(file)
+            XCTAssertTrue(text.contains("AppScreen("), "\(file) 页面外壳应套 AppScreen")
+            XCTAssertTrue(text.contains(".modifier(HidesTabBarOnPush())"), "\(file) 推入页隐藏 TabBar")
+            XCTAssertTrue(text.contains(content), "\(file) 应包含内容层 \(content)")
+        }
+    }
+
+    // MARK: - 新增文案 key 可解析
+
+    func testNewT832CopyKeysResolve() {
+        let keys = [
+            "carry.order.home.originBadge",
+            "carry.order.home.destinationBadge",
+            "carry.order.home.originPlaceholder",
+            "carry.order.home.destinationPlaceholder",
+            "carry.order.home.swap",
+            "carry.order.home.pickOnMap",
+            "carry.order.capacity.customLabel",
+            "carry.order.capacity.customPlaceholder",
+            "carry.order.note.sheetTitle",
+            "carry.order.note.sheetSubtitle",
+            "carry.order.matching.departingToday",
+            "carry.order.matching.departingAt",
+        ]
+        for key in keys {
+            let text = L10n.text(key)
+            XCTAssertFalse(text.isEmpty, "\(key) 取到空串")
+            XCTAssertNotEqual(text, key, "\(key) 未解析，界面会显示 key 原文")
+        }
+        XCTAssertEqual(L10n.text("carry.order.matching.departingToday", ["15:00"]).contains("15:00"), true)
+    }
+}

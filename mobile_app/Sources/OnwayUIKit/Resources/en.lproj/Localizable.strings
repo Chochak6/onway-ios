@@ -214,6 +214,10 @@
 	<string>Carries</string>
 	<key>carry.order.capacity.custom</key>
 	<string>Custom</string>
+	<key>carry.order.capacity.customLabel</key>
+	<string>Custom capacity (kg)</string>
+	<key>carry.order.capacity.customPlaceholder</key>
+	<string>Enter capacity</string>
 	<key>carry.order.capacity.hint</key>
 	<string>Select the vehicle and capacity to continue.</string>
 	<key>carry.order.capacity.kg20</key>
@@ -252,14 +256,34 @@
 	<string>Vehicle size</string>
 	<key>carry.order.field.vehicleType</key>
 	<string>Vehicle type</string>
+	<key>carry.order.home.destinationBadge</key>
+	<string>D</string>
+	<key>carry.order.home.destinationPlaceholder</key>
+	<string>Choose destination</string>
 	<key>carry.order.home.hint</key>
 	<string>Set the route and capacity to publish.</string>
+	<key>carry.order.home.originBadge</key>
+	<string>O</string>
+	<key>carry.order.home.originPlaceholder</key>
+	<string>Choose origin</string>
+	<key>carry.order.home.pickOnMap</key>
+	<string>Pick on map</string>
+	<key>carry.order.home.swap</key>
+	<string>Swap origin and destination</string>
+	<key>carry.order.matching.departingAt</key>
+	<string>Departs %@</string>
+	<key>carry.order.matching.departingToday</key>
+	<string>Departs today at %@</string>
 	<key>carry.order.matching.title</key>
 	<string>Matching orders</string>
 	<key>carry.order.next</key>
 	<string>Next</string>
 	<key>carry.order.note.placeholder</key>
 	<string>Add a note (optional)</string>
+	<key>carry.order.note.sheetSubtitle</key>
+	<string>Anything the sender should know.</string>
+	<key>carry.order.note.sheetTitle</key>
+	<string>Add a note</string>
 	<key>carry.order.note.tooLong</key>
 	<string>Note is too long (500 characters max)</string>
 	<key>carry.order.publish</key>
