@@ -1,18 +1,20 @@
-// OnwayUI —— T832 Carrier 下单三步流程 · Step 3 of 3「核对」
+// OnwayUI —— T865 玻璃重设计 ⑨ · Carrier 4 步下单 · Step 4 of 4「核对」
 //
 // ═══════════════════════════════════════════════════════════════════════════
-// 这一页画什么（设计帧 03-step3 / T825 README §3 / interaction-spec §5、§6）
+// 这一页画什么（设计页 `pages/25-carry-step4-review`）
 // ═══════════════════════════════════════════════════════════════════════════
 //
-//   外壳 AppScreen（inline 标题「核对」，同 Sender Review）
-//   ├─ Route thread 三节点（不用 StepBar）：车型（done）── 时间（done）── 核对（current + 4pt halo）
-//   ├─ 地址卡（白卡）：起（soft 徽章）/ 终（brand 徽章）+ 起终点名
-//   ├─ 路线详情卡：「路线详情」小标 + 车型（值 + 车型小标）/ 可载容量 / 可带限制 / 出发时间
-//   ├─ 推荐收益卡：「推荐收益」小标（brand）+ 大号 RM 20 + 44pt − / + 圆钮（`AppIconButton`）
-//   │                  + 小字「线下现金结算 · 建议 RM 20 · 您可以调整金额」
-//   └─ footer：胶囊主按钮「发布路线」（发布中 → 「发布中…」兼禁用）+ 前置不全的置灰说明句
+//   外壳 `SendGlassScreen(showsHeader: false)`（玻璃画布 + 隐藏系统导航栏），页内自绘
+//   inline 页头：居中「核对」t17/600 + 左侧 44pt 玻璃返回圆钮（`AppGlassBackButton`）
+//   ├─ Route thread 四节点：运力（done）— 时间（done）— 联系（done）— 核对（current + soft 光环）
+//   ├─ 玻璃地址卡：P（soft2 柔底青字）/ D（teal 实底 btnInk 字）+ 起终点名
+//   ├─ 玻璃「路线详情」卡：车型（`四轮 · 中型`）/ 可载容量 / 可带限制 / 出发时间
+//   │    + 玻璃分隔线 + 联系人 / 手机号 / 车牌（步行不显示车牌行）
+//   ├─ 玻璃「推荐收益」卡：`推荐收益` t13 teal + 大号 RM 20 + 玻璃圆钮 − / +（`AppIconButton(glyph:)`）
+//   │    + 小字「线下现金结算 · 建议 RM 20 · 您可以调整金额」
+//   └─ footer：玻璃主按钮「发布路线」（发布中 → 「发布中…」兼禁用）+ 前置不全置灰说明句
 //
-// 校验单纯读 `CarryOrderDraft`（T830）：`isReadyToPublish` / `publishBlocker`；
+// 校验单纯读 `CarryOrderDraft`（T830 + T864 联系信息）：`isReadyToPublish` / `publishBlocker`；
 // 收益 ± 复用 `SendReviewAmount.stepped`（1...999_999，回调整数 RM，由 HomeView 写回 draft）。
 
 import Foundation
@@ -87,10 +89,18 @@ enum CarryOrderDisplay {
         return "\(from) → \(to)"
     }
 
-    private static func trimmed(_ raw: String) -> String? {
+    /// 核对页「车型」展示：`车辆类型 · 车型档`（如 `四轮 · 中型`；设计页 25）。
+    static func vehicleSummaryText(type: CarryOrderVehicleType?, size: CarryOrderVehicleSize?) -> String {
+        let parts = [type?.title, size?.title].compactMap { $0 }
+        return parts.isEmpty ? dash : parts.joined(separator: " · ")
+    }
+
+    private static func trimToNil(_ raw: String) -> String? {
         let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         return value.isEmpty ? nil : value
     }
+
+    private static func trimmed(_ raw: String) -> String? { trimToNil(raw) }
 }
 
 // MARK: - 内容层（可离屏快照）
@@ -100,24 +110,20 @@ public struct CarryOrderStep3Content: View {
     private let draft: CarryOrderDraft
     private let onAmountChange: ((Int) -> Void)?
 
-    // 设计稿度量（`~/.dsh/evidence/T825` 03-step3 帧 / Sender Review 同源，集中声明）
+    // 设计稿度量（`pages/25-carry-step4-review`，集中声明）
     private enum Metrics {
         static let threadHeight: CGFloat = 35
         static let threadDot: CGFloat = 12
         static let threadDotGap: CGFloat = 5
+        static let threadHalo: CGFloat = 6
         static let cardGap: CGFloat = 12
-        static let rowGap: CGFloat = 8
-        static let detailRowGap: CGFloat = 14
-        static let badgeSize: CGFloat = 28
-        static let addressRowGap: CGFloat = 12
-        static let miniBadgeHeight: CGFloat = 26
-        static let miniBadgeRadius: CGFloat = 8
-        static let miniBadgePaddingH: CGFloat = 10
+        static let detailRowGap: CGFloat = 12
+        static let badgeSize: CGFloat = 30
+        static let addressRowGap: CGFloat = 10
         static let amountTopGap: CGFloat = 6
         static let amountCapGap: CGFloat = 8
         static let amountCurrencyGap: CGFloat = 3
         static let stepperGap: CGFloat = 8
-        static let amountHeroSize: CGFloat = 34
     }
 
     public init(
@@ -138,67 +144,79 @@ public struct CarryOrderStep3Content: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: - Route thread：车型 → 时间 → 核对（前二 done，核对 current + halo）
+    // MARK: - Route thread：运力 → 时间 → 联系 → 核对（前三 done，核对 current + halo）
 
     private enum StepState { case done, current }
+
+    /// 四节点（等分排列；圆心在 width/8、3/8、5/8、7/8，连线缩进 width/8）。
+    private var threadLabels: [String] {
+        [CarryOrderCopy.step1Title, CarryOrderCopy.step2Title, CarryOrderCopy.threadContact, CarryOrderCopy.step4Title]
+    }
 
     private var routeThread: some View {
         ZStack(alignment: .top) {
             GeometryReader { proxy in
-                let inset = proxy.size.width / 6
+                let inset = proxy.size.width / CGFloat(threadLabels.count * 2)
                 Rectangle()
-                    .fill(AppColor.primary)
+                    .fill(AppGlassColor.teal)
                     .frame(width: proxy.size.width - inset * 2, height: AppStroke.hairline * 2)
                     .offset(x: inset, y: Metrics.threadDot / 2 - AppStroke.hairline)
             }
             HStack(spacing: 0) {
-                routeStep(label: CarryOrderCopy.vehicleSizeLabel, state: .done)
-                routeStep(label: CarryOrderCopy.step2Title, state: .done)
-                routeStep(label: CarryOrderCopy.step3Title, state: .current)
+                ForEach(Array(threadLabels.enumerated()), id: \.offset) { index, label in
+                    routeStep(
+                        label: label,
+                        state: index == threadLabels.count - 1 ? .current : .done
+                    )
+                }
             }
         }
         .frame(height: Metrics.threadHeight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            "\(CarryOrderCopy.step3Subtitle) · \(CarryOrderCopy.vehicleSizeLabel) → \(CarryOrderCopy.step2Title) → \(CarryOrderCopy.step3Title)"
+            "\(CarryOrderCopy.step4Subtitle) · " + threadLabels.joined(separator: " → ")
         )
     }
 
     private func routeStep(label: String, state: StepState) -> some View {
         VStack(spacing: Metrics.threadDotGap) {
             Circle()
-                .fill(AppColor.primary)
+                .fill(AppGlassColor.teal)
                 .frame(width: Metrics.threadDot, height: Metrics.threadDot)
                 .background {
                     if state == .current {
-                        // `.cur .dot{box-shadow:0 0 0 4px var(--soft)}`：12 + 4×2 = 20pt 光环
+                        // halo：`0 0 0 4px var(--soft)` → 在 12pt 点外圈 6pt `soft` 光环。
                         Circle()
-                            .fill(AppColor.primaryContainer)
-                            .frame(width: Metrics.threadDot + AppSpacing.sm, height: Metrics.threadDot + AppSpacing.sm)
+                            .fill(AppGlassColor.soft)
+                            .frame(
+                                width: Metrics.threadDot + Metrics.threadHalo * 2,
+                                height: Metrics.threadDot + Metrics.threadHalo * 2
+                            )
                     }
                 }
                 .frame(height: Metrics.threadDot)
             Text(label)
-                .font(AppFont.footnote.weight(state == .current ? .semibold : .medium))
-                .foregroundStyle(state == .current ? AppColor.textPrimary : AppColor.textSecondary)
+                .appGlassType(.t13)
+                .fontWeight(state == .current ? .semibold : .regular)
+                .foregroundStyle(state == .current ? AppGlassColor.ink : AppGlassColor.ink2)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - 地址卡（起 / 终）
+    // MARK: - 玻璃地址卡（P / D）
 
     private var addressCard: some View {
-        CardContainer {
+        CardContainer(glass: .glass) {
             VStack(alignment: .leading, spacing: Metrics.addressRowGap) {
                 addressRow(
-                    badge: L10n.text("carry.order.home.originBadge"),
+                    badge: CarryOrderCopy.originMark,
                     isOrigin: true,
                     name: draft.origin,
                     placeholder: L10n.text("carry.order.home.originPlaceholder")
                 )
                 addressRow(
-                    badge: L10n.text("carry.order.home.destinationBadge"),
+                    badge: CarryOrderCopy.destinationMark,
                     isOrigin: false,
                     name: draft.destination,
                     placeholder: L10n.text("carry.order.home.destinationPlaceholder")
@@ -209,18 +227,19 @@ public struct CarryOrderStep3Content: View {
 
     private func addressRow(badge: String, isOrigin: Bool, name: String, placeholder: String) -> some View {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return HStack(alignment: .center, spacing: AppSpacing.md) {
+        return HStack(alignment: .center, spacing: Metrics.addressRowGap) {
             Text(badge)
-                .font(AppFont.footnote.weight(.bold))
-                .foregroundStyle(isOrigin ? AppColor.primary : AppColor.onPrimary)
+                .appGlassType(.t13)
+                .fontWeight(.bold)
+                .foregroundStyle(isOrigin ? AppGlassColor.teal : AppGlassColor.btnInk)
                 .frame(width: Metrics.badgeSize, height: Metrics.badgeSize)
                 .background {
-                    Circle().fill(isOrigin ? AppColor.primaryContainerSoft : AppColor.primary)
+                    Circle().fill(isOrigin ? AppGlassColor.soft2 : AppGlassColor.teal)
                 }
                 .accessibilityHidden(true)
             Text(trimmedName.isEmpty ? placeholder : trimmedName)
-                .font(AppFont.title.weight(.semibold))
-                .foregroundStyle(trimmedName.isEmpty ? AppColor.textTertiary : AppColor.textPrimary)
+                .appGlassType(.t15)
+                .foregroundStyle(trimmedName.isEmpty ? AppGlassColor.ink3 : AppGlassColor.ink)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
@@ -229,20 +248,22 @@ public struct CarryOrderStep3Content: View {
         .accessibilityElement(children: .combine)
     }
 
-    // MARK: - 路线详情卡
+    // MARK: - 玻璃「路线详情」卡（含联系信息三行）
 
     private var routeDetailsCard: some View {
-        CardContainer {
+        CardContainer(glass: .glass) {
             VStack(alignment: .leading, spacing: Metrics.detailRowGap) {
                 Text(CarryOrderCopy.routeDetailsSection)
-                    .font(AppFont.footnote)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .accessibilityAddTraits(.isHeader)
 
                 detailRow(
                     label: CarryOrderCopy.vehicleSizeLabel,
-                    value: CarryOrderDisplay.vehicleTypeText(draft.vehicleType),
-                    badge: draft.vehicleSize?.title
+                    value: CarryOrderDisplay.vehicleSummaryText(
+                        type: draft.vehicleType,
+                        size: draft.vehicleSize
+                    )
                 )
                 detailRow(
                     label: CarryOrderCopy.capacityLabel,
@@ -256,48 +277,60 @@ public struct CarryOrderStep3Content: View {
                     label: CarryOrderCopy.departureTimeLabel,
                     value: CarryOrderDisplay.dateTimeText(CarryOrderDisplay.departureMoment(draft))
                 )
+
+                AppFormDivider(glass: true)
+
+                detailRow(
+                    label: CarryOrderCopy.contactPersonLabel,
+                    value: trimmedOrDash(draft.contactName)
+                )
+                detailRow(
+                    label: CarryOrderCopy.contactPhoneLabel,
+                    value: trimmedOrDash(draft.contactPhone)
+                )
+                if draft.vehicleType != .walking {
+                    detailRow(
+                        label: CarryOrderCopy.plateShortLabel,
+                        value: trimmedOrDash(draft.plateNumber)
+                    )
+                }
             }
         }
     }
 
-    /// 一行详情：左标签（body / textPrimary）+ 右值（body / textPrimary，可带 26pt 小标）。
-    private func detailRow(label: String, value: String, badge: String? = nil) -> some View {
-        HStack(alignment: .center, spacing: AppSpacing.sm) {
+    private func trimmedOrDash(_ raw: String) -> String {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? CarryOrderDisplay.dash : value
+    }
+
+    /// 一行详情（玻璃档）：左标签 t15/ink2 + 右值 t17/ink（等宽不换行，窄屏缩字）。
+    private func detailRow(label: String, value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
             Text(label)
-                .font(AppFont.body)
-                .foregroundStyle(AppColor.textPrimary)
+                .appGlassType(.t15)
+                .foregroundStyle(AppGlassColor.ink2)
                 .lineLimit(1)
             Spacer(minLength: AppSpacing.sm)
             Text(value)
-                .font(AppFont.body)
-                .foregroundStyle(AppColor.textPrimary)
+                .appGlassType(.t17)
+                .foregroundStyle(AppGlassColor.ink)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            if let badge {
-                Text(badge)
-                    .font(AppFont.footnote)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .lineLimit(1)
-                    .padding(.horizontal, Metrics.miniBadgePaddingH)
-                    .frame(minHeight: Metrics.miniBadgeHeight)
-                    .background {
-                        RoundedRectangle(cornerRadius: Metrics.miniBadgeRadius, style: .continuous)
-                            .fill(AppColor.tileFill)
-                    }
-            }
+                .minimumScaleFactor(0.75)
+                .multilineTextAlignment(.trailing)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(badge.map { "\(label), \(value), \($0)" } ?? "\(label), \(value)")
+        .accessibilityLabel("\(label), \(value)")
     }
 
-    // MARK: - 推荐收益卡
+    // MARK: - 玻璃「推荐收益」卡
 
     private var amountCard: some View {
-        CardContainer {
+        CardContainer(glass: .glass) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(CarryOrderCopy.offeredPriceLabel)
-                    .font(AppFont.footnote.weight(.semibold))
-                    .foregroundStyle(AppColor.primary)
+                    .appGlassType(.t13)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(AppGlassColor.teal)
                     .accessibilityAddTraits(.isHeader)
 
                 HStack(alignment: .center, spacing: 0) {
@@ -305,11 +338,11 @@ public struct CarryOrderStep3Content: View {
                     Spacer(minLength: AppSpacing.sm)
                     HStack(spacing: Metrics.stepperGap) {
                         AppIconButton(
-                            symbol: "minus",
+                            glyph: .minus,
                             accessibilityLabel: SendReviewCopy.amountDecrease
                         ) { adjustAmount(by: -1) }
                         AppIconButton(
-                            symbol: "plus",
+                            glyph: .plus,
                             accessibilityLabel: SendReviewCopy.amountIncrease
                         ) { adjustAmount(by: 1) }
                     }
@@ -317,24 +350,25 @@ public struct CarryOrderStep3Content: View {
                 .padding(.top, Metrics.amountTopGap)
 
                 Text(amountFootnote)
-                    .font(AppFont.footnote)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Metrics.amountCapGap)
             }
         }
     }
 
-    /// 大号 `RM` + 数字（同 Sender Review `.amt`：RM 20/600、数字 34/700，等宽防跳动）。
+    /// 大号 `RM` + 数字（设计页 25 `.amt`：RM 22/600、数字 34/700，等宽防跳动）。
     private var amountHeroText: some View {
         let text = SendReviewAmount.displayText(draft.offeredPriceRM)
         return HStack(alignment: .firstTextBaseline, spacing: Metrics.amountCurrencyGap) {
             Text("RM")
-                .font(AppFont.title.weight(.semibold))
-                .foregroundStyle(AppColor.textPrimary)
+                .appGlassType(.t22)
+                .fontWeight(.semibold)
+                .foregroundStyle(AppGlassColor.ink)
             Text(text.hasPrefix("RM ") ? String(text.dropFirst(3)) : text)
-                .font(AppFont.amountHero)
-                .foregroundStyle(AppColor.textPrimary)
+                .appGlassType(.t34)
+                .foregroundStyle(AppGlassColor.ink)
                 .monospacedDigit()
         }
         .lineLimit(1)
@@ -360,7 +394,7 @@ public struct CarryOrderStep3Content: View {
     }
 }
 
-// MARK: - 页面外壳（inline 标题 / 底部发布按钮 / 导航）
+// MARK: - 页面外壳（SendGlassScreen 玻璃壳 / 居中 inline 页头 / 底部发布按钮）
 
 public struct CarryOrderStep3View: View {
 
@@ -368,6 +402,8 @@ public struct CarryOrderStep3View: View {
     private let isPublishing: Bool
     private let onAmountChange: ((Int) -> Void)?
     private let onSubmit: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
 
     public init(
         draft: CarryOrderDraft,
@@ -381,39 +417,88 @@ public struct CarryOrderStep3View: View {
         self.onSubmit = onSubmit
     }
 
-    /// 与按钮启用态同源：前置全过才可发布（T830 `isReadyToPublish`）；发布中禁用防连点。
+    /// 与按钮启用态同源：前置全过才可发布（T830 + T864 `isReadyToPublish` 含联系信息）；
+    /// 发布中禁用防连点。
     private var canSubmit: Bool {
         draft.isReadyToPublish && !isPublishing
     }
 
     public var body: some View {
-        AppScreen(
-            title: CarryOrderCopy.step3Title,
-            subtitle: nil,
-            titleDisplayMode: .inline,
+        SendGlassScreen(
+            title: CarryOrderCopy.step4Title,
+            backLabel: CarryOrderCopy.back,
+            showsHeader: false,
             content: {
-                CarryOrderStep3Content(draft: draft, onAmountChange: onAmountChange)
+                VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                    CarryOrderReviewInlineHeader(onBack: { dismiss() })
+                    CarryOrderStep3Content(draft: draft, onAmountChange: onAmountChange)
+                }
             },
             footer: {
-                VStack(alignment: .center, spacing: AppSpacing.sm) {
-                    AppButton(
-                        isPublishing ? CarryOrderCopy.publishing : CarryOrderCopy.publish,
-                        style: .primary,
-                        isEnabled: canSubmit
-                    ) {
-                        guard canSubmit else { return }
-                        onSubmit()
-                    }
-                    if let blocker = draft.publishBlocker, !isPublishing {
-                        Text(L10n.text(blocker.messageKey))
-                            .font(AppFont.footnote)
-                            .foregroundStyle(AppColor.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
+                CarryOrderStep3Footer(
+                    draft: draft,
+                    isPublishing: isPublishing,
+                    onSubmit: onSubmit
+                )
             }
         )
         .modifier(HidesTabBarOnPush())
+    }
+}
+
+// MARK: - 页内 inline 页头 / 底栏（internal：生产用 + 整页扁平构图快照复用）
+
+/// 玻璃页居中 inline 页头：左侧 44pt 毛玻璃返回圆钮 + 居中标题「核对」（设计页 25；
+/// 同 `SendReviewView` T861 口径）。不传 `AppGlassPageHeader`（那是左对齐大标题 + step bar）。
+struct CarryOrderReviewInlineHeader: View {
+    let onBack: () -> Void
+
+    var body: some View {
+        ZStack {
+            Text(CarryOrderCopy.step4Title)
+                .appGlassType(.t17)
+                .fontWeight(.semibold)
+                .foregroundStyle(AppGlassColor.ink)
+                .accessibilityAddTraits(.isHeader)
+            HStack {
+                AppGlassBackButton(
+                    accessibilityLabel: CarryOrderCopy.back,
+                    action: onBack
+                )
+                Spacer(minLength: 0)
+            }
+        }
+    }
+}
+
+/// 底栏：玻璃主按钮「发布路线」（发布中 → 「发布中…」兼禁用）+ 前置不全置灰说明句。
+struct CarryOrderStep3Footer: View {
+    let draft: CarryOrderDraft
+    let isPublishing: Bool
+    let onSubmit: () -> Void
+
+    private var canSubmit: Bool {
+        draft.isReadyToPublish && !isPublishing
+    }
+
+    var body: some View {
+        VStack(alignment: .center, spacing: AppSpacing.sm) {
+            AppButton(
+                isPublishing ? CarryOrderCopy.publishing : CarryOrderCopy.publish,
+                style: .primary,
+                isEnabled: canSubmit,
+                glass: true
+            ) {
+                guard canSubmit else { return }
+                onSubmit()
+            }
+            if let blocker = draft.publishBlocker, !isPublishing {
+                Text(L10n.text(blocker.messageKey))
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }

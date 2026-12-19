@@ -211,6 +211,8 @@ final class CarryOrderFlowTests: XCTestCase {
         let modes: [(CarryOrderVehicleType, TransportMode)] = [
             (.sedan, .car), (.motorcycle, .motorcycle),
             (.fourWheel, .van), (.cargoVan, .van), (.miniCargoVan, .van),
+            // T865：新增/恢复的车辆类型 → 既有 TransportMode 五档（不再落 default .van）
+            (.walking, .walking), (.cycling, .bicycle), (.van, .van), (.iveco, .van),
         ]
         for (type, expected) in modes {
             var draft = readyDraft()
@@ -288,7 +290,13 @@ final class CarryOrderFlowTests: XCTestCase {
         XCTAssertFalse(home.contains("CarryHomeContent("), "旧承运首页不再作为承运段内容渲染")
         XCTAssertTrue(home.contains("path.append(.carryOrderCapacity)"))
         XCTAssertTrue(home.contains("path.append(.carryOrderTime)"))
+        XCTAssertTrue(home.contains("path.append(.carryOrderContact)"), "T865：4 步链路 时间 → 联系")
         XCTAssertTrue(home.contains("path.append(.carryOrderReview)"))
+        XCTAssertTrue(home.contains("CarryOrderContactView(initial: carryOrderDraft)"), "T865：联系信息页接线并写回共享草稿")
+        XCTAssertTrue(home.contains("onSwitchToSend: { segmentState = .send }"), "T865：快捷区「改为发件」切寄件段")
+        XCTAssertTrue(home.contains("onSavedRoutes: { path.append(.savedRoutes) }"), "T865：快捷区「已保存路线」push")
+        XCTAssertTrue(home.contains("onHistory: { path.append(.history) }"), "T865：快捷区「历史」push")
+        XCTAssertFalse(home.contains("total: 3"), "T865：不再有 3 步步骤条")
         XCTAssertTrue(home.contains("CarryOrderStep1View(initial: carryOrderDraft)"))
         XCTAssertTrue(home.contains("CarryOrderStep2View(initial: carryOrderDraft)"))
         XCTAssertTrue(home.contains("CarryOrderStep3View("))
@@ -305,9 +313,9 @@ final class CarryOrderFlowTests: XCTestCase {
         XCTAssertTrue(home.contains("carry.order.publishFailed"), "失败文案走 L10n key")
     }
 
-    func testHomeRouteHasTheThreeNewCases() throws {
+    func testHomeRouteHasTheFourNewCases() throws {
         let route = try source("Sources/OnwayUI/Home/HomeRoute.swift")
-        for token in ["case carryOrderCapacity", "case carryOrderTime", "case carryOrderReview"] {
+        for token in ["case carryOrderCapacity", "case carryOrderTime", "case carryOrderContact", "case carryOrderReview"] {
             XCTAssertTrue(route.contains(token), "HomeRoute 缺 \(token)")
         }
     }
@@ -319,6 +327,7 @@ final class CarryOrderFlowTests: XCTestCase {
             "Sources/OnwayUI/Carry/CarryOrderStep2View.swift",
             "Sources/OnwayUI/Carry/CarryOrderStep3View.swift",
             "Sources/OnwayUI/Carry/CarryMatchingCard.swift",
+            "Sources/OnwayUI/Carry/CarryOrderContactView.swift",
         ]
         for file in files {
             let text = try source(file)
@@ -337,16 +346,31 @@ final class CarryOrderFlowTests: XCTestCase {
         }
     }
 
-    func testStepViewsAreAppScreenShellsHidingTabBar() throws {
+    /// T865：Step 2 / Step 3（→Step 4 核对）/ 新 Step 3 联系信息 全部走 `SendGlassScreen`
+    /// 玻璃外壳（T861 下沉的通用壳：AppGlassCanvas + ScrollView + AppGlassPageHeader/自绘 inline 页头），
+    /// 不再用 `AppScreen`；推入页隐藏 TabBar 的约定不变。
+    func testStepViewsAreGlassShellsHidingTabBar() throws {
         for (file, content) in [
             ("Sources/OnwayUI/Carry/CarryOrderStep2View.swift", "CarryOrderStep2Content"),
             ("Sources/OnwayUI/Carry/CarryOrderStep3View.swift", "CarryOrderStep3Content"),
+            ("Sources/OnwayUI/Carry/CarryOrderContactView.swift", "CarryOrderContactContent"),
         ] {
             let text = try source(file)
-            XCTAssertTrue(text.contains("AppScreen("), "\(file) 页面外壳应套 AppScreen")
+            XCTAssertTrue(text.contains("SendGlassScreen("), "\(file) 页面外壳应套 SendGlassScreen 玻璃壳")
             XCTAssertTrue(text.contains(".modifier(HidesTabBarOnPush())"), "\(file) 推入页隐藏 TabBar")
             XCTAssertTrue(text.contains(content), "\(file) 应包含内容层 \(content)")
+            XCTAssertFalse(text.contains("AppScreen("), "\(file) 不应再回到 AppScreen")
+            XCTAssertFalse(text.contains("total: 3"), "\(file) 不得再有 3 步步骤条")
         }
+        let step2 = try source("Sources/OnwayUI/Carry/CarryOrderStep2View.swift")
+        XCTAssertTrue(step2.contains("AppGlassPageStep(current: 2, total: 4)"), "Step 2 玻璃页头第 2 步 / 共 4 步")
+        let step3 = try source("Sources/OnwayUI/Carry/CarryOrderStep3View.swift")
+        XCTAssertTrue(step3.contains("CarryOrderReviewInlineHeader"), "Step 4：inline 页头（返回圆钮 + 居中「核对」）")
+        XCTAssertTrue(step3.contains("CarryOrderCopy.step4Title"), "Step 4：标题走 step4Title（核对）")
+        XCTAssertTrue(step3.contains("CarryOrderStep3Footer"), "Step 4：底栏独立子视图")
+        let contact = try source("Sources/OnwayUI/Carry/CarryOrderContactView.swift")
+        XCTAssertTrue(contact.contains("AppGlassPageStep(current: 3, total: 4)"), "联系信息页：第 3 步 / 共 4 步")
+        XCTAssertTrue(contact.contains("CarryOrderCopy.contactTitle"), "联系信息页标题 contactTitle")
     }
 
     /// T864：Step 1 改成玻璃页外壳（`AppGlassCanvas` + `AppGlassPageHeader`，不再是 `AppScreen`）；
