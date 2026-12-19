@@ -23,7 +23,8 @@ final class CarryOrderFlowTests: XCTestCase {
         return Calendar(identifier: .gregorian).date(from: c)!
     }
 
-    /// 三步全过的设计态：中型 / 四轮 / 20 kg、1 件、出发预约 15:00、默认「不限制」、RM 20。
+    /// 四步全过的设计态：中型 / 四轮 / 20 kg、1 件、出发预约 15:00、默认「不限制」、RM 20；
+    /// T864 起另有联系信息（蒙祖泽 / +60 12-345 6789 / WA 1234 A）。
     private func readyDraft() -> CarryOrderDraft {
         CarryOrderDraft(
             origin: "Pavilion Kuala Lumpur",
@@ -40,6 +41,9 @@ final class CarryOrderFlowTests: XCTestCase {
             exact: fixedDate(hour: 15),
             earliest: nil,
             latest: nil,
+            contactName: "蒙祖泽",
+            contactPhone: "+60 12-345 6789",
+            plateNumber: "WA 1234 A",
             restrictions: CarryRestrictionsDraft(selected: [.noLimit]),
             offeredPriceRM: 20
         )
@@ -335,7 +339,6 @@ final class CarryOrderFlowTests: XCTestCase {
 
     func testStepViewsAreAppScreenShellsHidingTabBar() throws {
         for (file, content) in [
-            ("Sources/OnwayUI/Carry/CarryOrderStep1View.swift", "CarryOrderStep1Content"),
             ("Sources/OnwayUI/Carry/CarryOrderStep2View.swift", "CarryOrderStep2Content"),
             ("Sources/OnwayUI/Carry/CarryOrderStep3View.swift", "CarryOrderStep3Content"),
         ] {
@@ -344,6 +347,18 @@ final class CarryOrderFlowTests: XCTestCase {
             XCTAssertTrue(text.contains(".modifier(HidesTabBarOnPush())"), "\(file) 推入页隐藏 TabBar")
             XCTAssertTrue(text.contains(content), "\(file) 应包含内容层 \(content)")
         }
+    }
+
+    /// T864：Step 1 改成玻璃页外壳（`AppGlassCanvas` + `AppGlassPageHeader`，不再是 `AppScreen`）；
+    /// Step 2 / Step 3（→Step 4 联系 / 核对）在 T865 切玻璃外壳。这里锁住 Step 1 的玻璃契约。
+    func testStep1IsGlassPageShellHidingTabBar() throws {
+        let text = try source("Sources/OnwayUI/Carry/CarryOrderStep1View.swift")
+        XCTAssertTrue(text.contains("AppGlassCanvas()"), "Step 1 玻璃页必须铺 AppGlassCanvas")
+        XCTAssertTrue(text.contains("AppGlassPageHeader("), "Step 1 玻璃页头（返回圆钮 + t34 标题 + 4 段步骤条）")
+        XCTAssertTrue(text.contains("AppGlassPageStep(current: 1, total: 4)"), "T864：4 步流程，第 1 步")
+        XCTAssertTrue(text.contains("CarryOrderStep1Content"), "Step 1 应包含内容层 CarryOrderStep1Content")
+        XCTAssertTrue(text.contains(".modifier(HidesTabBarOnPush())"), "推入页隐藏 TabBar")
+        XCTAssertFalse(text.contains("total: 3"), "T864：不得再有 3 步步骤条")
     }
 
     // MARK: - 新增文案 key 可解析
