@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="title desc">
-  <title id="title">Fragile</title>
-  <desc id="desc">Stemmed glass outline with a crack break; reads as fragile glass, not warning.</desc>
-  <path d="M7.5 3.8h9l-.7 5.2c-.3 2-1.8 3.4-3.8 3.4s-3.5-1.4-3.8-3.4z"/>
-  <path d="M12 12.4v5.1M8.3 20.2h7.4M12 15.2l-1.8-1.2 1.8-1.5"/>
-</svg>
