@@ -14,7 +14,7 @@
 **判据 = 当前主干 `bb4cbec` 的真实 App**：
 
 - 中文界面；浅底 `AppColor.background` = `#F2F2F7` / 深 `#000000`，`surface` = `#FFFFFF` / `#1C1C1E`，`primary` = `#0F766E` / `#5EEAD4`
-- 白卡 + 1pt 描边；`AppRadius`：`sm 8 / md 10 / lg 14 / input 14 / button 14 / card 24 / sheet 36 / capsule 9999`；胶囊主按钮 52、蓝色选中三 Tab（首页 / 订单 / 我的）
+- 白卡 + 发丝描边（CardContainer 默认 0.5pt `glassHairline`；`showsOutline` 时叠 1pt `outline`）；`AppRadius`：`sm 8 / md 10 / lg 14 / input 14 / button 14 / card 24 / sheet 36 / capsule 9999`；胶囊主按钮（源码默认高 50）、蓝色选中三 Tab（首页 / 订单 / 我的）
 - 原生 SwiftUI 组件（`OnwayUIKit/Primitives/` 29 个）
 - Sender 三步：寄件主页 → Step 1 of 3 包裹 → Step 2 of 3 时间 → Step 3 of 3 核对 → 提交 → 首页浮卡 / 匹配
 - Carrier 三步：承运主页 → Step 1 of 3 运力 → Step 2 of 3 时间 → Step 3 of 3 核对 → 发布路线 → 回首页 + 悬浮卡「正在匹配订单」
@@ -30,7 +30,7 @@
 
 ## 1. 删除清单（`git rm`，共 103 个文件，历史可恢复）
 
-> 注：`docs/design/COMPONENTS.md` 原计划删除，因 CI「文档完整性」把 `docs/design/COMPONENTS.md` 列为必需文档（`.github/workflows/ci.yml`），T850 已恢复并**改写为现行组件规格 v2.0** 保留（见 §2）；旧版 v1.0 内容不再保留在现行树。
+> 注：`docs/design/COMPONENTS.md` 原计划删除，因 CI「文档完整性」把 `docs/design/COMPONENTS.md` 列为必需文档（`.github/workflows/ci.yml`），T850 已恢复并**改写为现行组件规格 v2.0**；**T853/T856 按 T852 复审逐条对 `bb4cbec` 源码更正，现行版为 v2.1**（见 §2）；旧版 v1.0 内容不再保留在现行树。
 
 ### 1.1 `docs/design/` 顶层旧设计文档（13 个删除）
 
@@ -84,7 +84,7 @@
 | `docs/design/glass-shots/**` | 16 | **Lead 指示先保守保留**（旧 Liquid Glass 初版预览）。同样不作为当前 UI 依据，待后续决定 |
 | `docs/design/icons/**` | 16 | 当前图标源：15 个 SVG（`cargo-*` 9 个 + `vehicle-*` 6 个）与 `icon-sheet-vehicle-cargo.png`。当前源码 `OnwayUIKit/Tokens/AppIcon.swift` 仍在引用同名资源（`cargo-documents/parcel/box/fragile/other/food/furniture/electronics/clothing`、`vehicle-car/motorcycle/van/bicycle/walking/car-cargo`），且 `Media.xcassets` 内是对应拷贝——仍是现行图标资产 |
 | `docs/design/ICON-CATALOG.md` | 1 | **存疑暂留**：2026-12-08 的 33 个 SF Symbols 图标「名称/语义/尺寸/位置」目录；符号名本身可能仍在用，但文内引用的旧页面/旧五色体系已过时。拿不准不删，列疑点（见 §3） |
-| `docs/design/COMPONENTS.md` | 1 | **恢复并改写（T850）**：旧 v1.0（2026-12-08）已过时；因 `.github/workflows/ci.yml:127` 必需文档清单要求其必须存在，PR #297 CI「文档完整性」红。已按 `bb4cbec` 的 `OnwayUIKit/Tokens/` + `Primitives/`（29 原语）+ `Components/` + `Carry` 现行页面级组件重写为**现行组件规格 v2.0（2026-12-19）**：颜色/圆角/间距/字阶真值、每个组件用途/尺寸/圆角/token/关键态；顶部写明「以主干 bb4cbec 为准；旧版规格已随 T844 清理」并指向本文件。**CI 必需文档，不得删除** |
+| `docs/design/COMPONENTS.md` | 1 | **恢复并改写（T850）**：旧 v1.0（2026-12-08）已过时；因 `.github/workflows/ci.yml:127` 必需文档清单要求其必须存在，PR #297 CI「文档完整性」红。已按 `bb4cbec` 的 `OnwayUIKit/Tokens/` + `Primitives/`（29 原语）+ `Components/` + `Carry` 现行页面级组件重写为**现行组件规格 v2.1（2026-12-19；T850 初版 v2.0，T853/T856 按复审对源码更正）**：颜色/圆角/间距/字阶真值、每个组件用途/尺寸/圆角/token/关键态；顶部写明「以主干 bb4cbec 为准；旧版规格已随 T844 清理」并指向本文件。**CI 必需文档，不得删除** |
 | `docs/design/CLEANUP.md` | 1 | 本记录（新增） |
 
 **保留文件数**：`docs/design` 现有 84 个既有文件（glass-shots-v2 50 + glass-shots 16 + icons 16 + ICON-CATALOG.md 1 + COMPONENTS.md 1）+ 本文件 = 85。
@@ -104,7 +104,7 @@
 
 ## 4. 索引更新
 
-- `docs/README.md`：目录树移除已删除的 `screenshots/`；「相关文档」新增指向本记录与风格参考的说明，并新增 `design/COMPONENTS.md`（现行组件规格 v2.0，T850 恢复改写）；其余 `backend/_TEMPLATE.md`、`mobile/_TEMPLATE.md`、`api/BACKEND-SPEC.md`、`mobile/ARCHITECTURE.md`、`product/PRODUCT.md`、`DEVELOPMENT-WORKFLOW.md` 链接均仍有效。
+- `docs/README.md`：目录树移除已删除的 `screenshots/`；「相关文档」新增指向本记录与风格参考的说明，并新增 `design/COMPONENTS.md`（现行组件规格 v2.1；T850 恢复改写，T853/T856 更正）；其余 `backend/_TEMPLATE.md`、`mobile/_TEMPLATE.md`、`api/BACKEND-SPEC.md`、`mobile/ARCHITECTURE.md`、`product/PRODUCT.md`、`DEVELOPMENT-WORKFLOW.md` 链接均仍有效。
 - `docs/design/README.md` 不存在（无需更新）。
 
 ## 5. 统计

@@ -6,10 +6,10 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | 现行版 **v2.1**（2026-12-19 T853 按 T852 复审逐条对源码更正 7 处；v2.0 为同日 T850 重写；旧 2026-12-08 v1.0 已随 T844 清理） |
+| 版本 | 现行版 **v2.1**（2026-12-19：T853 按 T852 复审逐条对源码更正 7 处；**T856 修 3 处残留 + 2 小项**；v2.0 为同日 T850 重写；旧 2026-12-08 v1.0 已随 T844 清理） |
 | 基准 | 主干 `origin/onway-ios` = `bb4cbec` |
 | 平台 | iOS 原生 SwiftUI（最低 iOS 16），组件库 `OnwayUIKit` |
-| 当前界面 | 中文 UI；淡灰底 `#F2F2F7`、白卡 + 1pt 描边、卡片圆角 24、胶囊主按钮、蓝色选中三 Tab；Sender 三步（包裹→时间→核对）、Carrier 三步（运力→时间→核对→发布后回首页 + 悬浮卡「正在匹配订单」） |
+| 当前界面 | 中文 UI；淡灰底 `#F2F2F7`、白卡 + 发丝描边（**CardContainer 默认 0.5pt `glassHairline`；`showsOutline` 时才叠 1pt `outline`**）、卡片圆角 24、胶囊主按钮、蓝色选中三 Tab；Sender 三步（包裹→时间→核对）、Carrier 三步（运力→时间→核对→发布后回首页 + 悬浮卡「正在匹配订单」）；T849 的 Carrier 4 步/联系信息**未合入 `bb4cbec`**，不计入本表真值 |
 | 本文件负责 | 现行组件的用途、尺寸、圆角、颜色 token、关键态（正常 / disabled / error / loading / 深色） |
 
 ---
@@ -26,7 +26,7 @@
 | `primaryActionLabel` | `#FFFFFF` | `#0F172A` | 主按钮字 |
 | `background` | `#F2F2F7` | `#000000` | 页面底 / 分组底 |
 | `surface` | `#FFFFFF` | `#1C1C1E` | 卡片、面板、TabBar 底 |
-| `border` | `#E2E8F0` | `#1F2937` | 卡片 1pt 描边 |
+| `border` | `#E2E8F0` | `#1F2937` | 通用描边色 token（**不是卡片默认描边**；卡片见下 `CardContainer` 默认 0.5pt `glassHairline`，`showsOutline` 叠 1pt `outline`） |
 | `textPrimary` | `#0F172A` | `#F8FAFC` | 主文字 |
 | `textSecondary` | `#4B5563` | `#9CA3AF` | 次文字、说明句 |
 | `textDisabled` | `#AEAEB2` | `#636366` | 禁用字、占位、chevron |
@@ -102,7 +102,7 @@
 | 组件 | 用途 | 尺寸 / 圆角 / token | 关键态 |
 |---|---|---|---|
 | `AppChoiceGrid` | 选项网格（Size、车型、weight 等；`LazyVGrid` + `GridItem(.flexible())` 等分列） | 选项圆角 `AppRadius.md` 10；**列宽由 `LazyVGrid` 弹性等分，源码无固定 76×76 常量**；主字 `titleLarge`、说明 `caption`（`AppRadius.md` 见 176–180 行） | 选中/未选走 `primaryContainer`/`tileFill` 等 token；**全文件无 `disabled`/`textDisabled` 实现，不要声称支持禁用** |
-| `AppParcelOptions` | 包裹选项面板（物品类型/尺寸/重量等胶囊 chip + 备注 + 数量） | 胶囊 chip 用 `AppRadius.capsule`；输入槽 `input` 14。**`AppStepper` 本体（`AppParcelOptions.swift:810–879`）是裸 `HStack(spacing:0)`，无外框**：`minus` 圆钮 + `Spacer(minLength: sm)` + `Text(valueText).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)` + `Spacer` + `plus` 圆钮；圆钮 `Image(systemName:)` 为 `AppFont.body.weight(.semibold)`、命中框 `AppTouchTarget.minimum`（44×44）、`Circle().fill(AppColor.segmentTrack)`；组件不收边界/禁用参数（边界=调用处 `ClosedRange`，整组禁用用调用处 `.disabled(...)`）。**外部胶囊在 `quantitySection`（≈285–322）**：`.font(AppFont.body.weight(.bold))`、`.fixedSize(horizontal:true)`、`.padding(AppSpacing.xs)`，背景 `Capsule().fill(AppColor.surface)` + `.overlay(Capsule().stroke(AppColor.outline, lineWidth: AppStroke.hairline))`（1pt） | 选中 chip：`soft` 底 + `primary` 描边/字；未选 `tileFill` + `textSecondary`；禁用 `textDisabled`（数量整组由调用处 `.disabled(!isEnabled)` 自动灰化） |
+| `AppParcelOptions` | 包裹选项面板（物品类型/尺寸/重量等胶囊 chip + 备注 + 数量） | 胶囊 chip 用 `AppRadius.capsule`；输入槽 `input` 14。**`AppStepper` 本体（`AppParcelOptions.swift:810–879`）是裸 `HStack(spacing:0)`，无外框**：`minus` 圆钮 + `Spacer(minLength: sm)` + `Text(valueText).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)` + `Spacer` + `plus` 圆钮；圆钮 `Image(systemName:)` 为 `AppFont.body.weight(.semibold)`、命中框 `AppTouchTarget.minimum`（44×44）、`Circle().fill(AppColor.segmentTrack)`；组件不收边界/禁用参数（边界=调用处 `ClosedRange`，整组禁用用调用处 `.disabled(...)`）。**外部胶囊在 `quantitySection`（≈285–322）**：`.font(AppFont.body.weight(.bold))`、`.fixedSize(horizontal:true)`、`.padding(AppSpacing.xs)`，背景 `Capsule().fill(AppColor.surface)` + `.overlay(Capsule().stroke(AppColor.outline, lineWidth: AppStroke.hairline))`（1pt） | 选中 chip：`soft` 底 + `primary` 描边/字；未选 **`segmentTrack`** 底 + `textSecondary`（源码 `AppParcelOptions.swift:637`）；禁用 `textDisabled`（数量整组由调用处 `.disabled(!isEnabled)` 自动灰化） |
 | `AppSearchPanel` | 地址/地点搜索面板（含 `AppSearchField`） | 搜索框圆角 `AppRadius.md` 10 / 胶囊，高约 44；面板 `surface`；结果行 `minHeight 56` | 聚焦 `primary` 边；空结果空态；加载 LoadingIndicator |
 | `AppPartyPairRow` | **复核页专用：寄件人 / 承运方「双方紧凑同行」**（`PartyBrief(displayName, avatarSymbol, ratingText, metaText)`；与地址/地图无关）。单人态（`carrier == nil`）承运方整块不渲染、不留空位 | 头像 **32×32 SF Symbol**（`title`、`textSecondary`）；姓名 `subheadline.medium`、`textPrimary`；星级/车型评分辅助行 `caption`、`textSecondary`；双人格间 `Divider()`，整体 `HStack(spacing: AppSpacing.md)`、格内 `spacing: sm`；总高约 76pt（双格同高）；外壳卡片由页面给 | `carrier == nil` 时只渲染 Sender 单格（无「待分配」占位）；`ratingText` / `metaText` 为 nil 对应行不渲染；**与取/送地址 tile、P/D 圆徽章、地图钮无关** |
 | `AppContactSheet` | 联系人选择底部 Sheet | 继承 `AppSheet`（`sheet` 36）；行 `minHeight 56`；搜索用 `AppSearchPanel` | 选中回填；空态；禁用 |
@@ -114,7 +114,7 @@
 
 | 组件 | 用途 | 尺寸 / 圆角 / token | 关键态 |
 |---|---|---|---|
-| `AppStepBar` | 分步进度条（Sender 3 步 / Carrier 4 步等） | `HStack(spacing: 6)` 等分 `total` 段（默认 total=4）；每段 `Capsule()` 高 **4**（外 `padding(.vertical, AppSpacing.xs)`）；**已达段（index ≤ current）= `AppColor.primary`，未达段 = `AppColor.tileFill`**（源码 25–27 行；无 `line` token） | `current/total` 驱动；全部完成即全 `primary`；越界夹到 1...total；`accessibilityHidden(true)` |
+| `AppStepBar` | 分步进度条（Sender 3 步 / Carrier 3 步；T849 将扩为 4 步，未合入 `bb4cbec`） | `HStack(spacing: 6)` 等分 `total` 段（默认 total=4）；每段 `Capsule()` 高 **4**（外 `padding(.vertical, AppSpacing.xs)`）；**已达段（index ≤ current）= `AppColor.primary`，未达段 = `AppColor.tileFill`**（源码 25–27 行；无 `line` token） | `current/total` 驱动；全部完成即全 `primary`；越界夹到 1...total；`accessibilityHidden(true)` |
 | `LoadingIndicator` | 加载指示（卡片/行内） | 圆角 `AppRadius.card` / `sm` 容器按场景；指示器 tint `primary` | 进行中；骨架/占位（`surface`/`tileFill`）；深色随 token |
 | `AppAlert` | 系统 alert 封装 | 系统样式 | 标题/正文/确认/取消；破坏性动作 `danger` |
 | `AppPicker`（同上） | — | — | — |
@@ -127,7 +127,7 @@
 
 | 组件 | 用途 | 关键规格 |
 |---|---|---|
-| `CardContainer` | 所有卡片/浮卡的统一容器 | 圆角 `AppRadius.card` **24**；底 `AppColor.surface`；**默认描边 = `RoundedRectangle(cornerRadius: 24).strokeBorder(AppColor.glassHairline, lineWidth: 0.5)`（0.5pt 发丝，源码 65–74 行；原 1pt 已按规格收细），默认不用 `border`**；`showsOutline == true` 时**额外**叠 1pt `AppColor.outline`（`.strokeBorder(AppColor.outline, lineWidth: 1)`）；padding 16（紧凑 12）；深色不加阴影；禁止写死 `frame(height:)` |
+| `CardContainer` | 所有卡片/浮卡的统一容器 | 圆角 `AppRadius.card` **24**；底 `AppColor.surface`；**默认描边 = `RoundedRectangle(cornerRadius: 24).strokeBorder(AppColor.glassHairline, lineWidth: 0.5)`（0.5pt 发丝，源码 65–74 行；原 1pt 已按规格收细），默认不用 `border`**；`showsOutline == true` 时**额外**叠 1pt `AppColor.outline`（`.stroke(AppColor.outline, lineWidth: 1)`，源码 `CardContainer.swift:78`）；padding 16（紧凑 12）；深色不加阴影；禁止写死 `frame(height:)` |
 | `SectionHeader` | 分组标题 | 文字 `AppFont.headline`（或 semibold 对应），`textPrimary`/`textSecondary`，下间距 6–8 |
 | `StatusChip` | 订单状态小徽章 | 胶囊/`sm 8` 圆角；`caption`；中性 `tileFill` + `textSecondary`；语义色走 `success/progress/info/danger` 及 `*Bg`（不靠颜色单独表达，配文字） |
 | `ServiceTypeBadge` | 服务类型徽章（拼单/独享等） | 小号胶囊；`caption`；`tileFill`/`primaryContainerSoft` 底 |
@@ -158,7 +158,7 @@
 
 | 态 | 规则 |
 |---|---|
-| 默认 | 浅/深由 `AppColor` 动态 token 自动反相；卡片 `surface` + `border` 1pt；阴影只在浅色 |
+| 默认 | 浅/深由 `AppColor` 动态 token 自动反相；卡片 `surface` + **`CardContainer` 默认 0.5pt `glassHairline` 描边**（`showsOutline` 时才叠 1pt `outline`；**不写 `surface` + `border` 1pt**）；阴影只在浅色 |
 | disabled | 字/图标 `textDisabled`；非文字按钮禁用底 **`AppColor.tileFill`**（文字按钮底 clear）；占位 `textDisabled`；数量整组由调用处 `.disabled(...)` 自动灰化 |
 | error | 行内错误放字段下，文字 `danger`（`caption`）；边框/聚焦柔光环 `danger` 变体；不弹窗打断（提交失败除外，行内提示） |
 | loading | `ProgressView` tint `primary` 或按钮内同前景色；`LoadingIndicator` 占位；主按钮 loading 隐藏标题、保持原高 |
