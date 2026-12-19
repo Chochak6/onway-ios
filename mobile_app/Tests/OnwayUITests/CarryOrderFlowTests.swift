@@ -105,9 +105,40 @@ final class CarryOrderFlowTests: XCTestCase {
         let dateTime = CarryOrderDisplay.dateTimeText(date)
         XCTAssertFalse(dateTime.isEmpty)
         XCTAssertTrue(dateTime.contains("12"), "应含日期数字 12：\(dateTime)")
-        XCTAssertTrue(dateTime.contains("15"), "24h 地区输出 15；12h 地区输出 03，至少含 3/15：\(dateTime)")
+
+        // 时刻来自传入日期，断言必须跨 locale：24 小时制是 15:00，12 小时制是 3:00 PM
+        //（GitHub runner 是 12h locale，本机是 24h locale；不能只认 "15"）。
         let time = CarryOrderDisplay.timeText(date)
         XCTAssertTrue(time.contains("15") || time.contains("3"), "时刻应来自传入日期：\(time)")
+        XCTAssertTrue(
+            dateTime.contains("15") || dateTime.contains("3"),
+            "24h 地区应含 15；12h 地区应含 3（如 Dec 12 at 3:00 PM）：\(dateTime)"
+        )
+        XCTAssertTrue(
+            dateTime.contains(time),
+            "日期时间文本应包含同一地区格式的时刻 \(time)：\(dateTime)"
+        )
+
+        // 判别力：换一天 / 换一小时，输出必须跟着变并带出新的日期或时刻 —— 抓「日期取错 / 写死输出」。
+        var nextDayComponents = DateComponents()
+        nextDayComponents.year = 2026
+        nextDayComponents.month = 12
+        nextDayComponents.day = 13
+        nextDayComponents.hour = 15
+        nextDayComponents.minute = 0
+        let nextDay = Calendar(identifier: .gregorian).date(from: nextDayComponents)!
+        let nextDayText = CarryOrderDisplay.dateTimeText(nextDay)
+        XCTAssertTrue(nextDayText.contains("13"), "次日应含日期数字 13：\(nextDayText)")
+        XCTAssertNotEqual(nextDayText, dateTime, "不同日期不应输出同一文本")
+
+        let evening = CarryOrderDisplay.dateTimeText(fixedDate(hour: 22))
+        XCTAssertTrue(
+            evening.contains("22") || evening.contains("10"),
+            "22 时在 24h 地区应含 22、12h 地区应含 10：\(evening)"
+        )
+        XCTAssertNotEqual(evening, dateTime, "不同时刻不应输出同一日期时间文本")
+
+        XCTAssertEqual(CarryOrderDisplay.dateTimeText(date), dateTime, "同一输入必须确定性输出")
         XCTAssertEqual(CarryOrderDisplay.dateTimeText(nil), "—")
     }
 
