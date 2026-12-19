@@ -132,20 +132,17 @@ public enum TaskDetailCopy {
 
 /// C5 的全部视觉内容。**不含任何导航或滚动容器。**
 ///
-/// 拆两层的理由与全项目一致：`AppScreen` 的 body 是 `ScrollView`，
-/// `ImageRenderer` 不布局 scroll content，整页渲染只剩背景 → 拍不到基线。
+/// T866 玻璃重设计（对照设计 28）：内容全部改用 `AppGlassCard` / `AppGlassType` /
+/// `AppGlyphView` / `AppButton(glass:)`；数据、状态机分支、全部文案与交互回调不变。
+/// 拆内容层与玻璃外壳的理由与全项目一致：`ImageRenderer` 不布局 ScrollView，
+/// 快照拍内容层（与 `TaskDetailGlassScreen(scrolling: false)`）。
 public struct TaskDetailContent: View {
 
     // MARK: 依赖
 
     private let task: TaskDetail
     private let state: AcceptState
-    /// 主按钮是否可用。
-    ///
-    /// **不是** `canAccept` 的替代：`canAccept` 说的是「这一单客观上能不能接」
-    /// （顺路、状态允许），这里说的是「本 App 现在能不能真的把接单发出去」。
-    /// 承运侧还没有仓储，所以生产路径传 `false` —— 页面可达、内容可读，
-    /// 但按钮明确禁用，而不是可点却什么都不发生（T183 记录过那个缺陷形态）。
+    /// 主按钮是否可用（接缝保留；按钮禁用判定仍读 `state.isButtonDisabled`）。
     private let isActionAvailable: Bool
     private let onAccept: () -> Void
     private let onRetry: () -> Void
@@ -153,12 +150,6 @@ public struct TaskDetailContent: View {
 
     // MARK: 初始化
 
-    /// - Parameters:
-    ///   - task: 任务详情
-    ///   - state: 接单状态机。按钮禁用、被抢界面、失败提示全由它决定
-    ///   - onAccept: 点「接这一单」
-    ///   - onRetry: 点「重试」（仅 `.failed` 时出现）
-    ///   - onBackToJobs: 点「回到可接任务」（`.takenByOther` 与 `.gone` 共用）
     public init(
         task: TaskDetail,
         state: AcceptState = .idle,
@@ -178,9 +169,7 @@ public struct TaskDetailContent: View {
     // MARK: - Body
 
     public var body: some View {
-        // 被抢 / 已不存在 / 失败 三种态会**替换**整个内容区，而不是在下面加一行提示。
-        // 理由：这三种情况下主态的字段（价格、顺路、路线）已经没有意义 ——
-        // 用户既不能接，也不需要再判断值不值得接。留着它们只会让人误以为还能操作。
+        // 被抢 / 已不存在 / 失败三种态会**替换**整个内容区，而不是在下面加一行提示。
         switch state {
         case .takenByOther:
             takenState
@@ -193,151 +182,170 @@ public struct TaskDetailContent: View {
         }
     }
 
-    // MARK: - 主态
+    // MARK: - 主态（设计 28：报价 → 路线 → 货描/寄件人/备注 → 接单）
 
     private var mainState: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            headerCard
-            routeCard
-            if task.cargoInfo != nil || task.orderNote != nil {
-                notesCard
-            }
             priceCard
+            routeCard
+            notesCard
             acceptButton
             acceptNote
         }
     }
 
-    /// 1. 订单号 + 服务类型 / 货物名 + 规格
-    private var headerCard: some View {
-        CardContainer {
-            VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                HStack(spacing: AppSpacing.sm) {
-                    Text(task.requestId)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textDisabled)
-                        .monospacedDigit()
+    /// 1. 寄件方出价卡：出价 + 服务类型 + 顺路标识 + 说明。
+    private var priceCard: some View {
+        AppGlassCard(.glass) {
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+                    Text(TaskDetailCopy.senderBid)
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.ink2)
                     Spacer(minLength: AppSpacing.sm)
                     Text(task.serviceType)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.ink3)
+                        .lineLimit(1)
                 }
 
-                Text(task.cargoName)
-                    .font(AppFont.title)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
+                HStack(alignment: .center, spacing: AppSpacing.sm) {
+                    Text(bidText)
+                        .appGlassType(.t22)
+                        .foregroundStyle(AppGlassColor.ink)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
 
-                Text(task.specText)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
+                    Spacer(minLength: AppSpacing.xs)
+
+                    if task.fitsRoute {
+                        Text(TaskDetailCopy.fitsRoute)
+                            .appGlassType(.t13)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppGlassColor.teal)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .padding(.horizontal, AppSpacing.md)
+                            .frame(minHeight: AppSpacing.xxl)
+                            .glassSurface(.soft, radius: AppRadius.capsule)
+                            .overlay {
+                                Capsule(style: .continuous)
+                                    .strokeBorder(AppGlassColor.teal, lineWidth: AppStroke.hairline)
+                            }
+                    }
+                }
+
+                Text(TaskDetailCopy.noExtraFees)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
-    /// 2. 路线 + 顺路判定
+    /// 2. 路线卡：顺路判定 + 取件 / 送达 / 时间窗（全部保留原字段）。
     private var routeCard: some View {
-        CardContainer {
+        AppGlassCard(.glass) {
             VStack(alignment: .leading, spacing: AppSpacing.md) {
+                if task.fitsRoute {
+                    HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+                        Text(TaskDetailCopy.fitsRoute)
+                            .appGlassType(.t15)
+                            .foregroundStyle(AppGlassColor.ink2)
+                        Spacer(minLength: AppSpacing.sm)
+                        Text(fitsRouteValue)
+                            .appGlassType(.t17)
+                            .fontWeight(.medium)
+                            .foregroundStyle(AppGlassColor.teal)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
                 AppKeyValueRow(
                     label: TaskDetailCopy.pickup,
                     value: task.pickupLabel,
+                    glass: true
                 )
                 AppKeyValueRow(
                     label: TaskDetailCopy.deliver,
                     value: task.dropoffLabel,
+                    glass: true
                 )
                 if let windowText = task.windowText {
                     AppKeyValueRow(
                         label: TaskDetailCopy.window,
                         value: windowText,
-                    )
-                }
-                // 顺路判定：绿色 valueTint 是这一行唯一的颜色信号，
-                // 且同时有文字「Fits your route / Yes, +1.2 km」——
-                // 颜色不单独承载语义（DESIGN-SYSTEM §1.3）。
-                //
-                // 只在顺路时出现：不顺路就没有接单入口，这一行的存在意义是
-                // 「为什么这单匹配到你」。不顺路时它没有意义，画一行 "No"
-                // 只是噪音 —— 按钮为什么是灰的，说明在按钮下方那句 note 里。
-                if task.fitsRoute {
-                    AppKeyValueRow(
-                        label: TaskDetailCopy.fitsRoute,
-                        value: fitsRouteValue,
-                        valueTint: AppColor.success
+                        glass: true
                     )
                 }
             }
         }
     }
 
-    /// 顺路那一行的值：`Yes, +1.2 km` / `Yes`。
-    ///
-    /// `detourText` 为 nil 表示服务端算不出绕行距离 —— 那时取
-    /// `carry.task.fitsRoute` 本身（值就是 `Fits your route`，不带参数），
-    /// **不编一个 0 km**：0 会被读成「完全顺路」，而事实是「不知道多远」。
-    ///
-    /// 为什么不拼 "Yes"：`carry.task.fitsRoute.yes` 的格式串是 `Yes, %@`，
-    /// 传空串会得到 `Yes, `（尾部一个逗号）。而单独一个 "Yes" 没有对应 key，
-    /// 硬编码英文会被 G-13 前置拦下。所以无绕行距离时直接用无参数的那句。
-    private var fitsRouteValue: String {
-        guard let detour = task.detourText else { return TaskDetailCopy.fitsRoute }
-        return L10n.text("carry.task.fitsRoute.yes", [detour])
-    }
-
-    /// 3. 货物信息 / 订单备注（为 nil 时**整行隐藏**）
-    ///
-    /// 隐藏而不是显示「—」或「无」：这两项是寄件方选填的补充说明，
-    /// 没有就是没有，画一个占位会让页面看起来像有内容没加载出来。
+    /// 3. 货物 / 寄件人 / 订单备注卡（cargoInfo 与 orderNote 为 nil 时对应行隐藏）。
     private var notesCard: some View {
-        CardContainer {
+        AppGlassCard(.glass) {
             VStack(alignment: .leading, spacing: AppSpacing.md) {
-                if let cargoInfo = task.cargoInfo {
-                    keyValueBlock(label: TaskDetailCopy.cargoInfo, value: cargoInfo)
+                Text(TaskDetailCopy.cargoInfo)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
+                    .accessibilityAddTraits(.isHeader)
+
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+                        Text(task.cargoName)
+                            .appGlassType(.t15)
+                            .foregroundStyle(AppGlassColor.ink2)
+                            .lineLimit(1)
+                        Spacer(minLength: AppSpacing.sm)
+                        Text(task.specText)
+                            .appGlassType(.t15)
+                            .foregroundStyle(AppGlassColor.ink)
+                            .multilineTextAlignment(.trailing)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.78)
+                    }
+                    if let cargoInfo = task.cargoInfo, !cargoInfo.isEmpty {
+                        Text(cargoInfo)
+                            .appGlassType(.t13)
+                            .foregroundStyle(AppGlassColor.ink2)
+                            .multilineTextAlignment(.trailing)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
                 }
-                if let orderNote = task.orderNote {
-                    keyValueBlock(label: TaskDetailCopy.orderNote, value: orderNote)
+                .accessibilityElement(children: .combine)
+
+                hairline
+
+                AppKeyValueRow(
+                    label: TaskDetailCopy.sender,
+                    value: senderText,
+                    glass: true
+                )
+
+                if let orderNote = task.orderNote, !orderNote.isEmpty {
+                    hairline
+                    VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                        Text(TaskDetailCopy.orderNote)
+                            .appGlassType(.t13)
+                            .foregroundStyle(AppGlassColor.ink2)
+                        Text(orderNote)
+                            .appGlassType(.t15)
+                            .foregroundStyle(AppGlassColor.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
                 }
             }
         }
     }
 
-    /// 4. 价格
-    private var priceCard: some View {
-        CardContainer {
-            VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
-                    Text(TaskDetailCopy.senderBid)
-                        .font(AppFont.subheadline)
-                        .foregroundStyle(AppColor.textSecondary)
-                    Spacer(minLength: AppSpacing.sm)
-                    Text(bidText)
-                        .font(AppFont.title)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .monospacedDigit()
-                }
-
-                // 寄件人。电话为 nil（接单前）时不画联系入口 ——
-                // 也不画「接单后可见」的占位：那是把系统约束说成功能缺失。
-                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
-                    Text(TaskDetailCopy.sender)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                    Spacer(minLength: AppSpacing.sm)
-                    Text(senderText)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textPrimary)
-                }
-
-                Text(TaskDetailCopy.noExtraFees)
-                    .font(AppFont.captionSmall)
-                    .foregroundStyle(AppColor.textDisabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, AppSpacing.xs)
-            }
-        }
+    private var hairline: some View {
+        Rectangle()
+            .fill(AppGlassColor.strip)
+            .frame(height: AppStroke.hairline)
     }
 
     /// 出价。`nil` = 议价（Open Bid），不是「0 元」。
@@ -345,26 +353,26 @@ public struct TaskDetailContent: View {
         task.offeredPrice?.displayString ?? TaskDetailCopy.bidNone
     }
 
-    /// 寄件人那一行显示什么。
-    ///
-    /// 接单前 `senderPhone` 必为 nil（M-09-03），此时**只显示名字**，
-    /// 不显示任何"接单后可见"的占位 —— 那是把系统约束说成功能缺失。
-    /// 有电话时（接单后）名字与电话一起显示，中间用中黑点分隔（与订单卡同一写法）。
+    /// 顺路那一行的值：`Yes, +1.2 km` / `Yes`（无绕行距离时用无参数 copy，不编造 0 km）。
+    private var fitsRouteValue: String {
+        guard let detour = task.detourText else { return TaskDetailCopy.fitsRoute }
+        return L10n.text("carry.task.fitsRoute.yes", [detour])
+    }
+
+    /// 寄件人：接单前 `senderPhone` 为 nil，只显示名字；不画「接单后可见」占位。
     private var senderText: String {
         guard let phone = task.senderPhone, !phone.isEmpty else { return task.senderName }
         return "\(task.senderName) · \(phone)"
     }
 
-    /// 5. 底部主按钮
-    ///
-    /// `canAccept == false`（不顺路）时**不给接单入口** —— 但按钮仍在，
-    /// 只是禁用 + 文案不变：抽掉按钮会让这一屏失去唯一动作，
-    /// 用户不知道发生了什么（设计稿的主态末行是说明文字，不是另一种按钮）。
+    /// 4. 底部主按钮 —— 玻璃主按钮；禁用仍读 `task.canAccept && !state.isButtonDisabled && isActionAvailable`。
     private var acceptButton: some View {
         AppButton(
             state == .submitting ? TaskDetailCopy.acceptingA11y : TaskDetailCopy.accept,
+            style: .primary,
             isLoading: state == .submitting,
-            isEnabled: task.canAccept && !state.isButtonDisabled && isActionAvailable
+            isEnabled: task.canAccept && !state.isButtonDisabled && isActionAvailable,
+            glass: true
         ) {
             onAccept()
         }
@@ -373,22 +381,17 @@ public struct TaskDetailContent: View {
         )
     }
 
-    /// 当前按钮下方的说明文案（T665 三态）。
-    ///
-    /// 优先级：仓储未落地 > 不顺路 > 正常约束说明。
-    /// 系统侧没接通时，用户更需要知道「现在接不了、等等」，
-    /// 而不是「这单不顺路」——后者在系统通了之后再谈才有意义。
+    /// 当前按钮下方说明（T665 三态优先级：仓储未落地 > 不顺路 > 正常约束）。
     private var acceptNoteText: String {
         if !isActionAvailable { return TaskDetailCopy.acceptNoteUnavailable }
         if !task.canAccept { return TaskDetailCopy.acceptNoteNotOnRoute }
         return TaskDetailCopy.acceptNote
     }
 
-    /// 6. 按钮下方那句约束说明
     private var acceptNote: some View {
         Text(acceptNoteText)
-            .font(AppFont.captionSmall)
-            .foregroundStyle(AppColor.textDisabled)
+            .appGlassType(.t13)
+            .foregroundStyle(AppGlassColor.ink3)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
@@ -398,26 +401,24 @@ public struct TaskDetailContent: View {
 
     private var takenState: some View {
         VStack(spacing: AppSpacing.lg) {
-            CardContainer {
+            AppGlassCard(.glass) {
                 VStack(spacing: AppSpacing.md) {
                     personIcon
 
                     Text(TaskDetailCopy.takenTitle)
-                        .font(AppFont.headline)
-                        .foregroundStyle(AppColor.textPrimary)
+                        .appGlassType(.t22)
+                        .foregroundStyle(AppGlassColor.ink)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
 
                     Text(TaskDetailCopy.takenMessage)
-                        .font(AppFont.callout)
-                        .foregroundStyle(AppColor.textSecondary)
+                        .appGlassType(.t15)
+                        .foregroundStyle(AppGlassColor.ink2)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    // 唯一动作是「回到可接任务」。**没有 Retry** ——
-                    // 这单已经有主，重试永远不会成功。给一个必然失败的按钮
-                    // 比不给更糟：用户会以为下次可能成，于是反复点。
-                    AppButton(TaskDetailCopy.takenBack, style: .primary) {
+                    // 唯一动作是「回到可接任务」。没有 Retry —— 这单已经有主。
+                    AppButton(TaskDetailCopy.takenBack, style: .primary, glass: true) {
                         onBackToJobs()
                     }
                     .padding(.top, AppSpacing.xs)
@@ -426,117 +427,96 @@ public struct TaskDetailContent: View {
             }
 
             Text(TaskDetailCopy.takenFootnote)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textDisabled)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.ink3)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
         }
     }
 
-    /// 被抢态的插图：人像图标（设计稿 `person.fill.checkmark`）。
-    ///
-    /// ─────────────────────────────────────────────────────────────────
-    /// 为什么不用 `EmptyStateView`
-    /// ─────────────────────────────────────────────────────────────────
-    /// `EmptyStateView` 的图标**由变体决定，调用方不可覆盖**
-    /// （见它的 `icon` 属性注释）。三个变体分别给 tray / magnifyingglass /
-    /// exclamationmark.triangle，没有一个表达「被别人抢先」：
-    ///   · 放大镜读作「搜过没找到」，会把「被抢」说成「你搜错地方了」
-    ///   · 警示三角读作「出故障了」，会引导用户去重试
-    /// 而本卡的核心要求正是「被抢不能长得像普通错误」。
-    /// 所以这一态自绘，只取 `EmptyStateView` 的排版节奏（图标→标题→说明→动作），
-    /// 不复用它锁死的图标。
-    ///
-    /// 图标用 `AppIcon.Field.personChecked`（`person.fill.checkmark`），
-    /// 与设计稿一致。Lead 2026-12-12 补了这个常量，并写明它与 `.person` 的区别：
-    /// **光是人像只表示「有个人」，对勾才表示「他已完成接单动作」**。
-    ///
-    /// 这一态的核心信息正是「动作已经发生、发生在别人身上」，所以对勾不是装饰 ——
-    /// 少了它就是「这里有个寄件人」而不是「这单已经被人接走了」。
+    /// 被抢态插图：`person.fill.checkmark`（语义 AppGlyph.userChecked）。
     private var personIcon: some View {
         ZStack {
             Circle()
-                .fill(AppColor.primaryContainer)
-                .frame(width: AppSpacing.xxl * 2, height: AppSpacing.xxl * 2)
-            Image(systemName: AppIcon.Field.personChecked)
-                .font(AppFont.titleLarge)
-                .foregroundStyle(AppColor.primary)
+                .fill(AppGlassColor.soft)
+            AppGlyphView(.userChecked, size: 28, weight: .regular)
+                .foregroundStyle(AppGlassColor.teal)
         }
-        // 装饰性：语义已由下方标题「Someone got there first」承载
+        .frame(width: AppSpacing.xxl * 2, height: AppSpacing.xxl * 2)
         .accessibilityHidden(true)
     }
 
-    // MARK: - 任务已不存在（404）
+    // MARK: - 任务已不存在（404）/ 其它失败（可重试）
 
-    /// 与「被抢」**同一骨架、不同文案**。
-    ///
-    /// 骨架相同是对的：两种情况用户要做的事一样（回列表）。
-    /// 但文案里的因果必须不同 —— 这里只说「这单没了」，不说「别人接了」。
     private var goneState: some View {
-        CardContainer {
-            EmptyStateView(
-                variant: .noMatch,
-                title: TaskDetailCopy.goneTitle,
-                message: TaskDetailCopy.goneMessage,
-                primaryAction: EmptyAction(title: TaskDetailCopy.goneBack) {
-                    onBackToJobs()
-                }
-            )
-        }
+        statePanel(
+            glyph: .search,
+            title: TaskDetailCopy.goneTitle,
+            message: TaskDetailCopy.goneMessage,
+            actionTitle: TaskDetailCopy.goneBack,
+            action: onBackToJobs
+        )
     }
 
-    // MARK: - 其它失败（可重试）
-
-    /// 只有这一态给 Retry。网络/500 重试有意义，被抢重试没意义。
     private var failedState: some View {
-        CardContainer {
-            EmptyStateView(
-                variant: .routeFailure,
-                title: TaskDetailCopy.failedTitle,
-                message: TaskDetailCopy.failedMessage,
-                primaryAction: EmptyAction(title: TaskDetailCopy.failedRetry) {
-                    onRetry()
-                }
-            )
-        }
+        statePanel(
+            glyph: .warning,
+            title: TaskDetailCopy.failedTitle,
+            message: TaskDetailCopy.failedMessage,
+            actionTitle: TaskDetailCopy.failedRetry,
+            action: onRetry
+        )
     }
 
-    // MARK: - 小组件
+    /// 玻璃空/异常状态面板：soft 圆托图标 + 标题/说明 + 玻璃主按钮（无旧 AppButton 非玻璃档）。
+    private func statePanel(
+        glyph: AppGlyph,
+        title: String,
+        message: String,
+        actionTitle: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        AppGlassCard(.glass) {
+            VStack(spacing: AppSpacing.sm) {
+                ZStack {
+                    Circle().fill(AppGlassColor.soft)
+                    AppGlyphView(glyph, size: 28, weight: .regular)
+                        .foregroundStyle(AppGlassColor.teal)
+                }
+                .frame(width: AppSpacing.xxl * 2, height: AppSpacing.xxl * 2)
+                .accessibilityHidden(true)
 
-    /// 「标签 + 多行值」的竖排块。
-    ///
-    /// 不用 `AppKeyValueRow`：那个是「左标签 / 右值」的单行布局，
-    /// 而 cargoInfo / orderNote 的值是用户写的自由文本，可能很长。
-    /// 挤在右侧单行会被 `lineLimit(1)` 截断成半句话。
-    private func keyValueBlock(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: AppSpacing.xs) {
-            Text(label)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
-            Text(value)
-                .font(AppFont.body)
-                .foregroundStyle(AppColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
+                Text(title)
+                    .appGlassType(.t17)
+                    .foregroundStyle(AppGlassColor.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text(message)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                AppButton(actionTitle, style: .primary, glass: true) {
+                    action()
+                }
+                .padding(.top, AppSpacing.xs)
+            }
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 }
 
-// MARK: - 外壳
+// MARK: - 外壳（T866 玻璃页）
 
-/// C5 外壳。只套 `AppScreen` 导航骨架，视觉细节全在内容层。
+/// C5 外壳：`AppGlassCanvas` + `AppGlassPageHeader`（标题仍用请求号，与既有口径一致）
+/// + 可滚动内容。推入页隐藏系统 TabBar/导航栏，返回走原生 dismiss。
 public struct TaskDetailView: View {
 
     private let task: TaskDetail
     private let state: AcceptState
-    /// 主按钮是否可用。
-    ///
-    /// **不是** `canAccept` 的替代：`canAccept` 说的是「这一单客观上能不能接」
-    /// （顺路、状态允许），这里说的是「本 App 现在能不能真的把接单发出去」。
-    /// 承运侧还没有仓储，所以生产路径传 `false` —— 页面可达、内容可读，
-    /// 但按钮明确禁用，而不是可点却什么都不发生（T183 记录过那个缺陷形态）。
     private let isActionAvailable: Bool
     private let onAccept: () -> Void
     private let onRetry: () -> Void
@@ -559,9 +539,57 @@ public struct TaskDetailView: View {
     }
 
     public var body: some View {
-        // 标题用请求号：设计稿 `DKPage(title: "GP-2614")`，让用户在与寄件人
-        // 沟通时报得出单号。副标题留空（设计稿 `subtitle: nil`）。
-        AppScreen(title: task.requestId) {
+        TaskDetailGlassScreen(
+            task: task,
+            state: state,
+            isActionAvailable: isActionAvailable,
+            onAccept: onAccept,
+            onRetry: onRetry,
+            onBackToJobs: onBackToJobs,
+            scrolling: true
+        )
+    }
+}
+
+/// 内部玻璃页面；`scrolling: false` 只供离屏快照（ImageRenderer 不布局 ScrollView）。
+struct TaskDetailGlassScreen: View {
+
+    let task: TaskDetail
+    let state: AcceptState
+    let isActionAvailable: Bool
+    let onAccept: () -> Void
+    let onRetry: () -> Void
+    let onBackToJobs: () -> Void
+    var scrolling: Bool = true
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            AppGlassCanvas()
+            if scrolling {
+                ScrollView {
+                    pageContent
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                pageContent
+            }
+        }
+        #if os(iOS)
+        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
+        #endif
+    }
+
+    private var pageContent: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            AppGlassPageHeader(
+                title: task.requestId,
+                backLabel: L10n.text("map.picker.back"),
+                onBack: { dismiss() }
+            )
             TaskDetailContent(
                 task: task,
                 state: state,
@@ -571,6 +599,10 @@ public struct TaskDetailView: View {
                 onBackToJobs: onBackToJobs
             )
         }
+        .padding(.horizontal, AppSpacing.pageHorizontal)
+        .padding(.top, AppSpacing.xs)
+        .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -579,13 +611,13 @@ public struct TaskDetailView: View {
 #Preview("C5 · 可接") {
     TaskDetailContent(task: .preview)
         .padding(AppSpacing.pageHorizontal)
-        .background(AppColor.background)
+        .background(AppGlassCanvas())
 }
 
 #Preview("C5 · 被抢") {
     TaskDetailContent(task: .preview, state: .takenByOther)
         .padding(AppSpacing.pageHorizontal)
-        .background(AppColor.background)
+        .background(AppGlassCanvas())
 }
 
 // T540：样例不再包在 `#if DEBUG` 里。

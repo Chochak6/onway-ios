@@ -696,6 +696,52 @@
 	<string>已提交 · 等待接单</string>
 	<key>home.active.waiting</key>
 	<string>等待被接单</string>
+	<key>home.address.detail.addressLabel</key>
+	<string>地址</string>
+	<key>home.address.detail.addressPlaceholder</key>
+	<string>搜索地址</string>
+	<key>home.address.detail.close</key>
+	<string>关闭</string>
+	<key>home.address.detail.confirm</key>
+	<string>确认</string>
+	<key>home.address.detail.contactNameLabel</key>
+	<string>联系人姓名</string>
+	<key>home.address.detail.contactPhoneLabel</key>
+	<string>联系人电话</string>
+	<key>home.address.detail.dropoffTitle</key>
+	<string>送达地址详情</string>
+	<key>home.address.detail.floorLabel</key>
+	<string>楼层与单元号</string>
+	<key>home.address.detail.floorPlaceholder</key>
+	<string>例如 12-08, Tower B</string>
+	<key>home.address.detail.namePlaceholder</key>
+	<string>姓名</string>
+	<key>home.address.detail.phonePlaceholder</key>
+	<string>电话号码</string>
+	<key>home.address.detail.pickupTitle</key>
+	<string>取件地址详情</string>
+	<key>home.address.search.chooseOnMap</key>
+	<string>在地图上选择</string>
+	<key>home.address.search.clear</key>
+	<string>清除</string>
+	<key>home.address.search.close</key>
+	<string>关闭</string>
+	<key>home.address.search.dropoffTitle</key>
+	<string>编辑送达地址</string>
+	<key>home.address.search.emptyPrompt</key>
+	<string>搜索地址，或在地图上选择。</string>
+	<key>home.address.search.failed</key>
+	<string>搜索失败，请重试。</string>
+	<key>home.address.search.loading</key>
+	<string>搜索中…</string>
+	<key>home.address.search.noResults</key>
+	<string>没有找到匹配的地点。</string>
+	<key>home.address.search.pickupTitle</key>
+	<string>编辑取件地址</string>
+	<key>home.address.search.placeholder</key>
+	<string>搜索地址</string>
+	<key>home.address.search.retry</key>
+	<string>重试</string>
 	<key>home.card.inProgressCount</key>
 	<string>%@ 单进行中</string>
 	<key>home.card.pickedUpArriving</key>

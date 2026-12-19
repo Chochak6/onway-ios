@@ -138,10 +138,52 @@ struct HomeAddressDetailDraft: Equatable, Sendable {
     }
 }
 
+// MARK: - 与首页地址状态的转换（T842 接线）
+
+extension HomeAddressDetailDraft {
+
+    /// 从首页地址状态载入编辑草稿（打开详情弹窗前调用）。
+    init(address: HomeSendAddress) {
+        self.init(
+            addressName: address.name,
+            addressRegion: address.region,
+            coordinate: address.coordinate,
+            floorUnit: address.floorUnit,
+            contactName: address.contactName ?? "",
+            contactPhone: address.contactPhone ?? ""
+        )
+    }
+
+    /// 把编辑后的草稿写回首页地址（详情弹窗 `Confirm`）。
+    ///
+    /// - 地址 / 区域 / 楼层去掉首尾空白后保存（楼层超 120 字已由 `updateFloorUnit` 截断）；
+    /// - 联系人姓名与电话必须去空白后非空（`canConfirm` 已拦，这里保持值契约：空的存 `nil`）；
+    /// - 坐标原样写回（搜索 / 地图回填时已更新；用户只改楼层联系人时坐标不丢）。
+    func applyingToHomeAddress() -> HomeSendAddress {
+        let trimmedName = addressName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedRegion = addressRegion.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedFloor = floorUnit.trimmingCharacters(in: .whitespacesAndNewlines)
+        let optional: (String) -> String? = { raw in
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        return HomeSendAddress(
+            name: trimmedName,
+            region: trimmedRegion,
+            contactName: optional(contactName),
+            contactPhone: optional(contactPhone),
+            coordinate: coordinate,
+            floorUnit: trimmedFloor
+        )
+    }
+}
+
 // MARK: - 文案
 
 /// 内容层全部可见文案。由调用方注入，组件不认页面文案命名空间。
 struct HomeAddressDetailCopy: Sendable {
+    /// 弹窗标题（原生 `.toolbar` 的 `navigationTitle`）：Pickup details / Dropoff details。
+    var title: String
     var addressLabel: String
     var addressPlaceholder: String
     var floorLabel: String
@@ -186,7 +228,7 @@ struct HomeAddressEditSheet: View {
                 text: $draft.contactPhone,
                 placeholder: copy.phonePlaceholder
             )
-            AppButton(copy.confirmTitle, style: .primary, isEnabled: draft.canConfirm) {
+            AppButton(copy.confirmTitle, style: .primary, isEnabled: draft.canConfirm, glass: true) {
                 onConfirm()
             }
             .padding(.top, AppSpacing.xs)
@@ -206,8 +248,8 @@ struct HomeAddressEditSheet: View {
     private var addressRow: some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             Text(copy.addressLabel)
-                .font(AppFont.subheadline)
-                .foregroundStyle(AppColor.textSecondary)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.ink2)
 
             // 两个入口都用 `onTapGesture` + `contentShape`，不用裸 `Button`：
             // 页面层禁原生 `Button`（G-14，与 HomeContent 的可点行同一做法），
@@ -217,18 +259,17 @@ struct HomeAddressEditSheet: View {
                 AppPlainButton(action: onTapAddress) {
                     HStack(spacing: AppSpacing.sm) {
                         Text(displayAddress)
-                            .font(AppFont.body)
+                            .appGlassType(.t15)
                             .foregroundStyle(
-                                draft.addressName.isEmpty ? AppColor.textDisabled : AppColor.textPrimary
+                                draft.addressName.isEmpty ? AppGlassColor.ink3 : AppGlassColor.ink
                             )
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .layoutPriority(1)
 
-                        Image(systemName: AppIcon.Nav.forward)
-                            .font(AppFont.caption.weight(.semibold))
-                            .foregroundStyle(AppColor.textDisabled)
+                        AppGlyphView(.chevronRight, size: 13, weight: .semibold)
+                            .foregroundStyle(AppGlassColor.ink3)
                             .accessibilityHidden(true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -238,9 +279,8 @@ struct HomeAddressEditSheet: View {
 
                 // 右侧地图小钮：32pt 视觉 + 44pt 热区（与 HomeContent 的地图钮同一口径）。
                 AppPlainButton(action: onTapMap) {
-                    Image(systemName: AppIcon.Field.pickup)
-                        .font(AppFont.body)
-                        .foregroundStyle(AppColor.primary)
+                    AppGlyphView(.map, size: 18, weight: .semibold)
+                        .foregroundStyle(AppGlassColor.teal)
                         .frame(width: AppSpacing.xxl, height: AppSpacing.xxl)
                         .contentShape(Rectangle())
                 }
@@ -252,15 +292,8 @@ struct HomeAddressEditSheet: View {
             // 行高取 `AppTouchTarget.minimum`（44pt）：T791 设计稿的 46pt 是由
             // 「12 + 22 行高 + 12」推出来的，但它不是 4pt 网格上的值、也没有对应 token；
             // 44 是 HIG 最小触控目标、同时是本仓既有 token，视觉差 2pt 不可辨。
-            .frame(height: AppTouchTarget.minimum)
-            .background {
-                RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
-                    .fill(AppColor.surface)
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: AppRadius.input, style: .continuous)
-                    .strokeBorder(AppColor.outline, lineWidth: AppStroke.hairline)
-            }
+            .frame(height: AppGlassControlMetrics.controlHeight)
+            .glassSurface(.glassStrong, radius: AppGlassRadius.field)
         }
     }
 
@@ -283,13 +316,14 @@ struct HomeAddressEditSheet: View {
                     get: { draft.floorUnit },
                     set: { draft.updateFloorUnit($0) }
                 ),
-                placeholder: copy.floorPlaceholder
+                placeholder: copy.floorPlaceholder,
+                glass: true
             )
 
             Text("\(draft.floorUnit.count)/\(HomeAddressDetailDraft.floorMaxLength)")
-                .font(AppFont.caption)
+                .appGlassType(.t13)
                 .monospacedDigit()
-                .foregroundStyle(AppColor.textDisabled)
+                .foregroundStyle(AppGlassColor.ink3)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .accessibilityHidden(true)
         }
@@ -313,7 +347,8 @@ struct HomeAddressEditSheet: View {
         AppTextField(
             label: "\(label) *",
             text: text,
-            placeholder: placeholder
+            placeholder: placeholder,
+            glass: true
         )
     }
 }

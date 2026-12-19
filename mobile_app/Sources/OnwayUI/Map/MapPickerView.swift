@@ -80,8 +80,8 @@ public enum MapPickerRole: String, CaseIterable, Hashable, Sendable {
     /// 页面没有任何地方把它读成失败（那是 `danger` 这个 token 的另一种用法）。
     public var tint: Color {
         switch self {
-        case .pickup:  return AppColor.primary
-        case .dropoff: return AppColor.danger
+        case .pickup:  return AppGlassColor.teal
+        case .dropoff: return AppGlassColor.danger
         }
     }
 
@@ -332,7 +332,7 @@ public struct MapPickerContent: View {
             return AppBannerModel(
                 symbol: AppIcon.Field.clock,
                 message: MapPickerCopy.locatingHint,
-                tint: AppColor.textSecondary
+                tint: AppGlassColor.ink2
             )
 
         case .located:
@@ -341,7 +341,7 @@ public struct MapPickerContent: View {
             return AppBannerModel(
                 symbol: AppIcon.Field.warning,
                 message: MapPickerCopy.imprecise,
-                tint: AppColor.textSecondary
+                tint: AppGlassColor.ink2
             )
 
         case .unauthorized(let authorization):
@@ -351,7 +351,7 @@ public struct MapPickerContent: View {
                 return AppBannerModel(
                     symbol: AppIcon.Field.warning,
                     message: MapPickerCopy.deniedMessage,
-                    tint: AppColor.danger,
+                    tint: AppGlassColor.danger,
                     actionTitle: MapPickerCopy.enableLocation,
                     onAction: onOpenSettings
                 )
@@ -359,7 +359,7 @@ public struct MapPickerContent: View {
             return AppBannerModel(
                 symbol: AppIcon.Field.info,
                 message: MapPickerCopy.restrictedMessage,
-                tint: AppColor.textSecondary
+                tint: AppGlassColor.ink2
             )
 
         case .failed(let failure):
@@ -394,7 +394,7 @@ public struct MapPickerContent: View {
                 return AppBannerModel(
                     symbol: AppIcon.Field.warning,
                     message: message,
-                    tint: AppColor.danger,
+                    tint: AppGlassColor.danger,
                     actionTitle: MapPickerCopy.retryLocation,
                     onAction: onRetryLocation
                 )
@@ -402,7 +402,7 @@ public struct MapPickerContent: View {
             return AppBannerModel(
                 symbol: AppIcon.Field.info,
                 message: message,
-                tint: AppColor.textSecondary
+                tint: AppGlassColor.ink2
             )
         }
     }
@@ -411,7 +411,8 @@ public struct MapPickerContent: View {
         AppButton(
             MapPickerCopy.useCurrentLocation,
             style: .tinted,
-            isEnabled: hasUsableFix
+            isEnabled: hasUsableFix,
+            glass: true
         ) {
             onUseCurrentLocation()
         }
@@ -436,28 +437,23 @@ public struct MapPickerContent: View {
     /// 或「— · 18 min」，都比不显示更让人困惑。
     private func distanceCapsule(_ distance: String, _ duration: String) -> some View {
         HStack(spacing: AppSpacing.xs) {
-            Image(systemName: AppIcon.Field.distance)
-                .font(AppFont.captionSmall)
+            AppGlyphView(.distance, size: 13, weight: .regular)
                 .accessibilityHidden(true)
             Text(MapPickerCopy.distance(distance, duration))
-                .font(AppFont.subheadline)
+                .appGlassType(.t13)
                 .monospacedDigit()
         }
-        .foregroundStyle(AppColor.textPrimary)
+        .foregroundStyle(AppGlassColor.ink)
         .padding(.horizontal, AppSpacing.md)
         .padding(.vertical, AppSpacing.sm)
-        .background(Capsule(style: .continuous).fill(AppColor.surface))
-        .overlay(
-            Capsule(style: .continuous)
-                .strokeBorder(AppColor.border, lineWidth: AppStroke.hairline)
-        )
+        .glassSurface(.glass, radius: AppRadius.capsule)
         .accessibilityElement(children: .combine)
     }
 
     // MARK: - 起终点两行 + 互换
 
     private var pointsCard: some View {
-        CardContainer {
+        CardContainer(glass: .glassStrong) {
             VStack(spacing: 0) {
                 if let singleFieldRole {
                     pointRow(role: singleFieldRole, point: point(for: singleFieldRole))
@@ -465,7 +461,7 @@ public struct MapPickerContent: View {
                     pointRow(role: .pickup, point: pickup)
 
                     Rectangle()
-                        .fill(AppColor.border)
+                        .fill(AppGlassColor.strip)
                         .frame(height: AppStroke.hairline)
                         .padding(.leading, AppSpacing.xl)
 
@@ -503,13 +499,12 @@ public struct MapPickerContent: View {
     private var swapButton: some View {
         AppPlainButton(action: { onSwap() }) {
             HStack(spacing: AppSpacing.sm) {
-                Image(systemName: AppIcon.Field.route)
-                    .font(AppFont.caption)
+                AppGlyphView(.route, size: 13, weight: .regular)
                     .accessibilityHidden(true)
                 Text(MapPickerCopy.swap)
-                    .font(AppFont.caption)
+                    .appGlassType(.t13)
             }
-            .foregroundStyle(AppColor.primary)
+            .foregroundStyle(AppGlassColor.teal)
             .frame(maxWidth: .infinity, minHeight: AppTouchTarget.minimum)
             .contentShape(Rectangle())
         }
@@ -523,26 +518,25 @@ public struct MapPickerContent: View {
         let isActive = rowRole == role
 
         return HStack(alignment: .top, spacing: AppSpacing.sm) {
-            Image(systemName: rowRole.symbol)
-                .font(AppFont.caption)
+            AppGlyphView(rowRole == .pickup ? .pickup : .dropoff, size: 15, weight: .regular)
                 .foregroundStyle(rowRole.tint)
                 .frame(width: AppSpacing.xl, height: AppSpacing.xl)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: AppSpacing.xs) {
                 Text(rowRole.label)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
 
                 if let point {
                     Text(point.displayText)
-                        .font(AppFont.body)
-                        .foregroundStyle(AppColor.textPrimary)
+                        .appGlassType(.t15)
+                        .foregroundStyle(AppGlassColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text(isActive ? MapPickerCopy.hint : MapPickerCopy.resolving)
-                        .font(AppFont.body)
-                        .foregroundStyle(AppColor.textDisabled)
+                        .appGlassType(.t15)
+                        .foregroundStyle(AppGlassColor.ink3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -568,12 +562,13 @@ public struct MapPickerContent: View {
                 style: .primary,
                 // 双点模式两个点都落下才能确认（只有一个点就下单等于把终点留空）；
                 // 单字段模式只看锁定字段那一点（T410）。
-                isEnabled: canConfirm
+                isEnabled: canConfirm,
+                glass: true
             ) {
                 onConfirm()
             }
 
-            AppButton(MapPickerCopy.back, style: .text) {
+            AppButton(MapPickerCopy.back, style: .text, glass: true) {
                 onBack()
             }
         }
@@ -792,7 +787,9 @@ public struct MapPickerView: View {
                 searchModel.query = ""
                 searchModel.query = current
             },
-            isFocused: Binding(get: { isSearchFocused }, set: { isSearchFocused = $0 })
+            isFocused: Binding(get: { isSearchFocused }, set: { isSearchFocused = $0 }),
+            // T860：顶部搜索条走 T870 的玻璃皮肤（玻璃卡 + 文字清除 + 玻璃建议卡）。
+            style: .glass
         )
     }
 
@@ -1123,14 +1120,8 @@ public struct MapPickerView: View {
                 onBack: onBack
             )
             .padding(AppSpacing.md)
-            .background(
-                RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                    .fill(AppColor.surface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                    .strokeBorder(AppColor.border, lineWidth: AppStroke.hairline)
-            )
+            // T860（玻璃重设计 ④）：底部面板由实底白卡 → L3 浮层玻璃卡（圆角 28）。
+            .glassSurface(.floating, radius: AppGlassRadius.card)
             .padding(AppSpacing.md)
         }
         .frame(maxHeight: .infinity, alignment: .bottom)
@@ -1184,15 +1175,14 @@ public struct MapPickerView: View {
 
     /// 地图标记。P 与 D 颜色不同（M-03-05），当前选中那一个放大。
     private func marker(role markerRole: MapPickerRole, isActive: Bool) -> some View {
-        Image(systemName: markerRole.symbol)
-            .font(AppFont.caption)
-            .foregroundStyle(AppColor.onPrimary)
+        AppGlyphView(markerRole == .pickup ? .pickup : .dropoff, size: 13, weight: .regular)
+            .foregroundStyle(AppGlassColor.btnInk)
             .frame(
                 width: isActive ? AppTouchTarget.minimum : AppSpacing.xl,
                 height: isActive ? AppTouchTarget.minimum : AppSpacing.xl
             )
             .background(Circle().fill(markerRole.tint))
-            .overlay(Circle().strokeBorder(AppColor.surface, lineWidth: AppStroke.hairline))
+            .overlay(Circle().strokeBorder(AppGlassColor.glassBorder, lineWidth: AppStroke.hairline))
             .accessibilityHidden(true)
     }
 }

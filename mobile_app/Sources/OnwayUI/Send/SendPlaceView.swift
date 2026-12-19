@@ -339,9 +339,10 @@ public struct SendPlaceContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            AppStepBar(current: 2, total: 4)
+            // T860（玻璃重设计 ④）：步骤条玻璃档 + 玻璃卡。
+            AppStepBar(current: 2, total: 4, glass: true)
 
-            CardContainer {
+            CardContainer(glass: .glassStrong) {
                 VStack(alignment: .leading, spacing: 0) {
                     placeRow(.pickup)
                     AppFormDivider()
@@ -370,7 +371,9 @@ public struct SendPlaceContent: View {
                     )
                     searchingField = nil
                 },
-                onCancel: { searchingField = nil }
+                onCancel: { searchingField = nil },
+                // T860：搜索面板走 T870 的玻璃皮肤。
+                style: .glass
             )
         }
         .presentationCornerRadius(AppRadius.sheet)
@@ -429,19 +432,18 @@ public struct SendPlaceContent: View {
         AppFormRow(
             icon: field.icon,
             label: SendPlaceCopy.label(for: field),
-            errorMessage: error(for: field)
+            errorMessage: error(for: field),
+            glass: true
         ) {
             // 用 `Button { } label:` 而不是 `onTapGesture`：
             // 前者会被 VoiceOver 读成「按钮」，后者只读成一段文字，
             // 读屏用户不知道这里可以点。`.buttonStyle(.plain)` 去掉系统按钮的外观，
             // 视觉完全由下面这坨自绘决定。
             HStack(alignment: .center, spacing: AppSpacing.sm) {
-                Button {
-                    searchingField = field
-                } label: {
+                // T860：裸 Button → AppPlainButton（原生 Button + .plain，按钮语义不变）。
+                AppPlainButton(action: { searchingField = field }) {
                     rowContent(field)
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel(accessibilityLabel(for: field))
 
                 mapKey(for: field)
@@ -461,16 +463,16 @@ public struct SendPlaceContent: View {
                 if isSelected {
                     // 主地名：**绝不截断**（§1.2）。地名被截断等于没说清去哪。
                     Text(value)
-                        .font(AppFont.body)
-                        .foregroundStyle(AppColor.textPrimary)
+                        .appGlassType(.t15)
+                        .foregroundStyle(AppGlassColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
 
                     // 详细地址：有才显示。没有就只留一行地名，
                     // 不占一个空行（空行会让卡片看起来缺了一块）。
                     if let detail = selections[field]?.detail {
                         Text(detail)
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppColor.textSecondary)
+                            .appGlassType(.t13)
+                            .foregroundStyle(AppGlassColor.ink2)
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .fixedSize(horizontal: false, vertical: true)
@@ -479,13 +481,13 @@ public struct SendPlaceContent: View {
                     // 未选态：一句动作提示 + 一句「该写什么」。
                     // 两句都借用既有 key（本卡不能改 L10n），见 SendPlaceCopy 的注释。
                     Text(SendPlaceCopy.searchPlaceholder(for: field))
-                        .font(AppFont.body)
-                        .foregroundStyle(AppColor.textDisabled)
+                        .appGlassType(.t15)
+                        .foregroundStyle(AppGlassColor.ink3)
                         .fixedSize(horizontal: false, vertical: true)
 
                     Text(SendPlaceCopy.searchHint(for: field))
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textDisabled)
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.ink3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -494,9 +496,8 @@ public struct SendPlaceContent: View {
 
             // 箭头：告诉用户「这里点进去还有一层」。
             // 未选与已选都显示 —— 未选时它是「去选」，已选时它是「去改」。
-            Image(systemName: AppIcon.Nav.forward)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textDisabled)
+            AppGlyphView(.forward, size: 13, weight: .regular)
+                .foregroundStyle(AppGlassColor.ink3)
                 .accessibilityHidden(true)
         }
         // 撑满整行，让点击热区横跨卡片宽度（抠在文字上会让行尾一段点不到）
@@ -526,16 +527,14 @@ public struct SendPlaceContent: View {
     /// 而不是 `onTapGesture` 是因为它必须能被 VoiceOver 单独朗读/点到
     /// （onTapGesture 在快照与读屏里都是「一段文字」，见 placeRow 注释）。
     private func mapKey(for field: SendPlaceField) -> some View {
-        Button {
-            mapField = field
-        } label: {
-            Image(systemName: "map")
-                .font(AppFont.body)
-                .foregroundStyle(AppColor.primary)
+        // T860：裸 Button → AppPlainButton + L2 玻璃图标钮 + AppGlyphView(.map)。
+        AppPlainButton(action: { mapField = field }) {
+            AppGlyphView(.map, size: 20, weight: .semibold)
+                .foregroundStyle(AppGlassColor.teal)
                 .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
+                .glassSurface(.glassStrong, radius: AppGlassRadius.iconButton)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(SendPlaceCopy.pickOnMap)
     }
 
@@ -570,7 +569,8 @@ public struct SendPlaceContent: View {
     private var swapRow: some View {
         HStack {
             Spacer()
-            Button {
+            // T860：裸 Button + Font.system(size:) → AppPlainButton + AppGlyphView(.swap)。
+            AppPlainButton(action: {
                 let p = draft.pickup
                 draft.pickup = draft.dropoff
                 draft.dropoff = p
@@ -579,16 +579,14 @@ public struct SendPlaceContent: View {
                 let pickupSelection = selections[.pickup]
                 selections[.pickup] = selections[.dropoff]
                 selections[.dropoff] = pickupSelection
-            } label: {
-                Image(systemName: AppIcon.Field.swap)
-                    .font(.system(size: 14, weight: .medium))
+            }) {
+                AppGlyphView(.swap, size: 16, weight: .medium)
                     .foregroundStyle(
-                        draft.canSwap ? AppColor.primary : AppColor.textDisabled
+                        draft.canSwap ? AppGlassColor.teal : AppGlassColor.ink3
                     )
                     .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .disabled(!draft.canSwap)
             .accessibilityLabel(SendPlaceCopy.swap)
             Spacer()
@@ -657,30 +655,53 @@ public struct SendPlaceView: View {
         draft.validate() == nil
     }
 
+    /// T860：玻璃化后本页不再用 `AppScreen`（它硬编码纯色 canvas 底），
+    /// 改为 `AppGlassCanvas` + `ScrollView` + `AppGlassPageHeader`（带返回圆钮与玻璃步骤条）
+    /// + `AppFooterBar`。主按钮仍是固定在底部的 `AppButton`（玻璃档），禁用规则不变。
+    @Environment(\.dismiss) private var dismiss
+
     public var body: some View {
-        AppScreen(
-            title: SendPlaceCopy.title,
-            subtitle: SendPlaceCopy.subtitle,
-            content: {
-                SendPlaceContent(
-                    draft: $draft,
-                    locationProvider: locationProvider
-                )
-            },
-            footer: {
+        ZStack {
+            AppGlassCanvas()
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                    AppGlassPageHeader(
+                        title: SendPlaceCopy.title,
+                        subtitle: SendPlaceCopy.subtitle,
+                        backLabel: L10n.text("map.picker.back"),
+                        onBack: { dismiss() }
+                    )
+                    SendPlaceContent(
+                        draft: $draft,
+                        locationProvider: locationProvider
+                    )
+                }
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.bottom, AppSpacing.xxl + AppSpacing.xxl)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            AppFooterBar {
                 // ── 主按钮固定在底栏（T609，照 B1 #215 范例）──
-                // 键盘弹起时底栏被顶到键盘上方，与键盘距离恒定；收起时回安全区。
                 AppButton(
                     SendPlaceCopy.next,
                     style: .primary,
-                    isEnabled: isNextEnabled
+                    isEnabled: isNextEnabled,
+                    glass: true
                 ) {
                     // 双保险：即使有人把按钮的 isEnabled 接错，也不会在非法状态下前进。
                     guard isNextEnabled else { return }
                     onNext(draft)
                 }
             }
-        )
+        }
+        #if os(iOS)
+        // 与首页一致：玻璃页头替代系统导航栏（返回圆钮已由 AppGlassPageHeader 提供）。
+        .toolbar(.hidden, for: .navigationBar)
+        #endif
     }
 }
 

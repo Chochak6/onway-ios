@@ -219,32 +219,20 @@ private func advanceTitle(for status: OrderStatus) -> String? {
 
 // MARK: - 内容层
 
-/// C8 的内容层。无状态，可离屏渲染（快照拍这一层）。
+/// C8 的内容层。无状态，可离屏渲染（快照拍内容层或 `OrderProgressGlassScreen(scrolling: false)`）。
+///
+/// T866 玻璃重设计（对照设计 29）：状态卡（大状态 + 4 个玻璃进度节点）、下一步卡、
+/// 详情/致电/收现金卡、底部 forwardOnly 说明 + 唯一玻璃推进按钮。
+/// 状态机预检、按钮禁用条件、全部数据字段与 L10n 文案不变。
 public struct OrderProgressContent: View {
 
     private let job: OrderProgressJob
-    /// 推进按钮是否可用。
-    ///
-    /// 与 `onAdvance` 分开：`onAdvance` 表达「点了要做什么」，这个表达
-    /// 「现在能不能点」。状态推进要落库而状态机还没后端，生产路径传 `false` ——
-    /// 页面可达、信息可读，但按钮明确禁用，不给「点了以为已送达」的空回调。
     private let isActionAvailable: Bool
     private let onAdvance: (OrderStatus) -> Void
     private let onInvalidAdvance: () -> Void
     private let onCall: (String) -> Void
-    /// 推进失败提示（T591）：装配层回填，非 nil 时在按钮卡上方留页展示
-    /// 错误横幅沿用既有承运页面同款 errorBanner 款式（T591）。
-    /// 内容层不持有「失败了」这件事本身——它只画出来，状态仍不变、
-    /// 按钮仍可再点（留页可重试）。
     private let errorMessage: String?
 
-    /// - Parameters:
-    ///   - job: 订单信息与当前状态。
-    ///   - onAdvance: 本地预检**通过**后回调，参数是目标状态。上层负责真正发请求。
-    ///   - onInvalidAdvance: 预检失败时回调。默认什么都不做——
-    ///     这一页不改状态，刷新是上层的事。
-    ///   - onCall: 点「Call」，参数是寄件人电话号。无号时内容层不渲染该行。
-    ///   - errorMessage: 推进失败文案（T591）。nil = 不显示横幅。
     public init(
         job: OrderProgressJob,
         isActionAvailable: Bool = true,
@@ -264,83 +252,138 @@ public struct OrderProgressContent: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
             statusCard
-            infoCard
-            senderCard
 
             errorBanner
 
             if let next = nextStep(for: job.status), let title = advanceTitle(for: job.status) {
-                nextStepCard(target: next, title: title)
+                nextStepCard
+                detailsCard
+                advanceBlock(target: next, title: title)
             } else if job.status == .delivered {
+                detailsCard
                 completeCard
+            } else {
+                // PENDING / CANCELLED：还没接单或被取消，没有可推进的动作 ——
+                // 不画推进按钮（旧口径保留）；详情字段仍完整展示。
+                detailsCard
             }
-            // 其余情况（PENDING / CANCELLED）不画第 4 张卡：
-            // 这一页是「履约推进」，还没接单或被取消的单没有可推进的动作。
-            // 加一个灰按钮比不显示更糟——用户会一直点它。
         }
     }
 
     // MARK: 推进失败横幅（T591）
 
-    /// 失败横幅（T591 既有 errorBanner 同款）：
-    /// dangerBg 底 + danger 三角图标 + 正文色文字，非 nil 才渲染，
-    /// nil 时整块不存在（不是画一条空横幅）。
     @ViewBuilder
     private var errorBanner: some View {
         if let errorMessage, !errorMessage.isEmpty {
             HStack(spacing: AppSpacing.xs) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(AppColor.danger)
+                AppGlyphView(.warning, size: 15, weight: .regular)
+                    .foregroundStyle(AppGlassColor.danger)
+                    .accessibilityHidden(true)
                 Text(errorMessage)
-                    .font(AppFont.callout)
-                    .foregroundStyle(AppColor.textPrimary)
-                Spacer()
+                    .appGlassType(.t15)
+                    .foregroundStyle(AppGlassColor.ink)
+                Spacer(minLength: 0)
             }
             .padding(AppSpacing.md)
-            .background(AppColor.dangerBg, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassSurface(.glass, radius: AppGlassRadius.field)
+            .overlay {
+                RoundedRectangle(cornerRadius: AppGlassRadius.field, style: .continuous)
+                    .strokeBorder(AppGlassColor.danger, lineWidth: AppGlassControlMetrics.errorBorderWidth)
+            }
             .accessibilityElement(children: .combine)
         }
     }
 
-    // MARK: 当前状态
+    // MARK: 当前状态（设计 29 · 状态 + 4 节点进度）
 
     private var statusCard: some View {
-        CardContainer {
-            HStack(spacing: AppSpacing.md) {
-                Image(systemName: AppIcon.symbol(for: job.status))
-                    .font(AppFont.title)
-                    .foregroundStyle(AppColor.primary)
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+        AppGlassCard(.glass) {
+            VStack(alignment: .leading, spacing: AppSpacing.md) {
+                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+                    AppGlyphView(statusGlyph(for: job.status), size: 20, weight: .semibold)
+                        .foregroundStyle(AppGlassColor.teal)
+                        .accessibilityHidden(true)
                     Text(OrderProgressCopy.statusTitle(job.status))
-                        .font(AppFont.title)
-                        .foregroundStyle(AppColor.textPrimary)
-
-                    // hint 与状态标题相同时**不画第二行**。
-                    //
-                    // 只有 DELIVERED 会撞上：标题是 `Delivered`，设计稿的 hint
-                    // 也写 `Delivered`（C8ProgressScreen.swift 的 `hint` 分支）。
-                    // 那是 mockup 的疏漏 —— 同一张卡上两行一模一样的字，
-                    // 读起来像渲染了两次，而不是信息。
-                    //
-                    // 用「相等就不画」而不是给 DELIVERED 单独 return ""：
-                    // 后者是把一个渲染规则写进内容函数，将来某个状态的文案
-                    // 又撞上时还得再改一次。
-                    if !hintText.isEmpty, hintText != OrderProgressCopy.statusTitle(job.status) {
-                        Text(hintText)
-                            .font(AppFont.subheadline)
-                            .foregroundStyle(AppColor.textSecondary)
-                    }
+                        .appGlassType(.t22)
+                        .foregroundStyle(AppGlassColor.teal)
+                    Spacer(minLength: AppSpacing.xs)
                 }
 
-                Spacer(minLength: AppSpacing.xs)
+                // 仅 PENDING / CANCELLED：没有「下一步」卡时，hint 留在状态卡里，
+                // 不让既有提示信息丢失（有下一步卡时 hint 是那张卡的大标题，不重复画）。
+                if !hintText.isEmpty,
+                   hintText != OrderProgressCopy.statusTitle(job.status),
+                   nextStep(for: job.status) == nil,
+                   job.status != .delivered {
+                    Text(hintText)
+                        .appGlassType(.t15)
+                        .foregroundStyle(AppGlassColor.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                hairline
+
+                progressNodes
             }
         }
     }
 
-    /// hint 随状态变。文案里的地址/时刻用 `String(format:)` 填，
-    /// 不拼字符串 —— 不同语言的语序不同。
+    /// 4 个进度节点（设计 29 的四列圆点 + 标签）。文案只复用现有状态标题，不新增 L10n key。
+    private var progressNodes: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(Array(progressMilestones.enumerated()), id: \.offset) { index, label in
+                VStack(spacing: AppSpacing.xs) {
+                    Circle()
+                        .fill(index < progressCount ? AppGlassColor.teal : AppGlassColor.strip)
+                        .frame(width: AppSpacing.sm + 2, height: AppSpacing.sm + 2)
+                        .accessibilityHidden(true)
+                    Text(label)
+                        .appGlassType(.t11)
+                        .foregroundStyle(index < progressCount ? AppGlassColor.ink2 : AppGlassColor.ink3)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var progressMilestones: [String] {
+        [
+            OrderProgressCopy.statusTitle(.accepted),
+            OrderProgressCopy.statusTitle(.pickedUp),
+            OrderProgressCopy.statusTitle(.inTransit),
+            OrderProgressCopy.statusTitle(.delivered),
+        ]
+    }
+
+    /// 已点亮节点数：ACCEPTED=1 / PICKED_UP=2 / IN_TRANSIT=3 / DELIVERED=4；
+    /// PENDING、CANCELLED 均未达里程碑 = 0。
+    private var progressCount: Int {
+        switch job.status {
+        case .pending, .cancelled: return 0
+        case .accepted: return 1
+        case .pickedUp: return 2
+        case .inTransit: return 3
+        case .delivered: return 4
+        }
+    }
+
+    private func statusGlyph(for status: OrderStatus) -> AppGlyph {
+        switch status {
+        case .pending: return .clock
+        case .accepted: return .check
+        case .pickedUp: return .parcel
+        case .inTransit: return .truck
+        case .delivered: return .checkCircle
+        case .cancelled: return .close
+        }
+    }
+
+    /// hint 随状态变；文案里的地址/时刻用 `String(format:)` 填，不拼字符串。
     private var hintText: String {
         switch job.status {
         case .accepted:
@@ -348,8 +391,6 @@ public struct OrderProgressContent: View {
         case .pickedUp:
             return String(format: OrderProgressCopy.hintDeliver, job.dropoff)
         case .inTransit:
-            // 没有 ETA 时退回「送达至 X」：宁可少一个时间，
-            // 也不能显示 `Arriving today, ` 这种尾巴上挂个逗号的句子。
             guard let arrival = job.arrivalText else {
                 return String(format: OrderProgressCopy.hintDeliver, job.dropoff)
             }
@@ -361,127 +402,132 @@ public struct OrderProgressContent: View {
         }
     }
 
-    // MARK: 收送信息
+    // MARK: 下一步卡（设计 29 · 下一步 + hint + 寄件人）
 
-    private var infoCard: some View {
-        CardContainer {
+    private var nextStepCard: some View {
+        AppGlassCard(.glass) {
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                Text(OrderProgressCopy.nextStep)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
+
+                Text(hintText)
+                    .appGlassType(.t22)
+                    .foregroundStyle(AppGlassColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                hairline
+                    .padding(.vertical, AppSpacing.xs)
+
+                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+                    Text(OrderProgressCopy.senderRole)
+                        .appGlassType(.t15)
+                        .foregroundStyle(AppGlassColor.ink2)
+                    Spacer(minLength: AppSpacing.sm)
+                    VStack(alignment: .trailing, spacing: AppSpacing.xs) {
+                        Text(job.senderName)
+                            .appGlassType(.t17)
+                            .foregroundStyle(AppGlassColor.ink)
+                            .multilineTextAlignment(.trailing)
+                        Text(job.senderDetail)
+                            .appGlassType(.t13)
+                            .foregroundStyle(AppGlassColor.ink2)
+                            .multilineTextAlignment(.trailing)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    /// 详情卡：取件 / 送达 / 包裹 / 致电（有号才渲染） / 收现金（有到付才渲染）。
+    private var detailsCard: some View {
+        AppGlassCard(.glass) {
+            VStack(alignment: .leading, spacing: AppSpacing.md) {
                 AppKeyValueRow(
                     label: OrderProgressCopy.pickupLabel,
                     value: job.pickup,
+                    glass: true
                 )
                 AppKeyValueRow(
                     label: OrderProgressCopy.dropoffLabel,
                     value: job.dropoff,
+                    glass: true
                 )
                 AppKeyValueRow(
                     label: OrderProgressCopy.parcelLabel,
                     value: job.parcel,
+                    glass: true
                 )
+
+                // 电话只在已接单后由服务端下发；没有号码时不画按钮（死按钮禁令保留）。
+                if let phone = job.senderPhone, !phone.isEmpty {
+                    AppPlainButton(action: { onCall(phone) }) {
+                        HStack(spacing: AppSpacing.xs) {
+                            AppGlyphView(.phone, size: 15, weight: .medium)
+                                .foregroundStyle(AppGlassColor.teal)
+                                .accessibilityHidden(true)
+                            Text(OrderProgressCopy.call)
+                                .appGlassType(.t15)
+                                .fontWeight(.medium)
+                                .foregroundStyle(AppGlassColor.teal)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, AppSpacing.md)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(minHeight: AppTouchTarget.minimum)
+                        .glassSurface(.soft, radius: AppRadius.capsule)
+                        .contentShape(Capsule())
+                    }
+                }
 
                 if let cash = job.collectCash {
                     hairline
                     AppKeyValueRow(
                         label: OrderProgressCopy.collectCashLabel,
                         value: cash.displayString,
-                        valueTint: AppColor.primary
+                        valueTint: AppGlassColor.teal,
+                        glass: true
                     )
                 }
             }
         }
     }
 
-    /// 1pt 分隔线。
-    ///
-    /// 用 `AppStroke.hairline` 而不是 `Divider()`：`Divider` 的粗细由系统定，
-    /// 深浅色下不一致；项目此前没有描边 token，这里是第一个用它的地方。
     private var hairline: some View {
         Rectangle()
-            .fill(AppColor.outline)
+            .fill(AppGlassColor.strip)
             .frame(height: AppStroke.hairline)
     }
 
-    // MARK: 寄件人
+    // MARK: 唯一的下一步（设计 29 · 底部说明 + 主按钮）
 
-    private var senderCard: some View {
-        CardContainer(isInteractive: true) {
-            HStack(spacing: AppSpacing.md) {
-                Image(systemName: AppIcon.Field.person)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .accessibilityHidden(true)
+    private func advanceBlock(target: OrderStatus, title: String) -> some View {
+        VStack(spacing: AppSpacing.sm) {
+            Text(OrderProgressCopy.forwardOnly)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.ink3)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
 
-                VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                    Text(job.senderName)
-                        .font(AppFont.body.weight(.medium))
-                        .foregroundStyle(AppColor.textPrimary)
-                    Text(job.senderDetail)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                }
+            AppButton(title, style: .primary, isEnabled: isActionAvailable, glass: true) {
+                advance(to: target)
+            }
 
-                Spacer(minLength: AppSpacing.xs)
-
-                // 电话只在已接单后由服务端下发（`CarrierBrief.phone` 同口径）。
-                // 没有号码时**不画按钮** —— 画一个点了没反应的「Call」比没有更糟（死按钮）。
-                if let phone = job.senderPhone, !phone.isEmpty {
-                    // 与 C4 的「Change」同一取舍：不用 `AppButton(.text)`，
-                    // 那会把行内小字撑成一个视觉上的主按钮。
-                    // G-14 禁的是裸 `Button(` 构造，不是禁「可点的文字」。
-                    // T804：改走 `AppPlainButton`（原生 Button + `.plain`），行内字样式照旧、语义由系统给。
-                    AppPlainButton(action: { onCall(phone) }) {
-                        Text(OrderProgressCopy.call)
-                            .font(AppFont.caption.weight(.medium))
-                            .foregroundStyle(AppColor.primary)
-                            .frame(minHeight: AppTouchTarget.minimum)
-                            .contentShape(Rectangle())
-                    }
-                }
+            // 禁用必须附理由：不可用时在按钮下方补原因，不只靠灰按钮。
+            if !isActionAvailable {
+                Text(OrderProgressCopy.advanceUnavailable)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink3)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .padding(.top, AppSpacing.xs)
     }
 
-    // MARK: 唯一的下一步
-
-    /// 下一步卡。**这一页只有这一个推进按钮**，见文件头的设计约束。
-    private func nextStepCard(target: OrderStatus, title: String) -> some View {
-        CardContainer {
-            VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                Text(OrderProgressCopy.nextStep)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
-
-                AppButton(title, style: .primary, isEnabled: isActionAvailable) {
-                    advance(to: target)
-                }
-
-                // 禁用必须附理由（§1.6）：不可用时在按钮下方补一句原因，
-                // 不只靠灰掉的按钮让用户猜。可用时整行不渲染，基线不变。
-                if !isActionAvailable {
-                    Text(OrderProgressCopy.advanceUnavailable)
-                        .font(AppFont.captionSmall)
-                        .foregroundStyle(AppColor.textDisabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                HStack(spacing: AppSpacing.xs) {
-                    Image(systemName: AppIcon.Field.info)
-                        .font(AppFont.captionSmall)
-                        .foregroundStyle(AppColor.textDisabled)
-                        .accessibilityHidden(true)
-                    Text(OrderProgressCopy.forwardOnly)
-                        .font(AppFont.captionSmall)
-                        .foregroundStyle(AppColor.textDisabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-    }
-
-    /// 本地预检后再回调。
-    ///
-    /// 不吞错：预检失败走 `onInvalidAdvance`，让上层刷新。
-    /// 这里**不弹任何提示** —— 这一层没有错误展示的位置，也不该自己造一个。
+    /// 本地预检后再回调；不吞错（预检失败走 onInvalidAdvance，让上层刷新）。
     private func advance(to target: OrderStatus) {
         do {
             try OrderStateMachine.validate(from: job.status, to: target)
@@ -491,23 +537,26 @@ public struct OrderProgressContent: View {
         }
     }
 
-    // MARK: 完成
+    // MARK: 完成（玻璃完成卡；到付金额由数据决定）
 
     private var completeCard: some View {
-        CardContainer {
+        AppGlassCard(.glass) {
             VStack(spacing: AppSpacing.sm) {
-                Image(systemName: AppIcon.symbol(for: .delivered))
-                    .font(AppFont.titleLarge)
-                    .foregroundStyle(AppColor.success)
-                    .accessibilityHidden(true)
+                ZStack {
+                    Circle().fill(AppGlassColor.soft)
+                    AppGlyphView(.checkCircle, size: 28, weight: .regular)
+                        .foregroundStyle(AppGlassColor.ok)
+                }
+                .frame(width: AppSpacing.xxl * 2, height: AppSpacing.xxl * 2)
+                .accessibilityHidden(true)
 
                 Text(OrderProgressCopy.jobComplete)
-                    .font(AppFont.headline)
-                    .foregroundStyle(AppColor.textPrimary)
+                    .appGlassType(.t22)
+                    .foregroundStyle(AppGlassColor.ink)
 
                 Text(completeMessage)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -515,31 +564,25 @@ public struct OrderProgressContent: View {
         }
     }
 
-    /// 完成卡的一句话。到付金额由数据决定，句子由 L10n 决定。
     private var completeMessage: String {
         guard let cash = job.collectCash else {
-            // 没有到付金额：不拼「收 RM 0.00」。
             return OrderProgressCopy.jobComplete
         }
         return String(format: OrderProgressCopy.completeMessage, cash.displayString)
     }
 }
 
-// MARK: - 外壳
+// MARK: - 外壳（T866 玻璃页）
 
-/// C8 页面外壳。套 `AppScreen` 提供大标题与返回。
-///
-/// 副标题是订单号 —— 承运方同一时间可能只跑一单，但订单号是他对账时
-/// 唯一能报出来的标识，不放副标题就得进详情页才看得到。
+/// C8 页面外壳：`AppGlassCanvas` + `AppGlassPageHeader`（标题/副标题仍为 title/orderNumber）。
+/// 推入页隐藏系统导航栏与 TabBar；返回走原生 dismiss。
 public struct OrderProgressView: View {
 
     private let job: OrderProgressJob
-    /// 透传给内容层，见 `OrderProgressContent.isActionAvailable`。
     private let isActionAvailable: Bool
     private let onAdvance: (OrderStatus) -> Void
     private let onInvalidAdvance: () -> Void
     private let onCall: (String) -> Void
-    /// 透传给内容层，见 `OrderProgressContent.errorMessage`。
     private let errorMessage: String?
 
     public init(
@@ -559,10 +602,58 @@ public struct OrderProgressView: View {
     }
 
     public var body: some View {
-        AppScreen(
-            title: OrderProgressCopy.title,
-            subtitle: job.orderNumber
-        ) {
+        OrderProgressGlassScreen(
+            job: job,
+            isActionAvailable: isActionAvailable,
+            onAdvance: onAdvance,
+            onInvalidAdvance: onInvalidAdvance,
+            onCall: onCall,
+            errorMessage: errorMessage,
+            scrolling: true
+        )
+    }
+}
+
+/// 内部玻璃页面；`scrolling: false` 只供离屏快照（ImageRenderer 不布局 ScrollView）。
+struct OrderProgressGlassScreen: View {
+
+    let job: OrderProgressJob
+    let isActionAvailable: Bool
+    let onAdvance: (OrderStatus) -> Void
+    let onInvalidAdvance: () -> Void
+    let onCall: (String) -> Void
+    let errorMessage: String?
+    var scrolling: Bool = true
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            AppGlassCanvas()
+            if scrolling {
+                ScrollView {
+                    pageContent
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                pageContent
+            }
+        }
+        #if os(iOS)
+        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
+        #endif
+    }
+
+    private var pageContent: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            AppGlassPageHeader(
+                title: OrderProgressCopy.title,
+                subtitle: job.orderNumber,
+                backLabel: L10n.text("map.picker.back"),
+                onBack: { dismiss() }
+            )
             OrderProgressContent(
                 job: job,
                 isActionAvailable: isActionAvailable,
@@ -572,6 +663,10 @@ public struct OrderProgressView: View {
                 errorMessage: errorMessage
             )
         }
+        .padding(.horizontal, AppSpacing.pageHorizontal)
+        .padding(.top, AppSpacing.xs)
+        .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
