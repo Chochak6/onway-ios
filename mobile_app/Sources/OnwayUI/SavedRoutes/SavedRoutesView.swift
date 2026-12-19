@@ -57,14 +57,35 @@ public struct SavedRoutesView: View {
     /// `OrdersListSampleData` 同一取舍）。协议补 `fetchMyRoutes()` 后这里换仓储取数。
     private let routes: [RouteSummary]
 
+    /// T867 玻璃页头的返回圆钮动作（pop 当前页）。
+    @Environment(\.dismiss) private var dismiss
+
     public init(routes: [RouteSummary]) {
         self.routes = routes
     }
 
     public var body: some View {
-        AppScreen(title: SavedRoutesCopy.title) {
-            SavedRoutesContent(routes: routes)
+        // T867 玻璃外壳：AppGlassCanvas + ScrollView + AppGlassPageHeader（返回圆钮 → dismiss）。
+        // 仍不自带 NavigationStack（宿主是首页的栈）；系统导航栏隐藏，避免与自绘页头叠两份。
+        ZStack(alignment: .top) {
+            AppGlassCanvas()
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                    AppGlassPageHeader(
+                        title: SavedRoutesCopy.title,
+                        backLabel: L10n.text("map.picker.back"),
+                        onBack: { dismiss() }
+                    )
+                    SavedRoutesContent(routes: routes)
+                }
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
         }
+        .modifier(GlassNavBarHiddenModifier())
     }
 }
 
@@ -97,11 +118,12 @@ public struct SavedRoutesContent: View {
     /// 每行：图标 + 路线名（起终点坐标）+ 出发时间。
     /// **不可点**（见文件头注释）：详情页未落地，不画 chevron、不挂动作。
     private func listContent(routes: [RouteSummary]) -> some View {
-        CardContainer(padding: .compact) {
+        CardContainer(padding: .compact, glass: .glass) {
             VStack(spacing: 0) {
                 ForEach(Array(routes.enumerated()), id: \.offset) { index, route in
+                    // T867 玻璃档行：AppListRow(glyph:) = 40×40 soft 图标托 + AppGlyphView + t17/ink 标题 + t13/ink2 副标。
                     AppListRow(
-                        symbol: AppIcon.Field.saved,
+                        glyph: .saved,
                         title: Self.routeName(for: route),
                         subtitle: Self.departureText(for: route)
                     )
@@ -109,7 +131,7 @@ public struct SavedRoutesContent: View {
                     .accessibilityElement(children: .combine)
 
                     if index < routes.count - 1 {
-                        AppFormDivider()
+                        AppFormDivider(glass: true)
                     }
                 }
             }
@@ -123,10 +145,10 @@ public struct SavedRoutesContent: View {
         EmptyStateView(
             variant: .noData,
             title: SavedRoutesCopy.emptyTitle,
-            message: SavedRoutesCopy.emptyBody
+            message: SavedRoutesCopy.emptyBody,
+            style: .glass
         )
         .frame(maxWidth: .infinity)
-        .padding(.top, AppSpacing.xxl)
     }
 
 

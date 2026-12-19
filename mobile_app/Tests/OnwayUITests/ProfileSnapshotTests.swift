@@ -45,7 +45,9 @@ final class ProfileSnapshotTests: XCTestCase {
     /// 第一版给的 700 差 5pt，页脚最后一行正好压在底边上 —— 这种「差一点」
     /// 在基线里看起来像「本来就这么贴底」，很容易被后来的人当成设计意图。
     /// 留 55pt 余量，让页脚下方明确是空白。
-    private let height: CGFloat = 760
+    /// T867 玻璃化后字阶加大（t22/t13）内容变高（实测 > 760，会把头像/页脚裁掉）；
+    /// 抬到 900 留足余量，基线仍是整页内容不被裁切。
+    private let height: CGFloat = 900
 
     // MARK: - 脚手架
 
@@ -54,10 +56,13 @@ final class ProfileSnapshotTests: XCTestCase {
     /// 不套 `AppColor.background` 的话画布是透明的，
     /// 深色基线在透明底上肉眼分不出深色到底生效没有。
     private func stage<V: View>(_ view: V) -> some View {
-        view
-            .padding(AppSpacing.pageHorizontal)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
+        // T867 玻璃重设计：页面底换成 AppGlassCanvas（与 ProfileView 玻璃外壳一致）。
+        ZStack(alignment: .top) {
+            AppGlassCanvas()
+            view
+                .padding(AppSpacing.pageHorizontal)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
     }
 
     // MARK: - 像素基线

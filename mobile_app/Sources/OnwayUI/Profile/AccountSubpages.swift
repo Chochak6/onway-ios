@@ -24,9 +24,9 @@
 // 导航形态：只用内容层，不自带栈
 // ─────────────────────────────────────────────────────────────────
 // 六页是被「我的」Tab 的 `NavigationStack` push 进来的子页。
-// 本文件所有页面都用 `AppScreen` 套内容层，**不自带 `NavigationStack`** ——
-// 再套一层内层栈就是两个返回键（与 T180 / #132 同一类缺陷，
-// 本项目踩过两次）。
+// T867 玻璃重设计：本文件所有页面都用 `AccountGlassScreen`（AppGlassCanvas +
+// ScrollView + AppGlassPageHeader）套内容层，**不自带 `NavigationStack`** ——
+// 再套一层内层栈就是两个返回键（与 T180 / #132 同一类缺陷，本项目踩过两次）。
 //
 // ─────────────────────────────────────────────────────────────────
 // 文案：全部走 L10n，集中在 `AccountSubpageCopy`
@@ -131,6 +131,61 @@ public struct AccountProfileSummary: Equatable, Sendable {
     )
 }
 
+// MARK: - 「我的」子页共用玻璃外壳（T867）
+
+/// 「我的」六个子页的玻璃壳：`AppGlassCanvas` 画布 + `ScrollView` +
+/// `AppGlassPageHeader`（返回圆钮 → `dismiss()`）。**不自带 `NavigationStack`**：
+/// 六页都被「我的」Tab 的栈 push 进来（栈在 `ProfileView`）。
+///
+/// 系统导航栏由 `GlassNavBarHiddenModifier`（T862，见 Send/MatchesView.swift）隐藏，
+/// 避免系统返回键/大标题与自绘玻璃页头叠成两份。
+///
+/// 类型名以 `GlassScreen` 结尾：G-16 的 `is_glass_shell_view`（T889）按结构认
+/// 「页面 body 只包一个 `*GlassScreen` 壳 + 委托真实 Content」为外壳（免像素基线）；
+/// 视觉由各自 `*Content` 与真机/模拟器截图看守。
+struct AccountGlassScreen<Content: View>: View {
+
+    private let title: String
+    private let subtitle: String?
+    private let content: Content
+
+    @Environment(\.dismiss) private var dismiss
+
+    init(
+        title: String,
+        subtitle: String? = nil,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.content = content()
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            AppGlassCanvas()
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                    AppGlassPageHeader(
+                        title: title,
+                        subtitle: subtitle,
+                        backLabel: L10n.text("map.picker.back"),
+                        onBack: { dismiss() }
+                    )
+                    content
+                }
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .modifier(GlassNavBarHiddenModifier())
+    }
+}
+
 // MARK: - 1. 订单历史（复用现列表）
 
 /// 「我的」→ 订单历史。
@@ -148,20 +203,21 @@ public struct OrderHistoryPage: View {
     public init() {}
 
     public var body: some View {
-        AppScreen(
+        AccountGlassScreen(
             title: MeCopy.rowOrderHistory,
             subtitle: OrdersListCopy.countSubtitle(
                 OrdersListSampleData.orders(in: section).count
-            )
-        ) {
-            OrdersListContent(
-                section: section,
-                orders: OrdersListSampleData.orders(in: section),
-                onSelectSection: { section = $0 },
-                // 本期无订单详情页：空回调比假提示诚实（与 B2/C2 一致）。
-                onSelectOrder: { _ in }
-            )
-        }
+            ),
+            content: {
+                OrdersListContent(
+                    section: section,
+                    orders: OrdersListSampleData.orders(in: section),
+                    onSelectSection: { section = $0 },
+                    // 本期无订单详情页：空回调比假提示诚实（与 B2/C2 一致）。
+                    onSelectOrder: { _ in }
+                )
+            }
+        )
     }
 }
 
@@ -177,32 +233,33 @@ public struct PaymentMethodPage: View {
     public init() {}
 
     public var body: some View {
-        AppScreen(title: AccountSubpageCopy.paymentTitle) {
-            VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                CardContainer {
-                    VStack(alignment: .leading, spacing: AppSpacing.md) {
-                        HStack(spacing: AppSpacing.md) {
-                            Image(systemName: AppIcon.Field.money)
-                                .font(AppFont.title)
-                                .foregroundStyle(AppColor.primary)
-                                .accessibilityHidden(true)
+        AccountGlassScreen(title: AccountSubpageCopy.paymentTitle, content: { PaymentMethodContent() })
+    }
+}
 
-                            VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                                Text(AccountSubpageCopy.paymentCashNote)
-                                    .font(AppFont.body)
-                                    .foregroundStyle(AppColor.textPrimary)
-                                    .fixedSize(horizontal: false, vertical: true)
+/// 支付方式内容层（玻璃卡 + 现金口径）。
+struct PaymentMethodContent: View {
 
-                                Text(AccountSubpageCopy.paymentNoCard)
-                                    .font(AppFont.subheadline)
-                                    .foregroundStyle(AppColor.textSecondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                    }
+    var body: some View {
+        CardContainer(glass: .glass) {
+            HStack(spacing: AppSpacing.md) {
+                AppGlyphView(.money, size: 20, weight: .medium)
+                    .foregroundStyle(AppGlassColor.teal)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text(AccountSubpageCopy.paymentCashNote)
+                        .appGlassType(.t15)
+                        .foregroundStyle(AppGlassColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text(AccountSubpageCopy.paymentNoCard)
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -219,46 +276,50 @@ public struct PaymentMethodPage: View {
 /// 用户的偏好必须还在。存的只是布尔值，无敏感数据，不需要进 Keychain。
 public struct NotificationsPage: View {
 
+    public init() {}
+
+    public var body: some View {
+        AccountGlassScreen(title: AccountSubpageCopy.notificationsTitle, content: { NotificationsContent() })
+    }
+}
+
+/// 通知设置内容层：玻璃卡里的三个玻璃开关（`AppToggle(glass: true)`）。
+struct NotificationsContent: View {
+
     @AppStorage("prefs.notifications.orderUpdates") private var orderUpdates = true
     @AppStorage("prefs.notifications.matchResults") private var matchResults = true
     @AppStorage("prefs.notifications.systemNotices") private var systemNotices = true
 
-    public init() {}
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            Text(AccountSubpageCopy.notificationsIntro)
+                .appGlassType(.t15)
+                .foregroundStyle(AppGlassColor.ink2)
+                .fixedSize(horizontal: false, vertical: true)
 
-    public var body: some View {
-        AppScreen(title: AccountSubpageCopy.notificationsTitle) {
-            VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                Text(AccountSubpageCopy.notificationsIntro)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                CardContainer {
-                    VStack(alignment: .leading, spacing: 0) {
-                        // T698：三行各加副标题（T696 第二稿定版）。页内 VStack 组合
-                        // AppToggle + 副标题小字，不动 AppToggle 签名；开关关时
-                        // 副标题仍显（说明它关了什么），不靠颜色区分开关状态。
-                        notificationRow(
-                            label: AccountSubpageCopy.notificationsOrderUpdates,
-                            detail: AccountSubpageCopy.notificationsOrderUpdatesDetail,
-                            isOn: $orderUpdates
-                        )
-                        AppFormDivider()
-                        notificationRow(
-                            label: AccountSubpageCopy.notificationsMatchResults,
-                            detail: AccountSubpageCopy.notificationsMatchResultsDetail,
-                            isOn: $matchResults
-                        )
-                        AppFormDivider()
-                        notificationRow(
-                            label: AccountSubpageCopy.notificationsSystemNotices,
-                            detail: AccountSubpageCopy.notificationsSystemNoticesDetail,
-                            isOn: $systemNotices
-                        )
-                    }
+            CardContainer(glass: .glass) {
+                VStack(alignment: .leading, spacing: 0) {
+                    // T698：三行各加副标题（T696 第二稿定版）。页内 VStack 组合
+                    // AppToggle + 副标题小字，不动 AppToggle 签名；开关关时
+                    // 副标题仍显（说明它关了什么），不靠颜色区分开关状态。
+                    notificationRow(
+                        label: AccountSubpageCopy.notificationsOrderUpdates,
+                        detail: AccountSubpageCopy.notificationsOrderUpdatesDetail,
+                        isOn: $orderUpdates
+                    )
+                    AppFormDivider(glass: true)
+                    notificationRow(
+                        label: AccountSubpageCopy.notificationsMatchResults,
+                        detail: AccountSubpageCopy.notificationsMatchResultsDetail,
+                        isOn: $matchResults
+                    )
+                    AppFormDivider(glass: true)
+                    notificationRow(
+                        label: AccountSubpageCopy.notificationsSystemNotices,
+                        detail: AccountSubpageCopy.notificationsSystemNoticesDetail,
+                        isOn: $systemNotices
+                    )
                 }
-
-                Spacer(minLength: 0)
             }
         }
     }
@@ -266,10 +327,10 @@ public struct NotificationsPage: View {
     /// 一行通知开关 + 副标题（T698）：副标题在开关行下方，整行无障碍读整句。
     private func notificationRow(label: String, detail: String, isOn: Binding<Bool>) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
-            AppToggle(label: label, isOn: isOn)
+            AppToggle(label: label, isOn: isOn, glass: true)
             Text(detail)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -286,26 +347,28 @@ public struct NotificationsPage: View {
 /// 避免四行全开把这一屏撑出首屏。
 public struct HelpPage: View {
 
-    @State private var expandedIndex: Int?
-
     public init() {}
 
     public var body: some View {
-        AppScreen(title: AccountSubpageCopy.helpTitle) {
-            VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                CardContainer {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(AccountSubpageCopy.helpFaqs.enumerated()), id: \.offset) { index, faq in
-                            faqRow(question: faq.question, answer: faq.answer, index: index)
+        AccountGlassScreen(title: AccountSubpageCopy.helpTitle, content: { HelpContent() })
+    }
+}
 
-                            if index < AccountSubpageCopy.helpFaqs.count - 1 {
-                                AppFormDivider()
-                            }
-                        }
+/// 帮助内容层：玻璃卡里的 FAQ 手风琴（问题行用 `AppPlainButton`，不再用页面层裸 `Button`）。
+struct HelpContent: View {
+
+    @State private var expandedIndex: Int?
+
+    var body: some View {
+        CardContainer(glass: .glass) {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(AccountSubpageCopy.helpFaqs.enumerated()), id: \.offset) { index, faq in
+                    faqRow(question: faq.question, answer: faq.answer, index: index)
+
+                    if index < AccountSubpageCopy.helpFaqs.count - 1 {
+                        AppFormDivider(glass: true)
                     }
                 }
-
-                Spacer(minLength: 0)
             }
         }
     }
@@ -315,34 +378,33 @@ public struct HelpPage: View {
         let isExpanded = expandedIndex == index
 
         return VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            Button {
+            // T867：裸 Button → `AppPlainButton`（UIKit 原语，G-14 页面层不再有裸控件）。
+            AppPlainButton(action: {
                 withAnimation(.easeInOut(duration: 0.2)) {
                     expandedIndex = isExpanded ? nil : index
                 }
-            } label: {
+            }) {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.md) {
                     Text(question)
-                        .font(AppFont.body)
-                        .foregroundStyle(AppColor.textPrimary)
+                        .appGlassType(.t17)
+                        .foregroundStyle(AppGlassColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Image(systemName: AppIcon.Nav.forward)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
+                    AppGlyphView(.forward, size: 13, weight: .semibold)
+                        .foregroundStyle(AppGlassColor.ink2)
                         // 箭头随展开状态转 90°，与订单行/地址行的展开约定一致。
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                         .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityValue(isExpanded ? "expanded" : "collapsed")
 
             if isExpanded {
                 Text(answer)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .appGlassType(.t15)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                     .transition(.opacity)
             }
@@ -363,31 +425,35 @@ public struct PrivacyPage: View {
     public init() {}
 
     public var body: some View {
-        AppScreen(title: AccountSubpageCopy.privacyTitle) {
-            VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                privacySection(
-                    title: AccountSubpageCopy.privacyCollectedTitle,
-                    body: AccountSubpageCopy.privacyCollectedBody
-                )
-                privacySection(
-                    title: AccountSubpageCopy.privacyNotCollectedTitle,
-                    body: AccountSubpageCopy.privacyNotCollectedBody
-                )
+        AccountGlassScreen(title: AccountSubpageCopy.privacyTitle, content: { PrivacyContent() })
+    }
+}
 
-                Spacer(minLength: 0)
-            }
+/// 隐私内容层：两个「分组标题 + 玻璃卡正文」区块。
+struct PrivacyContent: View {
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            privacySection(
+                title: AccountSubpageCopy.privacyCollectedTitle,
+                body: AccountSubpageCopy.privacyCollectedBody
+            )
+            privacySection(
+                title: AccountSubpageCopy.privacyNotCollectedTitle,
+                body: AccountSubpageCopy.privacyNotCollectedBody
+            )
         }
     }
 
     /// 一个「标题 + 正文」区块，与个人页分组同一形态。
     private func privacySection(title: String, body: String) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
-            SectionHeader(title)
+            SectionHeader(title, glass: true)
 
-            CardContainer {
+            CardContainer(glass: .glass) {
                 Text(body)
-                    .font(AppFont.body)
-                    .foregroundStyle(AppColor.textPrimary)
+                    .appGlassType(.t15)
+                    .foregroundStyle(AppGlassColor.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -411,39 +477,48 @@ public struct AboutPage: View {
     }
 
     public var body: some View {
-        AppScreen(title: AccountSubpageCopy.aboutTitle) {
-            VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                CardContainer {
-                    VStack(alignment: .leading, spacing: 0) {
-                        readOnlyRow(
-                            label: AccountSubpageCopy.aboutNameLabel,
-                            value: profile.name
-                        )
-                        AppFormDivider()
-                        readOnlyRow(
-                            label: AccountSubpageCopy.aboutPhoneLabel,
-                            value: profile.phoneNumber
-                        )
-                        AppFormDivider()
-                        readOnlyRow(
-                            label: AccountSubpageCopy.aboutEmailLabel,
-                            value: profile.email
-                        )
-                    }
+        AccountGlassScreen(
+            title: AccountSubpageCopy.aboutTitle,
+            content: { AboutContent(profile: profile) }
+        )
+    }
+}
+
+/// 关于页内容层：玻璃卡三行只读资料（`AppFormRow(glass: true)`）+ 页脚说明。
+struct AboutContent: View {
+
+    let profile: AccountProfileSummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            CardContainer(glass: .glass) {
+                VStack(alignment: .leading, spacing: 0) {
+                    readOnlyRow(
+                        label: AccountSubpageCopy.aboutNameLabel,
+                        value: profile.name
+                    )
+                    AppFormDivider(glass: true)
+                    readOnlyRow(
+                        label: AccountSubpageCopy.aboutPhoneLabel,
+                        value: profile.phoneNumber
+                    )
+                    AppFormDivider(glass: true)
+                    readOnlyRow(
+                        label: AccountSubpageCopy.aboutEmailLabel,
+                        value: profile.email
+                    )
                 }
+            }
 
-                VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                    Text(AccountSubpageCopy.aboutCashNote)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                Text(AccountSubpageCopy.aboutCashNote)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
 
-                    Text(AccountSubpageCopy.aboutVersion)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                }
-
-                Spacer(minLength: 0)
+                Text(AccountSubpageCopy.aboutVersion)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
             }
         }
     }
@@ -454,10 +529,10 @@ public struct AboutPage: View {
     /// 但这里**不加图标**：三行同类信息，图标无区分价值，
     /// 清单式排版与 M-02 的「三行只读」描述一致。
     private func readOnlyRow(label: String, value: String) -> some View {
-        AppFormRow(icon: AppIcon.Field.person, label: label) {
+        AppFormRow(icon: AppIcon.Field.person, label: label, glass: true) {
             Text(value)
-                .font(AppFont.body)
-                .foregroundStyle(AppColor.textPrimary)
+                .appGlassType(.t15)
+                .foregroundStyle(AppGlassColor.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
