@@ -52,10 +52,13 @@ final class SavedRoutesSnapshotTests: XCTestCase {
     // MARK: - 脚手架
 
     private func stage<V: View>(_ view: V) -> some View {
-        view
-            .padding(AppSpacing.pageHorizontal)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
+        // T867 玻璃重设计：页面底换成 AppGlassCanvas（与 ProfileView 玻璃外壳一致）。
+        ZStack(alignment: .top) {
+            AppGlassCanvas()
+            view
+                .padding(AppSpacing.pageHorizontal)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
     }
 
     // MARK: - 有数据态

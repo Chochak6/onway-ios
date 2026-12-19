@@ -1,35 +1,4 @@
-// OnwayUIKit —— 玻璃重设计 token（T857，additive）
-//
-// 来源：docs/design/new design/redesign-2026-12-19/README.md §2（视觉规范）与 §3（旧→新映射）。
-// 旧 AppColor / AppRadius / AppFont **一个值都没改**：旧页面继续用旧 token，新页面/新控件
-// 逐步迁到 AppGlass*。两套并存是刻意的，避免一次打碎既有快照。
-//
-// ── 旧 token → 新 token 映射（README §3）──────────────────────────────────
-//   AppColor.canvas / background   → AppGlassCanvas / AppGlassColor.canvas（#EEF4F4 / #07110F + 光斑）
-//   AppColor.surface               → AppGlassLevel.glass（L1）/ .glassStrong（L2）
-//   AppColor.border                → AppGlassColor.glassBorder（1pt 白玻璃描边）
-//   AppColor.textPrimary           → AppGlassColor.ink
-//   AppColor.textSecondary         → AppGlassColor.ink2
-//   AppColor.textDisabled          → AppGlassColor.ink3
-//   AppColor.primary               → AppGlassColor.teal（同值 #0F766E / #5EEAD4）
-//   AppColor.primaryActionFill     → AppGlassColor.btnBg
-//   AppColor.primaryActionLabel    → AppGlassColor.btnInk
-//   AppColor.primaryContainer      → AppGlassColor.soft / .soft2
-//   AppColor.danger/success/progress/info → AppGlassColor.danger/ok/prog/blue
-//   AppColor.outline / hairline    → AppGlassColor.strip（分隔/条带）
-//   AppRadius.card 24              → AppGlassRadius.card 28
-//   AppRadius.sheet 36             → AppGlassRadius.sheet 36
-//   AppRadius.input 14             → AppGlassRadius.field 16
-//   AppRadius.md/lg                → AppGlassRadius.iconTile 12 / iconButton 14
-//   AppFont.display 34             → AppGlassType.t40（页面大标题）/ .t34（步骤页）
-//   AppFont.titleLarge 22          → AppGlassType.t22
-//   AppFont.headline/title 17      → AppGlassType.t17
-//   AppFont.body/subheadline 15    → AppGlassType.t15
-//   AppFont.caption/caption2 12/11 → AppGlassType.t13 / .t11
-//
-// 这里出现 `Font.system(size:)` 是新设计的固定字阶（README §2.4，40/34/22/17/15/13/11），
-// 只在 Token 层定义一次；页面层仍受 G-13 约束（不得直接写 Font.system(size:)），只引用 AppGlassType。
-
+// OnwayUIKit · AppGlass：玻璃重设计 token（色板 / 字阶 / 三档圆角 / 五档玻璃）。
 import SwiftUI
 
 #if canImport(UIKit)
@@ -53,7 +22,6 @@ private func glassDynamic(
 #elseif canImport(AppKit)
 import AppKit
 
-/// macOS（`swift test` 宿主）同样需要真实深浅切换，这样新组件的 `_dark` 基线才真在测深色。
 private func glassDynamic(
     light: UInt32, dark: UInt32,
     lightAlpha: Double = 1, darkAlpha: Double = 1
@@ -188,7 +156,6 @@ public enum AppGlassLevel: String, CaseIterable, Sendable {
     /// L5 实底槽：禁用 / 内嵌小槽 / 灰度条（`strip` 中性半透明，不投影）。
     case solid
 
-    /// 155° 渐变近似：CSS `linear-gradient(155deg, …)` 从右上走到左下。
     private static let gradientStart = UnitPoint(x: 0.90, y: 0.04)
     private static let gradientEnd = UnitPoint(x: 0.10, y: 0.96)
 
@@ -202,25 +169,21 @@ public enum AppGlassLevel: String, CaseIterable, Sendable {
     public var fill: AnyShapeStyle {
         switch self {
         case .glass:
-            // 浅：white .74 → .44；深：rgba(38,64,58,.62) → rgba(16,32,30,.54)
             return Self.gradient(
                 glassDynamic(light: 0xFFFFFF, dark: 0x26403A, lightAlpha: 0.74, darkAlpha: 0.62),
                 glassDynamic(light: 0xFFFFFF, dark: 0x10201E, lightAlpha: 0.44, darkAlpha: 0.54)
             )
         case .glassStrong:
-            // 浅：white .90 → .64；深：rgba(46,76,69,.78) → rgba(20,38,35,.68)
             return Self.gradient(
                 glassDynamic(light: 0xFFFFFF, dark: 0x2E4C45, lightAlpha: 0.90, darkAlpha: 0.78),
                 glassDynamic(light: 0xFFFFFF, dark: 0x142623, lightAlpha: 0.64, darkAlpha: 0.68)
             )
         case .floating:
-            // 浅：white .82 → .56；深：rgba(43,72,66,.78) → rgba(18,34,32,.64)
             return Self.gradient(
                 glassDynamic(light: 0xFFFFFF, dark: 0x2B4842, lightAlpha: 0.82, darkAlpha: 0.78),
                 glassDynamic(light: 0xFFFFFF, dark: 0x122220, lightAlpha: 0.56, darkAlpha: 0.64)
             )
         case .soft:
-            // 浅：white .44（README .42–.46 取中值）；深：white .06
             return AnyShapeStyle(
                 glassDynamic(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.44, darkAlpha: 0.06)
             )
@@ -299,7 +262,6 @@ public enum AppGlassRadius {
     public static let iconButton: CGFloat = 14
     /// 小型图标托：12pt
     public static let iconTile: CGFloat = 12
-    // 胶囊仍用现成 `AppRadius.capsule`（9999）；圆 chip 用 Circle / 50%。
 }
 
 /// 新字阶（README §2.4）：字号 / 行高 / 字重 / 字距的唯一来源。
@@ -357,14 +319,12 @@ public enum AppGlassType: String, CaseIterable, Sendable {
     }
 
     /// 额外行距近似：SwiftUI 无 CSS `line-height` 的精确接口，按系统默认行高 ≈ 1.2×字号
-    /// 折算 `lineSpacing = max(0, lineHeight - 1.2×size)`；单行文本不受影响。
     public var lineSpacing: CGFloat {
         max(0, lineHeight - size * 1.2)
     }
 }
 
 public extension View {
-    /// 一步套用新字阶：字体 + 字距 + 行距（未来页面/控件统一入口，不写裸 `Font.system(size:)`）。
     func appGlassType(_ type: AppGlassType) -> some View {
         self
             .font(type.font)

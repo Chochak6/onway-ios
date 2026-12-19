@@ -1,24 +1,3 @@
-// OnwayUI —— T864 玻璃重设计 ⑧ · 承运主页内容层（Carrier 4 步下单入口）
-//
-// ═══════════════════════════════════════════════════════════════════════════
-// 这一层画什么（设计页 `pages/20-carry-home-filled`，T864 改版）
-// ═══════════════════════════════════════════════════════════════════════════
-//
-//   ├─ 两块玻璃地址 tile（`glassSurface(.glass)` 圆角 28）：圆徽章 P（`soft` 柔底青字）/
-//   │    D（`teal` 实底 `btnInk` 字）+ 地址名（t17/ink）+ 右侧玻璃地图钮（40×40 r14，
-//   │    `AppGlyphView(.map)`）
-//   ├─ 中间 30pt thread：2pt 竖向点线（已落点 teal / 未齐 teal 低透）+ 36pt 玻璃圆互换钮
-//   ├─ 「发车方式」行：t17/ink 标签 + `AppSegmentedControl(glass: true)`（拼车 / 专车）
-//   ├─ 内容流里的主按钮「下一步」：`AppButton(glass: true)`，起终点未落点 → 置灰 + 说明句
-//   │    （`draft.homeBlocker`）
-//   └─ 玻璃快捷区（T864，optional 回调驱动）：`改为发件 / 暂无历史订单`、`已保存路线 >`、
-//        `历史 >`。三个回调默认 nil → 整块不渲染（T864 先有展示、T865 在 HomeView 接线）；
-//        只要任一回调传入就渲染对应行。
-//
-// 所有状态由 `HomeView` 持有（`CarryOrderDraft`），本层只读 + 回调，便于离屏快照。
-// 文案一律 `CarryOrderCopy` / L10n；颜色/字号/间距用 OnwayUIKit 的 `AppGlass*` token 与
-// `AppGlassType`（不写裸色值/裸字号）；图标走 `AppGlyphView`（方便以后统一换图标）。
-
 import SwiftUI
 import OnwayDomain
 import OnwayUIKit
@@ -31,11 +10,8 @@ public struct CarryOrderHomeContent: View {
     private let onTapDestination: () -> Void
     private let onSelectDispatchMode: (CarryOrderDispatchMode) -> Void
     private let onNext: () -> Void
-    /// T864：快捷区「改为发件」→ T865 由 HomeView 接「切到寄件段」；nil 时不渲染该行。
     private let onSwitchToSend: (() -> Void)?
-    /// T864：快捷区「已保存路线」→ T865 由 HomeView 接 `push(.savedRoutes)`；nil 时不渲染该行。
     private let onSavedRoutes: (() -> Void)?
-    /// T864：快捷区「历史」→ T865 由 HomeView 接 `push(.history)`；nil 时不渲染该行。
     private let onHistory: (() -> Void)?
 
     // MARK: - 设计稿度量（集中声明，不散落裸数）
@@ -66,12 +42,6 @@ public struct CarryOrderHomeContent: View {
         static let hintTopGap: CGFloat = 10
     }
 
-    /// - Parameters:
-    ///   - draft: 承运主页草稿（只读渲染；状态由 `HomeView` 持有）。
-    ///   - onSwap / onTapOrigin / onTapDestination / onSelectDispatchMode / onNext: 既有回调，签名不变。
-    ///   - onSwitchToSend: T864 新增·快捷区「改为发件」。默认 `nil` → 不渲染该行。
-    ///   - onSavedRoutes: T864 新增·快捷区「已保存路线」。默认 `nil` → 不渲染该行。
-    ///   - onHistory: T864 新增·快捷区「历史」。默认 `nil` → 不渲染该行。
     public init(
         draft: CarryOrderDraft = CarryOrderDraft(),
         onSwap: @escaping () -> Void = {},
@@ -95,7 +65,6 @@ public struct CarryOrderHomeContent: View {
     }
 
     public var body: some View {
-        // 与 `HomeContent` 的寄件段同一套纵向语汇：内容流、不贴底。
         VStack(alignment: .leading, spacing: AppSpacing.xl) {
             addressSection
             nextSection
@@ -133,7 +102,6 @@ public struct CarryOrderHomeContent: View {
         }
     }
 
-    /// 一块独立玻璃 tile：行内容整块可点（打开地图选点）+ 右侧玻璃地图钮（同一动作）。
     private func addressTile(
         badge: String,
         name: String,
@@ -168,11 +136,9 @@ public struct CarryOrderHomeContent: View {
         .padding(.vertical, Metrics.tilePaddingV)
         .padding(.horizontal, Metrics.tilePaddingH)
         .frame(maxWidth: .infinity, minHeight: Metrics.tileMinHeight, alignment: .leading)
-        // T864 玻璃地址 tile：L1 glass、圆角 28（`AppGlassRadius.card`）、1pt 玻璃描边 + 内高光。
         .glassSurface(.glass, radius: AppGlassRadius.card)
     }
 
-    /// 圆徽章：P = `soft2` 柔底 + `teal` 字；D = `teal` 实底 + `btnInk` 字（设计 `.badge.p/.badge.d`）。
     private func addressBadge(_ text: String, isOrigin: Bool) -> some View {
         Text(text)
             .appGlassType(.t13)
@@ -185,7 +151,6 @@ public struct CarryOrderHomeContent: View {
             .accessibilityHidden(true)
     }
 
-    /// 30pt 槽：左侧 2pt 竖向线（两点都落点 → 实点线；否则虚线）+ 36pt 玻璃圆互换钮浮层。
     private var swapThread: some View {
         ZStack {
             HStack(spacing: 0) {
@@ -200,7 +165,6 @@ public struct CarryOrderHomeContent: View {
         .zIndex(1)
     }
 
-    /// 两点都落点 → 点线 teal（同寄件页已填态）；否则虚线 teal 低透（未完成）。
     private var verticalThread: some View {
         let isReady = draft.isHomeValid
         return Path { path in
@@ -219,7 +183,6 @@ public struct CarryOrderHomeContent: View {
         .accessibilityHidden(true)
     }
 
-    /// 互换起点/终点（含坐标）。原生 Button 语义由 `AppPlainButton` 给；玻璃圆钮 L2。
     private var swapButton: some View {
         AppPlainButton(action: onSwap) {
             AppGlyphView(.swap, size: Metrics.swapIconSize, weight: .semibold)
@@ -231,7 +194,6 @@ public struct CarryOrderHomeContent: View {
         .accessibilityLabel(L10n.text("carry.order.home.swap"))
     }
 
-    /// 右侧玻璃地图钮：视觉 46×46 / 圆角 16（设计 `.mapbtn`）/ 图标 24（AppGlyphView）；整块可点。
     private func mapButton(action: @escaping () -> Void) -> some View {
         AppPlainButton(action: action) {
             AppGlyphView(.map, size: Metrics.mapIconSize, weight: .semibold)
@@ -331,8 +293,6 @@ public struct CarryOrderHomeContent: View {
         }
     }
 
-    /// 一行快捷入口：`AppGlyphView` 图标 + t15/ink 标题 +（可选右侧说明 或 chevron）。
-    /// 整行是原生 `Button`（`AppPlainButton`）→ 读屏念按钮、双击触发。
     private func shortcutRow(
         glyph: AppGlyph,
         title: String,
