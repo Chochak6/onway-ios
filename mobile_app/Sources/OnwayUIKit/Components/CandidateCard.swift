@@ -142,6 +142,10 @@ public struct CandidateCard: View {
     private let onRequest: () -> Void
     private let onRetry: () -> Void
 
+    /// T862 玻璃重设计（additive）：`true` 时走 `AppGlass*` 玻璃外观
+    /// （玻璃卡 + 玻璃字阶/色 + 软玻璃 match 胶囊）；默认 `false` 保持旧外观逐像素不变。
+    private let glass: Bool
+
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// 头像基础 48pt（AppTouchTarget.standard），用 @ScaledMetric 随字号放大（§3.3.7 第 3 条）。
@@ -149,17 +153,36 @@ public struct CandidateCard: View {
 
     /// - Parameters:
     ///   - candidate: 候选数据
+    ///   - glass: T862。默认 `false` = 旧外观（旧基线零漂移）；`true` = 玻璃档。
     ///   - onRequest: 点整卡进只读详情（MatchesView 接线到 candidateDetail）
     ///   - onRetry: error 态点 Retry。默认什么都不做（调用方不需要重试时可省略）。
     public init(
         candidate: CandidateSummary,
+        glass: Bool = false,
         onRequest: @escaping () -> Void,
         onRetry: @escaping () -> Void = {}
     ) {
         self.candidate = candidate
+        self.glass = glass
         self.onRequest = onRequest
         self.onRetry = onRetry
     }
+
+    // MARK: - T862 玻璃档外观（additive；glass == false 时全部回到旧 token）
+
+    private var ink: Color { glass ? AppGlassColor.ink : AppColor.textPrimary }
+    private var ink2: Color { glass ? AppGlassColor.ink2 : AppColor.textSecondary }
+
+    /// 头像：玻璃档为 teal 实底 + 高对比字（设计页 10 的 A/S 圆头像）。
+    private var avatarFill: Color { glass ? AppGlassColor.teal : AppColor.tileFill }
+    private var avatarInk: Color { glass ? AppGlassColor.btnInk : AppColor.textPrimary }
+    private var avatarFont: Font { glass ? AppGlassType.t17.font : AppFont.callout }
+
+    private var nameFont: Font { glass ? AppGlassType.t22.font : AppFont.headline }
+    private var vehicleFont: Font { glass ? AppGlassType.t13.font : AppFont.caption }
+    private var priceFont: Font { glass ? AppGlassType.t22.font : AppFont.headline }
+    private var etaFont: Font { glass ? AppGlassType.t13.font : AppFont.caption }
+    private var hintFont: Font { glass ? AppGlassType.t13.font : AppFont.caption }
 
     /// AX3 及以上的降级开关（§1.5 / §3.3.7）。
     private var isAccessibilitySize: Bool {
@@ -168,7 +191,7 @@ public struct CandidateCard: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            CardContainer {
+            CardContainer(glass: glass ? .glass : nil) {
                 VStack(alignment: .leading, spacing: AppSpacing.sm) {
                     header
                     bottomRow
@@ -195,8 +218,8 @@ public struct CandidateCard: View {
             // 这里同步用 isDisabled 把关，避免渲染出一行空白说明。
             if candidate.isDisabled, let reason = candidate.disabledReason {
                 Text(reason)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .font(glass ? AppGlassType.t13.font : AppFont.caption)
+                    .foregroundStyle(ink2)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -236,10 +259,10 @@ public struct CandidateCard: View {
     /// 仍用圆形（规格 A-17 单色相收敛不变），只换既有中性 token，不新增色值。
     private var avatar: some View {
         Text(candidate.avatarText)
-            .font(AppFont.callout)
-            .foregroundStyle(AppColor.textPrimary)
+            .font(avatarFont)
+            .foregroundStyle(avatarInk)
             .frame(width: avatarSize, height: avatarSize)
-            .background(AppColor.tileFill)
+            .background(avatarFill)
             .clipShape(Circle())
             .accessibilityHidden(true)
     }
@@ -248,14 +271,14 @@ public struct CandidateCard: View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             // 主标题**绝不截断**（§1.2）
             Text(candidate.displayName)
-                .font(AppFont.headline)
-                .foregroundStyle(AppColor.textPrimary)
+                .font(nameFont)
+                .foregroundStyle(ink)
                 .fixedSize(horizontal: false, vertical: true)
 
             // 卡片副标题：允许折行到 2 行，不做截断（AX3 下 `Cold Van · WQK 8184` 会很长）
             Text(candidate.vehicleLineText)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
+                .font(vehicleFont)
+                .foregroundStyle(ink2)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -265,13 +288,13 @@ public struct CandidateCard: View {
         VStack(alignment: alignment, spacing: AppSpacing.xs) {
             // V10：价格层级收敛（title → headline），ETA 保持 caption。
             Text(candidate.priceText)
-                .font(AppFont.headline.monospacedDigit())
-                .foregroundStyle(AppColor.textPrimary)
+                .font(priceFont.monospacedDigit())
+                .foregroundStyle(ink)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text(candidate.etaText)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
+                .font(etaFont)
+                .foregroundStyle(ink2)
                 .lineLimit(1)
         }
         .accessibilityElement(children: .combine)
@@ -300,8 +323,8 @@ public struct CandidateCard: View {
     /// 纯文字不加按钮，整卡点击回调与命中区不变。
     private var waitingHintText: some View {
         Text(L10n.text("matches.card.waitingHint"))
-            .font(AppFont.caption)
-            .foregroundStyle(AppColor.textSecondary)
+            .font(hintFont)
+            .foregroundStyle(ink2)
             .multilineTextAlignment(.trailing)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -310,27 +333,43 @@ public struct CandidateCard: View {
     /// 颜色不表意——百分比本身就是信息，VoiceOver 经整卡朗读带出。
     private var matchText: some View {
         Text(candidate.matchText)
-            .font(AppFont.caption.weight(.semibold))
-            .foregroundStyle(AppColor.textSecondary)
+            .font(glass ? AppGlassType.t13.font.weight(.semibold) : AppFont.caption.weight(.semibold))
+            .foregroundStyle(glass ? AppGlassColor.teal : AppColor.textSecondary)
+            .padding(.horizontal, glass ? AppSpacing.sm + 2 : 0)
+            .padding(.vertical, glass ? AppSpacing.xs : 0)
+            .background {
+                if glass {
+                    // 复用已下沉的玻璃 chip 底（AppGlassControls，选中态 teal 柔底 + 1.5pt 描边）。
+                    AppGlassChipBackground(isSelected: true)
+                }
+            }
     }
 
     // MARK: 行内错误
 
     private func inlineError(_ message: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-            Image(systemName: "exclamationmark.triangle")
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.danger)
-                .accessibilityHidden(true)
+            Group {
+                if glass {
+                    // T862 玻璃档：图标走 AppGlyphView（将来换图标只改一处）。
+                    AppGlyphView(.warning, size: 13, weight: .regular)
+                        .foregroundStyle(AppGlassColor.danger)
+                } else {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.danger)
+                }
+            }
+            .accessibilityHidden(true)
 
             Text(message)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.danger)
+                .font(glass ? AppGlassType.t13.font : AppFont.caption)
+                .foregroundStyle(glass ? AppGlassColor.danger : AppColor.danger)
                 .fixedSize(horizontal: false, vertical: true)
 
             Spacer(minLength: AppSpacing.xs)
 
-            AppButton("Retry", style: .text, action: onRetry)
+            AppButton("Retry", style: .text, glass: glass, action: onRetry)
                 .fixedSize(horizontal: true, vertical: false)
         }
         .accessibilityElement(children: .combine)
