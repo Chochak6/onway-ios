@@ -1712,6 +1712,23 @@
         }
       }
     },
+    "carry.order.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回"
+          }
+        }
+      }
+    },
     "carry.order.capacity.custom": {
       "localizations": {
         "en": {
@@ -1840,6 +1857,244 @@
         }
       }
     },
+    "carry.order.contact.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sender will contact you at pickup"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取件时对方会联系你"
+          }
+        }
+      }
+    },
+    "carry.order.contact.incompleteHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete your contact details to continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请填写联系信息后继续"
+          }
+        }
+      }
+    },
+    "carry.order.contact.namePlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your name"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入姓名"
+          }
+        }
+      }
+    },
+    "carry.order.contact.nameRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your name"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请填写姓名"
+          }
+        }
+      }
+    },
+    "carry.order.contact.phoneInvalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid phone number"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入有效的手机号"
+          }
+        }
+      }
+    },
+    "carry.order.contact.phonePlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+60 12-345 6789"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+60 12-345 6789"
+          }
+        }
+      }
+    },
+    "carry.order.contact.phoneRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your phone number"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请填写手机号"
+          }
+        }
+      }
+    },
+    "carry.order.contact.plateHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only required when you drive a vehicle."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅驾驶车辆时需要填写。"
+          }
+        }
+      }
+    },
+    "carry.order.contact.platePlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WA 1234 A"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WA 1234 A"
+          }
+        }
+      }
+    },
+    "carry.order.contact.plateRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your plate number"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请填写车牌号码"
+          }
+        }
+      }
+    },
+    "carry.order.contact.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step 3 of 4"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 3 步，共 4 步"
+          }
+        }
+      }
+    },
+    "carry.order.contact.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联系信息"
+          }
+        }
+      }
+    },
+    "carry.order.contact.walkHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No plate needed for walking delivery"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "步行配送无需车牌"
+          }
+        }
+      }
+    },
+    "carry.order.contact.walkNotice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The plate number field is hidden when walking is selected."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择「步行」时不显示车牌号码字段。"
+          }
+        }
+      }
+    },
     "carry.order.continue": {
       "localizations": {
         "en": {
@@ -1952,6 +2207,57 @@
         }
       }
     },
+    "carry.order.field.contactName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "姓名"
+          }
+        }
+      }
+    },
+    "carry.order.field.contactPerson": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact person"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联系人"
+          }
+        }
+      }
+    },
+    "carry.order.field.contactPhone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phone number"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手机号"
+          }
+        }
+      }
+    },
     "carry.order.field.departureTime": {
       "localizations": {
         "en": {
@@ -2012,6 +2318,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "件数"
+          }
+        }
+      }
+    },
+    "carry.order.field.plateNumber": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plate number"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "车牌号码"
+          }
+        }
+      }
+    },
+    "carry.order.field.plateShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plate"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "车牌"
           }
         }
       }
@@ -2080,6 +2420,23 @@
         }
       }
     },
+    "carry.order.home.destinationMark": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D"
+          }
+        }
+      }
+    },
     "carry.order.home.destinationPlaceholder": {
       "localizations": {
         "en": {
@@ -2124,6 +2481,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "起"
+          }
+        }
+      }
+    },
+    "carry.order.home.originMark": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "P"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "P"
           }
         }
       }
@@ -2405,13 +2779,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Step 1 of 3"
+            "value": "Step 1 of 4"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "第 1 步，共 3 步"
+            "value": "第 1 步，共 4 步"
           }
         }
       }
@@ -2437,13 +2811,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Step 2 of 3"
+            "value": "Step 2 of 4"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "第 2 步，共 3 步"
+            "value": "第 2 步，共 4 步"
           }
         }
       }
@@ -2496,6 +2870,57 @@
         }
       }
     },
+    "carry.order.step4.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step 4 of 4"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 4 步，共 4 步"
+          }
+        }
+      }
+    },
+    "carry.order.step4.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核对"
+          }
+        }
+      }
+    },
+    "carry.order.thread.contact": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "联系"
+          }
+        }
+      }
+    },
     "carry.order.time.hint": {
       "localizations": {
         "en": {
@@ -2524,6 +2949,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "最晚时间不能早于最早时间"
+          }
+        }
+      }
+    },
+    "carry.order.time.windowHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose “Departure window” to set the earliest and latest times."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选「出发时间段」可填最早 / 最晚时间。"
+          }
+        }
+      }
+    },
+    "carry.order.vehicleKind.car": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Car"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "汽车"
           }
         }
       }
@@ -2672,6 +3131,23 @@
         }
       }
     },
+    "carry.order.vehicleType.cycling": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cycling"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "骑行"
+          }
+        }
+      }
+    },
     "carry.order.vehicleType.fourWheel": {
       "localizations": {
         "en": {
@@ -2684,6 +3160,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "四轮"
+          }
+        }
+      }
+    },
+    "carry.order.vehicleType.iveco": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iveco"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依维柯"
+          }
+        }
+      }
+    },
+    "carry.order.vehicleType.linkedHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vehicle type follows the size: %1$@ offers %2$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "车辆类型随「车型」联动：%1$@可选%2$@。"
           }
         }
       }
@@ -2720,6 +3230,23 @@
         }
       }
     },
+    "carry.order.vehicleType.pickSizeFirst": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a vehicle size first to see the vehicle types."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先选车型，再选车辆类型。"
+          }
+        }
+      }
+    },
     "carry.order.vehicleType.sedan": {
       "localizations": {
         "en": {
@@ -2732,6 +3259,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "轿车"
+          }
+        }
+      }
+    },
+    "carry.order.vehicleType.van": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Van"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "面包车"
+          }
+        }
+      }
+    },
+    "carry.order.vehicleType.walking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Walking"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "步行"
           }
         }
       }

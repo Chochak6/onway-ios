@@ -26,7 +26,8 @@ final class CarryOrderDraftTests: XCTestCase {
         return Calendar(identifier: .gregorian).date(from: c)!
     }
 
-    /// 三步全过的一份草稿（设计帧选中态：中型 / 四轮 / 20 kg、1 件、出发预约 15:00）。
+    /// 四步全过的一份草稿（设计帧选中态：中型 / 四轮 / 20 kg、1 件、出发预约 15:00；
+    /// T864 起另有联系信息：蒙祖泽 / +60 12-345 6789 / WA 1234 A）。
     private func readyDraft() -> CarryOrderDraft {
         CarryOrderDraft(
             origin: "Pavilion Kuala Lumpur",
@@ -43,6 +44,9 @@ final class CarryOrderDraftTests: XCTestCase {
             exact: date(hour: 15),
             earliest: nil,
             latest: nil,
+            contactName: "蒙祖泽",
+            contactPhone: "+60 12-345 6789",
+            plateNumber: "WA 1234 A",
             restrictions: CarryRestrictionsDraft(selected: [.noLimit]),
             offeredPriceRM: 20
         )
@@ -66,6 +70,9 @@ final class CarryOrderDraftTests: XCTestCase {
         XCTAssertNil(draft.exact, "未选就是 nil，不用默认时刻冒充已选")
         XCTAssertNil(draft.earliest)
         XCTAssertNil(draft.latest)
+        XCTAssertEqual(draft.contactName, "", "T864 联系信息默认空")
+        XCTAssertEqual(draft.contactPhone, "")
+        XCTAssertEqual(draft.plateNumber, "")
         XCTAssertTrue(draft.restrictions.isUnlimited, "可带限制默认「不限制」（与 T824 页面一致）")
         XCTAssertEqual(draft.offeredPriceRM, 20)
         XCTAssertEqual(draft.offeredPriceRM, CarryOrderDraft.recommendedOfferedPriceRM)
@@ -91,6 +98,12 @@ final class CarryOrderDraftTests: XCTestCase {
         XCTAssertFalse(draft.isTimeStepValid)
         XCTAssertEqual(draft.timeBlocker, .timeIncomplete)
         XCTAssertEqual(draft.timeBlocker?.messageKey, "carry.order.time.hint")
+
+        // T864：Step 3 联系信息默认三项全空 → 置灰 + 说明句；发布前置含联系信息。
+        XCTAssertFalse(draft.isContactStepValid)
+        XCTAssertEqual(draft.contactBlocker, .contactIncomplete)
+        XCTAssertEqual(draft.contactBlocker?.messageKey, "carry.order.contact.incompleteHint")
+        XCTAssertEqual(draft.contactFieldError, .contactNameRequired)
 
         XCTAssertFalse(draft.isReadyToPublish)
         XCTAssertEqual(draft.publishBlocker, .prerequisitesIncomplete)
@@ -326,6 +339,8 @@ final class CarryOrderDraftTests: XCTestCase {
         XCTAssertTrue(draft.isHomeValid)
         XCTAssertTrue(draft.isCapacityStepValid)
         XCTAssertTrue(draft.isTimeStepValid)
+        XCTAssertTrue(draft.isContactStepValid, "T864：联系信息齐全 → Step 3 可继续")
+        XCTAssertNil(draft.contactBlocker)
         XCTAssertTrue(draft.isReadyToPublish)
         XCTAssertNil(draft.publishBlocker)
 
@@ -360,6 +375,10 @@ final class CarryOrderDraftTests: XCTestCase {
                 $0.earliest = self.date(hour: 9)
                 $0.latest = nil
             }),
+            ("T864 姓名未填", { $0.contactName = "   " }),
+            ("T864 手机号未填", { $0.contactPhone = "" }),
+            ("T864 手机号格式不合法", { $0.contactPhone = "12345" }),
+            ("T864 非步行车牌未填", { $0.plateNumber = "" }),
         ]
 
         for (name, mutate) in breakers {
@@ -394,8 +413,111 @@ final class CarryOrderDraftTests: XCTestCase {
         XCTAssertEqual(CarryOrderVehicleSize.allCases, [.small, .medium, .large, .van])
         XCTAssertEqual(
             CarryOrderVehicleType.allCases,
-            [.sedan, .fourWheel, .cargoVan, .miniCargoVan, .motorcycle]
+            [.sedan, .fourWheel, .cargoVan, .miniCargoVan, .motorcycle,
+             .walking, .cycling, .van, .iveco],
+            "T864：恢复步行/骑行，补面包车/依维柯"
         )
+    }
+
+    // MARK: - T864：车型 → 车辆类型联动
+
+    func testVehicleTypeOptionsFollowSizeMapping() {
+        XCTAssertEqual(CarryOrderVehicleType.options(for: .small), [.walking, .cycling, .motorcycle])
+        XCTAssertEqual(CarryOrderVehicleType.options(for: .medium), [.sedan, .fourWheel])
+        XCTAssertEqual(CarryOrderVehicleType.options(for: .large), [.van, .miniCargoVan])
+        XCTAssertEqual(CarryOrderVehicleType.options(for: .van), [.cargoVan, .iveco])
+        // 每个车辆类型至少在一个车型档的可选集里（否则永远选不到）。
+        for type in CarryOrderVehicleType.allCases {
+            XCTAssertTrue(
+                CarryOrderVehicleSize.allCases.contains { CarryOrderVehicleType.options(for: $0).contains(type) },
+                "\(type) 不在任何车型档的可选集中"
+            )
+        }
+    }
+
+    func testSelectVehicleSizeClearsTypeWhenNoLongerOffered() {
+        var draft = readyDraft() // 中 · 四轮
+        draft.selectVehicleSize(.large)
+        XCTAssertEqual(draft.vehicleSize, .large)
+        XCTAssertNil(draft.vehicleType, "四轮不在 大 的可选集（面包车/小厢货）→ 清空为 nil，不替用户偷选")
+
+        draft.vehicleType = .miniCargoVan
+        draft.selectVehicleSize(.large)
+        XCTAssertEqual(draft.vehicleType, .miniCargoVan, "仍在新可选中 → 保留")
+
+        draft.selectVehicleSize(.small)
+        XCTAssertNil(draft.vehicleType, "小厢货不在 小 的可选集（步行/骑行/摩托车）→ 清空")
+
+        draft.vehicleType = .motorcycle
+        draft.selectVehicleSize(.small)
+        XCTAssertEqual(draft.vehicleType, .motorcycle)
+    }
+
+    // MARK: - T864：联系信息校验（姓名 / 手机号 / 车牌 / 步行免车牌）
+
+    func testContactStepRequiresNamePhoneAndPlateForDriving() {
+        var draft = readyDraft()
+        XCTAssertTrue(draft.isContactStepValid)
+        XCTAssertNil(draft.contactFieldError)
+
+        draft.contactName = "  "
+        XCTAssertEqual(draft.contactFieldError, .contactNameRequired)
+        XCTAssertEqual(draft.contactFieldError?.messageKey, "carry.order.contact.nameRequired")
+        XCTAssertFalse(draft.isContactStepValid)
+        XCTAssertEqual(draft.contactBlocker, .contactIncomplete)
+
+        draft.contactName = "  蒙祖泽  "
+        XCTAssertNil(draft.contactFieldError, "姓名 trim 后非空即过（不要求改原值）")
+
+        draft.contactPhone = "   "
+        XCTAssertEqual(draft.contactFieldError, .contactPhoneRequired)
+        draft.contactPhone = "+60 12-345 6789"
+        XCTAssertNil(draft.contactFieldError)
+
+        draft.plateNumber = "   "
+        XCTAssertEqual(draft.contactFieldError, .plateNumberRequired)
+        XCTAssertEqual(draft.plateNumberError, .plateNumberRequired)
+        draft.plateNumber = "WA 1234 A"
+        XCTAssertTrue(draft.isContactStepValid)
+        XCTAssertNil(draft.contactBlocker)
+    }
+
+    func testContactStepPhoneFormat() {
+        // 合法样例：带国家码 / 空格 / 短横 / 括号 / 纯数字（8–15 位数字）。
+        for phone in ["+60 12-345 6789", "0123456789", "+60 (12) 345-6789", "12345678", "123456789012345"] {
+            XCTAssertTrue(CarryOrderDraft.isValidPhone(phone), "\(phone) 应判合法")
+        }
+        // 非法：太短、太长、含字母、非 ASCII 数字、多个 +、空。
+        for phone in ["1234567", "1234567890123456", "+60 12-ABC-6789", "＋60 12-345 6789", "++60 12345678", "", "   "] {
+            XCTAssertFalse(CarryOrderDraft.isValidPhone(phone), "\(phone) 应判非法")
+        }
+        var draft = readyDraft()
+        draft.contactPhone = "12-abc"
+        XCTAssertEqual(draft.contactFieldError, .contactPhoneInvalid)
+        XCTAssertEqual(draft.contactFieldError?.messageKey, "carry.order.contact.phoneInvalid")
+        XCTAssertFalse(draft.isContactStepValid)
+    }
+
+    /// T864：步行配送 → 不显示/不校验车牌；非步行 → 车牌必填。
+    func testWalkingSkipsPlateNumberRequirement() {
+        var draft = readyDraft()
+        draft.vehicleSize = .small
+        draft.vehicleType = .walking
+        draft.plateNumber = ""
+        XCTAssertFalse(draft.requiresPlateNumber)
+        XCTAssertNil(draft.plateNumberError, "步行免车牌")
+        XCTAssertTrue(draft.isContactStepValid, "步行 + 姓名/手机齐全 → 联系信息通过")
+        XCTAssertTrue(draft.isReadyToPublish)
+
+        draft.vehicleType = .motorcycle
+        XCTAssertTrue(draft.requiresPlateNumber)
+        XCTAssertEqual(draft.plateNumberError, .plateNumberRequired)
+        XCTAssertFalse(draft.isContactStepValid)
+        XCTAssertFalse(draft.isReadyToPublish)
+
+        draft.vehicleType = .cycling
+        XCTAssertTrue(draft.requiresPlateNumber, "只有步行免车牌；骑行仍要车牌")
+        XCTAssertEqual(draft.plateNumberError, .plateNumberRequired)
     }
 
     func testEnumTitlesResolveThroughL10n() {
@@ -424,13 +546,21 @@ final class CarryOrderDraftTests: XCTestCase {
             "carry.order.home.hint",
             "carry.order.capacity.hint",
             "carry.order.time.hint",
+            "carry.order.contact.incompleteHint",
             "carry.order.review.hint",
         ])
-        let errors: [CarryOrderFieldError] = [.capacityMustBePositive, .noteTooLong, .latestBeforeEarliest]
+        let errors: [CarryOrderFieldError] = [
+            .capacityMustBePositive, .noteTooLong, .latestBeforeEarliest,
+            .contactNameRequired, .contactPhoneRequired, .contactPhoneInvalid, .plateNumberRequired,
+        ]
         XCTAssertEqual(errors.map(\.messageKey), [
             "carry.order.capacity.mustBePositive",
             "carry.order.note.tooLong",
             "carry.order.time.latestBeforeEarliest",
+            "carry.order.contact.nameRequired",
+            "carry.order.contact.phoneRequired",
+            "carry.order.contact.phoneInvalid",
+            "carry.order.contact.plateRequired",
         ])
     }
 
@@ -475,6 +605,35 @@ final class CarryOrderDraftTests: XCTestCase {
             (CarryOrderCopy.dateLabel, "send.time.date"),
             (CarryOrderCopy.earliestLabel, "send.time.earliest"),
             (CarryOrderCopy.latestLabel, "send.time.latest"),
+            // T864 · 4 步流程 / 联系信息 / 玻璃快捷区
+            (CarryOrderCopy.step4Title, "carry.order.step4.title"),
+            (CarryOrderCopy.step4Subtitle, "carry.order.step4.subtitle"),
+            (CarryOrderCopy.contactTitle, "carry.order.contact.title"),
+            (CarryOrderCopy.contactSubtitle, "carry.order.contact.subtitle"),
+            (CarryOrderCopy.back, "carry.order.back"),
+            (CarryOrderCopy.threadContact, "carry.order.thread.contact"),
+            (CarryOrderCopy.timeWindowHint, "carry.order.time.windowHint"),
+            (CarryOrderCopy.vehicleTypeLinkedHint, "carry.order.vehicleType.linkedHint"),
+            (CarryOrderCopy.vehicleKindCar, "carry.order.vehicleKind.car"),
+            (CarryOrderCopy.contactHint, "carry.order.contact.hint"),
+            (CarryOrderCopy.contactWalkHint, "carry.order.contact.walkHint"),
+            (CarryOrderCopy.contactWalkNotice, "carry.order.contact.walkNotice"),
+            (CarryOrderCopy.contactPlateHint, "carry.order.contact.plateHint"),
+            (CarryOrderCopy.contactNameLabel, "carry.order.field.contactName"),
+            (CarryOrderCopy.contactPhoneLabel, "carry.order.field.contactPhone"),
+            (CarryOrderCopy.plateNumberLabel, "carry.order.field.plateNumber"),
+            (CarryOrderCopy.contactPersonLabel, "carry.order.field.contactPerson"),
+            (CarryOrderCopy.plateShortLabel, "carry.order.field.plateShort"),
+            (CarryOrderCopy.contactNamePlaceholder, "carry.order.contact.namePlaceholder"),
+            (CarryOrderCopy.contactPhonePlaceholder, "carry.order.contact.phonePlaceholder"),
+            (CarryOrderCopy.plateNumberPlaceholder, "carry.order.contact.platePlaceholder"),
+            (CarryOrderCopy.contactIncompleteHint, "carry.order.contact.incompleteHint"),
+            (CarryOrderCopy.shortcutSwitchToSend, "home.quick.repeatCarry"),
+            (CarryOrderCopy.shortcutNoHistory, "home.quick.repeatUnavailable"),
+            (CarryOrderCopy.shortcutSavedRoutes, "home.quick.savedRoutes"),
+            (CarryOrderCopy.shortcutHistory, "home.quick.history"),
+            (CarryOrderCopy.originMark, "carry.order.home.originMark"),
+            (CarryOrderCopy.destinationMark, "carry.order.home.destinationMark"),
         ]
         for (value, key) in entries {
             XCTAssertFalse(value.isEmpty, "\(key) 取到空串")
@@ -487,10 +646,10 @@ final class CarryOrderDraftTests: XCTestCase {
     func testChineseCopyMatchesDesignFrames() throws {
         let expected: [String: String] = [
             "carry.order.step1.title": "运力",
-            "carry.order.step1.subtitle": "第 1 步，共 3 步",
+            "carry.order.step1.subtitle": "第 1 步，共 4 步",
             "carry.order.step1.caption": "这些信息有助于匹配顺路的寄件请求。",
             "carry.order.step2.title": "时间",
-            "carry.order.step2.subtitle": "第 2 步，共 3 步",
+            "carry.order.step2.subtitle": "第 2 步，共 4 步",
             "carry.order.step3.title": "核对",
             "carry.order.step3.subtitle": "第 3 步，共 3 步",
             "carry.order.dispatch.label": "发车方式",
@@ -538,8 +697,42 @@ final class CarryOrderDraftTests: XCTestCase {
             "carry.order.field.departureTime": "出发时间",
             "carry.order.field.offeredPrice": "推荐收益",
             "carry.order.matching.title": "正在匹配订单",
+            // ── T864 新增：4 步流程 / 联系信息 / 玻璃页新文案 ──
+            "carry.order.step4.title": "核对",
+            "carry.order.step4.subtitle": "第 4 步，共 4 步",
+            "carry.order.contact.title": "联系信息",
+            "carry.order.contact.subtitle": "第 3 步，共 4 步",
+            "carry.order.contact.hint": "取件时对方会联系你",
+            "carry.order.contact.walkHint": "步行配送无需车牌",
+            "carry.order.contact.walkNotice": "选择「步行」时不显示车牌号码字段。",
+            "carry.order.contact.plateHint": "仅驾驶车辆时需要填写。",
+            "carry.order.contact.namePlaceholder": "请输入姓名",
+            "carry.order.contact.phonePlaceholder": "+60 12-345 6789",
+            "carry.order.contact.platePlaceholder": "WA 1234 A",
+            "carry.order.contact.nameRequired": "请填写姓名",
+            "carry.order.contact.phoneRequired": "请填写手机号",
+            "carry.order.contact.phoneInvalid": "请输入有效的手机号",
+            "carry.order.contact.plateRequired": "请填写车牌号码",
+            "carry.order.contact.incompleteHint": "请填写联系信息后继续",
+            "carry.order.field.contactName": "姓名",
+            "carry.order.field.contactPhone": "手机号",
+            "carry.order.field.plateNumber": "车牌号码",
+            "carry.order.field.contactPerson": "联系人",
+            "carry.order.field.plateShort": "车牌",
+            "carry.order.thread.contact": "联系",
+            "carry.order.time.windowHint": "选「出发时间段」可填最早 / 最晚时间。",
+            "carry.order.vehicleKind.car": "汽车",
+            "carry.order.vehicleType.walking": "步行",
+            "carry.order.vehicleType.cycling": "骑行",
+            "carry.order.vehicleType.van": "面包车",
+            "carry.order.vehicleType.iveco": "依维柯",
+            "carry.order.vehicleType.linkedHint": "车辆类型随「车型」联动：%1$@可选%2$@。",
+            "carry.order.vehicleType.pickSizeFirst": "先选车型，再选车辆类型。",
+            "carry.order.back": "返回",
+            "carry.order.home.originMark": "P",
+            "carry.order.home.destinationMark": "D",
         ]
-        XCTAssertEqual(expected.count, 52, "本卡新增 52 条 carry.order.* 文案")
+        XCTAssertEqual(expected.count, 85, "T864 后本表覆盖 carry.order.* 设计帧文案 85 条")
         for (key, zh) in expected {
             XCTAssertEqual(try catalogValue(forKey: key, locale: "zh-Hans"), zh, "\(key) 中文文案与设计帧不符")
             XCTAssertFalse(try catalogValue(forKey: key, locale: "en").isEmpty, "\(key) 缺英文译文")
@@ -555,7 +748,7 @@ final class CarryOrderDraftTests: XCTestCase {
         XCTAssertNotEqual(
             CarryOrderCopy.step2Subtitle,
             L10n.text("carry.time.subtitle"),
-            "Step 2 副标必须是「第 2 步，共 3 步」，不能是旧多步流程的「第 4 步，共 5 步」"
+            "Step 2 副标必须是「第 2 步，共 4 步」，不能是旧多步流程的「第 4 步，共 5 步」"
         )
     }
 

@@ -212,6 +212,8 @@
 	<string>本月</string>
 	<key>carry.home.willingToCarry</key>
 	<string>可承载</string>
+	<key>carry.order.back</key>
+	<string>返回</string>
 	<key>carry.order.capacity.custom</key>
 	<string>自定义</string>
 	<key>carry.order.capacity.customLabel</key>
@@ -228,6 +230,34 @@
 	<string>容量必须大于 0</string>
 	<key>carry.order.capacity.under1kg</key>
 	<string>&lt;1 kg</string>
+	<key>carry.order.contact.hint</key>
+	<string>取件时对方会联系你</string>
+	<key>carry.order.contact.incompleteHint</key>
+	<string>请填写联系信息后继续</string>
+	<key>carry.order.contact.namePlaceholder</key>
+	<string>请输入姓名</string>
+	<key>carry.order.contact.nameRequired</key>
+	<string>请填写姓名</string>
+	<key>carry.order.contact.phoneInvalid</key>
+	<string>请输入有效的手机号</string>
+	<key>carry.order.contact.phonePlaceholder</key>
+	<string>+60 12-345 6789</string>
+	<key>carry.order.contact.phoneRequired</key>
+	<string>请填写手机号</string>
+	<key>carry.order.contact.plateHint</key>
+	<string>仅驾驶车辆时需要填写。</string>
+	<key>carry.order.contact.platePlaceholder</key>
+	<string>WA 1234 A</string>
+	<key>carry.order.contact.plateRequired</key>
+	<string>请填写车牌号码</string>
+	<key>carry.order.contact.subtitle</key>
+	<string>第 3 步，共 4 步</string>
+	<key>carry.order.contact.title</key>
+	<string>联系信息</string>
+	<key>carry.order.contact.walkHint</key>
+	<string>步行配送无需车牌</string>
+	<key>carry.order.contact.walkNotice</key>
+	<string>选择「步行」时不显示车牌号码字段。</string>
 	<key>carry.order.continue</key>
 	<string>继续</string>
 	<key>carry.order.count.decrease</key>
@@ -242,6 +272,12 @@
 	<string>拼车</string>
 	<key>carry.order.field.capacity</key>
 	<string>可载容量</string>
+	<key>carry.order.field.contactName</key>
+	<string>姓名</string>
+	<key>carry.order.field.contactPerson</key>
+	<string>联系人</string>
+	<key>carry.order.field.contactPhone</key>
+	<string>手机号</string>
 	<key>carry.order.field.departureTime</key>
 	<string>出发时间</string>
 	<key>carry.order.field.note</key>
@@ -250,6 +286,10 @@
 	<string>推荐收益</string>
 	<key>carry.order.field.parcelCount</key>
 	<string>件数</string>
+	<key>carry.order.field.plateNumber</key>
+	<string>车牌号码</string>
+	<key>carry.order.field.plateShort</key>
+	<string>车牌</string>
 	<key>carry.order.field.restrictions</key>
 	<string>可带限制</string>
 	<key>carry.order.field.vehicleSize</key>
@@ -258,12 +298,16 @@
 	<string>车辆类型</string>
 	<key>carry.order.home.destinationBadge</key>
 	<string>终</string>
+	<key>carry.order.home.destinationMark</key>
+	<string>D</string>
 	<key>carry.order.home.destinationPlaceholder</key>
 	<string>选择终点</string>
 	<key>carry.order.home.hint</key>
 	<string>设置好路线与运力后即可发布</string>
 	<key>carry.order.home.originBadge</key>
 	<string>起</string>
+	<key>carry.order.home.originMark</key>
+	<string>P</string>
 	<key>carry.order.home.originPlaceholder</key>
 	<string>选择起点</string>
 	<key>carry.order.home.pickOnMap</key>
@@ -299,21 +343,31 @@
 	<key>carry.order.step1.caption</key>
 	<string>这些信息有助于匹配顺路的寄件请求。</string>
 	<key>carry.order.step1.subtitle</key>
-	<string>第 1 步，共 3 步</string>
+	<string>第 1 步，共 4 步</string>
 	<key>carry.order.step1.title</key>
 	<string>运力</string>
 	<key>carry.order.step2.subtitle</key>
-	<string>第 2 步，共 3 步</string>
+	<string>第 2 步，共 4 步</string>
 	<key>carry.order.step2.title</key>
 	<string>时间</string>
 	<key>carry.order.step3.subtitle</key>
 	<string>第 3 步，共 3 步</string>
 	<key>carry.order.step3.title</key>
 	<string>核对</string>
+	<key>carry.order.step4.subtitle</key>
+	<string>第 4 步，共 4 步</string>
+	<key>carry.order.step4.title</key>
+	<string>核对</string>
+	<key>carry.order.thread.contact</key>
+	<string>联系</string>
 	<key>carry.order.time.hint</key>
 	<string>请选择出发时间后继续</string>
 	<key>carry.order.time.latestBeforeEarliest</key>
 	<string>最晚时间不能早于最早时间</string>
+	<key>carry.order.time.windowHint</key>
+	<string>选「出发时间段」可填最早 / 最晚时间。</string>
+	<key>carry.order.vehicleKind.car</key>
+	<string>汽车</string>
 	<key>carry.order.vehicleSize.large</key>
 	<string>大型</string>
 	<key>carry.order.vehicleSize.large.short</key>
@@ -332,14 +386,26 @@
 	<string>厢</string>
 	<key>carry.order.vehicleType.cargoVan</key>
 	<string>厢货</string>
+	<key>carry.order.vehicleType.cycling</key>
+	<string>骑行</string>
 	<key>carry.order.vehicleType.fourWheel</key>
 	<string>四轮</string>
+	<key>carry.order.vehicleType.iveco</key>
+	<string>依维柯</string>
+	<key>carry.order.vehicleType.linkedHint</key>
+	<string>车辆类型随「车型」联动：%1$@可选%2$@。</string>
 	<key>carry.order.vehicleType.miniCargoVan</key>
 	<string>小厢货</string>
 	<key>carry.order.vehicleType.motorcycle</key>
 	<string>摩托车</string>
+	<key>carry.order.vehicleType.pickSizeFirst</key>
+	<string>先选车型，再选车辆类型。</string>
 	<key>carry.order.vehicleType.sedan</key>
 	<string>轿车</string>
+	<key>carry.order.vehicleType.van</key>
+	<string>面包车</string>
+	<key>carry.order.vehicleType.walking</key>
+	<string>步行</string>
 	<key>carry.progress.advance.delivered</key>
 	<string>确认送达</string>
 	<key>carry.progress.advance.failed</key>
