@@ -272,8 +272,49 @@ public enum OrdersListSampleData {
     ]
 
     /// 某一段的订单。分段归属由 `OrdersListSection.contains(_:)` 一个地方决定。
-    public static func orders(in section: OrdersListSection) -> [OrdersListOrder] {
-        allOrders.filter { section.contains($0.status) }
+    ///
+    /// T914：`cancelledIds` = 本次会话取消成功的订单号（`OrdersListView` 传入）。
+    ///  - `.active`：剔除已取消单（它们不再属于进行中）；
+    ///  - `.completed`：静态样本的 Completed 单（GP-2571/GP-2540）原样保留，再把本次取消的
+    ///    订单按原静态样本字段补成 `status: .cancelled` 行追加在后（同一单不重复）。
+    /// 默认 `cancelledIds` 为空 → 返回值与改前逐项相同（History 等复用方行为不变）。
+    /// 本次取消的日期文案（与静态样本 `cancelled(on: "24 Jun 2026")` 同一格式；en_US_POSIX 避免受系统地区影响）。
+    private static func cancelledOnText(_ now: Date = Date()) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "d MMM yyyy"
+        return formatter.string(from: now)
+    }
+
+    public static func orders(
+        in section: OrdersListSection,
+        cancelledIds: Set<String> = []
+    ) -> [OrdersListOrder] {
+        let base = allOrders.filter { section.contains($0.status) }
+        guard !cancelledIds.isEmpty else { return base }
+        if section == .active {
+            return base.filter { !cancelledIds.contains($0.id) }
+        }
+        // Completed：静态样本中已含的 id 不重复追加（如 GP-2540 本来就是 cancelled 样本）。
+        let existing = Set(base.map(\.id))
+        let cancelledRows = allOrders
+            .filter { cancelledIds.contains($0.id) && !existing.contains($0.id) }
+            .map { row in
+                OrdersListOrder(
+                    id: row.id,
+                    status: .cancelled,
+                    hasCandidates: row.hasCandidates,
+                    cargo: row.cargo,
+                    weight: row.weight,
+                    serviceType: row.serviceType,
+                    pickup: row.pickup,
+                    dropoff: row.dropoff,
+                    // 已取消行的副文案必须与状态一致：`<date> 已取消`，不沿用原状态文案（如「正在前往取件」）。
+                    note: .cancelled(on: cancelledOnText()),
+                    amount: row.amount
+                )
+            }
+        return base + cancelledRows
     }
 }
 
@@ -480,8 +521,11 @@ struct OrdersListGlassScreen: View {
     }
 
     private var orders: [OrdersListOrder] {
-        OrdersListSampleData.orders(in: section)
+        // T914：已取消单从 Active 剔除并并入 Completed（`.cancelled`）；静态 Completed 两单保留。
+        OrdersListSampleData.orders(in: section, cancelledIds: cancelledIds)
             .map { row in
+                // 取消单状态固定 `.cancelled`（不被旧 refreshedStatuses 覆写回 accepted 等）。
+                if cancelledIds.contains(row.id) { return row }
                 guard let fresh = refreshedStatuses[row.id] else { return row }
                 return OrdersListOrder(
                     id: row.id,
@@ -496,7 +540,6 @@ struct OrdersListGlassScreen: View {
                     amount: row.amount
                 )
             }
-            .filter { !cancelledIds.contains($0.id) }
     }
 
     private func timelineEvents(for orderId: String) -> [StatusHistoryEvent] {
