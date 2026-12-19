@@ -553,7 +553,7 @@ struct OrderProgressGlassScreen: View {
         }
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
-        .toolbar(.hidden, for: .tabBar)
+        .modifier(HidesTabBarOnPush())
         #endif
     }
 

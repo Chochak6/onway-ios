@@ -93,7 +93,9 @@ public struct AppScreen<Content: View, Footer: View>: View {
         .scrollDismissesKeyboard(.interactively)
         .scrollBounceBehavior(.basedOnSize)
         .background {
-            AppBackdrop()
+            // T868 全局收口：页面统一底换成玻璃画布（T857 AppGlassCanvas）。
+            // `AppBackdrop(glass: true)` 即 AppGlassCanvas；AppBackdrop 本体保留兼容（glass:false 仍是旧 AppColor.canvas）。
+            AppBackdrop(glass: true)
                 .ignoresSafeArea()
         }
     }

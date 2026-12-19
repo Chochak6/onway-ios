@@ -205,6 +205,16 @@ enum MainTab: Hashable, CaseIterable {
         }
     }
 
+    /// T868：悬浮玻璃 TabBar 的语义图标 key（走 `AppGlyphView`；当前映射到 SF Symbols）。
+    /// 与设计稿 `pages/04-send-home` 底栏一致：首页 = house / 订单 = list.bullet.rectangle / 我的 = person.crop.circle。
+    var glyph: AppGlyph {
+        switch self {
+        case .home:   return .home
+        case .orders: return .orders
+        case .me:     return .me
+        }
+    }
+
     /// SF Symbol 名。与 `DESIGN-SYSTEM` 的图标口径一致，不引入自定义图标资源。
     ///
     /// 四个符号与设计图 `DKIcon.Nav` 一一对应，唯一一处有意不同见 `.home` 的注释。
@@ -241,36 +251,65 @@ struct MainTabView: View {
     }
 
     @State private var selection: MainTab = .home
+    /// T868：推入页（`HidesTabBarOnPush` 置 `AppTabBarHiddenKey`）时隐藏底部悬浮玻璃栏。
+    @State private var hidesGlassTabBar = false
+
+    /// 玻璃 TabBar 的三项：语义 glyph 走 `AppGlyph`（当前 SF Symbols），文案走 L10n。
+    private var glassTabs: [AppGlassTab<MainTab>] {
+        MainTab.allCases.map { tab in
+            AppGlassTab(id: tab, glyph: tab.glyph, title: L10n.text(tab.titleKey))
+        }
+    }
 
     var body: some View {
-        // T572（用户拍板）：恢复系统 TabView（selection 绑定）原生底栏。
+        // T868（玻璃重设计 ⑫ 全局收口）：底部栏换成设计稿的悬浮玻璃胶囊 `AppGlassTabBar`
+        // （选中胶囊 soft2 + teal 图标/文案，画布透视浮层 `glassSurface(.floating)`，距底 18 / 左右 20 / 高 68）。
         //
-        // 演变：T503 为去掉系统胶囊灰底改完全自绘，T568 方案 A 在自绘上加
-        // 玻璃垫，均非用户所要。用户明确要「iOS 原生的底部菜单，之前那一个」，
-        // 故退回系统 `TabView`：底栏（iOS 26 Liquid Glass 胶囊、选中态、
-        // 灰底/玻璃）全由系统自画，本文件不再写任何隐藏/改色/硬边修饰，
-        // 自绘栏与三页容器及底栏背景扩展已全部删除。
-        // 保活：系统 TabView 切 Tab 不销毁各页视图与状态（与此前自绘
-        // ZStack 保活语义一致），实测见 `~/.dsh/evidence/T568/`（T572 批次）。
-        TabView(selection: $selection) {
-            HomeView(requests: dependencies.requests, routes: dependencies.routes)
-                .tabItem {
-                    Label(L10n.text(MainTab.home.titleKey), systemImage: MainTab.home.systemImage)
-                }
-                .tag(MainTab.home)
-
-            OrdersListView(routes: dependencies.routes)
-                .tabItem {
-                    Label(L10n.text(MainTab.orders.titleKey), systemImage: MainTab.orders.systemImage)
-                }
-                .tag(MainTab.orders)
-
-            ProfileView()
-                .tabItem {
-                    Label(L10n.text(MainTab.me.titleKey), systemImage: MainTab.me.systemImage)
-                }
-                .tag(MainTab.me)
+        // 为什么不用系统 `TabView` 的自带底栏：
+        //   · iOS 26 的 Liquid Glass 胶囊底是系统自画的样式（T503 实测 `.toolbarBackground` /
+        //     `.toolbar(.hidden)` / `.toolbarVisibility` 均被忽略，藏不掉，见 T503/T572 记录）；
+        //   · 设计稿 04/05/20/13 的底栏 = 高 68 的悬浮胶囊 + 选中 soft2 片 + teal；
+        //     系统栏无法调成这个样式 → 只能「收起系统 TabView，等价方案自建三页容器」。
+        //
+        // 保活：三页常驻 ZStack，选中态切 `opacity` / `allowsHitTesting` / `accessibilityHidden`
+        // —— 各页内部的 NavigationStack 路径与 `@State` 不销毁，与系统 TabView 的保活语义一致
+        // （这是 T503 自绘容器用过、T572 之前实测过的同一套做法）。
+        //
+        // 推入页隐藏：仍然认 T747「推入页无底栏」——推入的页面挂着 `HidesTabBarOnPush`
+        // （在 `NavigationStack` 目的地里），它除了保留原 `.toolbar(.hidden, for: .tabBar)`，
+        // 还发 `AppTabBarHiddenKey` 偏好；这里 `onPreferenceChange` 收到 true 就把悬浮栏收起，
+        // 回根页时偏好回落 false 自动恢复。
+        ZStack {
+            page(.home)
+            page(.orders)
+            page(.me)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !hidesGlassTabBar {
+                AppGlassTabBar(items: glassTabs, selection: $selection)
+            }
+        }
+        .onPreferenceChange(AppTabBarHiddenKey.self) { hidden in
+            hidesGlassTabBar = hidden
+        }
+    }
+
+    /// 一个 Tab 的根页面。三页同时存在于层级里（保活）；非选中页透明且不接收点击/读屏。
+    @ViewBuilder
+    private func page(_ tab: MainTab) -> some View {
+        Group {
+            switch tab {
+            case .home:
+                HomeView(requests: dependencies.requests, routes: dependencies.routes)
+            case .orders:
+                OrdersListView(routes: dependencies.routes)
+            case .me:
+                ProfileView()
+            }
+        }
+        .opacity(selection == tab ? 1 : 0)
+        .allowsHitTesting(selection == tab)
+        .accessibilityHidden(selection != tab)
     }
 }
 

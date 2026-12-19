@@ -111,3 +111,50 @@
 4. `AppStepper` 定义在 `Primitives/AppParcelOptions.swift`；本体裸 HStack，外部胶囊只在 `quantitySection`。
 5. `AppPartyPairRow` 是复核区双方同行（不是地址行）。`AppSegmentedControl` 默认档无阴影/无动画；`glass: true` 档才有描边与阴影（见 §2 该行）。
 6. **玻璃档是单独的参数分支**（`glass: Bool = false`），不是把旧值改掉：两套并存，传 `glass: true` 的页面走 `AppGlass*` token；旧 token（§1.1–1.3）与玻璃 token（§1.4）并存，各自按其自己的取值。
+
+## 7. 玻璃重设计实施状态（T868 全局收口 · 2026-12-20，基准主干 `46f397b`）
+
+**结论：T857–T867 全部合入，玻璃重设计逐页/逐组件落地；T868 收口 AppScreen 底 + 悬浮玻璃 TabBar。**
+
+### 7.1 逐卡状态
+
+| 卡 | 范围 | 状态 |
+|---|---|---|
+| T857 | 基座：`AppGlass` token（颜色/5 档/圆角/字阶）、`AppGlassCanvas`、`glassSurface`/`AppGlassCard`、`AppGlyph`/`AppGlyphView` | ✅ 合入 |
+| T858 / T869 / T870 | 控件板玻璃化：表单类（T858）、容器与导航（T869：`AppGlassTabBar` 等）、反馈与搜索（T870） | ✅ 合入 |
+| T859 | Auth 三页（gallery `pages/01–03`）：`AuthGlassScreen` | ✅ 合入 |
+| T860（含 T842） | 寄件主页 + 地址详情/搜索/地图回填（`pages/04/05/06/12`）；搜索抽屉改由原生 `AppSheet(glass: true)` 承载（toolbar 标题/Close + 系统抓手 + 36 圆角） | ✅ 合入 |
+| T861 | 寄件三步：`SendGlassScreen`（`pages/07–09`） | ✅ 合入 |
+| T862 | 匹配结果 / 候选详情（`pages/10/11`） | ✅ 合入 |
+| T863 | 订单四页：OrdersGlassScreen（列表/详情/时间线/取消确认，`pages/13–16`） | ✅ 合入（已知偏差见 7.4） |
+| T864（含 T849） | Carrier 主页 + Step1 运力（`pages/20/21`）：四步契约、车型联动、联系信息字段/校验 | ✅ 合入 |
+| T865 | Carrier 时间 Step2、联系信息 Step3、核对 Step4、`CarryMatchingCard` 与四步路由（`pages/22–26`） | ✅ 合入 |
+| T866 | 承运其它页：可接任务、任务详情、进行中（`pages/27–29`） | ✅ 合入 |
+| T867 | 我的：Profile / Saved routes / History（`pages/17–19`） | ✅ 合入 |
+| **T868** | **全局收口**（本段）：页面统一底 + 悬浮玻璃 TabBar + 状态纪录 | ✅ 本次 |
+
+### 7.2 T868 收口内容
+
+- **`AppScreen` 页面底 → 玻璃画布**（`Primitives/AppScreen.swift`）：`scrollContent` 背景从旧 `AppBackdrop()`（`AppColor.canvas` 纯灰）改为 `AppBackdrop(glass: true)`（= `AppGlassCanvas`）。`AppBackdrop` 本体保留兼容：`glass: false` 仍是旧 `AppColor.canvas`，`appBackdrop(glass:)` 未动。
+  - 非注释的 `AppScreen(` 只剩两处：`HomeView.allOrdersView`（`.allOrders` 路由没有 push 点，未接线的旧「全部订单」半成品）与 `LoginStepView`（T169 后已不在 `AuthFlowRoot` 产品路径，仅保留测试）。两处都不是产品路径；`OrderDetailView` / `OrdersListView` / `TimelineView` 的 grep 命中只是注释/字符串。产品路径的玻璃页早已改走 `SendGlassScreen` / `OrdersGlassScreen` / `AuthGlassScreen` / `AppGlassPageHeader`。
+  - `AppScreen.swift` 本卡同时承载 `AppGlassPageHeader` / `AppGlassBackButton`，未改其签名/外观。
+- **悬浮玻璃 TabBar 接线**（`mobile_app/OnwayApp/OnwayApp.swift` `MainTabView`）：
+  - 由系统 `TabView(selection:) + .tabItem` → **`ZStack` 三页常驻 + `.safeAreaInset(edge: .bottom) { AppGlassTabBar(items:selection:) }`**。
+  - 外观 = T869 `AppGlassTabBar`：高 68 的悬浮胶囊（`.floating` L3 玻璃 + `AppRadius.capsule`）、左右 20、距底 18、选中胶囊 `soft2` + 图标/文字 `teal`、未选中 `ink3`；图标走 `AppGlyphView`（`.home` / `.orders` / `.me` → 现行 SF Symbols，`home`=house、`orders`=list.bullet.rectangle、`me`=person.crop.circle），文案 `home.tab.*` 本地化；每项有 accessibilityLabel + 选中 `.isSelected`。仍是系统原生 `Button` + `.buttonStyle(.plain)`（`AppGlassTabBar.swift`，非手绘点击）。
+  - **状态保活**：三页同时留在 `ZStack` 层级里，切换只改 `opacity` / `allowsHitTesting` / `accessibilityHidden`（与 T503 自绘容器同一套做法）→ 各页内的 `NavigationStack` 路径、`@State`、草稿不销毁。
+  - **推入页无底栏（T747 口径保留）**：`HidesTabBarOnPush`（HomeView.swift）在保留 `.toolbar(.hidden, for: .tabBar)` 之外，新增发 `AppTabBarHiddenKey` 偏好；`MainTabView` 用 `onPreferenceChange` 收到 true 时收起悬浮栏，回到根页偏好回落自动恢复。Carry 两处直接写 `.toolbar(.hidden, for: .tabBar)` 的壳（OrderProgressView / TaskDetailView）一并改走 `HidesTabBarOnPush`。
+  - **为什么不用 iOS 26 系统 TabView 底栏**：系统 Liquid Glass 胶囊是系统自画样式，T503 实测 `.toolbarBackground` / `.toolbar(.hidden)` / `.toolbarVisibility` 在 iOS 26 均被忽略、藏不掉也调不成设计稿的「高 68 悬浮胶囊 + soft2 选中片 + teal」；故再次收起系统 TabView，采用等价的自建三页容器（与 T572 之前 T503 的做法同源），保活语义不变。这是与 T793 系自绘栏形态一致的最终取舍。
+- **大标题 / 返回圆钮**：产品路径已全部走 `AppGlassPageHeader`（t40 页面标题 / t34 步骤页标题；`AppGlassBackButton` 44×44 玻璃圆钮）或各 `*GlassScreen`；唯一 `.navigationTitle` 是地址详情的原生 sheet 工具栏（按 T796 方向纠正，保留）。T868 未新增页面级样式的第二套写法。
+
+### 7.3 图标
+
+- 当前**仍全部 SF Symbols**：`AppGlyph` 79 个语义 key → `symbolName` 回退，`AppGlyphView` 先查 `Media.xcassets` 里 `glyph-<rawValue>` / `<rawValue>` imageset，没有则 `Image(systemName:)`。
+- 待后续用户提供新图标：把 imageset 加进 `OnwayUIKit/Resources/Media.xcassets` 即自动生效（或改 `AppGlyph.symbolName` 一行）；新写页面用 `AppGlyphView`，不要裸写 `Image(systemName:)`。本卡未换任何图标。
+
+### 7.4 已知偏差 / 遗留（不阻塞）
+
+1. **T863 订单取消确认 sheet**：文案/布局与设计稿仍有差异（沿用回归，本轮未改，属 T863 遗留）。
+2. **旧色/旧字体残留（非玻璃 token）**：`SendReviewView` 仍有 13 处 `AppFont.*`（如 `AppFont.footnote`、`AppFont.amountHero`；部分受既有断言看守，未在本卡改）；`HomeView` 的寄件匹配悬浮卡（`inProgressCard`/`expandedMatchCard`/`collapsedMatchCard`，T707/T714/T720 动效体系）仍用旧 `AppColor`/`AppFont`——这组 T868 未改，留待专项卡；`OnwayUI/Orders/*` 的旧 token 引用按 Lead 指示留给 T914。
+3. **非产品路径的旧式页面**：`LoginStepView`（T169 后不在 AuthFlowRoot）、`HomeView.allOrdersView`（无 push 点）仍用 `AppScreen` → 底已是玻璃画布，但标题仍系统 nav 标题（未迁 `AppGlassPageHeader`，因无真实入口）。
+4. **`HidesTabBarOnPush` 偏好**：`MainTabView` 依赖 `AppTabBarHiddenKey` 偏好收起悬浮栏；若将来有新的推入页忘了挂 `HidesTabBarOnPush`（或直接写 `.toolbar(.hidden, for: .tabBar)`），悬浮栏会在该页留着——所以推送页一律用 `HidesTabBarOnPush`。
+5. 系统 `TabView` 的交互特性（如系统侧滑/键盘避让对 tab bar 的自动处理）由自建容器替代；各页既有键盘避让（AppScreen/T840、SendGlassScreen）未改。
