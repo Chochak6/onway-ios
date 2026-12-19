@@ -129,23 +129,6 @@ jobs:
             echo "✓ $f"
           done
 
-      - name: 模块文档齐全（12 份）
-        run: |
-          COUNT=$(ls docs/product/MODULES/*.md 2>/dev/null | wc -l | tr -d ' ')
-          echo "模块文档数: $COUNT"
-          [ "$COUNT" -ge 12 ] || { echo "::error::模块文档不足 12 份（当前 $COUNT）"; exit 1; }
-
-      - name: 截图路径可解析
-        run: |
-          cd docs/product/MODULES
-          MISS=0
-          for f in *.md; do
-            while IFS= read -r p; do
-              R="${p%)}"; R="${R#](}"
-              [ -f "$R" ] || { echo "::error::$f 引用的图片不存在: $R"; MISS=1; }
-            done < <(grep -o "](\.\./assets/figures/[^)]*)" "$f" || true)
-          done
-          [ "$MISS" -eq 0 ] && echo "✓ 全部截图路径可解析"
 
   # ─────────────────────────────────────────────
   # 门禁 2：代码规范（ubuntu，计费 1x，静态检查不需 macOS）

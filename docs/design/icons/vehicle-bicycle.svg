@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="title desc">
-  <title id="title">Bicycle</title>
-  <desc id="desc">Bicycle with two equal wheels, frame triangle and a small rear rack.</desc>
-  <circle cx="5.8" cy="16.9" r="3.1"/>
-  <circle cx="18.2" cy="16.9" r="3.1"/>
-  <path d="M5.8 16.9 10 9.8h5.2l3 7.1M10 9.8l1.6 7.1M15.2 9.8l-3.6 7.1M8.5 9.8h4.8M16.3 6.8h-2.1l1 3h1.8l1.2 7.1"/>
-</svg>

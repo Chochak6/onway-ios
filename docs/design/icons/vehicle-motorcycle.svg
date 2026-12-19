@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="title desc">
-  <title id="title">Motorcycle with delivery box</title>
-  <desc id="desc">Motorcycle facing right with courier delivery box over the rear wheel.</desc>
-  <rect x="3" y="4.3" width="6.2" height="5.4" rx="1"/>
-  <path d="M6.1 4.3v5.4M5.6 17.4 8.6 12h3.2l2.1 2.4h2l2.6 3"/>
-  <path d="M11.8 12 15.9 10.2l2.6 7.2M15.9 10.2l1.2-2.4h2.2"/>
-  <circle cx="5.6" cy="17.6" r="2.3"/><circle cx="18.5" cy="17.6" r="2.3"/>
-  <circle cx="5.6" cy="17.6" r="0.7" fill="currentColor" stroke="none"/><circle cx="18.5" cy="17.6" r="0.7" fill="currentColor" stroke="none"/>
-</svg>

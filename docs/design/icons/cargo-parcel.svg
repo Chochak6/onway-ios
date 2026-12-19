@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="title desc">
-  <title id="title">Parcel</title>
-  <desc id="desc">Sealed parcel box with centre tape and one diagonal crease.</desc>
-  <path d="M4 8.2 12 4l8 4.2v7.6L12 20l-8-4.2z"/>
-  <path d="M4 8.2 12 12l8-3.8M12 12v8M8.2 6.1 12 8.2l3.8-2.1"/>
-</svg>
