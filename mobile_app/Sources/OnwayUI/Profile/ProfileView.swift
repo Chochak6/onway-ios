@@ -195,18 +195,18 @@ public struct ProfileContent: View {
     /// 头像与数据合在一张卡里（按设计图）：它们都是「我是谁」，
     /// 拆两张卡会让屏幕上半部分出现两个同权重的白块。
     private var identityCard: some View {
-        CardContainer {
+        CardContainer(glass: .glass) {
             VStack(alignment: .leading, spacing: AppSpacing.md) {
                 HStack(spacing: AppSpacing.md) {
                     avatar
 
                     VStack(alignment: .leading, spacing: AppSpacing.xs) {
                         Text(ProfileSampleData.userName)
-                            .font(AppFont.title)
-                            .foregroundStyle(AppColor.textPrimary)
+                            .appGlassType(.t22)
+                            .foregroundStyle(AppGlassColor.ink)
                         Text(ProfileSampleData.userEmail)
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppColor.textSecondary)
+                            .appGlassType(.t13)
+                            .foregroundStyle(AppGlassColor.ink2)
                     }
 
                     Spacer(minLength: 0)
@@ -215,7 +215,7 @@ public struct ProfileContent: View {
                 // 发丝线：身份与数据是两类信息，需要一条分隔。
                 // 用 `AppFormDivider` 而不是 Divider()：全站的线只走这一个组件，
                 // 各页自己画 Divider 会因为默认 inset 不一致出现两种缩进。
-                AppFormDivider()
+                AppFormDivider(glass: true)
 
                 statsRow
             }
@@ -228,10 +228,10 @@ public struct ProfileContent: View {
     /// 56 与图标底托是同一套栅格，将来 tile 改大，头像跟着一起变。
     private var avatar: some View {
         Text(ProfileSampleData.initial)
-            .font(AppFont.title)
-            .foregroundStyle(AppColor.textSecondary)
+            .font(AppGlassType.t22.font)
+            .foregroundStyle(AppGlassColor.btnInk)
             .frame(width: AppTile.size * 2, height: AppTile.size * 2)
-            .background(AppColor.tileFill, in: Circle())
+            .background(AppGlassColor.teal, in: Circle())
             // 名字就在右边，读屏再念一遍首字母只是噪声。
             .accessibilityHidden(true)
     }
@@ -252,13 +252,13 @@ public struct ProfileContent: View {
     private func stat(label: String, value: String) -> some View {
         VStack(spacing: AppSpacing.xs) {
             Text(value)
-                .font(AppFont.headline)
+                .appGlassType(.t22)
                 // 等宽数字（卡面要求）：三格宽度不等时，数字一换位整行会抖。
                 .monospacedDigit()
-                .foregroundStyle(AppColor.textPrimary)
+                .foregroundStyle(AppGlassColor.ink)
             Text(label)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.ink2)
         }
         .frame(maxWidth: .infinity)
     }
@@ -270,7 +270,7 @@ public struct ProfileContent: View {
     /// 高度用 `AppSpacing.xl`（24）而不是裸数字，与三格的视觉重量匹配。
     private var statSeparator: some View {
         Rectangle()
-            .fill(AppColor.border)
+            .fill(AppGlassColor.strip)
             .frame(width: 0.5, height: AppSpacing.xl)
     }
 
@@ -278,15 +278,15 @@ public struct ProfileContent: View {
 
     private var accountSection: some View {
         settingsSection(title: MeCopy.sectionAccount) {
-            settingsLink(symbol: AppIcon.Field.timeline, title: MeCopy.rowOrderHistory) {
+            settingsLink(glyph: .timeline, title: MeCopy.rowOrderHistory) {
                 OrderHistoryPage()
             }
-            AppFormDivider()
-            settingsLink(symbol: AppIcon.Field.money, title: MeCopy.rowPaymentMethod) {
+            AppFormDivider(glass: true)
+            settingsLink(glyph: .money, title: MeCopy.rowPaymentMethod) {
                 PaymentMethodPage()
             }
-            AppFormDivider()
-            settingsLink(symbol: AppIcon.Field.notify, title: MeCopy.rowNotifications) {
+            AppFormDivider(glass: true)
+            settingsLink(glyph: .notify, title: MeCopy.rowNotifications) {
                 NotificationsPage()
             }
         }
@@ -294,15 +294,15 @@ public struct ProfileContent: View {
 
     private var supportSection: some View {
         settingsSection(title: MeCopy.sectionSupport) {
-            settingsLink(symbol: AppIcon.Field.settings, title: MeCopy.rowHelp) {
+            settingsLink(glyph: .settings, title: MeCopy.rowHelp) {
                 HelpPage()
             }
-            AppFormDivider()
-            settingsLink(symbol: AppIcon.Field.lock, title: MeCopy.rowPrivacy) {
+            AppFormDivider(glass: true)
+            settingsLink(glyph: .lock, title: MeCopy.rowPrivacy) {
                 PrivacyPage()
             }
-            AppFormDivider()
-            settingsLink(symbol: AppIcon.Field.info, title: MeCopy.rowAbout) {
+            AppFormDivider(glass: true)
+            settingsLink(glyph: .info, title: MeCopy.rowAbout) {
                 AboutPage()
             }
         }
@@ -317,9 +317,9 @@ public struct ProfileContent: View {
         @ViewBuilder rows: () -> Rows
     ) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
-            SectionHeader(title)
+            SectionHeader(title, glass: true)
 
-            CardContainer(padding: .compact) {
+            CardContainer(padding: .compact, glass: .glass) {
                 VStack(spacing: 0) {
                     rows()
                 }
@@ -337,15 +337,16 @@ public struct ProfileContent: View {
     /// 整行用 `NavigationLink` 包 `AppListRow`，命中区 = 整行（与系统设置页一致）；
     /// `AppListRow` 内部的箭头保留，视觉与之前不变。
     private func settingsLink<Destination: View>(
-        symbol: String,
+        glyph: AppGlyph,
         title: String,
         @ViewBuilder destination: () -> Destination
     ) -> some View {
         NavigationLink {
             destination()
         } label: {
+            // T867 玻璃档：AppListRow(glyph:) = 40×40 青调图标托 + AppGlyphView + t17/ink 行。
             AppListRow(
-                symbol: symbol,
+                glyph: glyph,
                 title: title,
                 showsChevron: true
             )
@@ -385,7 +386,7 @@ public struct ProfileContent: View {
     /// 「可逆」这条判断不变：退出登录之后重新登录就回来了，
     /// 所以不该用 `.danger` 那种「点下去就没了」的重量。
     private var signOutButton: some View {
-        AppButton(MeCopy.actionSignOut, style: .secondary) {
+        AppButton(MeCopy.actionSignOut, style: .secondary, glass: true) {
             onSignOut()
         }
         .padding(.top, AppSpacing.xs)
@@ -401,11 +402,11 @@ public struct ProfileContent: View {
     private var footerNotes: some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             Text(MeCopy.noteCashOnly)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.ink2)
             Text(MeCopy.version)
-                .font(AppFont.captionSmall)
-                .foregroundStyle(AppColor.textDisabled)
+                .appGlassType(.t11)
+                .foregroundStyle(AppGlassColor.ink3)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -435,9 +436,26 @@ public struct ProfileView: View {
         // 每个 Tab 各自一条栈（不是全局一条）：四个 Tab 的历史互不影响，
         // 这是 iOS 的通行做法，也是 OnwayApp 里「四个 Tab 各自是一个页面根」的约定。
         NavigationStack {
-            AppScreen(title: L10n.text("me.title")) {
-                ProfileContent(onSignOut: onSignOut)
+            // T867 玻璃外壳：AppGlassCanvas 画布 + ScrollView + AppGlassPageHeader（Tab 根页无返回钮）。
+            // 系统导航栏隐藏（玻璃页头自绘大标题；与 T862/T861 同口径）。
+            ZStack(alignment: .top) {
+                AppGlassCanvas()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                        AppGlassPageHeader(
+                            title: L10n.text("me.title"),
+                            backLabel: L10n.text("map.picker.back")
+                        )
+                        ProfileContent(onSignOut: onSignOut)
+                    }
+                    .padding(.horizontal, AppSpacing.pageHorizontal)
+                    .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
             }
+            .modifier(GlassNavBarHiddenModifier())
         }
     }
 }
