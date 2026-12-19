@@ -629,18 +629,19 @@ public struct SendReviewContent: View {
                 if row.value.count > 44 {
                     HStack {
                         Spacer(minLength: 0)
-                        VStack(spacing: -1) {
-                            Text(isNoteExpanded ? "Less" : "More")
-                                .font(AppFont.footnote.weight(.semibold))
-                            Image(systemName: isNoteExpanded ? "chevron.up" : "chevron.down")
-                                .font(AppFont.captionSmall.weight(.semibold))
+                        // T804：More/Less 走 `AppPlainButton`（原生 Button + `.plain`），
+                        // 不再用点击手势 + 手补 isButton 伪装。
+                        AppPlainButton(action: { isNoteExpanded.toggle() }) {
+                            VStack(spacing: -1) {
+                                Text(isNoteExpanded ? "Less" : "More")
+                                    .font(AppFont.footnote.weight(.semibold))
+                                Image(systemName: isNoteExpanded ? "chevron.up" : "chevron.down")
+                                    .font(AppFont.captionSmall.weight(.semibold))
+                            }
+                            .foregroundStyle(AppColor.primary)
+                            .contentShape(Rectangle())
                         }
-                        .foregroundStyle(AppColor.primary)
-                        .contentShape(Rectangle())
-                        .onTapGesture { isNoteExpanded.toggle() }
-                        .accessibilityElement(children: .ignore)
                         .accessibilityLabel(isNoteExpanded ? "Less" : "More")
-                        .accessibilityAddTraits(.isButton)
                     }
                 }
             }

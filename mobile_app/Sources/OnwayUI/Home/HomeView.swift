@@ -1088,8 +1088,12 @@ public struct HomeView: View {
             // `matchCardBodyBreathing`——无描边、无 overlay。
             .scaleEffect(reduceMotion ? 1 : (matchCardBodyBreathing ? Self.matchCardBreathScaleTo : 1))
             // 拖动跟手（T707）：只改 x，不动布局。
+            // T804：卡身换成原生 Button（`AppPlainButton`）后，普通 `.gesture` 抢不过
+            // Button 的内部手势 —— 左拖会被当成点按（进匹配列表、卡不收窗）。
+            // 用 `.highPriorityGesture`：位移 ≥ minimumDistance 由拖动接管，
+            // 小于阈值的轻点仍落给 Button。
             .offset(x: matchCardDragX)
-            .gesture(matchCardDragGesture)
+            .highPriorityGesture(matchCardDragGesture)
             .transition(expandedMatchCardTransition)
             .onAppear { matchCardDidAppear() }
         }
@@ -1168,88 +1172,85 @@ public struct HomeView: View {
         metaText: String?,
         label: String
     ) -> some View {
-        HStack(alignment: .top, spacing: AppSpacing.md) {
-            matchCardIcon(hasCandidates: hasCandidates)
-
-            VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                Text(titleText)
-                    .font(AppFont.body.weight(.semibold))
-                    .foregroundStyle(AppColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if let metaText {
-                    Text(metaText)
-                        .font(AppFont.subheadline)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.leading)
-                }
-            }
-
-            Spacer(minLength: AppSpacing.xs)
-
-            Image(systemName: AppIcon.Nav.forward)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textDisabled)
-                .accessibilityHidden(true)
-        }
-        .frame(minHeight: AppTouchTarget.minimum, alignment: .leading)
-        .padding(.horizontal, AppSpacing.lg)
-        .padding(.vertical, AppSpacing.lg)
-        // T720 无框语言（用户原话「悬浮卡片怎么还有框」）：不画 border 描边、
-        // 不画 halo 轮廓线——只靠不透明 surface 底 + AppShadow.md 软阴影浮起。
-        .background(AppColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
-        .shadow(
-            color: AppShadow.mdColor,
-            radius: expandedMatchCardShadowRadius,
-            x: 0,
-            y: AppShadow.mdOffsetY
-        )
-        .contentShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
-        .onTapGesture {
+        AppPlainButton(action: {
             // 展开态轻点仍进匹配列表（T424 原口径）；拖动在
             // DragGesture(minimumDistance:) 处被拿走，不会走到这里。
             path.append(.matches)
+        }) {
+            HStack(alignment: .top, spacing: AppSpacing.md) {
+                matchCardIcon(hasCandidates: hasCandidates)
+
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text(titleText)
+                        .font(AppFont.body.weight(.semibold))
+                        .foregroundStyle(AppColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if let metaText {
+                        Text(metaText)
+                            .font(AppFont.subheadline)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+
+                Spacer(minLength: AppSpacing.xs)
+
+                Image(systemName: AppIcon.Nav.forward)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textDisabled)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: AppTouchTarget.minimum, alignment: .leading)
+            .padding(.horizontal, AppSpacing.lg)
+            .padding(.vertical, AppSpacing.lg)
+            // T720 无框语言（用户原话「悬浮卡片怎么还有框」）：不画 border 描边、
+            // 不画 halo 轮廓线——只靠不透明 surface 底 + AppShadow.md 软阴影浮起。
+            .background(AppColor.surface)
+            .clipShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
+            .shadow(
+                color: AppShadow.mdColor,
+                radius: expandedMatchCardShadowRadius,
+                x: 0,
+                y: AppShadow.mdOffsetY
+            )
+            .contentShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
         }
         .padding(.bottom, AppSpacing.sm)
-        .accessibilityElement(children: .combine)
         .accessibilityLabel(label)
-        .accessibilityAddTraits(.isButton)
     }
 
     /// 左侧小窗（T707）：收窗后贴左的胶囊，图标态 + chevron 保留点击入口。
     /// 点它 → 展开回大卡（不进 Matches）。
     private func collapsedMatchCard(hasCandidates: Bool, label: String) -> some View {
-        HStack(spacing: AppSpacing.xs) {
-            matchCardIcon(hasCandidates: hasCandidates)
+        AppPlainButton(action: { expandMatchCard() }) {
+            HStack(spacing: AppSpacing.xs) {
+                matchCardIcon(hasCandidates: hasCandidates)
 
-            Image(systemName: AppIcon.Nav.forward)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textDisabled)
-                .accessibilityHidden(true)
+                Image(systemName: AppIcon.Nav.forward)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.textDisabled)
+                    .accessibilityHidden(true)
+            }
+            .frame(minWidth: AppTouchTarget.minimum, minHeight: AppTouchTarget.minimum)
+            .padding(.horizontal, AppSpacing.sm)
+            .padding(.vertical, AppSpacing.sm)
+            // T720 无框：小窗同样不画 border 描边，只留 surface 底 + 软阴影。
+            .background(AppColor.surface)
+            .clipShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
+            .shadow(
+                color: AppShadow.mdColor,
+                radius: AppShadow.mdRadius,
+                x: 0,
+                y: AppShadow.mdOffsetY
+            )
+            .contentShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
         }
-        .frame(minWidth: AppTouchTarget.minimum, minHeight: AppTouchTarget.minimum)
-        .padding(.horizontal, AppSpacing.sm)
-        .padding(.vertical, AppSpacing.sm)
-        // T720 无框：小窗同样不画 border 描边，只留 surface 底 + 软阴影。
-        .background(AppColor.surface)
-        .clipShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
-        .shadow(
-            color: AppShadow.mdColor,
-            radius: AppShadow.mdRadius,
-            x: 0,
-            y: AppShadow.mdOffsetY
-        )
-        .contentShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
-        .onTapGesture { expandMatchCard() }
         .padding(.bottom, AppSpacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
         .accessibilityLabel(label)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { expandMatchCard() }
         .transition(collapsedMatchCardTransition)
     }
 

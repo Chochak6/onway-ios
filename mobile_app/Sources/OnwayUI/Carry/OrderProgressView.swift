@@ -428,13 +428,14 @@ public struct OrderProgressContent: View {
                     // 与 C4 的「Change」同一取舍：不用 `AppButton(.text)`，
                     // 那会把行内小字撑成一个视觉上的主按钮。
                     // G-14 禁的是裸 `Button(` 构造，不是禁「可点的文字」。
-                    Text(OrderProgressCopy.call)
-                        .font(AppFont.caption.weight(.medium))
-                        .foregroundStyle(AppColor.primary)
-                        .frame(minHeight: AppTouchTarget.minimum)
-                        .contentShape(Rectangle())
-                        .onTapGesture { onCall(phone) }
-                        .accessibilityAddTraits(.isButton)
+                    // T804：改走 `AppPlainButton`（原生 Button + `.plain`），行内字样式照旧、语义由系统给。
+                    AppPlainButton(action: { onCall(phone) }) {
+                        Text(OrderProgressCopy.call)
+                            .font(AppFont.caption.weight(.medium))
+                            .foregroundStyle(AppColor.primary)
+                            .frame(minHeight: AppTouchTarget.minimum)
+                            .contentShape(Rectangle())
+                    }
                 }
             }
         }

@@ -212,40 +212,40 @@ struct HomeAddressEditSheet: View {
             // 两个入口都用 `onTapGesture` + `contentShape`，不用裸 `Button`：
             // 页面层禁原生 `Button`（G-14，与 HomeContent 的可点行同一做法），
             // 而 `AppButton` 只收 title + symbol，装不下「文字 + 箭头」这种自定义行。
+            // T804：改走 `AppPlainButton`（原生 Button + `.plain`），按钮语义由系统给。
             HStack(spacing: AppSpacing.sm) {
-                HStack(spacing: AppSpacing.sm) {
-                    Text(displayAddress)
-                        .font(AppFont.body)
-                        .foregroundStyle(
-                            draft.addressName.isEmpty ? AppColor.textDisabled : AppColor.textPrimary
-                        )
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .layoutPriority(1)
+                AppPlainButton(action: onTapAddress) {
+                    HStack(spacing: AppSpacing.sm) {
+                        Text(displayAddress)
+                            .font(AppFont.body)
+                            .foregroundStyle(
+                                draft.addressName.isEmpty ? AppColor.textDisabled : AppColor.textPrimary
+                            )
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .layoutPriority(1)
 
-                    Image(systemName: AppIcon.Nav.forward)
-                        .font(AppFont.caption.weight(.semibold))
-                        .foregroundStyle(AppColor.textDisabled)
-                        .accessibilityHidden(true)
+                        Image(systemName: AppIcon.Nav.forward)
+                            .font(AppFont.caption.weight(.semibold))
+                            .foregroundStyle(AppColor.textDisabled)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onTapAddress)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isButton)
                 .accessibilityLabel("\(copy.addressLabel), \(displayAddress)")
 
                 // 右侧地图小钮：32pt 视觉 + 44pt 热区（与 HomeContent 的地图钮同一口径）。
-                Image(systemName: AppIcon.Field.pickup)
-                    .font(AppFont.body)
-                    .foregroundStyle(AppColor.primary)
-                    .frame(width: AppSpacing.xxl, height: AppSpacing.xxl)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: onTapMap)
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityLabel(copy.addressLabel)
-                    .accessibilityHint(copy.addressPlaceholder)
+                AppPlainButton(action: onTapMap) {
+                    Image(systemName: AppIcon.Field.pickup)
+                        .font(AppFont.body)
+                        .foregroundStyle(AppColor.primary)
+                        .frame(width: AppSpacing.xxl, height: AppSpacing.xxl)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(copy.addressLabel)
+                .accessibilityHint(copy.addressPlaceholder)
             }
             .padding(.leading, AppSpacing.md)
             .padding(.trailing, AppSpacing.sm)

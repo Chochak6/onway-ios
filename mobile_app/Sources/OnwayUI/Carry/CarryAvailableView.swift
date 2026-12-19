@@ -202,13 +202,14 @@ public struct CarryAvailableContent: View {
             // 门禁 G-14 禁的是裸 `Button(` 构造，不是禁「可点的文字」——
             // 用 `contentShape` + `onTapGesture` 得到同样的语义，
             // 且字号与配色仍走 token。
-            Text(CarryAvailableCopy.changeRoute)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.primaryActionFill)
-                .frame(minHeight: AppTouchTarget.minimum)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onChangeRoute)
-                .accessibilityAddTraits(.isButton)
+            // T804：改用 `AppPlainButton`（原生 Button + `.plain`）包同一文字，语义由系统给。
+            AppPlainButton(action: onChangeRoute) {
+                Text(CarryAvailableCopy.changeRoute)
+                    .font(AppFont.caption)
+                    .foregroundStyle(AppColor.primaryActionFill)
+                    .frame(minHeight: AppTouchTarget.minimum)
+                    .contentShape(Rectangle())
+            }
         }
         .padding(AppSpacing.sm)
         .background {
@@ -220,61 +221,61 @@ public struct CarryAvailableContent: View {
     // MARK: 任务卡
 
     private func jobCard(_ job: CarryAvailableJob) -> some View {
-        CardContainer(isInteractive: true) {
-            VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                        Text(job.cargo)
-                            .font(AppFont.body.weight(.medium))
-                            .foregroundStyle(AppColor.textPrimary)
-                        Text(job.spec)
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppColor.textSecondary)
+        AppPlainButton(action: { onSelectJob(job.id) }) {
+            CardContainer(isInteractive: true) {
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                            Text(job.cargo)
+                                .font(AppFont.body.weight(.medium))
+                                .foregroundStyle(AppColor.textPrimary)
+                            Text(job.spec)
+                                .font(AppFont.caption)
+                                .foregroundStyle(AppColor.textSecondary)
+                        }
+                        Spacer(minLength: AppSpacing.xs)
+                        VStack(alignment: .trailing, spacing: AppSpacing.xs) {
+                            Text(job.payout)
+                                .font(AppFont.monoDigits)
+                                .foregroundStyle(AppColor.textPrimary)
+                            Text(job.timing)
+                                .font(AppFont.caption)
+                                .foregroundStyle(AppColor.textDisabled)
+                        }
                     }
-                    Spacer(minLength: AppSpacing.xs)
-                    VStack(alignment: .trailing, spacing: AppSpacing.xs) {
-                        Text(job.payout)
-                            .font(AppFont.monoDigits)
-                            .foregroundStyle(AppColor.textPrimary)
-                        Text(job.timing)
+
+                    // 绕行距离。设计稿要求「必须显式给出，不能只说顺路」。
+                    HStack(spacing: AppSpacing.xs) {
+                        Image(systemName: AppIcon.Field.route)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.primaryActionFill)
+                        Text(String(format: CarryAvailableCopy.detourFormat, job.detour))
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.primaryActionFill)
+                    }
+
+                    Divider().overlay(AppColor.glassHairline)
+
+                    HStack(spacing: AppSpacing.xs) {
+                        Image(systemName: AppIcon.Field.pickup)
                             .font(AppFont.caption)
                             .foregroundStyle(AppColor.textDisabled)
+                        Text(job.pickup)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .lineLimit(1)
+                        Image(systemName: AppIcon.Nav.forward)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.textDisabled)
+                        Text(job.dropoff)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .lineLimit(1)
                     }
                 }
-
-                // 绕行距离。设计稿要求「必须显式给出，不能只说顺路」。
-                HStack(spacing: AppSpacing.xs) {
-                    Image(systemName: AppIcon.Field.route)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.primaryActionFill)
-                    Text(String(format: CarryAvailableCopy.detourFormat, job.detour))
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.primaryActionFill)
-                }
-
-                Divider().overlay(AppColor.glassHairline)
-
-                HStack(spacing: AppSpacing.xs) {
-                    Image(systemName: AppIcon.Field.pickup)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textDisabled)
-                    Text(job.pickup)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .lineLimit(1)
-                    Image(systemName: AppIcon.Nav.forward)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textDisabled)
-                    Text(job.dropoff)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .lineLimit(1)
-                }
             }
+            .contentShape(Rectangle())
         }
-        .contentShape(Rectangle())
-        .onTapGesture { onSelectJob(job.id) }
-        .accessibilityAddTraits(.isButton)
     }
 
     // MARK: 三态

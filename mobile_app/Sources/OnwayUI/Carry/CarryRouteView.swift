@@ -617,15 +617,16 @@ public struct CarryRouteContent: View {
     /// 无 AppIcon.map 常量，按约定用系统 SF Symbol "map"；图标键走 onTapGesture
     /// 是仓内既有范式（HomeContent / OrderProgressView 同一做法），AppButton 是
     /// 全宽标题按钮、画不出图标键。触控区 44pt（AppTouchTarget.minimum）。
+    /// T804：三处图标键统一改走 `AppPlainButton`（原生 Button + `.plain`），语义由系统给。
     private func mapAccessory(for target: CarryEditTarget) -> some View {
-        Image(systemName: "map")
-            .font(AppFont.body)
-            .foregroundStyle(AppColor.primary)
-            .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
-            .contentShape(Rectangle())
-            .onTapGesture { mapTarget = target }
-            .accessibilityLabel(mapTitle(for: target))
-            .accessibilityAddTraits(.isButton)
+        AppPlainButton(action: { mapTarget = target }) {
+            Image(systemName: "map")
+                .font(AppFont.body)
+                .foregroundStyle(AppColor.primary)
+                .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(mapTitle(for: target))
     }
 
     private func placeholder(for target: CarryEditTarget) -> String {
