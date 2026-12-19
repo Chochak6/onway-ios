@@ -214,6 +214,10 @@
 	<string>可承载</string>
 	<key>carry.order.capacity.custom</key>
 	<string>自定义</string>
+	<key>carry.order.capacity.customLabel</key>
+	<string>自定义容量（kg）</string>
+	<key>carry.order.capacity.customPlaceholder</key>
+	<string>填写容量</string>
 	<key>carry.order.capacity.hint</key>
 	<string>请填写车型与可载容量后继续</string>
 	<key>carry.order.capacity.kg20</key>
@@ -252,14 +256,34 @@
 	<string>车型</string>
 	<key>carry.order.field.vehicleType</key>
 	<string>车辆类型</string>
+	<key>carry.order.home.destinationBadge</key>
+	<string>终</string>
+	<key>carry.order.home.destinationPlaceholder</key>
+	<string>选择终点</string>
 	<key>carry.order.home.hint</key>
 	<string>设置好路线与运力后即可发布</string>
+	<key>carry.order.home.originBadge</key>
+	<string>起</string>
+	<key>carry.order.home.originPlaceholder</key>
+	<string>选择起点</string>
+	<key>carry.order.home.pickOnMap</key>
+	<string>在地图上选点</string>
+	<key>carry.order.home.swap</key>
+	<string>对调起点与终点</string>
+	<key>carry.order.matching.departingAt</key>
+	<string>%@ 出发</string>
+	<key>carry.order.matching.departingToday</key>
+	<string>今天 %@ 出发</string>
 	<key>carry.order.matching.title</key>
 	<string>正在匹配订单</string>
 	<key>carry.order.next</key>
 	<string>下一步</string>
 	<key>carry.order.note.placeholder</key>
 	<string>添加备注（可选）</string>
+	<key>carry.order.note.sheetSubtitle</key>
+	<string>让寄件的人知道该注意什么。</string>
+	<key>carry.order.note.sheetTitle</key>
+	<string>添加备注</string>
 	<key>carry.order.note.tooLong</key>
 	<string>备注太长（最多 500 字）</string>
 	<key>carry.order.publish</key>
