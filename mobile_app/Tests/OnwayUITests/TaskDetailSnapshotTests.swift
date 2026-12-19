@@ -35,7 +35,7 @@ final class TaskDetailSnapshotTests: XCTestCase {
             .padding(.horizontal, AppSpacing.pageHorizontal)
             .padding(.vertical, AppSpacing.lg)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
+            .background(AppGlassCanvas())
             .environment(\.colorScheme, scheme)
     }
 
@@ -72,7 +72,7 @@ final class TaskDetailSnapshotTests: XCTestCase {
         try SnapshotHarness.assert(
             stage(TaskDetailContent(task: filledTask)),
             name: "TaskDetailContent_default",
-            size: CGSize(width: width, height: 640),
+            size: CGSize(width: width, height: 760),
             tolerance: 0.02
         )
     }
@@ -82,7 +82,7 @@ final class TaskDetailSnapshotTests: XCTestCase {
         try SnapshotHarness.assert(
             stage(TaskDetailContent(task: filledTask), scheme: .dark),
             name: "TaskDetailContent_default_dark",
-            size: CGSize(width: width, height: 640),
+            size: CGSize(width: width, height: 760),
             scheme: .dark,
             tolerance: 0.02
         )

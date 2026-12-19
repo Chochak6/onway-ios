@@ -24,7 +24,7 @@ final class CarryAvailableSnapshotTests: XCTestCase {
             .padding(.horizontal, AppSpacing.lg)
             .padding(.vertical, AppSpacing.lg)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
+            .background(AppGlassCanvas())
             .environment(\.colorScheme, scheme)
     }
 
