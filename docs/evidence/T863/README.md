@@ -62,3 +62,9 @@
 - 取消 sheet 的 `.presentationCornerRadius(AppRadius.sheet)` 用 36 的 AppRadius.sheet（与 AppGlassRadius.sheet 同值），因为 `CornerRadiusConsistencyTests` 唯一允许该写法；未改测试。
 - `AppSheetConfig.glass` 的 `cancelOrderSheet` modifier 已设 `glass: true`（供未来调用方），但 OrdersListView 实际用的是自己的 `.sheet(item:)` → 已按同样原生 chrome+玻璃内容规则重写 `cancelSheet(for:)`（见 §1）。
 - 未改任何交互/回调/数据/状态机/字段/文案 key；`TaskDetailCopy` 等不在本卡；无新 L10n key。
+
+## 5. 最终收尾补充
+
+- 最终 head `588eb34`（本 README 追加前）；`swift build` OK、`bash scripts/gate.sh` exit 0、UITests 516/0（`CornerRadiusConsistencyTests` 的 `.presentationCornerRadius(AppRadius.sheet)` 唯一允许写法已改用，36 值不变）。全量 `swift test` 唯一失败为既有主干 `OnwayUIKitTests.testBannerGlass`（T870/T890），与 T863 无关。
+- 取消 sheet 的 `cancelSheet(for:)` 在最后一轮调整为「内容内左对齐标题 + 系统 drag indicator」，截图 07/08 已按最终构建重截；重录快照 `CancelOrderContent_*` 3 张随之更新（同尺寸/0 黄）。
+- `OnwayApp.swift` / `OrdersListView` 的 `-t863-verify*` 临时钩子已全部删除（`git diff 99105e5..HEAD --name-only` 不含 OnwayApp；`grep` 0 命中）。
