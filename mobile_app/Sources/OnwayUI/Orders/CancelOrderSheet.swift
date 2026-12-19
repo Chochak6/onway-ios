@@ -1,3 +1,4 @@
+
 import SwiftUI
 import OnwayDomain
 import OnwayUIKit
@@ -79,7 +80,6 @@ public struct CancelOrderContent: View {
     private let onConfirm: (CancelOrderReason) -> Void
     private let onKeep: () -> Void
 
-    /// 原因**（T538）：此前是 `() -> Void`，所选理由传不出来，宿主只能 用自己另一份 `$cancelReason` 发请求——两份可能不一致…
     public init(
         orderId: String,
         cargoName: String,
@@ -97,10 +97,11 @@ public struct CancelOrderContent: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+        // T863：玻璃 sheet medium 一屏内要容纳标题+说明+4 行单选+两按钮 → 块间距压到 sm。
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
             Text(CancelOrderCopy.summary(orderId: orderId, cargo: cargoName))
                 .font(AppFont.subheadline)
-                .foregroundStyle(AppColor.textSecondary)
+                .foregroundStyle(AppGlassColor.ink2)
                 .lineLimit(1)
 
             consequenceSection
@@ -114,7 +115,7 @@ public struct CancelOrderContent: View {
     private var consequenceSection: some View {
         Text(consequenceText)
             .font(AppFont.caption)
-            .foregroundStyle(AppColor.textSecondary)
+            .foregroundStyle(AppGlassColor.ink2)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -134,7 +135,7 @@ public struct CancelOrderContent: View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             Text(CancelOrderCopy.reasonLabel)
                 .font(AppFont.subheadline)
-                .foregroundStyle(AppColor.textSecondary)
+                .foregroundStyle(AppGlassColor.ink2)
 
             ForEach(CancelOrderReason.allCases, id: \.self) { option in
                 reasonRow(option)
@@ -144,19 +145,18 @@ public struct CancelOrderContent: View {
 
     private func reasonRow(_ option: CancelOrderReason) -> some View {
         let isSelected = reason == option
-        return Button {
-            reason = option
-        } label: {
+        // T863：裸 Button 下沉为 UIKit 的 AppPlainButton（原生 Button + .plain），
+        // 同 T802/T804 口径；不再需要 G-14 白名单豁免。
+        return AppPlainButton(action: { reason = option }) {
             AppListRow(
                 symbol: AppIcon.Field.info,
                 title: option.title,
                 value: isSelected ? "" : nil,
                 valueSymbol: isSelected ? AppIcon.Field.confirm : nil,
-                tint: isSelected ? AppColor.primary : AppColor.textSecondary,
+                tint: isSelected ? AppGlassColor.teal : AppGlassColor.ink2,
                 announcesAsButton: true
             )
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -164,11 +164,11 @@ public struct CancelOrderContent: View {
 
     private var actionSection: some View {
         VStack(spacing: AppSpacing.sm) {
-            AppButton(CancelOrderCopy.confirm, style: .danger) {
+            AppButton(CancelOrderCopy.confirm, style: .danger, glass: true) {
                 onConfirm(reason)
             }
 
-            AppButton(CancelOrderCopy.keep, style: .text) {
+            AppButton(CancelOrderCopy.keep, style: .text, glass: true) {
                 onKeep()
             }
         }
@@ -184,7 +184,6 @@ private struct CancelOrderSheetModifier: ViewModifier {
     let orderId: String
     let cargoName: String
     let status: OrderStatus
-    /// 带所选原因（T538）：修饰器把内部 `@State reason` 的当前值传出， 宿主据此发请求并记时间线——全链只有这一份原因取值。
     let onConfirm: (CancelOrderReason) -> Void
     let onKeep: () -> Void
 
@@ -195,7 +194,9 @@ private struct CancelOrderSheetModifier: ViewModifier {
             isPresented: $isPresented,
             config: AppSheetConfig(
                 title: CancelOrderCopy.title,
-                detents: [.medium, .large]
+                detents: [.medium, .large],
+                // T863：玻璃 sheet（顶部 36 圆角，系统 drag indicator 由原生 sheet 提供）。
+                glass: true
             ),
             onClose: {
                 onKeep()

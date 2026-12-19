@@ -1,3 +1,4 @@
+
 import SwiftUI
 import OnwayData
 import OnwayDomain
@@ -27,7 +28,6 @@ public enum OrderDetailCopy {
     /// 「查看匹配」主按钮（T424 订单链）。值 "View matches"（en）/「查看匹配」（zh）。
     public static var actionMatches: String { L10n.text("order.detail.action.matches") }
 
-    /// 「编辑」按钮（T425）。值 "Edit"（en）/「编辑」（zh）。仅 `canEdit` （PENDING）时渲染，ACCEPTED 后元素不存在（非置灰）。
     public static var actionEdit: String { L10n.text("order.detail.action.edit") }
 
     /// 金额缺失时的占位。与 `OrdersListOrder.missingValue` 同一口径。
@@ -68,7 +68,6 @@ public enum OrderDetailCopy {
 
 // MARK: - 内容层
 
-/// B9 的全部视觉内容。**无状态**：只接收 `OrderDetail` 与回调， 因此可以离屏渲染拍基线（`AppScreen` 的 body 是 ScrollView，拍不到）。
 public struct OrderDetailContent: View {
 
     private let detail: OrderDetail
@@ -78,7 +77,6 @@ public struct OrderDetailContent: View {
     private let onViewMatches: () -> Void
     private let onEdit: () -> Void
 
-    /// 本层不另判
     public init(
         detail: OrderDetail,
         onViewTimeline: @escaping () -> Void = {},
@@ -105,7 +103,7 @@ public struct OrderDetailContent: View {
     // MARK: 1. 状态头 + 里程碑
 
     private var infoCard: some View {
-        CardContainer {
+        CardContainer(glass: .glass) {
             VStack(alignment: .leading, spacing: AppSpacing.md) {
                 statusBlock
 
@@ -128,14 +126,14 @@ public struct OrderDetailContent: View {
 
     private var sectionDivider: some View {
         Rectangle()
-            .fill(AppColor.border)
+            .fill(AppGlassColor.strip)
             .frame(height: AppStroke.hairline)
     }
 
     private var statusBlock: some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
                 HStack(alignment: .top, spacing: AppSpacing.sm) {
-                    Image(systemName: statusSymbol)
+                    AppGlyphView(statusGlyph, size: 20, weight: .semibold)
                         .font(AppFont.title)
                         .foregroundStyle(statusTint)
                         .accessibilityHidden(true)
@@ -143,12 +141,12 @@ public struct OrderDetailContent: View {
                     VStack(alignment: .leading, spacing: AppSpacing.xs) {
                         Text(OrderDetailCopy.statusTitle(detail.status))
                             .font(AppFont.title)
-                            .foregroundStyle(AppColor.textPrimary)
+                            .foregroundStyle(AppGlassColor.ink)
 
                         if let statusText = detail.statusText, !statusText.isEmpty {
                             Text(statusText)
                                 .font(AppFont.subheadline)
-                                .foregroundStyle(AppColor.textSecondary)
+                                .foregroundStyle(AppGlassColor.ink2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -167,15 +165,15 @@ public struct OrderDetailContent: View {
             ForEach(Array(OrderDetailCopy.milestones.enumerated()), id: \.offset) { index, title in
                 VStack(spacing: AppSpacing.xs) {
                     Circle()
-                        .fill(index <= detail.milestoneIndex ? AppColor.primary : AppColor.tileFill)
+                        .fill(index <= detail.milestoneIndex ? AppGlassColor.teal : AppGlassColor.soft)
                         .frame(width: milestoneDotDiameter, height: milestoneDotDiameter)
 
                     Text(title)
                         .font(AppFont.captionSmall)
                         .foregroundStyle(
                             index <= detail.milestoneIndex
-                                ? AppColor.textPrimary
-                                : AppColor.textSecondary
+                                ? AppGlassColor.ink
+                                : AppGlassColor.ink2
                         )
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -189,8 +187,8 @@ public struct OrderDetailContent: View {
                             Rectangle()
                                 .fill(
                                     index < detail.milestoneIndex
-                                        ? AppColor.primary
-                                        : AppColor.border
+                                        ? AppGlassColor.teal
+                                        : AppGlassColor.strip
                                 )
                                 .frame(height: AppStroke.hairline)
                         }
@@ -206,6 +204,18 @@ public struct OrderDetailContent: View {
         )
     }
 
+    /// T863：状态语义图标（同 T866 `OrderProgress` 的六态映射），走 `AppGlyphView`.
+    private var statusGlyph: AppGlyph {
+        switch detail.status {
+        case .pending:   return .clock
+        case .accepted:  return .check
+        case .pickedUp:  return .parcel
+        case .inTransit: return .truck
+        case .delivered: return .checkCircle
+        case .cancelled: return .close
+        }
+    }
+
     private var statusSymbol: String {
         switch detail.status {
         case .pending:   return AppIcon.Field.clock
@@ -218,7 +228,7 @@ public struct OrderDetailContent: View {
     }
 
     private var statusTint: Color {
-        detail.status == .cancelled ? AppColor.textDisabled : AppColor.primary
+        detail.status == .cancelled ? AppGlassColor.ink3 : AppGlassColor.teal
     }
 
     // MARK: 2. 路线
@@ -257,19 +267,19 @@ public struct OrderDetailContent: View {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
                     Text(detail.cargoName)
                         .font(AppFont.body.weight(.medium))
-                        .foregroundStyle(AppColor.textPrimary)
+                        .foregroundStyle(AppGlassColor.ink)
 
                     Spacer(minLength: AppSpacing.xs)
 
                     if !detail.serviceType.isEmpty {
                         Text(detail.serviceType)
                             .font(AppFont.caption)
-                            .foregroundStyle(AppColor.primary)
+                            .foregroundStyle(AppGlassColor.teal)
                             .padding(.horizontal, AppSpacing.sm)
                             .padding(.vertical, AppSpacing.xs)
                             .background {
                                 RoundedRectangle(cornerRadius: AppRadius.capsule, style: .continuous)
-                                    .fill(AppColor.primaryContainer)
+                                    .fill(AppGlassColor.soft)
                             }
                     }
                 }
@@ -295,20 +305,20 @@ public struct OrderDetailContent: View {
     private var carrierBlock: some View {
         if let carrier = detail.carrier {
                 HStack(alignment: .center, spacing: AppSpacing.sm) {
-                    Image(systemName: AppIcon.Field.person)
+                    AppGlyphView(.user, size: 20, weight: .medium)
                         .font(AppFont.title)
-                        .foregroundStyle(AppColor.textSecondary)
+                        .foregroundStyle(AppGlassColor.ink2)
                         .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: AppSpacing.xs) {
                         Text(carrier.displayName)
                             .font(AppFont.body.weight(.medium))
-                            .foregroundStyle(AppColor.textPrimary)
+                            .foregroundStyle(AppGlassColor.ink)
 
                         if let vehicleSummary = carrier.vehicleSummary, !vehicleSummary.isEmpty {
                             Text(vehicleSummary)
                                 .font(AppFont.caption)
-                                .foregroundStyle(AppColor.textSecondary)
+                                .foregroundStyle(AppGlassColor.ink2)
                                 .lineLimit(1)
                         }
                     }
@@ -319,7 +329,7 @@ public struct OrderDetailContent: View {
                         AppPlainButton(action: { onCallCarrier(phone) }) {
                             Text(OrderDetailCopy.carrierCall)
                                 .font(AppFont.subheadline)
-                                .foregroundStyle(AppColor.primaryActionFill)
+                                .foregroundStyle(AppGlassColor.teal)
                                 .frame(minHeight: AppTouchTarget.minimum)
                                 .contentShape(Rectangle())
                         }
@@ -335,10 +345,10 @@ public struct OrderDetailContent: View {
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Text(OrderDetailCopy.priceCash)
                         .font(AppFont.subheadline.weight(.medium))
-                        .foregroundStyle(AppColor.textPrimary)
+                        .foregroundStyle(AppGlassColor.ink)
                     Text(OrderDetailCopy.priceNote)
                         .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
+                        .foregroundStyle(AppGlassColor.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -346,7 +356,7 @@ public struct OrderDetailContent: View {
 
                 Text(detail.totalAmount?.displayString ?? OrderDetailCopy.missingAmount)
                     .font(AppFont.monoDigits)
-                    .foregroundStyle(AppColor.textPrimary)
+                    .foregroundStyle(AppGlassColor.ink)
             }
         }
 
@@ -362,7 +372,7 @@ public struct OrderDetailContent: View {
                     style: .primary,
                     symbol: AppIcon.Nav.orders,
                     height: 56
-                ) {
+                , glass: true) {
                     onViewMatches()
                 }
             } else if detail.canViewTimeline {
@@ -371,7 +381,7 @@ public struct OrderDetailContent: View {
                     style: .primary,
                     symbol: AppIcon.Field.timeline,
                     height: 56
-                ) {
+                , glass: true) {
                     onViewTimeline()
                 }
             }
@@ -385,7 +395,7 @@ public struct OrderDetailContent: View {
                             symbol: AppIcon.Nav.edit,
                             height: 46,
                             strokeWidth: 1.5
-                        ) {
+                        , glass: true) {
                             onEdit()
                         }
                     }
@@ -396,7 +406,7 @@ public struct OrderDetailContent: View {
                             symbol: AppIcon.Field.timeline,
                             height: 46,
                             strokeWidth: 1.5
-                        ) {
+                        , glass: true) {
                             onViewTimeline()
                         }
                     }
@@ -404,7 +414,7 @@ public struct OrderDetailContent: View {
             }
 
             if detail.canCancel {
-                AppButton(OrderDetailCopy.actionCancel, style: .destructive) {
+                AppButton(OrderDetailCopy.actionCancel, style: .destructive, glass: true) {
                     onCancel()
                 }
                 .fixedSize(horizontal: true, vertical: false)
@@ -451,9 +461,10 @@ public struct OrderDetailView: View {
     }
 
     public var body: some View {
-        AppScreen(
-            title: detail.orderId
-        ) {
+        OrdersGlassScreen(
+            title: detail.orderId,
+            showsBack: true,
+            content: {
             OrderDetailContent(
                 detail: detail,
                 onViewTimeline: onViewTimeline,
@@ -462,7 +473,8 @@ public struct OrderDetailView: View {
                 onViewMatches: onViewMatches,
                 onEdit: onEdit
             )
-        }
+            }
+        )
         .task(id: detail.orderId) {
             await reloadStatus()
         }
@@ -573,7 +585,6 @@ public enum OrderDetailSampleData {
         return ""
     }
 
-    /// 详情的取消态覆写（T425）。仓储取消成功后把详情状态改成 `CANCELLED`： 其余字段原样保留，`statusText` 置 `nil`（旧副文案如「2 matches found」 在已取消态下是假话）。…
     public static func cancelled(_ detail: OrderDetail) -> OrderDetail {
         OrderDetail(
             orderId: detail.orderId,

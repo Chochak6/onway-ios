@@ -1,3 +1,4 @@
+
 import SwiftUI
 import OnwayDomain
 
@@ -132,7 +133,7 @@ public struct OrderCard: View {
     }
 
     public var body: some View {
-        CardContainer {
+        CardContainer(glass: .glass) {
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 titleRow
                 subtitle
@@ -176,7 +177,7 @@ public struct OrderCard: View {
             VStack(alignment: .leading, spacing: AppSpacing.xs) {
                 Text(model.cargoType)
                     .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textPrimary)
+                    .foregroundStyle(AppGlassColor.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 ServiceTypeBadge(model.serviceType)
             }
@@ -184,11 +185,11 @@ public struct OrderCard: View {
             HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
                 Text(model.cargoType)
                     .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textPrimary)
+                    .foregroundStyle(AppGlassColor.ink)
                     .lineLimit(1)
                 Text("·")
                     .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .accessibilityHidden(true)
                 ServiceTypeBadge(model.serviceType)
             }
@@ -196,9 +197,9 @@ public struct OrderCard: View {
     }
 
     private var chevron: some View {
-        Image(systemName: "chevron.right")
+        AppGlyphView(.chevronRight, size: 12, weight: .regular)
             .font(AppFont.caption)
-            .foregroundStyle(AppColor.textSecondary)
+            .foregroundStyle(AppGlassColor.ink2)
             .accessibilityHidden(true)
     }
 
@@ -207,7 +208,7 @@ public struct OrderCard: View {
     private var subtitle: some View {
         Text(model.subtitle)
             .font(AppFont.caption)
-            .foregroundStyle(AppColor.textSecondary)
+            .foregroundStyle(AppGlassColor.ink2)
             .lineLimit(isAccessibilitySize ? 3 : 1)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -230,7 +231,7 @@ public struct OrderCard: View {
             Spacer(minLength: 0)
             Text(model.amountText(for: role))
                 .font(AppFont.headline.monospacedDigit())
-                .foregroundStyle(AppColor.textPrimary)
+                .foregroundStyle(AppGlassColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -369,7 +370,7 @@ private struct OrderCardPreviewStage<Content: View>: View {
         content
             .padding(AppSpacing.pageHorizontal)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
+            .background(AppGlassColor.canvas)
             .preferredColorScheme(colorScheme)
             .environment(\.dynamicTypeSize, typeSize)
     }
