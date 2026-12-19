@@ -2,6 +2,13 @@ import SwiftUI
 import MapKit
 import OnwayUIKit
 
+// ── T870（玻璃重设计 ②c，additive）────────────────────────────────────────
+// 新增 `AppSearchPanelStyle.glass`：`AppGlassCanvas` 底 + 22/700 ink 标题 +
+// 玻璃关闭圆钮 + 玻璃搜索条（复用 `GlassSearchInputRow`）+ 玻璃结果卡
+// （`AppGlassSearchResultsCard`，15-search「结果列表 AppSearchPanel」）+
+// 玻璃消息卡（`AppSearchSearchMessageCard` 同款，空结果/引导/搜索中）。
+// 默认 `.standard` 的视图树与旧值一字未动 → 旧页面与旧快照 0 漂移。
+
 // MARK: - 结果
 
 /// 用户从建议里选中一条之后拿到的东西。
@@ -217,28 +224,40 @@ extension AppSearchModel: MKLocalSearchCompleterDelegate {
 /// 这是一个**独立的一层**（全屏 sheet / 覆盖层），不是行内下拉：
 /// 键盘一弹，行内下拉只剩半个屏幕，选择时手指要挤在一小块里；
 /// 商用 App 也都是整页搜索（Uber/Grab/Lalamove 一致）。
+/// 搜索面板皮肤（T870 additive）。
+public enum AppSearchPanelStyle: Sendable {
+    /// 旧默认：旧背景/字体/行样式（既有像素不变）。
+    case standard
+    /// 玻璃：`AppGlassCanvas` 底 + 玻璃搜索条、玻璃结果卡（15-search 板）。
+    case glass
+}
+
 public struct AppSearchPanel: View {
 
     private let copy: AppSearchPanelCopy
     private let initialQuery: String
     private let onPick: (AppSearchResult) -> Void
     private let onCancel: () -> Void
+    private let style: AppSearchPanelStyle
 
     /// - Parameters:
     ///   - copy: 面板全部可见文案（调用方注入）。
     ///   - initialQuery: 进来时预填的查询词（带着旧值改地址时立刻出建议）。
     ///   - onPick: 选中一条建议（或失败兜底）回传结果。
     ///   - onCancel: 点关闭 / 取消。
+    ///   - style: 皮肤，默认 `.standard`（旧外观）；`.glass` 为 T870 玻璃重设计。
     public init(
         copy: AppSearchPanelCopy,
         initialQuery: String,
         onPick: @escaping (AppSearchResult) -> Void,
-        onCancel: @escaping () -> Void
+        onCancel: @escaping () -> Void,
+        style: AppSearchPanelStyle = .standard
     ) {
         self.copy = copy
         self.initialQuery = initialQuery
         self.onPick = onPick
         self.onCancel = onCancel
+        self.style = style
     }
 
     @StateObject private var model = AppSearchModel()
@@ -247,6 +266,17 @@ public struct AppSearchPanel: View {
     @FocusState private var isSearchFocused: Bool
 
     public var body: some View {
+        switch style {
+        case .standard:
+            standardBody
+        case .glass:
+            glassBody
+        }
+    }
+
+    // MARK: 旧默认（T870 未改一个修饰器：旧快照逐像素不变）
+
+    private var standardBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
             searchField
@@ -457,4 +487,318 @@ public struct AppSearchPanel: View {
         .padding(.vertical, AppSpacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    // MARK: 玻璃（T870 新增；15-search「搜索面板 AppSearchPanel」）
+
+    private var glassBody: some View {
+        ZStack {
+            AppGlassCanvas()
+            VStack(alignment: .leading, spacing: 0) {
+                glassHeader
+                glassSearchBar
+                glassContent
+                Spacer(minLength: 0)
+            }
+        }
+        .onAppear {
+            // 与旧版同一时机：带旧值进来立刻出建议，不用用户先删一个字。
+            if model.query.isEmpty, !initialQuery.isEmpty {
+                model.query = initialQuery
+            }
+        }
+    }
+
+    /// 22/700 ink 标题 + 44pt 玻璃关闭圆钮（图标走 `AppGlyphView`）。
+    private var glassHeader: some View {
+        HStack(spacing: AppSpacing.sm) {
+            Text(copy.title)
+                .appGlassType(.t22)
+                .foregroundStyle(AppGlassColor.ink)
+
+            Spacer(minLength: AppSpacing.sm)
+
+            Button {
+                onCancel()
+            } label: {
+                AppGlyphView(.close, size: 16, weight: .semibold)
+                    .foregroundStyle(AppGlassColor.ink)
+                    .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
+                    .glassSurface(.glassStrong, radius: AppRadius.capsule)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(copy.close)
+        }
+        .padding(.horizontal, AppSpacing.pageHorizontal)
+        .padding(.top, AppSpacing.md)
+    }
+
+    /// 玻璃搜索条：`.glassStrong` 胶囊 + 放大镜 20 `ink3` + 输入 15 `ink`。
+    /// 输入本体复用 `GlassSearchInputRow`（与 `AppSearchField` 玻璃皮肤同一行）。
+    private var glassSearchBar: some View {
+        GlassSearchInputRow(
+            text: $model.query,
+            placeholder: copy.placeholder,
+            clearTitle: nil,
+            clearAccessibilityLabel: copy.close,
+            externalFocus: Binding(
+                get: { isSearchFocused },
+                set: { isSearchFocused = $0 }
+            ),
+            onClear: {
+                // 清空后 query 的 didSet 会把 phase 归 idle（同旧版行为）。
+            }
+        )
+        .padding(.horizontal, AppSpacing.lg)
+        .glassSurface(.glassStrong, radius: AppRadius.capsule)
+        .padding(.horizontal, AppSpacing.pageHorizontal)
+        .padding(.top, AppSpacing.md)
+        .accessibilityLabel(copy.placeholder)
+    }
+
+    @ViewBuilder
+    private var glassContent: some View {
+        switch model.phase {
+        case .idle:
+            glassMessageCard(copy.hint)
+        case .searching:
+            AppGlassSearchMessageCard(text: copy.searching, showsProgress: true)
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.top, AppSpacing.md)
+        case .noResult:
+            glassMessageCard(copy.noResult)
+        case .failed:
+            glassFailureBlock
+        case .results:
+            glassSuggestionList
+        }
+    }
+
+    private func glassMessageCard(_ text: String) -> some View {
+        AppGlassSearchMessageCard(text: text)
+            .padding(.horizontal, AppSpacing.pageHorizontal)
+            .padding(.top, AppSpacing.md)
+    }
+
+    /// 失败态（玻璃）：消息卡 + 玻璃文字按钮（重试）+ 调用方要时给「照你写的用」。
+    private var glassFailureBlock: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            AppGlassSearchMessageCard(text: copy.failed, isDanger: true)
+
+            Button {
+                let text = model.query
+                model.query = ""
+                model.query = text
+            } label: {
+                Text(copy.retry)
+                    .appGlassType(.t15)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(AppGlassColor.teal)
+                    .padding(.horizontal, AppSpacing.lg)
+                    .frame(minHeight: AppTouchTarget.minimum)
+                    .glassSurface(.glass, radius: AppRadius.capsule)
+                    .contentShape(Capsule(style: .continuous))
+            }
+            .buttonStyle(.plain)
+
+            if let prefix = copy.useTypedPrefix {
+                Button {
+                    isSearchFocused = false
+                    onPick(AppSearchResult(name: typedText, detail: nil, coordinate: nil))
+                } label: {
+                    Text("\(prefix): \(typedText)")
+                        .appGlassType(.t15)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(AppGlassColor.teal)
+                        .padding(.horizontal, AppSpacing.lg)
+                        .frame(minHeight: AppTouchTarget.minimum)
+                        .glassSurface(.glass, radius: AppRadius.capsule)
+                        .contentShape(Capsule(style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, AppSpacing.pageHorizontal)
+        .padding(.top, AppSpacing.md)
+    }
+
+    /// 玻璃结果列表：`ScrollView` 里一张 `AppGlassSearchResultsCard`
+    /// （每行：34pt soft 图标托 pin + 15/600 标题 + 13 ink2 副行 + 18 ink3 chevron）。
+    private var glassSuggestionList: some View {
+        ScrollView {
+            AppGlassSearchResultsCard(
+                items: model.suggestions.enumerated().map { index, suggestion in
+                    AppGlassSearchResultItem(
+                        id: index,
+                        title: suggestion.title,
+                        subtitle: suggestion.subtitle
+                    )
+                },
+                onSelect: { index in
+                    guard model.suggestions.indices.contains(index) else { return }
+                    model.resolve(model.suggestions[index]) { result in
+                        isSearchFocused = false
+                        onPick(result)
+                    }
+                }
+            )
+            .padding(.horizontal, AppSpacing.pageHorizontal)
+            .padding(.top, AppSpacing.md)
+        }
+        // 键盘弹起时拖动列表即收键盘：标准搜索页手势
+        .scrollDismissesKeyboard(.immediately)
+    }
+
+}
+
+
+// MARK: - T870 玻璃搜索结果卡 / 消息卡（15-search 板）
+
+/// 一条玻璃搜索结果（主行 + 副行）。`id` 是调用方的下标，`onSelect` 原样回传。
+public struct AppGlassSearchResultItem: Identifiable, Equatable, Sendable {
+    public let id: Int
+    public let title: String
+    /// 副行；空串 = 不渲染副行。
+    public let subtitle: String
+
+    public init(id: Int, title: String, subtitle: String = "") {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+    }
+}
+
+/// 玻璃搜索结果卡（T870）：15-search「结果列表 AppSearchPanel」。
+///
+/// `glass` 玻璃卡（28 圆角、横 16 / 纵 4 内边距）+ 每行最小高 58：
+/// 34pt `soft` 图标托（12 圆角）里的 teal 定位图标 `AppGlyphView(.pin, 18)` +
+/// 标题 `t15` 600 `ink` + 副行 `t13` `ink2` + 右侧 18 `ink3` chevron。
+/// 每行是**原生 Button**（`.buttonStyle(.plain)`），读屏念「标题, 副行」。
+///
+/// 调用方：`AppSearchPanel(.glass)` 的 `.results` 状态、`AppSearchField(.glass)` 的下拉列表。
+public struct AppGlassSearchResultsCard: View {
+
+    private let items: [AppGlassSearchResultItem]
+    private let onSelect: (Int) -> Void
+
+    public init(items: [AppGlassSearchResultItem], onSelect: @escaping (Int) -> Void = { _ in }) {
+        self.items = items
+        self.onSelect = onSelect
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            ForEach(items) { item in
+                Button {
+                    onSelect(item.id)
+                } label: {
+                    row(item)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.subtitle.isEmpty ? item.title : "\(item.title), \(item.subtitle)")
+            }
+        }
+        .padding(.horizontal, AppGlassSearchMetrics.cardHorizontalPadding)
+        .padding(.vertical, AppGlassSearchMetrics.cardVerticalPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassSurface(.glass, radius: AppGlassRadius.card)
+    }
+
+    private func row(_ item: AppGlassSearchResultItem) -> some View {
+        HStack(spacing: AppSpacing.md) {
+            ZStack {
+                RoundedRectangle(cornerRadius: AppGlassRadius.iconTile, style: .continuous)
+                    .fill(AppGlassColor.soft)
+                AppGlyphView(.pin, size: AppGlassSearchMetrics.glyphSize, weight: .regular)
+                    .foregroundStyle(AppGlassColor.teal)
+            }
+            .frame(width: AppGlassSearchMetrics.tileSide, height: AppGlassSearchMetrics.tileSide)
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: AppGlassSearchMetrics.titleSubtitleGap) {
+                Text(item.title)
+                    .appGlassType(.t15)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(AppGlassColor.ink)
+                    .lineLimit(1)
+
+                if !item.subtitle.isEmpty {
+                    Text(item.subtitle)
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.ink2)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: AppSpacing.xs)
+
+            AppGlyphView(.chevronRight, size: AppGlassSearchMetrics.chevronSize, weight: .regular)
+                .foregroundStyle(AppGlassColor.ink3)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: AppGlassSearchMetrics.rowMinHeight)
+        .contentShape(Rectangle())
+    }
+}
+
+/// 玻璃搜索消息卡（T870）：15-search「空结果」—— `glass` 卡（28 圆角、16 内边距）
+/// 居中显示 15pt `ink2` 文案 + 可选 13pt `ink3` 副句。用于引导 / 搜索中 / 无结果 / 失败。
+public struct AppGlassSearchMessageCard: View {
+
+    private let text: String
+    private let detail: String?
+    private let isDanger: Bool
+    private let showsProgress: Bool
+
+    public init(text: String, detail: String? = nil, isDanger: Bool = false, showsProgress: Bool = false) {
+        self.text = text
+        self.detail = detail
+        self.isDanger = isDanger
+        self.showsProgress = showsProgress
+    }
+
+    public var body: some View {
+        VStack(spacing: AppGlassSearchMetrics.messageDetailGap) {
+            HStack(spacing: AppSpacing.xs) {
+                if showsProgress {
+                    // 不用系统 ProgressView：ImageRenderer 离屏会退化成黄色占位符（同 AppButton 注）。
+                    // 搜索中态的可见提示用 clock 语义图标 + 文案；真机列表由 ScrollView 承担。
+                    AppGlyphView(.clock, size: 14, weight: .regular)
+                        .foregroundStyle(AppGlassColor.ink2)
+                        .accessibilityHidden(true)
+                }
+                Text(text)
+                    .appGlassType(.t15)
+                    .foregroundStyle(isDanger ? AppGlassColor.danger : AppGlassColor.ink2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let detail, !detail.isEmpty {
+                Text(detail)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink3)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(AppGlassSearchMetrics.messagePadding)
+        .frame(maxWidth: .infinity)
+        .glassSurface(.glass, radius: AppGlassRadius.card)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(text)
+    }
+}
+
+/// 15-search 板尺寸：列表卡横 16 / 纵 4、行最小高 58、图标托 34（12 圆角）、图标 18；
+/// 空结果卡内边距 16、两行间距 3。
+enum AppGlassSearchMetrics {
+    static let cardHorizontalPadding: CGFloat = 16
+    static let cardVerticalPadding: CGFloat = 4
+    static let rowMinHeight: CGFloat = 58
+    static let tileSide: CGFloat = 34
+    static let glyphSize: CGFloat = 18
+    static let chevronSize: CGFloat = 18
+    static let titleSubtitleGap: CGFloat = 2
+    static let messagePadding: CGFloat = 16
+    static let messageDetailGap: CGFloat = 3
 }
