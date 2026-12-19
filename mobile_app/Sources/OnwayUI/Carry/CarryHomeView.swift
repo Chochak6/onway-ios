@@ -392,36 +392,35 @@ public struct CarryHomeContent: View {
 
     /// 路线行：起终点 / 时间·车型 / 状态 + 行内 Edit 小字。整行可点进 C1。
     private var routeRow: some View {
-        CardContainer(isInteractive: true) {
-            VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                HStack(spacing: AppSpacing.sm) {
-                    Text(CarryHomeSampleData.routeTitle.title)
-                        .font(AppFont.body.weight(.medium))
-                        .foregroundStyle(AppColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: AppSpacing.sm)
-                    // Edit 是**视觉标记**：整行都可点、动作相同（带草稿进 C1）。
-                    // 不给它单独手势：两层 onTapGesture 竞争会让点击落到空动作上
-                    // （T456 实测：点行内文字进 C1 但草稿为空）。
-                    Text(CarryHomeCopy.edit)
+        AppPlainButton(action: { onOpenRoute(CarryHomeSampleData.routeDraft) }) {
+            CardContainer(isInteractive: true) {
+                VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                    HStack(spacing: AppSpacing.sm) {
+                        Text(CarryHomeSampleData.routeTitle.title)
+                            .font(AppFont.body.weight(.medium))
+                            .foregroundStyle(AppColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: AppSpacing.sm)
+                        // Edit 是**视觉标记**：整行都可点、动作相同（带草稿进 C1）。
+                        // 不给它单独手势：两层 onTapGesture 竞争会让点击落到空动作上
+                        // （T456 实测：点行内文字进 C1 但草稿为空）。
+                        Text(CarryHomeCopy.edit)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.primary)
+                            .padding(.vertical, AppSpacing.xs)
+                            .accessibilityHidden(true)
+                    }
+                    Text(CarryHomeSampleData.routeTitle.schedule)
                         .font(AppFont.caption)
-                        .foregroundStyle(AppColor.primary)
-                        .padding(.vertical, AppSpacing.xs)
-                        .accessibilityHidden(true)
+                        .foregroundStyle(AppColor.textSecondary)
+                    Text("\(CarryHomeSampleData.capacity.range) · \(CarryHomeSampleData.capacity.willingToCarry)")
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(CarryHomeSampleData.routeTitle.schedule)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
-                Text("\(CarryHomeSampleData.capacity.range) · \(CarryHomeSampleData.capacity.willingToCarry)")
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
+            .contentShape(Rectangle())
         }
-        .contentShape(Rectangle())
-        // 整行进 C1 并带现有路线草稿（T456 工单：点路线行带草稿进）。
-        .onTapGesture { onOpenRoute(CarryHomeSampleData.routeDraft) }
-        .accessibilityAddTraits(.isButton)
     }
 
     // MARK: - 顺路任务区：逐单行进详情
@@ -447,23 +446,23 @@ public struct CarryHomeContent: View {
     }
 
     private func nearbyJobRow(_ job: CarryHomeActiveJob) -> some View {
-        CardContainer(isInteractive: true) {
-            VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                HStack(spacing: AppSpacing.sm) {
-                    StatusChip(status: job.status)
-                    Spacer(minLength: AppSpacing.sm)
-                    Text(job.orderNumber)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textDisabled)
-                        .monospacedDigit()
+        AppPlainButton(action: onSelectJob) {
+            CardContainer(isInteractive: true) {
+                VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                    HStack(spacing: AppSpacing.sm) {
+                        StatusChip(status: job.status)
+                        Spacer(minLength: AppSpacing.sm)
+                        Text(job.orderNumber)
+                            .font(AppFont.caption)
+                            .foregroundStyle(AppColor.textDisabled)
+                            .monospacedDigit()
+                    }
+                    routeMiniRow(pickup: job.pickup, dropoff: job.dropoff)
+                    AppButton(CarryHomeCopy.deliverAction, style: .tinted) { onDeliver() }
                 }
-                routeMiniRow(pickup: job.pickup, dropoff: job.dropoff)
-                AppButton(CarryHomeCopy.deliverAction, style: .tinted) { onDeliver() }
             }
+            .contentShape(Rectangle())
         }
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onSelectJob)
-        .accessibilityAddTraits(.isButton)
     }
 
     private func routeMiniRow(pickup: String, dropoff: String) -> some View {
@@ -535,43 +534,43 @@ public struct CarryHomeContent: View {
     private var publishRouteCard: some View {
         // 样式与 `HomeContent.mainActionCard` 逐行一致：同一个视觉语言，
         // 不另创一套。改这里时请同步看那一处。
-        CardContainer(isInteractive: true) {
-            HStack(spacing: AppSpacing.md) {
-                Image(systemName: AppIcon.Field.route)
-                    .font(AppFont.titleLarge)
-                    .fontWeight(AppIcon.weightLarge)
-                    .foregroundStyle(AppColor.primary)
-                    .accessibilityHidden(true)
+        AppPlainButton(action: onPublishRoute) {
+            CardContainer(isInteractive: true) {
+                HStack(spacing: AppSpacing.md) {
+                    Image(systemName: AppIcon.Field.route)
+                        .font(AppFont.titleLarge)
+                        .fontWeight(AppIcon.weightLarge)
+                        .foregroundStyle(AppColor.primary)
+                        .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                    Text(CarryHomeCopy.publishRouteTitle)
-                        .font(AppFont.headline)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                        Text(CarryHomeCopy.publishRouteTitle)
+                            .font(AppFont.headline)
+                            .foregroundStyle(AppColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
 
-                    Text(CarryHomeCopy.publishRouteBody)
-                        .font(AppFont.subheadline)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        Text(CarryHomeCopy.publishRouteBody)
+                            .font(AppFont.subheadline)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Spacer(minLength: AppSpacing.sm)
+
+                    Image(systemName: AppIcon.Nav.forward)
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textDisabled)
+                        .accessibilityHidden(true)
                 }
-
-                Spacer(minLength: AppSpacing.sm)
-
-                Image(systemName: AppIcon.Nav.forward)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textDisabled)
-                    .accessibilityHidden(true)
+                // accent 淡染：负内边距撑到卡片边缘，卡片自己的 clipShape 裁成同一组圆角。
+                .background {
+                    RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                        .fill(AppColor.primaryContainer.opacity(0.7))
+                        .padding(-AppSpacing.cardPadding)
+                }
             }
-            // accent 淡染：负内边距撑到卡片边缘，卡片自己的 clipShape 裁成同一组圆角。
-            .background {
-                RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-                    .fill(AppColor.primaryContainer.opacity(0.7))
-                    .padding(-AppSpacing.cardPadding)
-            }
+            .contentShape(Rectangle())
         }
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onPublishRoute)
-        .accessibilityAddTraits(.isButton)
     }
 
 }

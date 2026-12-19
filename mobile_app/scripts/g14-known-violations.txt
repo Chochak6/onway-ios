@@ -17,29 +17,10 @@
 #   （理由/到期/跟踪卡不动）；确认那处确实是违规还在，不要删行。
 #
 # 格式：Sources/OnwayUI/...swift:行号  # 理由｜到期｜跟踪卡
-Sources/OnwayUI/Carry/CarryAvailableView.swift:210  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Carry/CarryAvailableView.swift:276  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
 Sources/OnwayUI/Carry/CarryCapacityView.swift:455  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
-Sources/OnwayUI/Carry/CarryHomeView.swift:423  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Carry/CarryHomeView.swift:465  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Carry/CarryHomeView.swift:573  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Carry/CarryRouteView.swift:626  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Carry/OrderProgressView.swift:436  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Home/HomeAddressEditSheet.swift:234  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Home/HomeAddressEditSheet.swift:245  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Home/HomeContent.swift:530  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Home/HomeContent.swift:616  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Home/HomeContent.swift:683  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
-Sources/OnwayUI/Home/HomeContent.swift:891  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Home/HomeContent.swift:912  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Home/HomeView.swift:1211  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Home/HomeView.swift:1246  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Map/MapPickerView.swift:514  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
+Sources/OnwayUI/Home/HomeContent.swift:682  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
 Sources/OnwayUI/Orders/CancelOrderSheet.swift:215  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
-Sources/OnwayUI/Orders/OrderDetailView.swift:448  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
-Sources/OnwayUI/Orders/OrdersListView.swift:508  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804
 Sources/OnwayUI/Profile/AccountSubpages.swift:318  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
 Sources/OnwayUI/Send/SendPlaceView.swift:439  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
 Sources/OnwayUI/Send/SendPlaceView.swift:529  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
 Sources/OnwayUI/Send/SendPlaceView.swift:573  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
-Sources/OnwayUI/Send/SendReviewView.swift:640  # onTapGesture 伪装按钮/整卡→原生 Button/原语（T804）｜到期 2027-01-31｜跟踪卡 T804

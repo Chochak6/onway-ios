@@ -501,20 +501,19 @@ public struct MapPickerContent: View {
     }
 
     private var swapButton: some View {
-        HStack(spacing: AppSpacing.sm) {
-            Image(systemName: AppIcon.Field.route)
-                .font(AppFont.caption)
-                .accessibilityHidden(true)
-            Text(MapPickerCopy.swap)
-                .font(AppFont.caption)
+        AppPlainButton(action: { onSwap() }) {
+            HStack(spacing: AppSpacing.sm) {
+                Image(systemName: AppIcon.Field.route)
+                    .font(AppFont.caption)
+                    .accessibilityHidden(true)
+                Text(MapPickerCopy.swap)
+                    .font(AppFont.caption)
+            }
+            .foregroundStyle(AppColor.primary)
+            .frame(maxWidth: .infinity, minHeight: AppTouchTarget.minimum)
+            .contentShape(Rectangle())
         }
-        .foregroundStyle(AppColor.primary)
-        .frame(maxWidth: .infinity, minHeight: AppTouchTarget.minimum)
-        .contentShape(Rectangle())
-        .onTapGesture { onSwap() }
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(MapPickerCopy.swap)
-        .accessibilityAddTraits(.isButton)
     }
 
     /// 一行起终点。

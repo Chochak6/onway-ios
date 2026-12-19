@@ -440,13 +440,14 @@ public struct OrderDetailContent: View {
                     // 电话只在已接单后由服务端下发（见 `CarrierBrief.phone` 的注释）。
                     // 没有号码时**不画按钮** —— 画一个点了没反应的「致电」比没有更糟。
                     if let phone = carrier.phone, !phone.isEmpty {
-                        Text(OrderDetailCopy.carrierCall)
-                            .font(AppFont.subheadline)
-                            .foregroundStyle(AppColor.primaryActionFill)
-                            .frame(minHeight: AppTouchTarget.minimum)
-                            .contentShape(Rectangle())
-                            .onTapGesture { onCallCarrier(phone) }
-                            .accessibilityAddTraits(.isButton)
+                        // T804：原生按钮语义（`AppPlainButton` = Button + .plain），不再用点击手势伪装。
+                        AppPlainButton(action: { onCallCarrier(phone) }) {
+                            Text(OrderDetailCopy.carrierCall)
+                                .font(AppFont.subheadline)
+                                .foregroundStyle(AppColor.primaryActionFill)
+                                .frame(minHeight: AppTouchTarget.minimum)
+                                .contentShape(Rectangle())
+                        }
                     }
                 }
         }
