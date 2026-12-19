@@ -1,3 +1,4 @@
+// OnwayUIKit · AppTextField：全项目唯一的文本输入实现（glass 档走玻璃槽）。
 import SwiftUI
 
 public struct AppTextField: View {

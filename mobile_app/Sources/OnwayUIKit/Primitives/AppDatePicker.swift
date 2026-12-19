@@ -1,3 +1,4 @@
+// OnwayUIKit · AppDatePicker：日期时间槽（原生 DatePicker 交互 + 自绘可见值，ImageRenderer 可渲染）。
 import SwiftUI
 
 public struct AppDatePicker: View {

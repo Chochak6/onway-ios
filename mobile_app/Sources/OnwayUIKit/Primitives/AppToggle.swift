@@ -1,3 +1,4 @@
+// OnwayUIKit · AppToggle：开关（label + isOn + isEnabled；底层原生 Toggle）。
 import SwiftUI
 
 public struct AppToggle: View {

@@ -1,3 +1,4 @@
+// OnwayUIKit · AppScreen：页面骨架（ScrollView 内容 + footer + 键盘避让）。
 import SwiftUI
 #if canImport(UIKit)
 import UIKit

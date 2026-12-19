@@ -1,3 +1,4 @@
+// OnwayUIKit · AppSearchPanel：地址搜索面板（AppSearchModel + 建议列表；style: .glass 为玻璃皮肤）。
 import SwiftUI
 import MapKit
 import OnwayUIKit

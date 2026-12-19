@@ -1,3 +1,4 @@
+// OnwayUIKit · AppSheet：底部抽屉（原生 sheet + NavigationStack/toolbar；glass 档走玻璃画布）。
 import SwiftUI
 
 /// 抽屉配置。与视图分离，便于单测与预览。

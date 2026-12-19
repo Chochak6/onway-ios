@@ -1,3 +1,4 @@
+// OnwayUIKit · AppButton：按钮原语（primary / secondary / text / tinted / danger / destructive；glass 档为玻璃外观）。
 import SwiftUI
 
 public struct AppButton: View {

@@ -1,3 +1,4 @@
+// OnwayUIKit · AppGlass：玻璃重设计 token（色板 / 字阶 / 三档圆角 / 五档玻璃）。
 import SwiftUI
 
 #if canImport(UIKit)
