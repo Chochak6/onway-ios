@@ -70,14 +70,18 @@
 
 ```
 swift build                 # Build complete!
-swift test                  # 988 tests：479 UITests + 305 UIKitTests + 9 Integration + 118 Domain + 77 Data
+swift test                  # 1000 tests：491 UITests + 305 UIKitTests + 9 Integration + 118 Domain + 77 Data
                             # 0 failures 除 1 条既有 flake（见下）
 python3 scripts/lint-g14-native-controls.py   # ✓ 通过（命中 2 处均在白名单）
+bash scripts/gate.sh        # exit 0 ✓ 全部门禁通过（合并 origin/onway-ios 04a7ef7 含 T889 之后）
 ```
+
+**合并主干**：`git merge origin/onway-ios`（带入 T889 `04a7ef7` 与 T864 `c7e873d`）无冲突；L10n 以主干产物为基础再跑 `gen-strings.sh` → `Localizable.xcstrings` 684 keys（home 23 + carry 新增都在）。合并后重新跑：`swift build` ✓、`swift test` 1000 tests 仅既有 flake 红、`gate.sh` exit 0（`SendPlaceView(0张)` 报红随 T889 的玻璃壳判定消失）。
 
 - **既有 flake（非本卡引入）**：`OnwayUIKitTests.T870GlassFeedbackSearchSnapshotTests.testBannerGlass` — 单跑通过，全量/UIKit bundle 跑时 `AppBanner_glass_default` 差 0.0700 > 容差。我在干净主干 `96e99ed`（`/tmp/t860-mainchk`）跑 `swift test --filter OnwayUIKitTests` 与全量 `swift test` **同样红这一条**（同差异）。Lead 已确认为既有 flake（T890 在修）；我未改该基线、未放宽容差。
 - L10n 相关两条（`StringsPiecesIntegrityTests.testEveryKeyResolvesToRealText`、`T842HomeAddressFlowTests testAddressDetailAndSearchCopyKeysResolve`）在 `gen-strings.sh` 之后已转绿。
-- `bash scripts/gate.sh`：当前仅一条红 —— **G-16「SendPlaceView(0张)」**：`SendPlaceView` 的 body 从 `AppScreen` 换成 `AppGlassCanvas`+`ScrollView` 玻璃壳后，旧 `is_shell_view()` 只认 `AppScreen` 故判它缺基线。按 Lead 指示**不改 gate、不塞页面名进 EXEMPT**；等 T889（让 gate 认玻璃壳）合并后 rebase 重跑。
+- `bash scripts/gate.sh`：**exit 0「✓ 全部门禁通过」**（合并 T889 `04a7ef7` 后）。合并前曾只剩一条红 G-16「SendPlaceView(0张)」：`SendPlaceView` 的 body 从 `AppScreen` 换成 `AppGlassCanvas`+`ScrollView` 玻璃壳后旧 `is_shell_view()` 只认 `AppScreen`。按 Lead 指示未改 gate、未塞页面名进 EXEMPT，等 T889（让 gate 认玻璃壳）合入后自然转绿。
+- **push**：按 Lead 定夺（仅对上述既有 flake）用 `git -c core.hooksPath=/dev/null push -u origin feat/T860` 绕过本地 pre-push；不复用其它豁免，以 CI 全量重跑为准。
 
 ## 验证过的交互（模拟器实测）
 
