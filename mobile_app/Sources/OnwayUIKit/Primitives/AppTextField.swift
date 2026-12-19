@@ -30,6 +30,10 @@ public struct AppTextField: View {
     private let kind: Kind
     private let isEnabled: Bool
     private let placeholder: String
+    /// T858 玻璃槽：默认 `false` → 旧外观逐像素不变。
+    private let glass: Bool
+    /// T858 玻璃槽行内错误文案（旧初始化不传 → nil，旧行为不变）。
+    private let errorMessage: String?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -64,16 +68,30 @@ public struct AppTextField: View {
         text: Binding<String>,
         kind: Kind = .plain,
         isEnabled: Bool = true,
-        placeholder: String = ""
+        placeholder: String = "",
+        glass: Bool = false,
+        errorMessage: String? = nil
     ) {
         self.label = label
         self._text = text
         self.kind = kind
         self.isEnabled = isEnabled
         self.placeholder = placeholder
+        self.glass = glass
+        self.errorMessage = errorMessage
     }
 
+    @ViewBuilder
     public var body: some View {
+        if glass {
+            glassBody
+        } else {
+            classicBody
+        }
+    }
+
+    /// 旧外观（T619 定版 ②）：与加 `glass` 参数前逐字一致。
+    private var classicBody: some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             // 标签始终可见——包括 disabled 与 error（HIG）。
             // HTML v3 定 13pt；语义字号无 13pt 档位直接对应（caption 12pt /
@@ -86,6 +104,52 @@ public struct AppTextField: View {
                 .foregroundStyle(isEnabled ? AppColor.textSecondary : AppColor.textDisabled)
 
             inputRow
+        }
+    }
+
+    // MARK: - T858 玻璃槽（additive，仅 glass == true）
+
+    /// 玻璃槽：label（t13 ink2）+ L2 玻璃槽（圆角 16 / 最小 48 高 / 14pt 水平内边距）
+    /// + 聚焦 3pt teal 柔光环与 4pt 外扩光晕 + 错误 danger 边与行内提示 + 禁用。
+    private var glassBody: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            Text(label)
+                .appGlassType(.t13)
+                .foregroundStyle(isEnabled ? AppGlassColor.ink2 : AppGlassColor.ink3)
+
+            ObservableField(
+                kind: kind,
+                text: $text,
+                placeholder: placeholder,
+                isFocused: $isFocused,
+                isEnabled: isEnabled,
+                font: AppGlassType.t15.font,
+                textColor: isEnabled ? AppGlassColor.ink : AppGlassColor.ink3,
+                placeholderColor: AppGlassColor.ink3
+            )
+            .disabled(!isEnabled)
+            .padding(.horizontal, AppGlassControlMetrics.fieldHorizontalPadding)
+            .padding(.vertical, 11)
+            .frame(minHeight: AppGlassControlMetrics.controlHeight)
+            .background(
+                AppGlassFieldBackground(
+                    isFocused: isFocused,
+                    hasError: errorMessage != nil,
+                    isEnabled: isEnabled
+                )
+            )
+
+            if let errorMessage {
+                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+                    AppGlassGlyph(symbol: AppIcon.Field.warning, size: 13, weight: .regular)
+                        .foregroundStyle(AppGlassColor.danger)
+                        .accessibilityHidden(true)
+                    Text(errorMessage)
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
     }
 

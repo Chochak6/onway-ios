@@ -79,6 +79,8 @@ public struct AppButton: View {
     private let height: CGFloat
     /// 描边粗细（仅 `.secondary` 生效）。默认 1 = 加这个参数前的行为。
     private let strokeWidth: CGFloat
+    /// T858 玻璃重设计：`true` 时用 AppGlass* token 的玻璃按钮外观；默认 `false` 保持旧外观逐像素不变。
+    private let glass: Bool
     private let action: () -> Void
 
     @Environment(\.isEnabled) private var envEnabled
@@ -91,6 +93,7 @@ public struct AppButton: View {
         symbol: String? = nil,
         height: CGFloat = 50,
         strokeWidth: CGFloat = 1,
+        glass: Bool = false,
         action: @escaping () -> Void
     ) {
         self.title = title
@@ -100,6 +103,7 @@ public struct AppButton: View {
         self.symbol = symbol
         self.height = height
         self.strokeWidth = strokeWidth
+        self.glass = glass
         self.action = action
     }
 
@@ -111,7 +115,11 @@ public struct AppButton: View {
     public var body: some View {
         // T800：原生 `Button` 承载点按与无障碍；外观（胶囊/配色/尺寸）由 label + 修饰器照旧。
         Button(action: action) {
-            label
+            if glass {
+                glassLabel
+            } else {
+                label
+            }
         }
         .buttonStyle(AppButtonStyle(
             isPressedScale: 0.97,
@@ -138,6 +146,86 @@ public struct AppButton: View {
             .overlay(overlayShape)
             .clipShape(Capsule(style: .continuous))
             .contentShape(Capsule(style: .continuous))
+    }
+
+    // MARK: - T858 玻璃外观（additive，仅 glass == true）
+
+    /// 玻璃按钮的通用底座：内容 + 满宽 + 高度。外观再由 `glassLabel` 按 style 套玻璃。
+    private var glassBase: some View {
+        glassContent
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: height)
+    }
+
+    @ViewBuilder
+    private var glassLabel: some View {
+        if style == .secondary, effectivelyEnabled {
+            // 次按钮：L2 glassStrong 胶囊（渐变 + 玻璃描边 + 轻阴影），文字品牌青。
+            glassBase.glassSurface(.glassStrong, radius: AppRadius.capsule)
+        } else {
+            glassBase
+                .background(glassBackgroundShape)
+                .clipShape(Capsule(style: .continuous))
+                .contentShape(Capsule(style: .continuous))
+        }
+    }
+
+    @ViewBuilder
+    private var glassContent: some View {
+        HStack(spacing: AppSpacing.sm) {
+            if isLoading {
+                ProgressView()
+                    .progressViewStyle(.circular)
+                    .tint(glassForegroundColor)
+            }
+            if !isLoading, let symbol {
+                // T858：玻璃控件图标统一走 AppGlyphView（经 AppGlassGlyph 桥；旧符号仍保持 SF Symbol 现状）。
+                AppGlassGlyph(symbol: symbol, size: 16, weight: .semibold)
+                    .foregroundStyle(glassForegroundColor)
+                    .accessibilityHidden(true)
+            }
+            if !isLoading {
+                Text(title)
+                    .appGlassType(.t17)
+                    .foregroundStyle(glassForegroundColor)
+            }
+        }
+        .padding(.horizontal, AppSpacing.lg)
+    }
+
+    @ViewBuilder
+    private var glassBackgroundShape: some View {
+        if isTextOnlyStyle {
+            Color.clear
+        } else if !effectivelyEnabled {
+            Capsule(style: .continuous).fill(AppGlassColor.disabled)
+        } else {
+            switch style {
+            case .primary:
+                Capsule(style: .continuous).fill(AppGlassColor.btnBg)
+            case .danger:
+                Capsule(style: .continuous).fill(AppGlassColor.danger)
+            case .tinted:
+                // 淡底强调：品牌青柔底（不投重影）。
+                Capsule(style: .continuous).fill(AppGlassColor.soft)
+            case .secondary, .text, .destructive:
+                // secondary 启用态已在 glassLabel 里走 glassSurface；此处只兜禁用（上面分支）
+                // 与文字类（透明底）。
+                Color.clear
+            }
+        }
+    }
+
+    private var glassForegroundColor: Color {
+        guard effectivelyEnabled else { return AppGlassColor.disabledInk }
+        switch style {
+        case .primary, .danger:
+            return AppGlassColor.btnInk
+        case .secondary, .text, .tinted:
+            return AppGlassColor.teal
+        case .destructive:
+            return AppGlassColor.danger
+        }
     }
 
     // MARK: - 内容

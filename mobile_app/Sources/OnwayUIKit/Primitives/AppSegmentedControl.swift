@@ -69,6 +69,8 @@ public struct AppSegmentedControl<ID: Hashable & Sendable>: View {
     private let options: [Option]
     private let selection: ID
     private let onSelect: (ID) -> Void
+    /// T858：`true` 时走玻璃分段外观（48 高胶囊槽 + glassStrong 选中片）；默认 `false` 旧外观不变。
+    private let glass: Bool
 
     /// - Parameters:
     ///   - options: 分段列表，**至少 1 个、至多 4 个**（超出由 assert 兜住，见 body）
@@ -77,14 +79,26 @@ public struct AppSegmentedControl<ID: Hashable & Sendable>: View {
     public init(
         options: [Option],
         selection: ID,
+        glass: Bool = false,
         onSelect: @escaping (ID) -> Void
     ) {
         self.options = options
         self.selection = selection
+        self.glass = glass
         self.onSelect = onSelect
     }
 
+    @ViewBuilder
     public var body: some View {
+        if glass {
+            glassBody
+        } else {
+            classicBody
+        }
+    }
+
+    /// 旧外观：与加 `glass` 参数前逐字一致。
+    private var classicBody: some View {
         // ── 高亮怎么画（第一版写错了，记在这里）──────────────────────
         //
         // 第一版用 `.overlay { GeometryReader { … } }` + offset 算高亮位置。
@@ -110,6 +124,63 @@ public struct AppSegmentedControl<ID: Hashable & Sendable>: View {
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.text("common.segmentedControl"))
+    }
+
+    // MARK: - T858 玻璃分段（additive，仅 glass == true）
+
+    /// 玻璃分段：外槽 L1 玻璃胶囊（4pt 内边距 / 总高 48）；选中片 L2 glassStrong + 轻阴影；
+    /// 文字 t15（选中 semibold ink / 未选 regular ink2）；图标走 AppGlyphView。
+    private var glassBody: some View {
+        HStack(spacing: 2) {
+            ForEach(options) { option in
+                glassSegmentButton(option)
+            }
+        }
+        .padding(4)
+        .glassSurface(.glass, radius: AppRadius.capsule)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.text("common.segmentedControl"))
+    }
+
+    @ViewBuilder
+    private func glassSegmentButton(_ option: Option) -> some View {
+        let isSelected = option.id == selection
+        Button {
+            // 点当前段不回调（同旧实现）：没有状态变化就不制造无意义重算。
+            guard !isSelected else { return }
+            onSelect(option.id)
+        } label: {
+            HStack(spacing: AppSpacing.xs) {
+                if let icon = option.icon {
+                    AppGlassGlyph(symbol: icon, size: 16, weight: .medium)
+                        .accessibilityHidden(true)
+                }
+                Text(option.label)
+                    .appGlassType(.t15)
+                    .fontWeight(isSelected ? .semibold : .regular)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(isSelected ? AppGlassColor.ink : AppGlassColor.ink2)
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .background {
+                if isSelected {
+                    // 选中片：L2 glassStrong 渐变 + 1pt 玻璃描边 + 轻阴影（不抢内容）。
+                    Capsule(style: .continuous)
+                        .fill(AppGlassLevel.glassStrong.fill)
+                        .overlay {
+                            Capsule(style: .continuous)
+                                .strokeBorder(AppGlassColor.glassBorder,
+                                              lineWidth: AppGlassControlMetrics.hairline)
+                        }
+                        .shadow(color: AppGlassLevel.glassStrong.shadowColor,
+                                radius: 6, x: 0, y: 2)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
     private var selectedIndex: Int {

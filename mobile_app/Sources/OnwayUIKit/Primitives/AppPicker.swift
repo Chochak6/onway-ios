@@ -50,6 +50,8 @@ public struct AppPicker<Value: Hashable>: View {
     private let errorMessage: String?
     private let isLoading: Bool
     private let isEnabled: Bool
+    /// T858：`true` 时走玻璃选择槽（L2 玻璃 + 16 圆角 + 48 高 + danger 错误边）；默认 `false` 旧外观不变。
+    private let glass: Bool
 
     public init(
         label: String,
@@ -58,7 +60,8 @@ public struct AppPicker<Value: Hashable>: View {
         style: AppPickerStyle = .menu,
         errorMessage: String? = nil,
         isLoading: Bool = false,
-        isEnabled: Bool = true
+        isEnabled: Bool = true,
+        glass: Bool = false
     ) {
         self.label = label
         self._selection = selection
@@ -67,6 +70,7 @@ public struct AppPicker<Value: Hashable>: View {
         self.errorMessage = errorMessage
         self.isLoading = isLoading
         self.isEnabled = isEnabled
+        self.glass = glass
     }
 
     private var hasError: Bool { errorMessage != nil }
@@ -76,7 +80,17 @@ public struct AppPicker<Value: Hashable>: View {
         isEnabled && !options.isEmpty && !isLoading
     }
 
+    @ViewBuilder
     public var body: some View {
+        if glass {
+            glassBody
+        } else {
+            classicBody
+        }
+    }
+
+    /// 旧外观（与加 `glass` 参数前逐字一致）。
+    private var classicBody: some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             Text(label)
                 .font(AppFont.subheadline)
@@ -122,6 +136,72 @@ public struct AppPicker<Value: Hashable>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+        }
+    }
+
+    // MARK: - T858 玻璃选择槽（additive，仅 glass == true）
+
+    private var glassBody: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            Text(label)
+                .appGlassType(.t13)
+                .foregroundStyle(effectivelyEnabled ? AppGlassColor.ink2 : AppGlassColor.ink3)
+
+            HStack(spacing: AppSpacing.sm) {
+                if isLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(AppGlassColor.teal)
+                        .accessibilityHidden(true)
+                }
+
+                glassPicker
+
+                Spacer(minLength: AppSpacing.xs)
+            }
+            .padding(.horizontal, AppGlassControlMetrics.fieldHorizontalPadding)
+            .padding(.vertical, 11)
+            .frame(minHeight: AppGlassControlMetrics.controlHeight)
+            .background(
+                AppGlassFieldBackground(
+                    isFocused: false,
+                    hasError: hasError,
+                    isEnabled: effectivelyEnabled
+                )
+            )
+
+            if let errorMessage {
+                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
+                    AppGlassGlyph(symbol: "exclamationmark.circle", size: 13, weight: .regular)
+                        .foregroundStyle(AppGlassColor.danger)
+                        .accessibilityHidden(true)
+                    Text(errorMessage)
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var glassPicker: some View {
+        if isLoading || options.isEmpty {
+            Text(placeholderText)
+                .appGlassType(.t15)
+                .foregroundStyle(AppGlassColor.ink3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            Picker(label, selection: $selection) {
+                ForEach(options) { option in
+                    Text(option.label).tag(option.id)
+                }
+            }
+            .labelsHidden()
+            .modifier(AppPickerStyleModifier(style: style))
+            .font(AppGlassType.t15.font)
+            .foregroundStyle(effectivelyEnabled ? AppGlassColor.ink : AppGlassColor.ink3)
+            .disabled(!effectivelyEnabled)
         }
     }
 

@@ -20,13 +20,16 @@ public struct AppToggle: View {
     private let label: String
     @Binding private var isOn: Bool
     private let isEnabled: Bool
+    /// T858 玻璃外观：默认 `false` 保持系统 switch（旧外观/旧快照不变）。
+    private let glass: Bool
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(label: String, isOn: Binding<Bool>, isEnabled: Bool = true) {
+    public init(label: String, isOn: Binding<Bool>, isEnabled: Bool = true, glass: Bool = false) {
         self.label = label
         self._isOn = isOn
         self.isEnabled = isEnabled
+        self.glass = glass
     }
 
     /// AX3 下改为上下排布。
@@ -34,7 +37,17 @@ public struct AppToggle: View {
         dynamicTypeSize >= .accessibility1
     }
 
+    @ViewBuilder
     public var body: some View {
+        if glass {
+            glassBody
+        } else {
+            classicBody
+        }
+    }
+
+    /// 旧外观：原生系统 switch（与加 `glass` 参数前逐字一致）。
+    private var classicBody: some View {
         Group {
             if isAccessibilitySize {
                 verticalLayout
@@ -43,6 +56,47 @@ public struct AppToggle: View {
             }
         }
         .disabled(!isEnabled)
+    }
+
+    // MARK: - T858 玻璃开关（additive，仅 glass == true）
+
+    /// 原生 `Toggle` + `AppGlassSwitchToggleStyle`：交互/读屏仍由系统 Toggle 提供，
+    /// 轨道与滑块是纯 SwiftUI 图形（ImageRenderer 可拍、无系统 switch 黄条占位）。
+    private var glassBody: some View {
+        Group {
+            if isAccessibilitySize {
+                glassVerticalLayout
+            } else {
+                glassHorizontalLayout
+            }
+        }
+        .disabled(!isEnabled)
+    }
+
+    private var glassHorizontalLayout: some View {
+        Toggle(isOn: $isOn) {
+            glassLabel
+        }
+        .toggleStyle(AppGlassSwitchToggleStyle())
+    }
+
+    private var glassVerticalLayout: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            glassLabel
+            Toggle(isOn: $isOn) {
+                EmptyView()
+            }
+            .labelsHidden()
+            .toggleStyle(AppGlassSwitchToggleStyle())
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var glassLabel: some View {
+        Text(label)
+            .appGlassType(.t15)
+            .foregroundStyle(isEnabled ? AppGlassColor.ink : AppGlassColor.ink3)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var horizontalLayout: some View {
