@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="title desc">
-  <title id="title">Furniture</title>
-  <desc id="desc">Armchair front view with backrest, arms, seat and short legs.</desc>
-  <rect x="6.5" y="4" width="11" height="7.5" rx="1.8"/>
-  <path d="M4.5 10.5h3.2v6H4.5zM16.3 10.5h3.2v6h-3.2z"/>
-  <path d="M7.7 13.8h8.6M6.2 16.5v3M17.8 16.5v3"/>
-</svg>

@@ -1422,23 +1422,19 @@ check_no_offset_time_wording() {
   #   收集成数组后，"扫到 0 个文件" 是可判定的状态，能单独 fail。
   # 两个目录分别收集、分别判空：只看总数会漏掉「挪走一个、另一个还在」——
   # 那种情况下总数非 0，门禁照样绿，但它只扫了一半的文档。
-  local backend_files=() api_files=() f
-  for f in "${ROOT}/../docs/backend"/*.md; do
-    [ -f "${f}" ] && backend_files+=("${f}")
-  done
-  for f in "${ROOT}/../docs/api"/*.md; do
-    [ -f "${f}" ] && api_files+=("${f}")
-  done
-  local nb="${#backend_files[@]}" na="${#api_files[@]}"
+  # T898：docs/ 已精简为少量文档（不再有 docs/backend 分页目录）。
+  # 改为递归扫保留的全部 docs/**/*.md —— 文档少了，但每一份仍都在门禁里，不是空过。
+  local files=()
+  while IFS= read -r f; do
+    [ -f "${f}" ] && files+=("${f}")
+  done < <(find "${ROOT}/../docs" -type f -name '*.md' | sort)
 
-  if [ "${nb}" -eq 0 ] || [ "${na}" -eq 0 ]; then
+  if [ "${#files[@]}" -eq 0 ]; then
     fail "G-29 文档目录扫不到 .md，本门禁等于没运行" \
-         "目录不存在、被改名、或 glob 没展开时，grep 会静默返回空结果。上一版把这种情况与「扫过都干净」混为一谈：两者输出逐字相同、退出码都是 0，等于给了一个假的绿灯。本次实际扫到：docs/backend ${nb} 个、docs/api ${na} 个 —— 任一侧为 0 都说明路径已失效，或被单独挪走了一半。" \
-         "确认 ${ROOT}/../docs/backend 与 ${ROOT}/../docs/api 下都有 .md 文件。目录改名或搬走时，同步改本函数的路径 —— 不要让门禁在失效状态下继续报绿。"
+         "docs/ 下没有任何 .md —— 路径失效或被整体挪走时 grep 会静默返回空结果，看起来像「扫过、都干净」。本次实际扫到 ${#files[@]} 个文件。" \
+         "确认 ${ROOT}/../docs 下有 .md 文件；docs 目录改名时同步改本函数路径。"
     return
   fi
-
-  local files=("${backend_files[@]}" "${api_files[@]}")
   local n="${#files[@]}"
 
   # 判字符串非空，不取 grep 的退出码：管道/重定向任一环出问题都会污染退出码，
