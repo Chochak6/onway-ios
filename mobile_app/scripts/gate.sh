@@ -555,6 +555,226 @@ if [ -d Sources/OnwayUIKit ] || [ -d Sources/OnwayUI ]; then
       | sort -u
   }
 
+  # ── T889：玻璃页面外壳（*GlassScreen）同属结构性豁免 ──
+  #
+  # 背景：T861 起页面外壳从 AppScreen 换成自带玻璃画布的壳（SendGlassScreen /
+  # CarryAvailableGlassScreen / OrderProgressGlassScreen / TaskDetailGlassScreen …）。
+  # 这些壳的 body 根同样是 `AppGlassCanvas()` + `ScrollView { … }`；ImageRenderer
+  # 离屏渲染不布局 ScrollView 内容 → 同 AppScreen 一样只拍得出背景。T861 实测
+  # 三页 SendParcelView / SendTimeView / SendReviewView 0 张基线，G-16 报缺。
+  # 视觉仍由对应的 XxxContent 基线与模拟器截图看守，不是不管。
+  #
+  # 为什么不加 EXEMPT：每拆一页都要人登记，漏登假红、登错假绿。结构与 AppScreen
+  # 同源，必须从代码结构判定，不按名字放过、也不用白名单。
+  #
+  # 判据全由 is_glass_shell_view() 实现（内嵌 Python，只读源码）：
+  #   ① 页面 body 的根表达式**就是**一个 `<Name>GlassScreen(...)`/`{...}` 调用，
+  #      调用之后只允许非视觉 modifier（appSheet / modifier / task 等；overlay、
+  #      background、safeAreaInset 这类会自己加画面的不算），不能有兄弟视图；
+  #   ② 该 GlassScreen 类型有定义（public 或 internal 的 struct 都认，可泛型），
+  #      且它自己的 body 块里确实有 `ScrollView(` 或 `AppGlassCanvas(`，
+  #      并且没有直接画 Text/Image/Button 这类自带视觉的构造（假 GlassScreen 不过）；
+  #   ③ 页面 body 或壳定义里引用的 `<Xxx>Content` / `<Xxx>View` 委托类型必须真实
+  #      存在于 Sources/OnwayUIKit|OnwayUI；不存在或没有委托 → 不豁免。
+  #   ④ 直写玻璃壳（T862 MatchesView / CandidateDetailView、T860 SendPlaceView、
+  #      T864 CarryOrderStep1View）：不包 GlassScreen 类型，body 直接写
+  #      ZStack { AppGlassCanvas(); ScrollView { … AppGlassPageHeader(…) … } }。
+  #      判据：body 块里**同时**出现 AppGlassCanvas(、ScrollView、AppGlassPageHeader(，
+  #      且没有直接自绘 Text/Image/Button 等视觉原语，委托的 Content 类型真实存在。
+  #      缺 PageHeader 或缺 Canvas/ScrollView 的普通视图不豁免（照常要基线）。
+  # 反向保留：AppScreen 原判定不动；不是以上形态的、多画了视觉的、委托
+  # 不存在的 View 照常报缺基线；EXEMPT 不变。
+  is_glass_shell_view() {
+    python3 - "$1" <<'PY'
+import re, sys
+from pathlib import Path
+
+name = sys.argv[1]
+
+def sanitize(text):
+    """去注释与字符串字面量（保留换行），只留可解析的代码。"""
+    out = []
+    i = 0
+    n = len(text)
+    block = 0
+    while i < n:
+        if block:
+            if text.startswith("/*", i):
+                block += 1; i += 2
+            elif text.startswith("*/", i):
+                block -= 1; i += 2
+            else:
+                if text[i] == "\n":
+                    out.append("\n")
+                i += 1
+            continue
+        if text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        if text.startswith("/*", i):
+            block = 1; i += 2; continue
+        if text.startswith('"""', i):
+            i += 3
+            while i < n:
+                if text.startswith('"""', i):
+                    i += 3; break
+                if text[i] == "\\":
+                    i += 2; continue
+                if text[i] == "\n":
+                    out.append("\n")
+                i += 1
+            continue
+        if text[i] == '"':
+            i += 1
+            while i < n:
+                if text[i] == "\\":
+                    i += 2; continue
+                if text[i] == '"':
+                    i += 1; break
+                if text[i] == "\n":
+                    out.append("\n")
+                i += 1
+            continue
+        out.append(text[i]); i += 1
+    return "".join(out)
+
+def match_pair(s, start, op, cl):
+    depth = 0
+    for i in range(start, len(s)):
+        if s[i] == op:
+            depth += 1
+        elif s[i] == cl:
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
+
+def parse_structs(root):
+    defs = {}
+    pth = Path(root)
+    if not pth.exists():
+        return defs
+    for p in sorted(pth.rglob("*.swift")):
+        try:
+            raw = p.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        s = sanitize(raw)
+        for m in re.finditer(r'\bstruct\s+([A-Za-z_][A-Za-z0-9_]*)', s):
+            nm = m.group(1)
+            rest = s[m.end():]
+            b = rest.find('{')
+            if b < 0:
+                continue
+            between = rest[:b]
+            if ';' in between or '\n\n' in between:
+                continue
+            op = m.end() + b
+            cl = match_pair(s, op, '{', '}')
+            if cl < 0:
+                continue
+            block = s[op:cl + 1]
+            body = None
+            bm = re.search(r'\bvar\s+body\s*:\s*some\s+View\s*\{', block)
+            if bm:
+                bo = op + bm.end() - 1
+                bc = match_pair(s, bo, '{', '}')
+                if 0 <= bc <= cl:
+                    body = s[bo + 1:bc]
+            defs.setdefault(nm, []).append({'block': block, 'body': body})
+    return defs
+
+VISUAL = re.compile(r'\b(?:Text|Label|Image|Button|TextField|SecureField|Toggle|Picker|DatePicker|Rectangle|RoundedRectangle|Capsule|Circle|Ellipse|LinearGradient|RadialGradient)\s*\(')
+ALLOW_MOD = {
+    "appSheet", "sheet", "alert", "confirmationDialog", "fullScreenCover", "popover", "modifier",
+    "task", "onAppear", "onDisappear", "onChange", "onReceive", "onOpenURL", "onSubmit",
+    "environment", "ignoresSafeArea", "toolbar", "toolbarBackground", "toolbarVisibility", "toolbarRole",
+    "navigationTitle", "navigationBarTitleDisplayMode", "navigationDestination", "navigationBarBackButtonHidden",
+    "accessibilityElement", "accessibilityLabel", "accessibilityHint", "accessibilityIdentifier", "accessibilityHidden",
+    "accessibilityAddTraits", "accessibilityRemoveTraits", "accessibilityAction",
+    "statusBarHidden", "preferredColorScheme", "onContinuousHover", "focusable", "focused", "disabled", "allowsHitTesting",
+}
+SYSTEM_DELEGATES = {"ScrollView", "EmptyView", "AnyView", "UIView", "NSView", "NSHostingView", "NSScrollView", "UICollectionView", "UITableView"}
+
+def only_nonvisual_modifiers(rest):
+    rest = rest.strip()
+    while rest:
+        if not rest.startswith('.'):
+            return False
+        m = re.match(r'\.([A-Za-z_][A-Za-z0-9_]*)', rest)
+        if not m or m.group(1) not in ALLOW_MOD:
+            return False
+        rest = rest[m.end():].lstrip()
+        if rest.startswith('('):
+            c = match_pair(rest, 0, '(', ')')
+            if c < 0:
+                return False
+            rest = rest[c + 1:].strip()
+        while rest.startswith('{'):
+            c = match_pair(rest, 0, '{', '}')
+            if c < 0:
+                return False
+            rest = rest[c + 1:].strip()
+    return True
+
+def root_shell_call(body):
+    s = body.strip()
+    m = re.match(r'([A-Z][A-Za-z0-9_]*GlassScreen)\s*([({])', s)
+    if not m:
+        return None
+    closer = ')' if m.group(2) == '(' else '}'
+    c = match_pair(s, m.end() - 1, m.group(2), closer)
+    if c < 0:
+        return None
+    if not only_nonvisual_modifiers(s[c + 1:]):
+        return None
+    return m.group(1)
+
+defs = parse_structs("Sources/OnwayUIKit")
+for k, v in parse_structs("Sources/OnwayUI").items():
+    defs.setdefault(k, []).extend(v)
+
+if name not in defs:
+    sys.exit(0)
+
+ok = False
+for d in defs[name]:
+    body = d['body']
+    if body is None:
+        continue
+    # 形态 A：包 *GlassScreen 类型壳
+    sh = root_shell_call(body)
+    if sh and sh in defs:
+        for g in defs[sh]:
+            gb = g['body']
+            if gb is None:
+                continue
+            if not re.search(r'\b(?:ScrollView|AppGlassCanvas)\s*[({]', gb):
+                continue
+            if VISUAL.search(gb):
+                continue
+            candidates = set(re.findall(r'\b([A-Z][A-Za-z0-9_]*(?:Content|View))\s*\(', body + "\n" + g['block']))
+            candidates -= SYSTEM_DELEGATES
+            candidates -= {name, sh}
+            if not candidates or any(c not in defs for c in candidates):
+                continue
+            ok = True
+    # 形态 B：直写玻璃壳（T862/T860/T864）——body 自己同时有画布+ScrollView+玻璃页头
+    if not ok:
+        has_canvas = re.search(r'\bAppGlassCanvas\s*\(', body) is not None
+        has_scroll = re.search(r'\bScrollView\s*[({]', body) is not None
+        has_header = re.search(r'\bAppGlassPageHeader\s*\(', body) is not None
+        if has_canvas and has_scroll and has_header and not VISUAL.search(body):
+            candidates = set(re.findall(r'\b([A-Z][A-Za-z0-9_]*(?:Content|View))\s*\(', d['block']))
+            candidates -= SYSTEM_DELEGATES
+            candidates -= {name}
+            if candidates and all(c in defs for c in candidates):
+                ok = True
+sys.exit(0 if ok else 1)
+PY
+  }
+
   # 判定：该 View 是否只是「AppScreen 外壳 + 一个委托调用」。
   # 返回 0 = 是外壳（可免基线）；1 = 不是（必须有基线）。
   is_shell_view() {
@@ -582,7 +802,13 @@ if [ -d Sources/OnwayUIKit ] || [ -d Sources/OnwayUI ]; then
     #
     # 反例（本规则**不会**放过）：
     #   · body 里没有 AppScreen → 不是页面骨架，照常要求基线
-    printf '%s\n' "$ctors" | grep -qx 'AppScreen'
+    if printf '%s\n' "$ctors" | grep -qx 'AppScreen'; then
+      return 0
+    fi
+
+    # T889：玻璃页面外壳（*GlassScreen）：结构判定见 is_glass_shell_view() 上方注释。
+    # 仅当上面 AppScreen 原判定不成立时才看，不改 AppScreen 的既有行为。
+    is_glass_shell_view "$v"
   }
 
   MISSING=""

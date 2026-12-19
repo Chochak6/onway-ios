@@ -89,15 +89,28 @@ public enum CarryOrderVehicleSize: String, CaseIterable, Hashable, Sendable {
 
 // MARK: - 车辆类型（Step 1 胶囊）
 
-/// Step 1「车辆类型」五选一：轿车 / 四轮 / 厢货 / 小厢货 / 摩托车。
+/// Step 1「车辆类型」：轿车 / 四轮 / 厢货 / 小厢货 / 摩托车 / 步行 / 骑行 / 面包车 / 依维柯。
+///
+/// T864（Carrier 改版）：恢复 **步行 / 骑行**（原 T849 要求），并补 **面包车 / 依维柯**
+/// 让「车型 → 可选车辆类型」四档映射完整：
+///   小 → 步行 / 骑行 / 摩托车；中 → 轿车 / 四轮；大 → 面包车 / 小厢货；厢 → 厢货 / 依维柯。
+/// 映射唯一来源是 `options(for:)`；页面不得自己硬编码选项集。
 public enum CarryOrderVehicleType: String, CaseIterable, Hashable, Sendable {
     case sedan
     case fourWheel
     case cargoVan
     case miniCargoVan
     case motorcycle
+    /// 步行（T864 恢复）：小件档可选；选它时联系信息步不显示/不校验车牌。
+    case walking
+    /// 骑行（T864 恢复）：小件档可选。
+    case cycling
+    /// 面包车（T864 新增，大件档）。
+    case van
+    /// 依维柯（T864 新增，厢货档）。
+    case iveco
 
-    /// 展示名（轿车 / 四轮 / 厢货 / 小厢货 / 摩托车）。
+    /// 展示名（轿车 / 四轮 / 厢货 / 小厢货 / 摩托车 / 步行 / 骑行 / 面包车 / 依维柯）。
     public var title: String { L10n.text(titleKey) }
 
     /// 展示名的 L10n key。
@@ -108,8 +121,34 @@ public enum CarryOrderVehicleType: String, CaseIterable, Hashable, Sendable {
         case .cargoVan:     return "carry.order.vehicleType.cargoVan"
         case .miniCargoVan: return "carry.order.vehicleType.miniCargoVan"
         case .motorcycle:   return "carry.order.vehicleType.motorcycle"
+        case .walking:      return "carry.order.vehicleType.walking"
+        case .cycling:      return "carry.order.vehicleType.cycling"
+        case .van:          return "carry.order.vehicleType.van"
+        case .iveco:        return "carry.order.vehicleType.iveco"
         }
     }
+
+    /// 「车型（尺寸档）→ 可选车辆类型」唯一映射（T864 / README §5）。
+    ///
+    /// | 车型档 | 可选车辆类型 |
+    /// |---|---|
+    /// | 小 `.small`  | 步行 / 骑行 / 摩托车 |
+    /// | 中 `.medium` | 轿车 / 四轮 |
+    /// | 大 `.large`  | 面包车 / 小厢货 |
+    /// | 厢 `.van`    | 厢货 / 依维柯 |
+    ///
+    /// 顺序即设计稿展示顺序。
+    public static func options(for size: CarryOrderVehicleSize) -> [CarryOrderVehicleType] {
+        switch size {
+        case .small:  return [.walking, .cycling, .motorcycle]
+        case .medium: return [.sedan, .fourWheel]
+        case .large:  return [.van, .miniCargoVan]
+        case .van:    return [.cargoVan, .iveco]
+        }
+    }
+
+    /// 是否步行配送（联系信息步：不显示车牌、不校验车牌）。
+    public var isWalkingDelivery: Bool { self == .walking }
 }
 
 // MARK: - 可载容量（Step 1 胶囊 + 自定义）
@@ -205,7 +244,9 @@ public enum CarryOrderBlocker: Equatable, Sendable, CaseIterable {
     case capacityIncomplete
     /// Step 2：当前时间模式（`.exact` / `.window`）必填未齐，或时间窗口顺序非法。
     case timeIncomplete
-    /// Step 3：前置（主页 + Step 1 + Step 2）未全部通过校验。
+    /// Step 3（联系信息）：姓名 / 手机号 / 车牌（步行免车牌）未填或格式不合法。
+    case contactIncomplete
+    /// Step 4：前置（主页 + Step 1 + Step 2 + 联系信息）未全部通过校验。
     case prerequisitesIncomplete
 
     /// 置灰说明句的 L10n key。
@@ -214,6 +255,7 @@ public enum CarryOrderBlocker: Equatable, Sendable, CaseIterable {
         case .homeRouteIncomplete:     return "carry.order.home.hint"
         case .capacityIncomplete:      return "carry.order.capacity.hint"
         case .timeIncomplete:          return "carry.order.time.hint"
+        case .contactIncomplete:       return "carry.order.contact.incompleteHint"
         case .prerequisitesIncomplete: return "carry.order.review.hint"
         }
     }
@@ -231,6 +273,15 @@ public enum CarryOrderFieldError: Equatable, Sendable {
     case noteTooLong
     /// `.window` 模式下最晚时刻 ≤ 最早时刻（「最晚时间不能早于最早时间」）。
     case latestBeforeEarliest
+    // T864（联系信息步 Step 3）：姓名 / 手机号 / 车牌（步行免车牌）的行内错误。
+    /// 姓名 trim 后为空。
+    case contactNameRequired
+    /// 手机号 trim 后为空。
+    case contactPhoneRequired
+    /// 手机号格式不合法（允许 `+` / 空格 / `-` / 括号，数字 8–15 位）。
+    case contactPhoneInvalid
+    /// 非步行车辆类型下车牌号 trim 后为空。
+    case plateNumberRequired
 
     /// 行内错误文案的 L10n key。
     public var messageKey: String {
@@ -238,6 +289,10 @@ public enum CarryOrderFieldError: Equatable, Sendable {
         case .capacityMustBePositive: return "carry.order.capacity.mustBePositive"
         case .noteTooLong:            return "carry.order.note.tooLong"
         case .latestBeforeEarliest:   return "carry.order.time.latestBeforeEarliest"
+        case .contactNameRequired:    return "carry.order.contact.nameRequired"
+        case .contactPhoneRequired:   return "carry.order.contact.phoneRequired"
+        case .contactPhoneInvalid:    return "carry.order.contact.phoneInvalid"
+        case .plateNumberRequired:    return "carry.order.contact.plateRequired"
         }
     }
 }
@@ -305,7 +360,16 @@ public struct CarryOrderDraft: Equatable, Sendable {
     /// `.window` 模式用的最晚可出发时刻。`nil` = 未选。
     public var latest: Date?
 
-    // MARK: Step 3 核对
+    // MARK: Step 3 联系信息（T864 新增）
+
+    /// 联系人姓名（必填）。空串表示未填。
+    public var contactName: String
+    /// 联系人手机号（必填 + 格式校验）。保留用户原始输入，校验时 trim。
+    public var contactPhone: String
+    /// 车牌号码（非步行必填；步行不显示、不校验）。保留用户原始输入。
+    public var plateNumber: String
+
+    // MARK: Step 4 核对
 
     /// 可带限制（复用既有 `CarryRestrictionsDraft`：含「不限制」互斥规则与容量摘要）。
     /// 默认「不限制」（与 T824 页面默认一致）。
@@ -328,6 +392,9 @@ public struct CarryOrderDraft: Equatable, Sendable {
         exact: Date? = nil,
         earliest: Date? = nil,
         latest: Date? = nil,
+        contactName: String = "",
+        contactPhone: String = "",
+        plateNumber: String = "",
         restrictions: CarryRestrictionsDraft = CarryRestrictionsDraft(selected: [.noLimit]),
         offeredPriceRM: Int = CarryOrderDraft.recommendedOfferedPriceRM
     ) {
@@ -345,8 +412,27 @@ public struct CarryOrderDraft: Equatable, Sendable {
         self.exact = exact
         self.earliest = earliest
         self.latest = latest
+        self.contactName = contactName
+        self.contactPhone = contactPhone
+        self.plateNumber = plateNumber
         self.restrictions = restrictions
         self.offeredPriceRM = offeredPriceRM
+    }
+}
+
+// MARK: - 车型切换（T864：size → 车辆类型 联动）
+
+extension CarryOrderDraft {
+
+    /// 选车型（小/中/大/厢）：若当前车辆类型不在新车型的可选集里 → 清空为 `nil`。
+    ///
+    /// 例：已选「中 · 四轮」→ 切到「大」→ 四轮不在 面包车/小厢货 里 → `vehicleType = nil`，
+    /// 页面必须让用户重选车辆类型（不会偷偷替用户选一个）。
+    public mutating func selectVehicleSize(_ size: CarryOrderVehicleSize) {
+        vehicleSize = size
+        if let type = vehicleType, !CarryOrderVehicleType.options(for: size).contains(type) {
+            vehicleType = nil
+        }
     }
 }
 
@@ -437,11 +523,65 @@ extension CarryOrderDraft {
         isTimeStepValid ? nil : .timeIncomplete
     }
 
-    // MARK: Step 3 核对 / 发布
+    // MARK: Step 3 联系信息（T864 新增）
 
-    /// 「发布路线」前置：主页 + Step 1 + Step 2 校验全部通过（同 Sender `submitIncomplete` 口径）。
+    /// 车牌是否必填：**步行配送免车牌**；其余（含尚未选类型，保守口径）都必填。
+    public var requiresPlateNumber: Bool {
+        vehicleType != .walking
+    }
+
+    /// 手机号格式：trim 后允许一个前导 `+`、数字、空格、`-`、括号；数字总数 8–15 位。
+    ///
+    /// 只做「可读的合理输入」校验，不绑定任何国家号段（样例 `+60 12-345 6789` 可过）。
+    public static func isValidPhone(_ raw: String) -> Bool {
+        var body = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty else { return false }
+        if body.hasPrefix("+") { body.removeFirst() }
+        let allowed = CharacterSet(charactersIn: "0123456789 -()")
+        guard body.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return false }
+        let digits = body.filter { $0.isASCII && $0.isNumber }
+        return (8...15).contains(digits.count)
+    }
+
+    /// 姓名行内错误：trim 后为空。
+    public var contactNameError: CarryOrderFieldError? {
+        contactName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .contactNameRequired : nil
+    }
+
+    /// 手机号行内错误：空 → 必填；有值但格式不合法 → 格式。
+    public var contactPhoneError: CarryOrderFieldError? {
+        let phone = contactPhone.trimmingCharacters(in: .whitespacesAndNewlines)
+        if phone.isEmpty { return .contactPhoneRequired }
+        if !Self.isValidPhone(phone) { return .contactPhoneInvalid }
+        return nil
+    }
+
+    /// 车牌行内错误：仅非步行且 trim 后为空时报（步行免车牌）。
+    public var plateNumberError: CarryOrderFieldError? {
+        guard requiresPlateNumber else { return nil }
+        return plateNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .plateNumberRequired : nil
+    }
+
+    /// 联系信息的首要行内错误（顺序：姓名 → 手机号 → 车牌）；`nil` = 本步可继续。
+    public var contactFieldError: CarryOrderFieldError? {
+        contactNameError ?? contactPhoneError ?? plateNumberError
+    }
+
+    /// Step 3「下一步」可点：联系信息全部通过（步行不校验车牌）。
+    public var isContactStepValid: Bool {
+        contactFieldError == nil
+    }
+
+    /// Step 3 置灰原因；`nil` = 可继续进入 Step 4。
+    public var contactBlocker: CarryOrderBlocker? {
+        isContactStepValid ? nil : .contactIncomplete
+    }
+
+    // MARK: Step 4 核对 / 发布
+
+    /// 「发布路线」前置：主页 + Step 1 + Step 2 + **联系信息** 校验全部通过。
     public var isReadyToPublish: Bool {
-        isHomeValid && isCapacityStepValid && isTimeStepValid
+        isHomeValid && isCapacityStepValid && isTimeStepValid && isContactStepValid
     }
 
     /// 「发布路线」置灰原因；`nil` = 可发布。
@@ -467,6 +607,43 @@ public enum CarryOrderCopy {
     public static var step2Subtitle: String { L10n.text("carry.order.step2.subtitle") }
     public static var step3Title: String { L10n.text("carry.order.step3.title") }
     public static var step3Subtitle: String { L10n.text("carry.order.step3.subtitle") }
+
+    // MARK: T864 · 4 步流程（运力 → 时间 → 联系信息 → 核对）
+
+    /// Step 4「核对」（原 Step 3；T865 的核对页使用）。
+    public static var step4Title: String { L10n.text("carry.order.step4.title") }
+    public static var step4Subtitle: String { L10n.text("carry.order.step4.subtitle") }
+    /// Step 3「联系信息」。
+    public static var contactTitle: String { L10n.text("carry.order.contact.title") }
+    public static var contactSubtitle: String { L10n.text("carry.order.contact.subtitle") }
+    /// 返回圆钮读屏文案。
+    public static var back: String { L10n.text("carry.order.back") }
+    /// 核对页 Route thread 的「联系」节点。
+    public static var threadContact: String { L10n.text("carry.order.thread.contact") }
+    /// 时间页 `.window` 提示（设计页 22：「选『出发时间段』可填最早 / 最晚时间。」）。
+    public static var timeWindowHint: String { L10n.text("carry.order.time.windowHint") }
+    /// 车辆类型联动提示模板（两个 %@：车型全名 / 可选类型以 ` / ` 连接）。
+    public static var vehicleTypeLinkedHint: String { L10n.text("carry.order.vehicleType.linkedHint") }
+    /// 运力页分段「汽车」；「步行」「骑行」复用 `CarryOrderVehicleType.walking/cycling.title`。
+    public static var vehicleKindCar: String { L10n.text("carry.order.vehicleKind.car") }
+
+    // MARK: T864 · 联系信息步（Step 3）文案
+
+    public static var contactKindCar: String { L10n.text("carry.order.vehicleKind.car") }
+    public static var contactHint: String { L10n.text("carry.order.contact.hint") }
+    public static var contactWalkHint: String { L10n.text("carry.order.contact.walkHint") }
+    public static var contactWalkNotice: String { L10n.text("carry.order.contact.walkNotice") }
+    public static var contactPlateHint: String { L10n.text("carry.order.contact.plateHint") }
+    public static var contactNameLabel: String { L10n.text("carry.order.field.contactName") }
+    public static var contactPhoneLabel: String { L10n.text("carry.order.field.contactPhone") }
+    public static var plateNumberLabel: String { L10n.text("carry.order.field.plateNumber") }
+    /// 核对页行标签：联系人 / 手机号 / 车牌。
+    public static var contactPersonLabel: String { L10n.text("carry.order.field.contactPerson") }
+    public static var plateShortLabel: String { L10n.text("carry.order.field.plateShort") }
+    public static var contactNamePlaceholder: String { L10n.text("carry.order.contact.namePlaceholder") }
+    public static var contactPhonePlaceholder: String { L10n.text("carry.order.contact.phonePlaceholder") }
+    public static var plateNumberPlaceholder: String { L10n.text("carry.order.contact.platePlaceholder") }
+    public static var contactIncompleteHint: String { L10n.text("carry.order.contact.incompleteHint") }
 
     // MARK: 主页
 
@@ -516,4 +693,18 @@ public enum CarryOrderCopy {
 
     /// 悬浮卡标题：固定文案「正在匹配订单」（T829：不得换成别的标题）。
     public static var matchingTitle: String { L10n.text("carry.order.matching.title") }
+
+    // MARK: T864 · 承运主页玻璃快捷区（复用 home.quick.* 既有键，不新造同义文案）
+
+    /// 快捷区第 1 行「改为发件」（`home.quick.repeatCarry`）。
+    public static var shortcutSwitchToSend: String { L10n.text("home.quick.repeatCarry") }
+    /// 快捷区第 1 行右侧说明「暂无历史订单」（`home.quick.repeatUnavailable`）。
+    public static var shortcutNoHistory: String { L10n.text("home.quick.repeatUnavailable") }
+    /// 快捷区第 2 行「已保存路线」（`home.quick.savedRoutes`）。
+    public static var shortcutSavedRoutes: String { L10n.text("home.quick.savedRoutes") }
+    /// 快捷区第 3 行「历史」（`home.quick.history`）。
+    public static var shortcutHistory: String { L10n.text("home.quick.history") }
+    /// 主页地址圆标：P / D（T864 玻璃设计稿；旧 `carry.order.home.originBadge` 起/终 留给未改的核对页）。
+    public static var originMark: String { L10n.text("carry.order.home.originMark") }
+    public static var destinationMark: String { L10n.text("carry.order.home.destinationMark") }
 }

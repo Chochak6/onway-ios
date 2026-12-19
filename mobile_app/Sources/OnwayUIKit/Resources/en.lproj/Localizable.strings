@@ -212,6 +212,8 @@
 	<string>This month</string>
 	<key>carry.home.willingToCarry</key>
 	<string>Carries</string>
+	<key>carry.order.back</key>
+	<string>Back</string>
 	<key>carry.order.capacity.custom</key>
 	<string>Custom</string>
 	<key>carry.order.capacity.customLabel</key>
@@ -228,6 +230,34 @@
 	<string>Capacity must be greater than 0</string>
 	<key>carry.order.capacity.under1kg</key>
 	<string>&lt;1 kg</string>
+	<key>carry.order.contact.hint</key>
+	<string>The sender will contact you at pickup</string>
+	<key>carry.order.contact.incompleteHint</key>
+	<string>Complete your contact details to continue</string>
+	<key>carry.order.contact.namePlaceholder</key>
+	<string>Enter your name</string>
+	<key>carry.order.contact.nameRequired</key>
+	<string>Enter your name</string>
+	<key>carry.order.contact.phoneInvalid</key>
+	<string>Enter a valid phone number</string>
+	<key>carry.order.contact.phonePlaceholder</key>
+	<string>+60 12-345 6789</string>
+	<key>carry.order.contact.phoneRequired</key>
+	<string>Enter your phone number</string>
+	<key>carry.order.contact.plateHint</key>
+	<string>Only required when you drive a vehicle.</string>
+	<key>carry.order.contact.platePlaceholder</key>
+	<string>WA 1234 A</string>
+	<key>carry.order.contact.plateRequired</key>
+	<string>Enter your plate number</string>
+	<key>carry.order.contact.subtitle</key>
+	<string>Step 3 of 4</string>
+	<key>carry.order.contact.title</key>
+	<string>Contact details</string>
+	<key>carry.order.contact.walkHint</key>
+	<string>No plate needed for walking delivery</string>
+	<key>carry.order.contact.walkNotice</key>
+	<string>The plate number field is hidden when walking is selected.</string>
 	<key>carry.order.continue</key>
 	<string>Continue</string>
 	<key>carry.order.count.decrease</key>
@@ -242,6 +272,12 @@
 	<string>Pooled</string>
 	<key>carry.order.field.capacity</key>
 	<string>Capacity</string>
+	<key>carry.order.field.contactName</key>
+	<string>Name</string>
+	<key>carry.order.field.contactPerson</key>
+	<string>Contact person</string>
+	<key>carry.order.field.contactPhone</key>
+	<string>Phone number</string>
 	<key>carry.order.field.departureTime</key>
 	<string>Departure time</string>
 	<key>carry.order.field.note</key>
@@ -250,6 +286,10 @@
 	<string>Recommended earnings</string>
 	<key>carry.order.field.parcelCount</key>
 	<string>Pieces</string>
+	<key>carry.order.field.plateNumber</key>
+	<string>Plate number</string>
+	<key>carry.order.field.plateShort</key>
+	<string>Plate</string>
 	<key>carry.order.field.restrictions</key>
 	<string>Restrictions</string>
 	<key>carry.order.field.vehicleSize</key>
@@ -258,12 +298,16 @@
 	<string>Vehicle type</string>
 	<key>carry.order.home.destinationBadge</key>
 	<string>D</string>
+	<key>carry.order.home.destinationMark</key>
+	<string>D</string>
 	<key>carry.order.home.destinationPlaceholder</key>
 	<string>Choose destination</string>
 	<key>carry.order.home.hint</key>
 	<string>Set the route and capacity to publish.</string>
 	<key>carry.order.home.originBadge</key>
 	<string>O</string>
+	<key>carry.order.home.originMark</key>
+	<string>P</string>
 	<key>carry.order.home.originPlaceholder</key>
 	<string>Choose origin</string>
 	<key>carry.order.home.pickOnMap</key>
@@ -299,21 +343,31 @@
 	<key>carry.order.step1.caption</key>
 	<string>These details help match requests along your route.</string>
 	<key>carry.order.step1.subtitle</key>
-	<string>Step 1 of 3</string>
+	<string>Step 1 of 4</string>
 	<key>carry.order.step1.title</key>
 	<string>Capacity</string>
 	<key>carry.order.step2.subtitle</key>
-	<string>Step 2 of 3</string>
+	<string>Step 2 of 4</string>
 	<key>carry.order.step2.title</key>
 	<string>Time</string>
 	<key>carry.order.step3.subtitle</key>
 	<string>Step 3 of 3</string>
 	<key>carry.order.step3.title</key>
 	<string>Review</string>
+	<key>carry.order.step4.subtitle</key>
+	<string>Step 4 of 4</string>
+	<key>carry.order.step4.title</key>
+	<string>Review</string>
+	<key>carry.order.thread.contact</key>
+	<string>Contact</string>
 	<key>carry.order.time.hint</key>
 	<string>Select a departure time to continue.</string>
 	<key>carry.order.time.latestBeforeEarliest</key>
 	<string>The latest time cannot be earlier than the earliest time</string>
+	<key>carry.order.time.windowHint</key>
+	<string>Choose “Departure window” to set the earliest and latest times.</string>
+	<key>carry.order.vehicleKind.car</key>
+	<string>Car</string>
 	<key>carry.order.vehicleSize.large</key>
 	<string>Large</string>
 	<key>carry.order.vehicleSize.large.short</key>
@@ -332,14 +386,26 @@
 	<string>V</string>
 	<key>carry.order.vehicleType.cargoVan</key>
 	<string>Box van</string>
+	<key>carry.order.vehicleType.cycling</key>
+	<string>Cycling</string>
 	<key>carry.order.vehicleType.fourWheel</key>
 	<string>Four-wheel</string>
+	<key>carry.order.vehicleType.iveco</key>
+	<string>Iveco</string>
+	<key>carry.order.vehicleType.linkedHint</key>
+	<string>Vehicle type follows the size: %1$@ offers %2$@.</string>
 	<key>carry.order.vehicleType.miniCargoVan</key>
 	<string>Mini box van</string>
 	<key>carry.order.vehicleType.motorcycle</key>
 	<string>Motorcycle</string>
+	<key>carry.order.vehicleType.pickSizeFirst</key>
+	<string>Choose a vehicle size first to see the vehicle types.</string>
 	<key>carry.order.vehicleType.sedan</key>
 	<string>Sedan</string>
+	<key>carry.order.vehicleType.van</key>
+	<string>Van</string>
+	<key>carry.order.vehicleType.walking</key>
+	<string>Walking</string>
 	<key>carry.progress.advance.delivered</key>
 	<string>Mark as delivered</string>
 	<key>carry.progress.advance.failed</key>
