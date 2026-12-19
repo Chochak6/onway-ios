@@ -1738,7 +1738,10 @@ enum UITestProgressStatus {
 struct HidesTabBarOnPush: ViewModifier {
     func body(content: Content) -> some View {
         #if os(iOS)
+        // T868：除了隐藏系统栏（旧 TabView 时代），还给 `MainTabView` 的悬浮玻璃栏发偏好信号
+        // —— 自绘 `AppGlassTabBar` 不受 `.toolbar(.hidden, for: .tabBar)` 管，只能靠这个。
         content.toolbar(.hidden, for: .tabBar)
+            .preference(key: AppTabBarHiddenKey.self, value: true)
         #else
         content
         #endif

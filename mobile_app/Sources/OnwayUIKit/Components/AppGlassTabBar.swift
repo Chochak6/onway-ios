@@ -15,6 +15,19 @@ public struct AppGlassTab<ID: Hashable>: Identifiable {
     }
 }
 
+/// T868：推入页隐藏底部悬浮玻璃 TabBar 的偏好信号。
+///
+/// `HidesTabBarOnPush`（T747 口径：推入页无底栏）在 iOS 上同时置这个偏好为 true；
+/// `MainTabView` 用 `onPreferenceChange` 读取它，推入子页时把 `AppGlassTabBar` 收起来，
+/// 回根页偏好回落到 false 自动恢复。不走系统 `.toolbar(.hidden, for: .tabBar)`（那只对系统
+/// TabView 的系统栏生效，对自绘悬浮栏无效）。
+public struct AppTabBarHiddenKey: PreferenceKey {
+    public static let defaultValue: Bool = false
+    public static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
 public struct AppGlassTabBar<ID: Hashable>: View {
 
     /// 整条胶囊高 68pt（含 6pt 内边距 → Tab 选中胶囊高 56）。
