@@ -44,10 +44,14 @@ public struct AppPartyPairRow: View {
 
     private let sender: PartyBrief
     private let carrier: PartyBrief?
+    /// T869：玻璃档（默认 `false` = 旧外观零漂移）。`true` 时头像加 `AppGlassColor.soft` 圆托、
+    /// 姓名 `t17/ink`、评分与车型 `t13/ink2`（设计板 07-cards 的复核同行）。
+    private let glass: Bool
 
-    public init(sender: PartyBrief, carrier: PartyBrief? = nil) {
+    public init(sender: PartyBrief, carrier: PartyBrief? = nil, glass: Bool = false) {
         self.sender = sender
         self.carrier = carrier
+        self.glass = glass
     }
 
     public var body: some View {
@@ -67,27 +71,34 @@ public struct AppPartyPairRow: View {
         HStack(alignment: .center, spacing: AppSpacing.sm) {
             Image(systemName: party.avatarSymbol)
                 .font(AppFont.title)
-                .foregroundStyle(AppColor.textSecondary)
+                .foregroundStyle(glass ? AppGlassColor.teal : AppColor.textSecondary)
                 .frame(width: 32, height: 32)
+                .background {
+                    if glass {
+                        Circle().fill(AppGlassColor.soft)
+                    }
+                }
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: AppSpacing.xs) {
                 // 姓名行：名 + 星级并排（星级紧跟名后，次级色小字）。
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
                     Text(party.displayName)
-                        .font(AppFont.subheadline.weight(.medium))
-                        .foregroundStyle(AppColor.textPrimary)
+                        .font(glass ? AppGlassType.t15.font.weight(.medium) : AppFont.subheadline.weight(.medium))
+                        .foregroundStyle(glass ? AppGlassColor.ink : AppColor.textPrimary)
                         .lineLimit(1)
+                        // 玻璃档两格并排（头像 32 + 姓名 + 星级）：窄屏允许略缩，不把姓名直接截断
+                        .minimumScaleFactor(glass ? 0.85 : 1)
 
                     if let ratingText = party.ratingText, !ratingText.isEmpty {
                         HStack(spacing: 2) {
                             Image(systemName: "star.fill")
                                 .font(AppFont.captionSmall)
-                                .foregroundStyle(AppColor.textSecondary)
+                                .foregroundStyle(glass ? AppGlassColor.ink2 : AppColor.textSecondary)
                                 .accessibilityHidden(true)
                             Text(ratingText)
-                                .font(AppFont.caption)
-                                .foregroundStyle(AppColor.textSecondary)
+                                .font(glass ? AppGlassType.t13.font : AppFont.caption)
+                                .foregroundStyle(glass ? AppGlassColor.ink2 : AppColor.textSecondary)
                         }
                     }
                 }
@@ -96,8 +107,8 @@ public struct AppPartyPairRow: View {
                 // 若只有评分没有车型，meta 行整行不渲染（不留空行）。
                 if let metaText = party.metaText, !metaText.isEmpty {
                     Text(metaText)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
+                        .font(glass ? AppGlassType.t13.font : AppFont.caption)
+                        .foregroundStyle(glass ? AppGlassColor.ink2 : AppColor.textSecondary)
                         .lineLimit(1)
                 }
             }

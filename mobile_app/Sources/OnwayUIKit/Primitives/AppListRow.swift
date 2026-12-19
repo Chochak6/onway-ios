@@ -5,6 +5,12 @@
 //
 // 图标统一套一个 28×28 的圆角底托（AppSpacing 的 tile 档），
 // 这样行与行之间的视觉重量一致；没有底托的裸图标看起来会「飘」。
+//
+// T869（玻璃重设计 02b）：加 **additive** 玻璃档。
+//   · 旧 `symbol:` 构造 + `glass: false`（默认）= 旧外观，**一字未改**；
+//   · `glass: true` = 设计板 `components/08-rows.png` 的列表行：40×40 青调柔底图标托
+//     （`AppGlassRadius.iconTile` 12 + `AppGlassColor.soft`）、`AppGlassType.t17/.t13`、
+//     ink/ink2、`AppGlassColor.teal` 图标；新建的 `glyph:` 构造直接走 `AppGlyphView`。
 
 import SwiftUI
 
@@ -18,6 +24,10 @@ public struct AppListRow: View {
     private let tint: Color
     private let showsChevron: Bool
     private let announcesAsButton: Bool?
+    /// T869：玻璃档开关（默认 `false` = 旧外观零漂移）。
+    private let glass: Bool
+    /// T869：语义图标 key（`glyph:` 构造才非 nil → 走 `AppGlyphView`，为将来换图标做准备）。
+    private let glyph: AppGlyph?
 
     /// - Parameter announcesAsButton: 是否向读屏声明「这是按钮」。
     ///
@@ -39,7 +49,8 @@ public struct AppListRow: View {
         valueSymbol: String? = nil,
         tint: Color = AppColor.textPrimary,
         showsChevron: Bool = false,
-        announcesAsButton: Bool? = nil
+        announcesAsButton: Bool? = nil,
+        glass: Bool = false
     ) {
         self.symbol = symbol
         self.title = title
@@ -49,9 +60,112 @@ public struct AppListRow: View {
         self.tint = tint
         self.showsChevron = showsChevron
         self.announcesAsButton = announcesAsButton
+        self.glass = glass
+        self.glyph = nil
     }
 
+    /// T869 玻璃档 + 语义图标（`AppGlyphView`）构造。
+    ///
+    /// 与 `symbol:` 构造的区别只在图标来源：这里传 `AppGlyph` 而不是 SF Symbol 裸字符串，
+    /// 将来换整套图标只需换 imageset，不必改页面。默认就是玻璃外观（`glass: true`）。
+    public init(
+        glyph: AppGlyph,
+        title: String,
+        subtitle: String? = nil,
+        value: String? = nil,
+        valueSymbol: String? = nil,
+        showsChevron: Bool = false,
+        announcesAsButton: Bool? = nil,
+        glass: Bool = true
+    ) {
+        self.symbol = glyph.symbolName
+        self.title = title
+        self.subtitle = subtitle
+        self.value = value
+        self.valueSymbol = valueSymbol
+        self.tint = AppGlassColor.teal
+        self.showsChevron = showsChevron
+        self.announcesAsButton = announcesAsButton
+        self.glass = glass
+        self.glyph = glyph
+    }
+
+    @ViewBuilder
     public var body: some View {
+        if glass {
+            glassBody
+        } else {
+            legacyBody
+        }
+    }
+
+    // MARK: - T869 玻璃行（additive）
+
+    private var glassBody: some View {
+        HStack(spacing: AppSpacing.md) {
+            glassIconTile
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .appGlassType(.t17)
+                    .foregroundStyle(AppGlassColor.ink)
+                if let subtitle {
+                    Text(subtitle)
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.ink2)
+                }
+            }
+
+            Spacer(minLength: AppSpacing.xs)
+
+            if let value {
+                HStack(spacing: AppSpacing.xs) {
+                    if let valueSymbol {
+                        Image(systemName: valueSymbol)
+                            .font(.system(size: 12, weight: AppIcon.weightSmall))
+                    }
+                    Text(value)
+                        .appGlassType(.t15)
+                        .monospacedDigit()
+                }
+                .foregroundStyle(AppGlassColor.ink2)
+            }
+
+            if showsChevron {
+                AppGlyphView(.chevronRight, size: 14, weight: .semibold)
+                    .foregroundStyle(AppGlassColor.ink3)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(minHeight: 56)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+        .accessibilityAddTraits(addsButtonTrait ? .isButton : [])
+    }
+
+    /// 40×40 青调柔底图标托（`AppGlassRadius.iconTile` 12 + `AppGlassColor.soft`）。
+    private var glassIconTile: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: AppGlassRadius.iconTile, style: .continuous)
+                .fill(AppGlassColor.soft)
+            Group {
+                if let glyph {
+                    AppGlyphView(glyph, size: 20)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: 18, weight: AppIcon.weightSmall))
+                }
+            }
+            .foregroundStyle(tint)
+        }
+        .frame(width: 40, height: 40)
+        .accessibilityHidden(true)
+    }
+
+    // MARK: - 旧外观（默认路径，一字未改）
+
+    private var legacyBody: some View {
         HStack(spacing: AppSpacing.sm) {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: AppIcon.weightSmall))

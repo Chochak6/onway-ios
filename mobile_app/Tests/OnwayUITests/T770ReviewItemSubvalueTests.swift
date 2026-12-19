@@ -103,7 +103,13 @@ final class T770ReviewItemSubvalueTests: XCTestCase {
         XCTAssertTrue(kv.contains("subvalue: String? = nil"), "旧参数 subvalue 保留默认 nil")
         XCTAssertTrue(kv.contains("label: String,"), "旧参数 label 保留")
         XCTAssertTrue(kv.contains("value: String,"), "旧参数 value 保留")
-        XCTAssertTrue(kv.contains("valueTint: Color = AppColor.textPrimary"), "旧参数 valueTint 默认值不变")
+        // T869：valueTint 改为 `Color? = nil`（additive 玻璃档需要按档取默认色）；
+        // 旧档的默认色仍是 AppColor.textPrimary —— 下面这条同时钉住「旧档默认值不变」的语义。
+        XCTAssertTrue(kv.contains("valueTint: Color? = nil"), "T869：valueTint 默认 nil（按档解析）")
+        XCTAssertTrue(
+            kv.contains("valueTint ?? (glass ? AppGlassColor.ink : AppColor.textPrimary)"),
+            "旧档（glass=false）的 valueTint 默认值仍是 AppColor.textPrimary；玻璃档为 AppGlassColor.ink"
+        )
         XCTAssertTrue(kv.contains("symbol: String? = nil"), "T772 新增 symbol（默认 nil → 旧路径）")
         XCTAssertTrue(kv.contains("chips: [String] = []"), "T772 新增 chips（默认空 → 旧路径）")
         // 设计稿行：20pt 图标 + label 13/400 secondary + 值 17/600

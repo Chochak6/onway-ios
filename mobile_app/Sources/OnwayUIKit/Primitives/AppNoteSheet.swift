@@ -15,6 +15,10 @@
 //   3. Cancel 是次按钮。
 //
 // 文案仍由调用方注入（`AppNoteSheetCopy`）：组件不认页面文案命名空间，也不改 catalog。
+//
+// T869（玻璃重设计 02b）：加 **additive** `glass: Bool = false`。
+//   · 默认 `false` = 旧外观（AppFont/AppColor），**一字未改** → 旧基线 0 漂移；
+//   · `true` = 玻璃档：副标题 `t15/ink2`、超限提示 `t13/danger`，结构/控件不变。
 
 import SwiftUI
 
@@ -57,6 +61,8 @@ public struct AppNoteSheet: View {
     @Binding private var note: String
     private let onSave: () -> Void
     private let onCancel: () -> Void
+    /// T869：玻璃档（默认 `false` 零漂移）。
+    private let glass: Bool
 
     /// - Parameters:
     ///   - note: 编辑中的文本（草稿，由调用方持有）。
@@ -66,12 +72,14 @@ public struct AppNoteSheet: View {
         copy: AppNoteSheetCopy,
         note: Binding<String>,
         onSave: @escaping () -> Void,
-        onCancel: @escaping () -> Void
+        onCancel: @escaping () -> Void,
+        glass: Bool = false
     ) {
         self.copy = copy
         self._note = note
         self.onSave = onSave
         self.onCancel = onCancel
+        self.glass = glass
     }
 
     private var trimmed: String {
@@ -87,8 +95,8 @@ public struct AppNoteSheet: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             Text(copy.subtitle)
-                .font(AppFont.body)
-                .foregroundStyle(AppColor.textSecondary)
+                .font(glass ? AppGlassType.t15.font : AppFont.body)
+                .foregroundStyle(glass ? AppGlassColor.ink2 : AppColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             AppTextField(
@@ -101,8 +109,8 @@ public struct AppNoteSheet: View {
 
             if isTooLong {
                 Text(copy.tooLongText)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.danger)
+                    .font(glass ? AppGlassType.t13.font : AppFont.caption)
+                    .foregroundStyle(glass ? AppGlassColor.danger : AppColor.danger)
                     .fixedSize(horizontal: false, vertical: true)
             }
 

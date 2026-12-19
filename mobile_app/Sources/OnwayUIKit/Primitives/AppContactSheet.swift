@@ -15,6 +15,10 @@
 //   3. Save 回传 trim 后的 (name, phone)，由调用方写回地址卡。
 //
 // 文案仍由调用方注入（`AppContactSheetCopy`）：组件不认页面文案命名空间。
+//
+// T869（玻璃重设计 02b）：加 **additive** `glass: Bool = false`。
+//   · 默认 `false` = 旧外观（AppFont/AppColor），**一字未改** → 旧基线 0 漂移；
+//   · `true` = 玻璃档：副标题 `t15/ink2`，结构/控件/校验不变。
 
 import SwiftUI
 
@@ -52,6 +56,8 @@ public struct AppContactSheet: View {
 
     private let copy: AppContactSheetCopy
     private let onSave: (String, String) -> Void
+    /// T869：玻璃档（默认 `false` 零漂移）。
+    private let glass: Bool
 
     @State private var name: String
     @State private var phone: String
@@ -65,10 +71,12 @@ public struct AppContactSheet: View {
         copy: AppContactSheetCopy,
         initialName: String = "",
         initialPhone: String = "",
-        onSave: @escaping (String, String) -> Void
+        onSave: @escaping (String, String) -> Void,
+        glass: Bool = false
     ) {
         self.copy = copy
         self.onSave = onSave
+        self.glass = glass
         _name = State(initialValue: initialName)
         _phone = State(initialValue: initialPhone)
     }
@@ -88,8 +96,8 @@ public struct AppContactSheet: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             Text(copy.subtitle)
-                .font(AppFont.body)
-                .foregroundStyle(AppColor.textSecondary)
+                .font(glass ? AppGlassType.t15.font : AppFont.body)
+                .foregroundStyle(glass ? AppGlassColor.ink2 : AppColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             AppTextField(

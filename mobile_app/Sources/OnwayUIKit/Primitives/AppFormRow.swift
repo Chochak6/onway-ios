@@ -49,6 +49,9 @@ public struct AppFormRow<Field: View>: View {
     /// 行高档位（T631）：默认标准 56（既有基线不变）；复核行传 `.compact`
     /// 走 44 紧凑档（HIG 触控底线）。同一组件两档，避免两套行画法漂移。
     private let rowHeight: RowHeight
+    /// T869：玻璃档（默认 `false` = 旧外观，**一字未改**）。`true` 时标签 `t13/ink2`、
+    /// 输入值 `t15/ink`、错误 `t13/danger`，与 `AppGlassCard` 一起用（设计板 08-rows）。
+    private let glass: Bool
 
     /// 行高档位。
     public enum RowHeight {
@@ -70,12 +73,14 @@ public struct AppFormRow<Field: View>: View {
         label: String,
         errorMessage: String? = nil,
         rowHeight: RowHeight = .standard,
+        glass: Bool = false,
         @ViewBuilder field: () -> Field
     ) {
         self.icon = icon
         self.label = label
         self.errorMessage = errorMessage
         self.rowHeight = rowHeight
+        self.glass = glass
         self.field = field()
     }
 
@@ -84,7 +89,7 @@ public struct AppFormRow<Field: View>: View {
             HStack(alignment: .top, spacing: AppSpacing.sm) {
                 Image(systemName: icon)
                     .font(AppFont.subheadline.weight(AppIcon.weightSmall))
-                    .foregroundStyle(AppColor.textSecondary)
+                    .foregroundStyle(glass ? AppGlassColor.ink2 : AppColor.textSecondary)
                     .frame(width: 20, alignment: .leading)
                     // 图标纯装饰：标签已经把这一行说清楚了，
                     // 不隐藏的话 VoiceOver 会多念一个符号名
@@ -94,12 +99,12 @@ public struct AppFormRow<Field: View>: View {
                 // 这是「间隔太小」最直接的来源。
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Text(label)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
+                        .font(glass ? AppGlassType.t13.font : AppFont.caption)
+                        .foregroundStyle(glass ? AppGlassColor.ink2 : AppColor.textSecondary)
 
                     field
-                        .font(AppFont.body)
-                        .foregroundStyle(AppColor.textPrimary)
+                        .font(glass ? AppGlassType.t15.font : AppFont.body)
+                        .foregroundStyle(glass ? AppGlassColor.ink : AppColor.textPrimary)
                 }
 
                 Spacer(minLength: 0)
@@ -114,11 +119,11 @@ public struct AppFormRow<Field: View>: View {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
                     Image(systemName: AppIcon.Field.warning)
                         .font(AppFont.caption)
-                        .foregroundStyle(AppColor.danger)
+                        .foregroundStyle(glass ? AppGlassColor.danger : AppColor.danger)
                         .accessibilityHidden(true)
                     Text(errorMessage)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.danger)
+                        .font(glass ? AppGlassType.t13.font : AppFont.caption)
+                        .foregroundStyle(glass ? AppGlassColor.danger : AppColor.danger)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // 错误文案对齐到文字列，不顶到图标下面
@@ -139,14 +144,27 @@ public struct AppFormRow<Field: View>: View {
 ///   · 缩进值必须与 `AppFormRow` 的图标槽同源，写死两处必然漂移
 public struct AppFormDivider: View {
 
-    public init() {}
+    private let glass: Bool
 
+    /// - Parameter glass: T869。`true` 时线色用 `AppGlassColor.strip`（默认 `false` 保持旧 hairline）。
+    public init(glass: Bool = false) {
+        self.glass = glass
+    }
+
+    @ViewBuilder
     public var body: some View {
         // HTML v3：0.5pt 发丝线左缩进 30pt（图标槽 20 + 间距 8 取整 30），色走 hairline。
-        Rectangle()
-            .fill(AppColor.hairline)
-            .frame(height: 0.5)
-            .padding(.leading, 30)
+        if glass {
+            Rectangle()
+                .fill(AppGlassColor.strip)
+                .frame(height: 0.5)
+                .padding(.leading, 30)
+        } else {
+            Rectangle()
+                .fill(AppColor.hairline)
+                .frame(height: 0.5)
+                .padding(.leading, 30)
+        }
     }
 }
 
