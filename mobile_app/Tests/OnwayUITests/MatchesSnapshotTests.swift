@@ -82,11 +82,15 @@ final class MatchesSnapshotTests: XCTestCase {
     /// 后者是玻璃采样底，在 macOS 宿主上会退化成 material，
     /// 基线会跟着宿主版本漂（这条在 CardContainer 的注释里有实测记录）。
     private func stage<V: View>(_ view: V) -> some View {
-        view
-            .padding(.horizontal, AppSpacing.pageHorizontal)
-            .padding(.top, AppSpacing.lg)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
+        // T862 玻璃重设计：页面底换成 AppGlassCanvas（与 MatchesView 外壳一致），
+        // 玻璃卡/玻璃描边/柔光要在真实画布上取样。
+        ZStack(alignment: .top) {
+            AppGlassCanvas()
+            view
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.top, AppSpacing.lg)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
     }
 
     // MARK: - 「无候选」与「路线失败」必须长得不一样
@@ -130,44 +134,52 @@ final class MatchesSnapshotTests: XCTestCase {
         let failed = try XCTUnwrap(
             SnapshotHarness.render(stage(MatchesContent(result: .routeServiceFailed(.timeout))), size: canvasSize)
         )
+        // T862：页面底换成 AppGlassCanvas 渐变（不再是一张纯色），
+        // 「空白底」不能再用「最后一行像素」代表 —— 渲染一张纯画布作参照，
+        // 逐像素找「与纯画布不同」的最后一行（同一断言：失败态必须更高）。
+        let canvasOnly = try XCTUnwrap(
+            SnapshotHarness.render(ZStack(alignment: .top) { AppGlassCanvas() }, size: canvasSize),
+            "纯画布参照渲染失败"
+        )
         // 两态在画布顶部对齐渲染，找出各自「最后一个有内容的行」。
-        let emptyBottom = lastContentRow(of: empty)
-        let failedBottom = lastContentRow(of: failed)
+        let emptyBottom = lastContentRow(of: empty, against: canvasOnly)
+        let failedBottom = lastContentRow(of: failed, against: canvasOnly)
         XCTAssertGreaterThan(
             failedBottom, emptyBottom,
             "失败态必须比无候选态更高（多一颗重试按钮）；现在两者高度接近，怀疑重试按钮丢了"
         )
     }
 
-    /// 找出一张位图里最后一个「有内容」的行号（非纯底色）。
-    private func lastContentRow(of image: CGImage) -> Int {
+    /// 找出一张位图里最后一个「有内容」的行号：与纯画布参照在该行有像素差异。
+    private func lastContentRow(of image: CGImage, against background: CGImage) -> Int {
         let width = image.width
         let height = image.height
-        guard let data = image.dataProvider?.data,
+        guard width == background.width, height == background.height,
+              let data = image.dataProvider?.data,
+              let bgData = background.dataProvider?.data,
               let bytes = CFDataGetBytePtr(data),
-              let bpp = image.bitsPerPixel as Int?,
-              bpp > 0
+              let bgBytes = CFDataGetBytePtr(bgData),
+              let bpp = image.bitsPerPixel as Int?, bpp > 0,
+              background.bitsPerPixel == image.bitsPerPixel
         else { return 0 }
         let bytesPerRow = image.bytesPerRow
+        let bgBytesPerRow = background.bytesPerRow
+        let step = bpp / 8
 
-        // 页面底色取最后一行（内容顶部对齐，最后一行一定是空白底色）。
-        func pixel(_ x: Int, _ y: Int) -> (Int, Int, Int) {
-            let o = y * bytesPerRow + x * (bpp / 8)
-            return (Int(bytes[o]), Int(bytes[o + 1]), Int(bytes[o + 2]))
+        func differs(_ x: Int, _ y: Int) -> Bool {
+            let o = y * bytesPerRow + x * step
+            let o2 = y * bgBytesPerRow + x * step
+            return abs(Int(bytes[o]) - Int(bgBytes[o2])) > 6
+                || abs(Int(bytes[o + 1]) - Int(bgBytes[o2 + 1])) > 6
+                || abs(Int(bytes[o + 2]) - Int(bgBytes[o2 + 2])) > 6
         }
-        let bg = pixel(0, height - 1)
 
-        var last = 0
-        for y in 0..<height {
+        for y in stride(from: height - 1, through: 0, by: -1) {
             for x in stride(from: 0, to: width, by: 4) {
-                let p = pixel(x, y)
-                if abs(p.0 - bg.0) > 6 || abs(p.1 - bg.1) > 6 || abs(p.2 - bg.2) > 6 {
-                    last = y
-                    break
-                }
+                if differs(x, y) { return y }
             }
         }
-        return last
+        return 0
     }
 
     // MARK: - Domain → 展示模型的兜底口径

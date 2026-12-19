@@ -244,8 +244,8 @@ public struct CandidateDetailContent: View {
             } else {
                 // 只读详情（T424/T661）：不留空白位，补一行只读等待说明。
                 Text(CandidateDetailCopy.waiting)
-                    .font(AppFont.callout)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .appGlassType(.t15)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .multilineTextAlignment(.center)
@@ -261,28 +261,31 @@ public struct CandidateDetailContent: View {
     /// 改纯文字。不整张复用 CandidateCard（它带价格列与整卡点击语义），但视觉口径
     /// 与之逐项一致，不再“只借”旧薄荷头像/蓝胶囊。
     private var headerCard: some View {
-        CardContainer {
+        // T862 玻璃档：AppGlass 毛玻璃卡 + 新字阶/色；头像沿用设计页 11 的 teal 圆。
+        CardContainer(glass: .glass) {
             HStack(alignment: .top, spacing: AppSpacing.md) {
                 avatar
 
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Text(headerName)
-                        .font(AppFont.title)
-                        .foregroundStyle(AppColor.textPrimary)
+                        .appGlassType(.t22)
+                        .foregroundStyle(AppGlassColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
 
                     // 两徽章同去胶囊（V10b 收紧）：match 纯文字 semibold，
                     // ETA 纯文字 caption，均无底色；不得一蓝一灰或 ETA 留胶囊。
+                    // T862 玻璃档只换 token（ink2 / t13），形态与文案不变。
                     HStack(spacing: AppSpacing.xs) {
                         if let percent = candidate.matchPercent {
                             Text(CandidateDetailCopy.matchBadge(percent: percent))
-                                .font(AppFont.caption.weight(.semibold))
-                                .foregroundStyle(AppColor.textSecondary)
+                                .appGlassType(.t13)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(AppGlassColor.ink2)
                         }
                         if let minutes = candidate.etaMinutes {
                             Text(CandidateDetailCopy.awayBadge(minutes: minutes))
-                                .font(AppFont.caption)
-                                .foregroundStyle(AppColor.textSecondary)
+                                .appGlassType(.t13)
+                                .foregroundStyle(AppGlassColor.ink2)
                         }
                     }
                 }
@@ -303,13 +306,13 @@ public struct CandidateDetailContent: View {
     /// 圆形头像：中性 tileFill 底 + textPrimary 字，与列表卡同源（V10b）。
     private var avatar: some View {
         Text(initials)
-            .font(AppFont.headline)
-            .foregroundStyle(AppColor.textPrimary)
+            .appGlassType(.t17)
+            .foregroundStyle(AppGlassColor.btnInk)
             .frame(
                 width: AppTouchTarget.standard,
                 height: AppTouchTarget.standard
             )
-            .background(AppColor.tileFill)
+            .background(AppGlassColor.teal)
             .clipShape(Circle())
             .accessibilityHidden(true)
     }
@@ -330,25 +333,29 @@ public struct CandidateDetailContent: View {
         score: Int?,
         rows: [DetailRow]
     ) -> some View {
-        CardContainer {
+        CardContainer(glass: .glass) {
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 HStack(spacing: AppSpacing.sm) {
                     Text(title)
-                        .font(AppFont.headline)
-                        .foregroundStyle(AppColor.textPrimary)
+                        .appGlassType(.t15)
+                        .fontWeight(.medium)
+                        .foregroundStyle(AppGlassColor.ink2)
                     Spacer(minLength: AppSpacing.xs)
                     if let score {
                         Text("\(score)%")
-                            .font(AppFont.subheadline.weight(.medium))
-                            .foregroundStyle(AppColor.primary)
+                            .appGlassType(.t13)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppGlassColor.teal)
                             .monospacedDigit()
                     }
                 }
 
                 ForEach(rows) { row in
+                    // T862 玻璃档键值行（T869 additive）：t15/ink2 标签 + t17/ink 值。
                     AppKeyValueRow(
                         label: row.label,
                         value: row.value,
+                        glass: true
                     )
                 }
             }
@@ -491,13 +498,15 @@ public struct CandidateDetailContent: View {
     ///
     /// 没有 Confirm / Pay：本页只是「了解这个人」，分配权不在寄件方（IA §5.2 B6）。
     private var requestButton: some View {
-        AppButton(CandidateDetailCopy.requestTitle, style: .primary, action: onRequest)
+        // T862 玻璃档主按钮（T858 additive）—— 深色胶囊（深色反相浅薄荷），文字 17/600。
+        AppButton(CandidateDetailCopy.requestTitle, style: .primary, glass: true, action: onRequest)
     }
 }
 
 // MARK: - 外壳
 
-/// B6 页面外壳。只套 `AppScreen`，视觉全在 `CandidateDetailContent`。
+/// B6 页面外壳。T862 玻璃档：`AppGlassCanvas` 画布 + 自带 `ScrollView` +
+/// `AppGlassPageHeader` 玻璃页头，视觉内容全在 `CandidateDetailContent`。
 ///
 /// **本页不自带 `NavigationStack`** —— 它是 B5 候选列表 push 出来的子页
 /// （`/send/requests/:id/matches/:candidateId`），栈祖先前一页已经有了。
@@ -510,6 +519,9 @@ public struct CandidateDetailView: View {
     private let onRequest: () -> Void
     /// 只读开关，透传给内容层（见 `CandidateDetailContent.showsRequestButton`）。
     private let showsRequestButton: Bool
+
+    /// T862 玻璃页头的返回圆钮动作：pop 当前页。
+    @Environment(\.dismiss) private var dismiss
 
     public init(
         candidate: MatchCandidate,
@@ -526,29 +538,39 @@ public struct CandidateDetailView: View {
     public var body: some View {
         // 标题就是承运人名字。名字缺失时退到车型，再缺就是空标题 —— 不编假名。
         //
-        // `showsBack: false` —— **返回键由导航栈提供**（T384 返工，与
-        // `MatchesView` 同一个缺陷、同一个根因）。
+        // T862 玻璃外壳：`AppGlassCanvas` + 自带 ScrollView + `AppGlassPageHeader`
+        // （自绘返回圆钮走 `dismiss()`）。
         //
-        // 设计稿那句 `DKPage(title: c.name, showsBack: true)` 是**独立根页**的写法
-        // （`DKPage` 大概自带栈）。本页不是根页：
-        //   `HomeView` →push→ `MatchesView` →push→ 本页
-        // 栈在 `HomeView` 身上。在这个位置再自绘一个，运行态就是两个返回键 ——
-        // `AppScreen.swift:174` 的 `if showsBack` 会插一个
-        // `ToolbarItem(.topBarLeading)`，系统在 `NavigationStack` 里再画一个。
-        //
-        // 本页自己的注释早就写对了：「本页不自带 `NavigationStack`，
-        // 它是 B5 候选列表 push 出来的子页」。跟 `showsBack` 保持一致。
-        AppScreen(
-            title: candidate.displayName ?? candidate.vehicleModel ?? "",
-            showsBack: false
-        ) {
-            CandidateDetailContent(
-                candidate: candidate,
-                context: context,
-                onRequest: onRequest,
-                showsRequestButton: showsRequestButton
-            )
+        // **仍不自带 `NavigationStack`**：`HomeView` →push→ `MatchesView` →push→ 本页，
+        // 栈在宿主身上（T180 / T384 的结论不变）。页头自绘返回圆钮后，用
+        // `GlassNavBarHiddenModifier` 隐藏系统导航栏 —— 否则系统返回键/大标题
+        // 会和自绘页头叠成两份。
+        ZStack(alignment: .top) {
+            AppGlassCanvas()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                    AppGlassPageHeader(
+                        title: candidate.displayName ?? candidate.vehicleModel ?? "",
+                        backLabel: L10n.text("map.picker.back"),
+                        onBack: { dismiss() }
+                    )
+                    CandidateDetailContent(
+                        candidate: candidate,
+                        context: context,
+                        onRequest: onRequest,
+                        showsRequestButton: showsRequestButton
+                    )
+                }
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
         }
+        // 玻璃页头自绘返回圆钮 → 隐藏系统导航栏（防止双标题 / 双返回键）。
+        .modifier(GlassNavBarHiddenModifier())
     }
 }
 
@@ -556,7 +578,7 @@ public struct CandidateDetailView: View {
 //
 // 只肉眼验；像素基线在 Tests/OnwayUITests/CandidateDetailSnapshotTests.swift。
 
-/// 预览宿主：内容层 + 页面底色 + 页边距，与 `AppScreen` 里的实际排布一致。
+/// 预览宿主：内容层 + 玻璃页面底色（`AppGlassCanvas`）+ 页边距，与 `CandidateDetailView` 的玻璃外壳一致。
 private struct CandidateDetailPreviewStage<Content: View>: View {
     let content: Content
     var colorScheme: ColorScheme = .light
@@ -571,7 +593,7 @@ private struct CandidateDetailPreviewStage<Content: View>: View {
             .padding(.horizontal, AppSpacing.pageHorizontal)
             .padding(.top, AppSpacing.lg)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
+            .background(AppGlassCanvas())
             .preferredColorScheme(colorScheme)
     }
 }

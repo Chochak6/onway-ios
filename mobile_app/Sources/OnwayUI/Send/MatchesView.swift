@@ -270,7 +270,8 @@ public struct MatchesContent: View {
                         EmptyStateView(
                             variant: .noMatch,
                             title: MatchesCopy.emptyTitle,
-                            message: MatchesCopy.emptyMessage
+                            message: MatchesCopy.emptyMessage,
+                            style: .glass
                         )
                         emptyHintLine
                     }
@@ -284,7 +285,8 @@ public struct MatchesContent: View {
                         primaryAction: EmptyAction(
                             title: MatchesCopy.retry,
                             handler: onRetry
-                        )
+                        ),
+                        style: .glass
                     )
 
                 case .invalidInput(let errors):
@@ -371,7 +373,8 @@ public struct MatchesContent: View {
                 EmptyStateView(
                     variant: .noMatch,
                     title: MatchesCopy.emptyTitle,
-                    message: MatchesCopy.emptyMessage
+                    message: MatchesCopy.emptyMessage,
+                    style: .glass
                 )
                 emptyHintLine
             }
@@ -379,8 +382,10 @@ public struct MatchesContent: View {
             routeSummary
             VStack(spacing: AppSpacing.md) {
                 ForEach(summaries, id: \.userId) { summary in
+                    // T862：玻璃档（additive）—— 旧默认调用方不受影响。
                     CandidateCard(
                         candidate: summary,
+                        glass: true,
                         onRequest: { onRequest(summary.userId) }
                     )
                 }
@@ -388,18 +393,19 @@ public struct MatchesContent: View {
             // 页底只加 T661 等待状态一句，不再并列 `matches.disclaimer`
             // （同义两句叠着读是噪音；disclaimer 键保留，见 MatchesCopy 头注）。
             Text(MatchesCopy.waiting)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.ink2)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, alignment: .center)
                 .fixedSize(horizontal: false, vertical: true)
-
         }
     }
 
     /// 无候选出口提示行（T661）：只读小字，给改条件再试的路径，不加按钮。
     private var emptyHintLine: some View {
         Text(MatchesCopy.emptyHint)
-            .font(AppFont.caption)
-            .foregroundStyle(AppColor.textSecondary)
+            .appGlassType(.t13)
+            .foregroundStyle(AppGlassColor.ink2)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .fixedSize(horizontal: false, vertical: true)
@@ -414,21 +420,19 @@ public struct MatchesContent: View {
         if let pickupName, let dropoffName,
            !pickupName.isEmpty, !dropoffName.isEmpty {
             HStack(spacing: AppSpacing.xs) {
-                Image(systemName: AppIcon.Field.pickup)
-                    .font(AppFont.captionSmall)
-                    .foregroundStyle(AppColor.textDisabled)
+                AppGlyphView(.pickup, size: 12, weight: .regular)
+                    .foregroundStyle(AppGlassColor.ink3)
                     .accessibilityHidden(true)
                 Text(pickupName)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .lineLimit(1)
-                Image(systemName: AppIcon.Nav.forward)
-                    .font(AppFont.captionSmall)
-                    .foregroundStyle(AppColor.textDisabled)
+                AppGlyphView(.forward, size: 10, weight: .semibold)
+                    .foregroundStyle(AppGlassColor.ink3)
                     .accessibilityHidden(true)
                 Text(dropoffName)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
@@ -454,17 +458,16 @@ public struct MatchesContent: View {
     /// 字段错误句本身已自带字段名与原因（如「Weight is required.」），
     /// 不需要再套一句笼统标题。已提 req 请 Lead 补 key。
     private func invalidInputView(_ errors: [FieldError]) -> some View {
-        CardContainer {
+        CardContainer(glass: .glass) {
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 ForEach(errors.indices, id: \.self) { index in
                     HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-                        Image(systemName: AppIcon.Field.warning)
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppColor.danger)
+                        AppGlyphView(.warning, size: 13, weight: .regular)
+                            .foregroundStyle(AppGlassColor.danger)
                             .accessibilityHidden(true)
                         Text(FieldErrorText.text(for: errors[index]))
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppColor.danger)
+                            .appGlassType(.t13)
+                            .foregroundStyle(AppGlassColor.danger)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -503,6 +506,9 @@ public struct MatchesView: View {
     /// 自己收起（2 秒），不打断操作。
     @State private var showRefreshFailed = false
 
+    /// T862 玻璃外壳的返回动作：玻璃页头的返回圆钮走 `dismiss()`（pop 当前页）。
+    @Environment(\.dismiss) private var dismiss
+
     /// - Parameters:
     ///   - result: 四态匹配结果
     ///   - pickupName: 取件地（顶部摘要行）
@@ -536,58 +542,40 @@ public struct MatchesView: View {
     public var body: some View {
         // ⚠️ **本页不自带 `NavigationStack`**（T346 改）。
         //
-        // 它现在要被 `HomeView` 的栈 push，而 `HomeView` 自己就是那个栈的根
-        // （`HomeView.swift` 里 `path` 配 `.navigationDestination`）。
-        // 再套一层 `NavigationStack` 会得到**两个返回键、两层标题**。
+        // 它要被 `HomeView` / `OrdersListView` 的栈 push，栈在宿主那边。
+        // 再套一层 `NavigationStack` 会得到两个返回键、两层标题。
         //
-        // 对照同仓另外三种写法：
-        //   · 被 push 的 `SendParcelView` —— 直接 `AppScreen(`，不自带栈
-        //   · `CandidateDetailView` —— 注释明写「本页不自带 `NavigationStack`，
-        //     它是 B5 候选列表 push 出来的子页」
-        //   · Tab 根的 `HomeView` —— 栈在它身上，因为它是根
-        //
-        // 本页原来带栈，是因为它一度被当成独立根页；现在它只作为 push 目标存在。
-        AppScreen(
-            title: MatchesCopy.title,
-            subtitle: subtitle,
-            // `showsBack: false` —— **返回键由导航栈提供**（T346 返工）。
-            //
-            // 上面那段注释说「本页只作为 push 目标存在」是对的，但我改栈时
-            // 没把这行跟着改，于是运行态出现了**两个返回键**：
-            //   · `AppScreen` 的 `showsBack` 在 `.toolbar` 里插一个
-            //     `ToolbarItem(.topBarLeading)`（`AppScreen.swift:174`）
-            //   · 页面进了 `NavigationStack` 后，系统自己再画一个
-            //
-            // 为什么之前没暴露：主干上本页不可达，`showsBack: true` 是死代码。
-            // T346 把它接通了，于是第一次可达就现形。
-            //
-            // 同仓被 push 的页面都不自绘返回键 —— `SendParcelView` 根本不传
-            // 这个参数（默认 `false`）。`showsBack` 这个参数本身没问题，
-            // 独立根页仍然需要它；只是本页不是根页。
-            showsBack: false
-        ) {
-            content
+        // T862 玻璃外壳：`AppGlassCanvas` 画布 + `AppGlassPageHeader` 玻璃页头
+        // （返回圆钮 / 大标题 / 副标题）+ 自己的 ScrollView。
+        // 页头自绘返回圆钮 → 用 `GlassNavBarHiddenModifier` 隐藏系统导航栏，
+        // 否则系统大标题 + 返回键会和自绘页头叠成两份。
+        ZStack(alignment: .top) {
+            AppGlassCanvas()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                    AppGlassPageHeader(
+                        title: MatchesCopy.title,
+                        subtitle: subtitle,
+                        backLabel: L10n.text("map.picker.back"),
+                        onBack: { dismiss() }
+                    )
+                    content
+                }
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .scrollBounceBehavior(.basedOnSize)
+            // 下拉刷新（T460）：挂在 ScrollView 上，系统下拉指示器/松手触发不变。
+            .modifier(RefreshModifier(onRefresh: onRefresh, showFailure: $showRefreshFailed))
         }
-        // 下拉刷新（T460）：挂在 `AppScreen` 自带的 `ScrollView` 上。
-        //
-        // `.refreshable` 走 SwiftUI 环境，挂在外层 View 上就能让内部的
-        // `ScrollView` 获得下拉手势 —— 与 `AppList.swift:112` 同一写法
-        // （那边挂在 `List` 上，这里挂在 `AppScreen` 外层）。
-        //
-        // 不用自己造 `GeometryReader` + 拖拽判定：系统已经给了
-        // 「下拉出现指示器、松手触发、完成后收起」的完整手感，
-        // 自造只会丢掉与 `UIRefreshControl` 的联动。
-        //
-        // ⚠️ 必须在 body 里显式判断 `onRefresh != nil`：
-        // `.refreshable` 的闭包要求非 throw 的 async，
-        // 而「不支持刷新」和「刷新了但什么也没做」在用户眼里完全不同 ——
-        // 后者会让人以为下拉坏了。所以不支持时干脆不挂这个修饰符。
-        .modifier(RefreshModifier(onRefresh: onRefresh, showFailure: $showRefreshFailed))
+        .modifier(GlassNavBarHiddenModifier())
         // 刷新失败的一次性轻提示（第 ④ 条）。
-        //
         // 用 `.info` 而不是错误色：刷新失败时用户手上仍有一份完好的旧列表，
-        // 只是这次没拿到新的 —— 这不是错误状态，不该用红。文案也只有
-        // 一句「加载失败」，2 秒自动收起，不阻断任何操作。
+        // 只是这次没拿到新的 —— 不是错误状态，不该用红。2 秒自动收起，不阻断操作。
         .appToast(
             isPresented: $showRefreshFailed,
             message: L10n.text("common.loadFailed"),
@@ -605,6 +593,22 @@ public struct MatchesView: View {
             }
         }
         return MatchesCopy.subtitle
+    }
+}
+
+// MARK: - 玻璃页面隐藏系统导航栏（T862）
+
+/// 玻璃页面用自绘页头（`AppGlassPageHeader`，含返回圆钮）→ 隐藏系统导航栏，
+/// 避免系统大标题 / 返回键与自绘页头叠成两份。
+///
+/// macOS 宿主（快照）没有 UINavigationBar；只做条件编译空实现，快照不受影响。
+struct GlassNavBarHiddenModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.toolbar(.hidden, for: .navigationBar)
+        #else
+        content
+        #endif
     }
 }
 
@@ -650,21 +654,21 @@ private struct RefreshModifier: ViewModifier {
     )
     .padding(AppSpacing.pageHorizontal)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    .background(AppColor.background)
+    .background(AppGlassCanvas())
 }
 
 #Preview("B5 · 无候选") {
     MatchesContent(result: .noEligibleCandidate)
         .padding(AppSpacing.pageHorizontal)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(AppColor.background)
+        .background(AppGlassCanvas())
 }
 
 #Preview("B5 · 路线服务失败") {
     MatchesContent(result: .routeServiceFailed(.timeout))
         .padding(AppSpacing.pageHorizontal)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(AppColor.background)
+        .background(AppGlassCanvas())
 }
 
 /// 预览与快照用的样例数据。

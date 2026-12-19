@@ -78,11 +78,14 @@ final class CandidateDetailSnapshotTests: XCTestCase {
     /// 背景玻璃在 ImageRenderer 里会参与半透明合成，深浅两条基线的底色
     /// 会随渲染时机漂移，基线守不住。
     private func stage<V: View>(_ view: V) -> some View {
-        view
-            .padding(.horizontal, AppSpacing.pageHorizontal)
-            .padding(.top, AppSpacing.lg)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
+        // T862 玻璃重设计：页面底换成 AppGlassCanvas（与 CandidateDetailView 外壳一致）。
+        ZStack(alignment: .top) {
+            AppGlassCanvas()
+            view
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.top, AppSpacing.lg)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
     }
 
     // MARK: - 退化判定（本卡最重要的一条）
