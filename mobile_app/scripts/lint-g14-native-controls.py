@@ -220,6 +220,9 @@ def main(argv: list[str] | None = None) -> int:
         for (path, line) in stale:
             print(f"    {path}:{line}")
         print("  为什么要删：登记了却修好了还留着，下次再复发会被当已知放过——守卫会一直红到你删。")
+        print("  另一种常见情况是行号漂移（别人改了同一文件）：若「未登记命中」与「不再命中」成对出现且同一文件，")
+        print("  说明违规还在、只是行号变了——跑 `python3 scripts/lint-g14-native-controls.py --list-all` 拿真实行号，")
+        print("  把白名单对应行的行号改成新值（理由/到期/跟踪卡不动），不要删行。")
     if new or stale:
         return 1
     print(f"✓ G-14 页面层原生控件检查通过：命中 {len(hits)} 处，均在显式白名单内（{len(wl)} 条）")
