@@ -484,7 +484,7 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             // T842 Sheets：地址详情 `.sheet` → Address 行再叠纯搜索抽屉（原生 sheet + 既有原语）
             ".sheet(item: $addressEditTarget)",
             "HomeAddressEditSheet(",
-            "item: $addressSubRoute",
+            ".appSheet(",
             "HomeAddressSearchSheet(",
             "MapPickerView(",
             "lockedRole: target == .pickup ? .pickup : .dropoff",
@@ -504,9 +504,9 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         for removed in [
             "greetingSubtitle", "homePhase", "HomeSampleData.activeOrders",
             "onSeeAllOrders:", "onSelectServiceMode: nil",
-            // T842：旧联系人抽屉链路已换为地址详情弹窗
+            // T842：旧联系人抽屉链路已换为地址详情弹窗（`.appSheet(` 现由 T893 的玻璃搜索抽屉使用，不再列为已删）
             "contactSheetTarget", "HomeContactTarget", "AppContactSheet(",
-            "HomeContactSheetCopy", "contactSheetConfig", ".appSheet(",
+            "HomeContactSheetCopy", "contactSheetConfig",
         ] {
             XCTAssertFalse(body.contains(removed), "T733 已删的旧状态/旧 call site 仍在 HomeView.swift：\(removed)")
         }

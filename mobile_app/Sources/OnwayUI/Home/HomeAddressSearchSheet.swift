@@ -2,30 +2,18 @@
 //  HomeAddressSearchSheet.swift
 //  OnwayUI
 //
-//  T842 · 首页地址详情「Address >」上叠的纯搜索抽屉（T796 方案 B 的 Round 2 落地）。
+//  T842 · 首页地址详情「Address >」上叠的**纯内容层**搜索（T796 方案 B）。
 //
-//  ## 为什么在这里新建一个轻量 View，而不是直接拿 AppSearchPanel 摆进去
+//  T893 复审：弹窗 chrome（grabber / 标题 / 关闭 / 圆角 / 玻璃底）一律交给 `AppSheet`：
+//  调用方用 `.appSheet(isPresented:config: AppSheetConfig(title:, detents:[.large],
+//  showsCloseButton: true, glass: true))` 承载 —— 标题与关闭走原生 toolbar、抓手走系统
+//  `.presentationDragIndicator(.visible)`。本文件只画 searchField / Choose on map / 四态内容。
 //
-//  `AppSearchPanel`（OnwayUIKit，原 AddressSearchPanel）是「输入 → 建议 → 选一条」
-//  的通用面板，已有 SendPlaceView / MapPickerView 在用。但方案 B 的定稿（T793 B1）要求
-//  搜索框和候选之间多一行 **`Choose on map >`**（去单点地图的支线），并且：
-//    · 抽屉自己带 grabber（36×5）+ 标题 `Edit pickup/dropoff address` + 右上 32pt 圆形 ×；
-//    · 路径是 `Edit`（不在抽屉里手打兜底：地址必须先解析到真实地点）；
-//    · 候选行按 T792 的 **64pt 两行**规格（17/400 + 12/400，各 1 行尾部截断）。
-//  这些是地址编辑专属的形态；直接改通用 AppSearchPanel 会影响它的既有调用方与基线。
-//  但**搜索状态机 / 建议 / 坐标解析完全复用** `AppSearchModel`（即 `AddressSearchModel`，
-//  底层还是 `MKLocalSearchCompleter` + `MKLocalSearch`），不另写一个搜索。
-//
-//  ## 1 步回填 + 不碰其他字段
-//
-//  点任一候选 → `model.resolve` 解析出坐标 → 调 `onPick(result)`，由调用方关抽屉并用
-//  `HomeAddressDetailDraft.applyAddressSelection` **只写地址三字段**（楼层/姓名/电话不动）。
-//  这里不做 Confirm 二次确认 —— 那是 T793 选方案 B 的核心理由（1 步）。
-//
-//  ## 文案注入
-//
-//  与 T796 的 `HomeAddressDetailCopy` 同一口径：文案由 `HomeView` 用 L10n 取好后注入，
-//  本文件不认页面文案 key、不硬编码文案。
+//  `AppSearchPanel` 缺 `Choose on map` 一行且形态不同；本项目只复用它的搜索状态机
+//  `AppSearchModel`（`MKLocalSearchCompleter` + `MKLocalSearch` 的封装），不重写搜索。
+//  点候选 → `model.resolve` → `onPick(result)`；调用方用 `applyAddressSelection`
+//  只写地址三字段（楼层/姓名/电话不动）。不做 Confirm 二次确认（1 步回填）。
+//  文案由调用方注入（`HomeAddressSearchCopy`），本文件不认页面 key。
 //
 
 import SwiftUI
@@ -58,7 +46,7 @@ struct HomeAddressSearchCopy: Sendable {
     var clearLabel: String
 }
 
-// MARK: - 搜索抽屉
+// MARK: - 搜索抽屉（纯内容层）
 
 struct HomeAddressSearchSheet: View {
 
@@ -66,7 +54,6 @@ struct HomeAddressSearchSheet: View {
     private let initialQuery: String
     private let onPick: (AppSearchResult) -> Void
     private let onChooseOnMap: () -> Void
-    private let onCancel: () -> Void
 
     /// 复用 UIKit 原语里的搜索状态机（`AddressSearchModel` 是同一个类型）。
     @StateObject private var model = AppSearchModel()
@@ -74,85 +61,38 @@ struct HomeAddressSearchSheet: View {
     @FocusState private var isSearchFocused: Bool
 
     /// - Parameters:
-    ///   - copy: 全部可见文案（调用方注入）。
-    ///   - initialQuery: 预填词。默认空；打开时带当前地址（让建议立刻出来，不用用户先删字）。
+    ///   - copy: 全部可见文案（调用方注入）。`title` 同时喂给 `AppSheetConfig.title`。
+    ///   - initialQuery: 预填词（打开时带当前地址，让建议立刻出来）。
     ///   - onPick: 选中一条并解析完成后回调（调用方关抽屉并回填 Address）。
     ///   - onChooseOnMap: 点 `Choose on map` → 调用方关抽屉并转单点 `MapPickerView`。
-    ///   - onCancel: 点右上角 ×。
     init(
         copy: HomeAddressSearchCopy,
         initialQuery: String = "",
         onPick: @escaping (AppSearchResult) -> Void,
-        onChooseOnMap: @escaping () -> Void,
-        onCancel: @escaping () -> Void
+        onChooseOnMap: @escaping () -> Void
     ) {
         self.copy = copy
         self.initialQuery = initialQuery
         self.onPick = onPick
         self.onChooseOnMap = onChooseOnMap
-        self.onCancel = onCancel
     }
 
     var body: some View {
-        // T860（玻璃重设计 ④）：搜索抽屉底铺 `AppGlassCanvas`，控件全走 AppGlass* token。
-        ZStack {
-            AppGlassCanvas()
-            VStack(alignment: .leading, spacing: 0) {
-                grabber
-                header
-                searchField
-                chooseOnMapRow
-                Divider()
-                    .overlay(AppGlassColor.strip)
-                    .padding(.top, AppSpacing.sm)
-                content
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        VStack(alignment: .leading, spacing: 0) {
+            searchField
+            chooseOnMapRow
+            Divider()
+                .overlay(AppGlassColor.strip)
+                .padding(.top, AppSpacing.sm)
+            content
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear {
             if model.query.isEmpty, !initialQuery.isEmpty {
                 model.query = initialQuery
             }
             isSearchFocused = true
         }
-    }
-
-    // MARK: 顶部 grabber / 标题
-
-    /// 自绘 grabber（36×5 胶囊）：原生 sheet 的 drag indicator 由调用方隐藏，
-    /// 这样深色/浅色与 T793 B1 的规格一致。
-    private var grabber: some View {
-        Capsule(style: .continuous)
-            .fill(AppGlassColor.ink3.opacity(0.35))
-            .frame(width: 36, height: 5)
-            .frame(maxWidth: .infinity, alignment: .center)
-            .padding(.top, AppSpacing.sm)
-            .accessibilityHidden(true)
-    }
-
-    private var header: some View {
-        HStack(alignment: .center, spacing: AppSpacing.sm) {
-            Text(copy.title)
-                .appGlassType(.t22)
-                .foregroundStyle(AppGlassColor.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-
-            Spacer(minLength: AppSpacing.sm)
-
-            AppPlainButton(action: onCancel) {
-                AppGlyphView(.close, size: 16, weight: .semibold)
-                    .foregroundStyle(AppGlassColor.ink)
-                    .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
-                    .glassSurface(.glassStrong, radius: AppRadius.capsule)
-                    .contentShape(Circle())
-            }
-            .accessibilityLabel(copy.closeLabel)
-        }
-        .padding(.horizontal, AppSpacing.pageHorizontal)
-        .padding(.top, AppSpacing.md)
-        .padding(.bottom, AppSpacing.sm)
     }
 
     // MARK: 搜索框
@@ -171,7 +111,6 @@ struct HomeAddressSearchSheet: View {
             showsClearButton: true,
             clearLabel: copy.clearLabel
         )
-        .padding(.horizontal, AppSpacing.pageHorizontal)
         .accessibilityLabel(copy.searchPlaceholder)
     }
 
@@ -202,7 +141,6 @@ struct HomeAddressSearchSheet: View {
             .contentShape(Rectangle())
         }
         .accessibilityLabel(copy.chooseOnMapTitle)
-        .padding(.horizontal, AppSpacing.pageHorizontal)
         .padding(.top, AppSpacing.xs)
     }
 
@@ -234,7 +172,6 @@ struct HomeAddressSearchSheet: View {
             .foregroundStyle(isError ? AppGlassColor.danger : AppGlassColor.ink2)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, AppSpacing.pageHorizontal)
             .padding(.top, AppSpacing.md)
     }
 
@@ -246,13 +183,12 @@ struct HomeAddressSearchSheet: View {
             AppButton(copy.retryText, style: .secondary, glass: true) {
                 retry()
             }
-            .padding(.horizontal, AppSpacing.pageHorizontal)
         }
     }
 
     private var suggestionList: some View {
-        ScrollView {
-            LazyVStack(spacing: 0) {
+        // 外层 `AppSheet` 已是 ScrollView：这里只排列表，不再套第二层滚动。
+        LazyVStack(spacing: 0) {
                 ForEach(Array(model.suggestions.enumerated()), id: \.offset) { index, suggestion in
                     AppPlainButton(action: { pick(suggestion) }) {
                         suggestionRow(suggestion)
@@ -268,9 +204,6 @@ struct HomeAddressSearchSheet: View {
                 }
             }
             .padding(.top, AppSpacing.xs)
-        }
-        // 键盘弹起时拖动候选列表即收键盘（标准搜索页手势）。
-        .scrollDismissesKeyboard(.immediately)
     }
 
     /// T792 候选行规格：固定 64pt、主行 17/400 一行尾截断、副行 12/400 一行尾截断、右箭头。

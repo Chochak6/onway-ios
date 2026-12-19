@@ -150,8 +150,10 @@ public struct HomeView: View {
     @State private var addressEditTarget: HomeAddressSide?
     /// 地址详情草稿：楼层 / 联系人 / 电话与地址一起在这份值里，Confirm 才写回。
     @State private var addressDraft = HomeAddressDetailDraft()
-    /// 详情弹窗里叠的子层（搜索抽屉 / 单点地图）；枚举防两层同时开。
-    @State private var addressSubRoute: HomeAddressEditRoute?
+    /// 详情弹窗里叠的搜索抽屉（`.appSheet(glass:true)` 承载；nil = 没开）。
+    @State private var addressSearchSide: HomeAddressSide?
+    /// 详情弹窗里叠的单点地图（原生 `.sheet(item:)`；nil = 没开）。
+    @State private var addressMapSide: HomeAddressSide?
     /// 点 `Choose on map` 先关搜索抽屉，等 dismiss 完再打开单点地图的接力状态。
     @State private var pendingAddressMapSide: HomeAddressSide?
     /// 打开中的地图选点：复用既有 `MapPickerView` 单字段入口。
@@ -399,13 +401,15 @@ public struct HomeView: View {
             address: side == .pickup ? pickupAddress : dropoffAddress
         )
         pendingAddressMapSide = nil
-        addressSubRoute = nil
+        addressSearchSide = nil
+        addressMapSide = nil
         addressEditTarget = side
     }
 
     /// T842：关闭地址详情（右上 × / 取消 / Confirm 之后）。三个状态一起清，避免下次串层。
     private func dismissAddressEdit() {
-        addressSubRoute = nil
+        addressSearchSide = nil
+        addressMapSide = nil
         pendingAddressMapSide = nil
         addressEditTarget = nil
     }
@@ -466,8 +470,27 @@ public struct HomeView: View {
         )
     }
 
+    /// 搜索抽屉的呈现绑定（`.appSheet` 要 `Binding<Bool>`）。
+    private var addressSearchPresented: Binding<Bool> {
+        Binding(
+            get: { addressSearchSide != nil },
+            set: { if !$0 { addressSearchSide = nil } }
+        )
+    }
+
+    /// 搜索抽屉配置：T893 复审后由 `AppSheet`（玻璃档）承载 —— 标题/关闭走原生 toolbar、
+    /// 抓手用系统 `.presentationDragIndicator(.visible)`、圆角 36 与玻璃画布由 AppSheet 自带。
+    private func addressSearchSheetConfig(for side: HomeAddressSide) -> AppSheetConfig {
+        AppSheetConfig(
+            title: addressSearchCopy(for: side).title,
+            detents: [.large],
+            showsCloseButton: true,
+            glass: true
+        )
+    }
+
     /// T842 地址详情弹窗：原生 `.sheet` + `NavigationStack`；标题与关闭由原生 toolbar 承担
-    /// （T796 方向纠正：不再自造弹窗壳/圆角/grabber）。
+    /// （T796 方向纠正：不再自造弹窗壳/圆角/grabber）。圆角 36（T893 P2）。
     private func addressEditorSheet(for side: HomeAddressSide) -> some View {
         NavigationStack {
             // T860：详情内容铺在玻璃画布上（玻璃输入槽/主按钮透出画布光斑）。
@@ -475,20 +498,20 @@ public struct HomeView: View {
             ZStack(alignment: .topLeading) {
                 AppGlassCanvas()
                 HomeAddressEditSheet(
-                copy: addressDetailCopy(for: side),
-                side: side,
-                draft: $addressDraft,
-                onTapAddress: {
-                    // 点 Address 行 → 叠纯搜索抽屉（T796 方案 B）。
-                    addressSubRoute = .search(side)
-                },
-                onTapMap: {
-                    // 地址行右侧地图小钮 = 选点快路径（只换地址，楼层/联系人由草稿保留）。
-                    addressSubRoute = .map(side)
-                },
-                onConfirm: {
-                    confirmAddressEdit(for: side)
-                }
+                    copy: addressDetailCopy(for: side),
+                    side: side,
+                    draft: $addressDraft,
+                    onTapAddress: {
+                        // 点 Address 行 → 叠纯搜索抽屉（T842 方案 B；AppSheet glass 承载）。
+                        addressSearchSide = side
+                    },
+                    onTapMap: {
+                        // 地址行右侧地图小钮 = 选点快路径（只换地址，楼层/联系人由草稿保留）。
+                        addressMapSide = side
+                    },
+                    onConfirm: {
+                        confirmAddressEdit(for: side)
+                    }
                 )
             }
             .navigationTitle(addressDetailCopy(for: side).title)
@@ -506,70 +529,72 @@ public struct HomeView: View {
                     .accessibilityLabel(L10n.text("home.address.search.close"))
                 }
             }
-            // 子层挂在详情弹窗自己的视图上（sheet on sheet）：底层详情保留不销毁，
-            // 选完地址只改 addressDraft，楼层/联系人原样留在草稿里。
-            .sheet(
-                item: $addressSubRoute,
-                onDismiss: presentPendingAddressMap
-            ) { route in
-                addressSubSheet(for: route)
+            // T893：搜索抽屉改由 `AppSheet(glass:true)` 承载 —— HomeAddressSearchSheet 是纯内容层，
+            // 不再自绘 grabber / 标题 / 圆形关闭钮。子层仍挂在详情弹窗自己的视图上，底层详情不销毁。
+            .appSheet(
+                isPresented: addressSearchPresented,
+                config: addressSearchSheetConfig(for: side),
+                onClose: { addressSearchSide = nil }
+            ) {
+                HomeAddressSearchSheet(
+                    copy: addressSearchCopy(for: side),
+                    initialQuery: addressDraft.addressName,
+                    onPick: { result in
+                        applyAddressSearchResult(result)
+                        addressSearchSide = nil
+                    },
+                    onChooseOnMap: {
+                        // 先关搜索抽屉；它收起后（onDisappear）再接力开地图。
+                        pendingAddressMapSide = side
+                        addressSearchSide = nil
+                    }
+                )
+                .onDisappear { presentPendingAddressMap() }
+            }
+            // 单点地图：原生 `.sheet(item:)`，圆角 36（T893 P2；`AppRadius.sheet` = 36，
+            // 与 AppGlassRadius.sheet 同值 —— 既有 CornerRadiusConsistencyTests 只认 AppRadius.sheet）。
+            .sheet(item: $addressMapSide) { mapSide in
+                addressMapPicker(for: mapSide)
+                    .presentationCornerRadius(AppRadius.sheet)
             }
         }
         .presentationDetents([.large])
+        .presentationCornerRadius(AppRadius.sheet)
     }
 
-    /// 子层关闭后若用户点的是 `Choose on map`，接着打开单点地图（避免同帧换 item 丢 sheet）。
+    /// 搜索抽屉收起后若用户点的是 `Choose on map`，接力打开单点地图。
+    /// `.appSheet` 没有 onDismiss 回调，由内容的 `onDisappear` 触发；等收起动画走完再 present。
     private func presentPendingAddressMap() {
         guard let side = pendingAddressMapSide else { return }
         pendingAddressMapSide = nil
-        addressSubRoute = .map(side)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            addressMapSide = side
+        }
     }
 
-    @ViewBuilder
-    private func addressSubSheet(for route: HomeAddressEditRoute) -> some View {
-        switch route {
-        case .search(let side):
-            HomeAddressSearchSheet(
-                copy: addressSearchCopy(for: side),
-                initialQuery: addressDraft.addressName,
-                onPick: { result in
-                    applyAddressSearchResult(result)
-                    addressSubRoute = nil
-                },
-                onChooseOnMap: {
-                    // 先关搜索抽屉；dismiss 完成后由 onDismiss 接力开地图。
-                    pendingAddressMapSide = side
-                    addressSubRoute = nil
-                },
-                onCancel: {
-                    addressSubRoute = nil
-                }
-            )
-            .presentationDetents([.large])
-            .presentationDragIndicator(.hidden)
-
-        case .map(let side):
-            MapPickerView(
-                locationProvider: locationProvider,
-                lockedRole: side == .pickup ? .pickup : .dropoff,
-                initialPoint: addressDraft.coordinate.map {
-                    MapPickerPoint(coordinate: $0, address: addressDraft.addressName)
-                },
-                onConfirmSingle: { point in
-                    // 只回填地址三字段（applyAddressSelection）：楼层/联系人保留。
-                    addressDraft.applyAddressSelection(
-                        name: point.displayText,
-                        region: "",
-                        coordinate: point.coordinate
-                    )
-                    addressSubRoute = nil
-                },
-                onBack: {
-                    addressSubRoute = nil
-                }
-            )
-            .ignoresSafeArea(edges: .bottom)
-        }
+    /// 详情弹窗里的单点地图（`lockedRole` + `onConfirmSingle`）：只回填地址三字段
+    /// （`applyAddressSelection`），楼层/联系人保留。
+    private func addressMapPicker(for side: HomeAddressSide) -> some View {
+        MapPickerView(
+            locationProvider: locationProvider,
+            lockedRole: side == .pickup ? .pickup : .dropoff,
+            initialPoint: addressDraft.coordinate.map {
+                MapPickerPoint(coordinate: $0, address: addressDraft.addressName)
+            },
+            onConfirmSingle: { point in
+                addressDraft.applyAddressSelection(
+                    name: point.displayText,
+                    region: "",
+                    coordinate: point.coordinate
+                )
+                addressMapSide = nil
+            },
+            onBack: {
+                addressMapSide = nil
+            }
+        )
+        .ignoresSafeArea(edges: .bottom)
     }
 
     /// 地图选点（复用既有 `MapPickerView` 单字段入口：`lockedRole` + `onConfirmSingle`）：

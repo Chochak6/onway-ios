@@ -28,20 +28,24 @@ final class HomeAddressSearchSheetSnapshotTests: XCTestCase {
         )
     }
 
+    /// T893：HomeAddressSearchSheet 降为纯内容层（chrome 由 AppSheet(glass:true) 承担）。
+    /// 快照按「AppSheet 内容区」的样子摆：左右 20pt 页边距 + 玻璃画布底。
     @MainActor
-    private func sheet() -> HomeAddressSearchSheet {
+    private func stage() -> some View {
         HomeAddressSearchSheet(
             copy: copy(),
             onPick: { _ in },
-            onChooseOnMap: {},
-            onCancel: {}
+            onChooseOnMap: {}
         )
+        .padding(AppSpacing.pageHorizontal)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(AppGlassCanvas())
     }
 
     @MainActor
     func testHomeAddressSearchSheetIdleDefault() throws {
         try SnapshotHarness.assert(
-            sheet(),
+            stage(),
             name: "HomeAddressSearchSheet_idle",
             size: canvas
         )
@@ -50,7 +54,7 @@ final class HomeAddressSearchSheetSnapshotTests: XCTestCase {
     @MainActor
     func testHomeAddressSearchSheetIdleDark() throws {
         try SnapshotHarness.assert(
-            sheet(),
+            stage(),
             name: "HomeAddressSearchSheet_idle_dark",
             size: canvas,
             scheme: .dark
@@ -81,13 +85,17 @@ final class HomeAddressSearchSheetSnapshotTests: XCTestCase {
     func testHomeAddressSearchSheetUsesExistingPrimitivesOnly() throws {
         let source = try strippedSource()
 
+        // T893：纯内容层 —— 不再自绘弹窗 chrome（grabber/标题/关闭钮）；chrome 由 AppSheet 给。
+        for forbidden in ["grabber", "Capsule(", "xmark", "onCancel", "AppGlassCanvas", "presentationDragIndicator"] {
+            XCTAssertFalse(source.contains(forbidden), "HomeAddressSearchSheet 又自绘了弹窗 chrome？\(forbidden)")
+        }
+
         for expected in [
             // 复用既有搜索状态机 / 解析链路，不重写 completer
             "@StateObject private var model = AppSearchModel()",
             "model.resolve(suggestion) {",
             "onPick(result)",
             // 原语：按钮用 AppPlainButton / AppButton，输入框用 AppTextField.bareInput
-            "AppPlainButton(action: onCancel)",
             "AppPlainButton(action: onChooseOnMap)",
             "AppPlainButton(action: { pick(suggestion) })",
             "AppButton(copy.retryText, style: .secondary, glass: true)",

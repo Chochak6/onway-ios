@@ -97,3 +97,47 @@ bash scripts/gate.sh        # exit 0 ✓ 全部门禁通过（合并 origin/onwa
 - 未在模拟器上真敲键盘打字搜索候选（模拟器键盘输入在自动化里不可靠）——搜索抽屉只验证了打开 + 空态文案 + `Choose on map` 跳转；`AppSearchModel` 是既有状态机未改。
 - `AppGlassSurface` 是静态半透明渐变，没有真正的背景模糊（T857 设计决定：ImageRenderer 稳定）。叠在地图上时对比度低于实底白卡（见 `08`），这是现有原语层的固有取舍，未改 OnwayUIKit。
 - TabBar 仍为 T868 的收口范围，本卡只保证 HomeView 内无旧样式残留。
+
+---
+
+## T893 复审整改（同分支 `feat/T860` 新 commit）
+
+T893（Lead 移动端开发）复审指出**方向性问题（P1）**与 P2，本提交按裁决改完：
+
+### P1：搜索抽屉不再自绘 chrome，改由 `AppSheet(glass: true)` 承载
+
+- `HomeAddressSearchSheet.swift`：删掉自绘 `grabber`（`Capsule` 36×5）、`header`（标题 + 圆形 × 关闭钮）、`onCancel` 参数，以及自己的 `AppGlassCanvas` 底 —— 降为**纯内容层**：`searchField`（`AppTextField.bareInput`）/ `chooseOnMapRow` / 四态（idle·searching·noResult·failed·results）。文件头注明 chrome 归 `AppSheet`。
+- `HomeView.swift`：搜索抽屉从裸 `.sheet(item: $addressSubRoute)` + `.presentationDragIndicator(.hidden)` 改为
+  `.appSheet(isPresented: addressSearchPresented, config: addressSheetConfig(for: side), onClose: { addressSearchSide = nil }) { HomeAddressSearchSheet(...) }`
+  其中 `AppSheetConfig(title: addressSearchCopy(for: side).title, detents: [.large], showsCloseButton: true, glass: true)` —— **标题 + 关闭走原生 toolbar、抓手为系统 `.presentationDragIndicator(.visible)`、圆角 36 与玻璃画布由 AppSheet 自带**（与 T864 Step1 备注抽屉同款）。
+- 子层状态拆成 `addressSearchSide`（搜索，AppSheet 承载）与 `addressMapSide`（单点地图，原生 `.sheet(item:)`，`MapPickerView` 原样）。
+- `Choose on map` 接力：`onChooseOnMap` → `pendingAddressMapSide = side; addressSearchSide = nil` → 内容 `.onDisappear { presentPendingAddressMap() }` → 等 350ms → `addressMapSide = side`（AppSheet 没有 onDismiss 回调；实测接力成功，见截图 08 同款地图页）。
+
+### P2：两张子层补 36 圆角
+
+- 地址详情 `.presentationCornerRadius(AppRadius.sheet)`（=36）；地图子层 `.presentationCornerRadius(AppRadius.sheet)`。
+  注：既有 `CornerRadiusConsistencyTests.testNoHardcodedPresentationCornerRadius` 只认 `AppRadius.sheet`（与 `AppGlassRadius.sheet` 同值 36），故用 `AppRadius.sheet` 不改既有规则。
+- 搜索抽屉圆角由 `AppSheetConfig(glass: true)` 自动带（`presentationCornerRadius(config.glass ? AppGlassRadius.sheet : AppRadius.sheet)` → 36）。
+
+### 测试 / 快照（T893 后）
+
+- `HomeAddressSearchSheetSnapshotTests`：构造去掉 `onCancel`；`stage()` 把纯内容层放在 `AppGlassCanvas` + 左右 20pt 页边距里拍（模拟 AppSheet 内容区），重录 `HomeAddressSearchSheet_idle(_dark)`；结构断言删 `AppPlainButton(action: onCancel)`，新增负向断言：源码不得出现 `grabber` / `Capsule(` / `xmark` / `onCancel` / `AppGlassCanvas` / `presentationDragIndicator`（防止手绘 chrome 回来）。
+- `T842HomeAddressFlowTests.testHomeViewWiresAddressDetailSearchAndMapFlow`：期望串更新为 `addressSearchSide = side`、`.appSheet(`、`isPresented: addressSearchPresented`、`config: addressSheetConfig(for: side)`、`showsCloseButton: true`、`glass: true`、`.onDisappear { presentPendingAddressMap() }`、`addressMapSide = side`、`.sheet(item: $addressMapSide)`；removed 列表去掉 `.appSheet(`（现为搜索抽屉合法使用），加上 `presentationDragIndicator(.hidden)`；新增断言 `.presentationCornerRadius(AppRadius.sheet)` 存在。
+- `HomeContentRedesignSnapshotTests.homeView…`：期望 `item: $addressSubRoute` → `.appSheet(`；removed 列表去掉 `.appSheet(`。
+- 合计：**17 张重录 + 新录 2 张（T860 初版）+ T893 重录 `HomeAddressSearchSheet_idle(_dark)` 2 张**；容差/断言未放宽。
+
+### T893 后复跑（合并 `04a7ef7` 的主干上）
+
+```
+swift build      # ✓
+swift test       # 1000 tests：491 UITests + 305 UIKitTests + 9 Integration + 118 Domain + 77 Data
+                 # 唯一失败 = 既有 flake T870 testBannerGlass（非本卡引入，见上）
+bash scripts/gate.sh   # exit 0 ✓ 全部门禁通过
+```
+
+**模拟器实测（AppSheet 版，本分支重建后）**：
+- 点 P 行 → `Pickup details`（玻璃详情）→ 点 Address → `Edit pickup address` 抽屉：AX 树出现系统 `Button label="Sheet Grabber" value="Expanded"`、`NavigationBar name="Edit pickup address"`、原生 `Button label="Close"`；无手绘 grabber/圆形 ×。
+- 点搜索框 → 键盘出、`TextField label="Search for an address" focused`；输入 `Pavilion` → 8 条 64pt 两行候选（A11y label 含地名+地址）；点首条 `Pavilion Kuala Lumpur` → 抽屉关，详情 Address 行变为 `Pavilion Kuala Lumpur · 168, Jalan Bukit Bintang, 55100 Kuala Lumpur, …`（`applyAddressSearchResult` 只写地址三字段）；Floor/联系人/电话未动。
+- 再点 Address → `Choose on map` → 3.5s 内地图页打开（AX 树为 `VKPointFeature` 地图 + `Pickup`/`Confirm`/`Back`/`Search for a place` TextField）；点地图 `Back` → 回 `Pickup details` 抽屉。→ 接力成功。
+- 新截图：`09-address-search-appsheet-light.jpg`（AppSheet 初始态：系统 grabber + 原生 toolbar `Close`/标题）、`10-address-search-results-light.jpg`（输入 `Pavilion` 后的 64pt 候选列表 + 键盘）。
+

@@ -133,12 +133,20 @@ final class T842HomeAddressFlowTests: XCTestCase {
             "HomeAddressEditSheet(",
             "copy: addressDetailCopy(for: side)",
             "draft: $addressDraft",
-            // Address 行 → 搜索抽屉；地图钮/Choose on map → MapPickerView
-            "addressSubRoute = .search(side)",
-            "item: $addressSubRoute",
+            // Address 行 → 搜索抽屉（T893：AppSheet(glass:true) 承载，纯内容层）；
+            // 地图钮 / Choose on map → MapPickerView（原生 .sheet(item:)）
+            "addressSearchSide = side",
+            ".appSheet(",
+            "isPresented: addressSearchPresented,",
+            "config: addressSearchSheetConfig(for: side),",
+            "showsCloseButton: true,",
+            "glass: true",
             "HomeAddressSearchSheet(",
             "initialQuery: addressDraft.addressName",
-            "addressSubRoute = .map(side)",
+            "onChooseOnMap: {",
+            ".onDisappear { presentPendingAddressMap() }",
+            "addressMapSide = side",
+            ".sheet(item: $addressMapSide)",
             "MapPickerView(",
             "name: point.displayText",
             "coordinate: point.coordinate",
@@ -163,10 +171,14 @@ final class T842HomeAddressFlowTests: XCTestCase {
         // 旧 Name/Phone 联系人抽屉入口必须已被地址详情弹窗取代。
         for removed in [
             "contactSheetTarget", "HomeContactTarget", "AppContactSheet(",
-            "HomeContactSheetCopy", "contactSheetConfig", ".appSheet(",
+            "HomeContactSheetCopy", "contactSheetConfig",
+            // T893：手绘 grabber / 主动隐藏系统抓手 / 手抄关闭钮都不许回来
+            "presentationDragIndicator(.hidden)",
         ] {
-            XCTAssertFalse(home.contains(removed), "HomeView.swift 仍残留旧联系人抽屉接线：\(removed)")
+            XCTAssertFalse(home.contains(removed), "HomeView.swift 仍残留旧接线/手绘 chrome：\(removed)")
         }
+        // T893：两张子层都补了圆角 36（AppGlassRadius.sheet = 36）
+        XCTAssertTrue(home.contains(".presentationCornerRadius(AppRadius.sheet)"), "子层缺 36 圆角")
 
         // 快路径：首页地址卡右侧地图圆钮（T737）与 Carrier 地图选点保留。
         XCTAssertTrue(home.contains(".sheet(item: $mapPickerTarget)"), "既有单点地图 sheet 保留")
