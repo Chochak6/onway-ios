@@ -86,6 +86,9 @@ public enum HomeCopy {
 
     /// 地址卡正下方主按钮（定稿 01/08/13 帧）：`Next`（T731 落库键）。
     public static var nextTitle: String { L10n.text("home.send.next") }
+    /// T860：玻璃重设计页面大标题（`home.title.send` = `Send`，与设计板 `04-send-home` 的
+    /// 大号页题同位）。复用既有键，不新增文案。
+    public static var pageTitle: String { L10n.text("home.title.send") }
     /// D 行未填联系人时的动作行：`Add recipient details`（定稿 01 帧的 `+ Add recipient details *`；
     /// `+` 图标与 `*` 必填标由视图排出）。
     public static var addRecipient: String { L10n.text("home.send.recipient.add") }
@@ -393,6 +396,7 @@ public struct HomeContent<CarryContent: View>: View {
                 )
             },
             selection: segment,
+            glass: true,
             onSelect: onSelectSegment
         )
     }
@@ -411,10 +415,21 @@ public struct HomeContent<CarryContent: View>: View {
         // T760：改成 inset-grouped 语汇（T753 帧1）。
         // 分组容器用 `AppInsetGroupedSection`（不是系统 `List` —— ImageRenderer
         // 渲染 List 会整屏退化成黄底占位图，那样基线就是假网）。
+        // T860（玻璃重设计 ④）：分段 → 大标题 → 玻璃地址 tile 组 → Send as → Next。
         VStack(alignment: .leading, spacing: AppSpacing.xl) {
+            titleBlock
             addressSection
             nextButton
         }
+    }
+
+    /// 页面大标题（设计板 `04-send-home` / `05-send-home-filled` 的 `寄件` 位）。
+    /// 走 `AppGlassType.t40`（40/700，tracking −0.8）+ `AppGlassColor.ink`。
+    private var titleBlock: some View {
+        Text(HomeCopy.pageTitle)
+            .appGlassType(.t40)
+            .foregroundStyle(AppGlassColor.ink)
+            .accessibilityAddTraits(.isHeader)
     }
 
     /// **P/D 两行同在一张浅灰圆角 tile 里**，中间是 30pt thread 槽（2pt 点线 + 36pt 浮层互换钮）；
@@ -472,10 +487,8 @@ public struct HomeContent<CarryContent: View>: View {
         .padding(.vertical, AddressTileSpec.paddingVertical)
         .padding(.horizontal, AddressTileSpec.paddingHorizontal)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: AddressTileSpec.radius, style: .continuous)
-                .fill(AppColor.addressTileFill)
-        }
+        // T860：旧浅灰实底 tile → L1 毛玻璃卡（圆角 28、1pt 玻璃描边、内高光、轻投影）。
+        .glassSurface(.glass, radius: AppGlassRadius.card)
     }
 
     /// `.threadwrap{height:30px;position:relative;display:flex;justify-content:center}`：
@@ -511,23 +524,11 @@ public struct HomeContent<CarryContent: View>: View {
     /// T804：改走 `AppPlainButton`（原生 Button + `.buttonStyle(.plain)`），按钮语义由系统给。
     private var swapButton: some View {
         AppPlainButton(action: onSwap) {
-            Image(systemName: AppIcon.Field.swap)
-                .font(AppFont.body.weight(.semibold))
-                .foregroundStyle(AppColor.primary)
+            // T860：白圆 → L2 强调玻璃圆钮；图标走 AppGlyphView（以后换图标只改语义层）。
+            AppGlyphView(.swap, size: 18, weight: .semibold)
+                .foregroundStyle(AppGlassColor.teal)
                 .frame(width: AddressTileSpec.swapSize, height: AddressTileSpec.swapSize)
-                .background {
-                    Circle()
-                        .fill(AppColor.surface)
-                        .shadow(
-                            color: AppColor.textPrimary.opacity(0.09),
-                            radius: AddressTileSpec.swapShadowRadius,
-                            x: 0,
-                            y: AddressTileSpec.swapShadowY
-                        )
-                }
-                .overlay {
-                    Circle().strokeBorder(AppColor.hairline, lineWidth: AppStroke.hairline)
-                }
+                .glassSurface(.glassStrong, radius: AppRadius.capsule)
                 .contentShape(Circle())
         }
         .accessibilityLabel(L10n.text("send.place.swap"))
@@ -543,7 +544,7 @@ public struct HomeContent<CarryContent: View>: View {
             path.addLine(to: CGPoint(x: AddressTileSpec.threadWidth / 2, y: AddressTileSpec.threadHeight))
         }
         .stroke(
-            isBlank ? AppColor.primaryBorderSoft : AppColor.primary,
+            isBlank ? AppGlassColor.ink3.opacity(0.45) : AppGlassColor.teal,
             style: StrokeStyle(
                 lineWidth: AddressTileSpec.threadWidth,
                 lineCap: .round,
@@ -576,22 +577,24 @@ public struct HomeContent<CarryContent: View>: View {
                             // `.tx b.ph{color:var(--ink3);font-weight:500}` —— ink3 色 + 500 字重
                             //（已填态是 ink + 600）。副行是引导句。空态**没有**联系人行。
                             Text(isPickup ? HomeCopy.pickupPlaceholder : HomeCopy.dropoffPlaceholder)
-                                .font(AppFont.title.weight(.medium))
-                                .foregroundStyle(AppColor.textTertiary)
+                                .appGlassType(.t17)
+                                .fontWeight(.medium)
+                                .foregroundStyle(AppGlassColor.ink3)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .multilineTextAlignment(.leading)
 
                             Text(isPickup ? HomeCopy.pickupHint : HomeCopy.dropoffHint)
-                                .font(AppFont.footnote)
-                                .foregroundStyle(AppColor.textSecondary)
+                                .appGlassType(.t15)
+                                .foregroundStyle(AppGlassColor.ink2)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .multilineTextAlignment(.leading)
                         } else {
                             Text(address.name)
-                                .font(AppFont.title.weight(.semibold))
-                                .foregroundStyle(AppColor.textPrimary)
+                                .appGlassType(.t17)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(AppGlassColor.ink)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -599,8 +602,8 @@ public struct HomeContent<CarryContent: View>: View {
 
                             if let region = trimmed(address.region) {
                                 Text(region)
-                                    .font(AppFont.footnote)
-                                    .foregroundStyle(AppColor.textSecondary)
+                                    .appGlassType(.t15)
+                                    .foregroundStyle(AppGlassColor.ink2)
                                     .lineLimit(1)
                                     .truncationMode(.tail)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -625,11 +628,11 @@ public struct HomeContent<CarryContent: View>: View {
     /// D = `primary` 实底 + 白字（`02-home-filled`）。
     private func addressBadge(letter: String, isPickup: Bool) -> some View {
         Text(letter)
-            .font(AppFont.footnote.weight(.bold))
-            .foregroundStyle(isPickup ? AppColor.primary : AppColor.onPrimary)
+            .font(AppGlassType.t13.font.weight(.bold))
+            .foregroundStyle(isPickup ? AppGlassColor.teal : AppGlassColor.btnInk)
             .frame(width: AddressTileSpec.markSize, height: AddressTileSpec.markSize)
             .background {
-                Circle().fill(isPickup ? AppColor.primaryContainerSoft : AppColor.primary)
+                Circle().fill(isPickup ? AppGlassColor.soft : AppGlassColor.teal)
             }
             .padding(.top, AddressTileSpec.markTopInset)
             .accessibilityHidden(true)
@@ -641,26 +644,25 @@ public struct HomeContent<CarryContent: View>: View {
     private func contactRow(for address: HomeSendAddress, isPickup: Bool) -> some View {
         if let line = address.contactLine {
             HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-                Image(systemName: AppIcon.Field.person)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
+                AppGlyphView(.user, size: 13, weight: .regular)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .accessibilityHidden(true)
                 Text(line)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .appGlassType(.t15)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .layoutPriority(1)
             }
         } else if !isPickup {
             HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-                Image(systemName: AppIcon.Nav.add)
-                    .font(AppFont.subheadline.weight(.semibold))
-                    .foregroundStyle(AppColor.primary)
+                AppGlyphView(.plus, size: 15, weight: .semibold)
+                    .foregroundStyle(AppGlassColor.teal)
                     .accessibilityHidden(true)
                 Text("\(HomeCopy.addRecipient) *")
-                    .font(AppFont.subheadline.weight(.semibold))
-                    .foregroundStyle(AppColor.primary)
+                    .appGlassType(.t15)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(AppGlassColor.teal)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .layoutPriority(1)
@@ -679,27 +681,17 @@ public struct HomeContent<CarryContent: View>: View {
     /// 无障碍：视觉 40pt < 44pt 最小触控目标 → **热区按 44pt**（`.frame(44)` + `contentShape`）。
     /// 垂直居中：行内 `alignment: .center`，不顶到上边缘。
     private func mapButton(action: @escaping () -> Void) -> some View {
-        Button {
-            action()
-        } label: {
+        // T860：裸 Button + 实底小方块 → AppPlainButton（原生 Button + .plain）+ L2 玻璃图标钮；
+        // 图标走 AppGlyphView（语义 `.map`），以后换图标只改语义层。
+        AppPlainButton(action: action) {
             // 视觉 40×40（方框），图标 22×22 居中；热区用 contentShape 扩到 44pt，
             // 但**不再套一层 44 的 frame**（那会把 40 的方框居中裁掉一圈背景）。
-            Image(systemName: "map")
-                .font(AppFont.body.weight(.semibold))
-                .foregroundStyle(AppColor.primary)
-                .frame(width: AddressTileSpec.mapIconSize, height: AddressTileSpec.mapIconSize)
+            AppGlyphView(.map, size: AddressTileSpec.mapIconSize, weight: .semibold)
+                .foregroundStyle(AppGlassColor.teal)
                 .frame(width: AddressTileSpec.mapSize, height: AddressTileSpec.mapSize)
-                .background {
-                    RoundedRectangle(cornerRadius: AddressTileSpec.mapRadius, style: .continuous)
-                        .fill(AppColor.surface)
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: AddressTileSpec.mapRadius, style: .continuous)
-                        .strokeBorder(AppColor.outline, lineWidth: AppStroke.hairline)
-                }
+                .glassSurface(.glassStrong, radius: AppGlassRadius.iconButton)
                 .contentShape(Rectangle().inset(by: -(AppTouchTarget.minimum - AddressTileSpec.mapSize) / 2))
         }
-        .buttonStyle(.plain)
         .fixedSize()
         .layoutPriority(0)
         .accessibilityLabel(L10n.text("send.place.pickOnMap"))
@@ -711,8 +703,9 @@ public struct HomeContent<CarryContent: View>: View {
     private var sendAsRow: some View {
         HStack(alignment: .center, spacing: AppSpacing.sm) {
             Text(HomeCopy.sendAsLabel)
-                .font(AppFont.body.weight(.semibold))
-                .foregroundStyle(AppColor.textPrimary)
+                .appGlassType(.t17)
+                .fontWeight(.semibold)
+                .foregroundStyle(AppGlassColor.ink)
                 .fixedSize(horizontal: true, vertical: false)
 
             AppSegmentedControl(
@@ -725,6 +718,7 @@ public struct HomeContent<CarryContent: View>: View {
                     )
                 },
                 selection: serviceMode,
+                glass: true,
                 onSelect: onSelectServiceMode
             )
             .frame(maxWidth: .infinity)
@@ -739,15 +733,15 @@ public struct HomeContent<CarryContent: View>: View {
     /// 禁用交给 `AppButton` 的 `.disabled(...)`：系统自动处理灰态与命中，不再自造第二套。
     private var nextButton: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AppButton(HomeCopy.nextTitle, style: .primary) {
+            AppButton(HomeCopy.nextTitle, style: .primary, glass: true) {
                 onNext()
             }
             .disabled(isEmptyAddressCard)
 
             if isEmptyAddressCard {
                 Text(addressHint)
-                    .font(AppFont.footnote)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)

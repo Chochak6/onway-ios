@@ -950,31 +950,13 @@ public struct HomeView: View {
         //
         // 问候语副标题：T733 起按 Sender v3 定稿 01/08/13 帧**已移除** ——
         // 首页顶部只有 `Send / Carry` 分段，不再有问候语行（`subtitle: nil`）。
-        AppScreen(title: "", subtitle: nil, titleDisplayMode: .inline) {
-            // ─────────────────────────────────────────────────────────────
-            // ⚠ 与 T170 的交接契约（本卡先按目标形态写，见下）
-            // ─────────────────────────────────────────────────────────────
-            // 这里调的是 **T170 落地后的** `HomeContent` 契约：
-            //
-            //     public init(onSendEntry: @escaping () -> Void = {})
-            //
-            // 两个变化，都由「承运变成第二个 Tab」直接推出：
-            //
-            //   1. `segment:` 消失 —— 分段不存在了，内容层不该再被问「你是哪一段」。
-            //      内容层只剩一种内容：寄件首页。
-            //
-            //   2. `onCarryEntry` 消失 —— 本页**没有**承运入口了（它在 Carry Tab）。
-            //      一个所有调用方都只能传 `{}` 的参数是死参数：它不表达任何意图，
-            //      却会让人以为「这里本该有承运入口，只是没接」。
-            //      按「用类型把错法堵死」的口径，它必须删掉而不是留着占位。
-            //
-            // 当前 `HomeContent.swift` 仍是旧签名（`segment:` + `onCarryEntry`），
-            // 所以本文件与它在 T170 落地前**编不过**。这是卡面明确接受的中间态：
-            // 本卡负责的范围内（`HomeView` / `OnwayApp` / Tests）
-            // 不存在任何残留的分段引用；唯一编不过的位置在 T170 的 `HomeContent.swift`。
-            //
-            // 为什么不在本卡顺手把 `HomeContent` 也改了：它正被 T170 并行改造，
-            // 两边同时改同一个文件必然互相覆盖。
+        // T860（玻璃重设计 ④）：旧 `AppScreen(title: "")` 外壳（纯色 canvas + 隐藏导航栏）
+        // 换成玻璃页面骨架：`AppGlassCanvas` 底 + ScrollView 内容流。分段落进 `HomeContent`
+        // 内部（它同时是大标题 `Send` 的渲染点），底部悬浮条照旧走 `AppFooterBar`。
+        ZStack {
+            AppGlassCanvas()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
             HomeContent(
                 segment: segmentState,
                 onSelectSegment: { selected in
@@ -1030,33 +1012,47 @@ public struct HomeView: View {
                     path.append(.sendParcel)
                 }
             )
-        } footer: {
-            // 进行中小卡（T424）：刚提交完一单时贴在 TabBar 上方浮一层。
-            //
-            // 形态按用户最新定稿：**透明原生底栏上的浮层**，不加灰底横条——
-            // 底栏本身的透明化由 T427 恢复系统半透明材质，本卡不碰。
-            // 小卡只做轻浮层：半透明材质底 + 一行文案 + chevron，高度 ≤44。
-            // `AppScreen` 的 footer 走 `safeAreaInset(.bottom)`，内容自动避让、
-            // 键盘弹起时一起上顶，不需要手算避让高度。
-            //
-            // 没有在途单（`submittedOrderId == nil`）时整条不渲染：
-            // 小卡是「我刚发了单」的信号，不是常驻入口。
-            if submittedOrderId != nil {
-                inProgressCard
+                }
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.top, AppSpacing.lg)
+                .padding(.bottom, AppSpacing.xxl + AppSpacing.xxl)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            // T832/T829：发布成功后回承运首页 + Tab bar 上方悬浮卡「正在匹配订单」
-            // （只在承运段显示；Sender 的浮卡与它互不抢：各自按各自信号出现）。
-            // T843：整卡可点 → 匹配列表（`.carryAvailable`，恢复 T832 换新主页后丢的入口）。
-            if carryMatchingCardVisible, segmentState == .carry {
-                CarryMatchingCard(draft: carryOrderDraft, onTap: { path.append(.carryAvailable) })
-            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        // 整段藏起导航栏（T487）：大标题与导航栏底线、标准栏高都不留。
-        // 子页面（push 进来）会按自己的需要恢复导航栏 ——
-        // `.toolbar(.hidden)` 只在这一页生效，push 后子页有自己的栏。
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            AppFooterBar { homeFooter }
+        }
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
+    }
+
+    /// T860：首页底部悬浮条（进行中小卡 / 承运匹配卡）。
+    /// 旧写法挂在 `AppScreen` 的 footer 槽；换玻璃页壳后仍走 `AppFooterBar` +
+    /// `safeAreaInset(.bottom)` —— 悬浮位置与「只有有信号时才渲染」的规则不动。
+    @ViewBuilder
+    private var homeFooter: some View {
+        // 进行中小卡（T424）：刚提交完一单时贴在 TabBar 上方浮一层。
+        //
+        // 形态按用户最新定稿：**透明原生底栏上的浮层**，不加灰底横条——
+        // 底栏本身的透明化由 T427 恢复系统半透明材质，本卡不碰。
+        // 小卡只做轻浮层：半透明材质底 + 一行文案 + chevron，高度 ≤44。
+        // `AppScreen` 的 footer 走 `safeAreaInset(.bottom)`，内容自动避让、
+        // 键盘弹起时一起上顶，不需要手算避让高度。
+        //
+        // 没有在途单（`submittedOrderId == nil`）时整条不渲染：
+        // 小卡是「我刚发了单」的信号，不是常驻入口。
+        if submittedOrderId != nil {
+            inProgressCard
+        }
+        // T832/T829：发布成功后回承运首页 + Tab bar 上方悬浮卡「正在匹配订单」
+        // （只在承运段显示；Sender 的浮卡与它互不抢：各自按各自信号出现）。
+        // T843：整卡可点 → 匹配列表（`.carryAvailable`，恢复 T832 换新主页后丢的入口）。
+        if carryMatchingCardVisible, segmentState == .carry {
+            CarryMatchingCard(draft: carryOrderDraft, onTap: { path.append(.carryAvailable) })
+        }
     }
 
     /// 匹配悬浮卡（T697 拆层，T707 放大/可收窗）：状态标题 + 单号路线副行。
