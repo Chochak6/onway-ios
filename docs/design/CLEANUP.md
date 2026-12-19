@@ -28,14 +28,15 @@
 
 ---
 
-## 1. 删除清单（`git rm`，共 104 个文件，历史可恢复）
+## 1. 删除清单（`git rm`，共 103 个文件，历史可恢复）
 
-### 1.1 `docs/design/` 顶层旧设计文档（14 个）
+> 注：`docs/design/COMPONENTS.md` 原计划删除，因 CI「文档完整性」把 `docs/design/COMPONENTS.md` 列为必需文档（`.github/workflows/ci.yml`），T850 已恢复并**改写为现行组件规格 v2.0** 保留（见 §2）；旧版 v1.0 内容不再保留在现行树。
+
+### 1.1 `docs/design/` 顶层旧设计文档（13 个删除）
 
 | 路径 | 为什么删 |
 |---|---|
 | `docs/design/APPLE-UI-COMPONENTS.html` | 自称「Design System v3 · Apple Commercial Spec」，但仍是 390×844 画板、card 20 / input 12 / button 50、示例写着「Step 1 of 4 / Parcel details」——与当前 `AppRadius`（card 24 / input 14 / button 14、393×852）和当前三步流程都不一致 |
-| `docs/design/COMPONENTS.md` | v1.0 冻结于 2026-12-08 的 18 个组件规格，通篇引用已被推翻的 `DESIGN-SYSTEM.md` token；不含当前 `AppStepBar` / `AppSegmentedControl` / `AppChoiceGrid` / `AppPriceDock` 等在用组件 |
 | `docs/design/DESIGN-BRIEF.md` | 2026-12-08 初始基线（v0.1）：写「本期只做移动端（Flutter）」「390×844」；当前已锁定 iOS 原生 SwiftUI |
 | `docs/design/DESIGN-SYSTEM.md` | v1.0（2026-12-08）13 token 体系，开头自己标「§1 与 §6.1 已被推翻」；画板 390×844、13 个色值 token；当前 token 以 `OnwayUIKit/Tokens/` 为准 |
 | `docs/design/IA-FLOW.md` | v0.3（2026-12-10）28 条旧页面编号（A/B/C/O 组）与旧导航；与当前三 Tab + 首页「寄件/承运」分段 + 三步流程不一致 |
@@ -83,9 +84,10 @@
 | `docs/design/glass-shots/**` | 16 | **Lead 指示先保守保留**（旧 Liquid Glass 初版预览）。同样不作为当前 UI 依据，待后续决定 |
 | `docs/design/icons/**` | 16 | 当前图标源：15 个 SVG（`cargo-*` 9 个 + `vehicle-*` 6 个）与 `icon-sheet-vehicle-cargo.png`。当前源码 `OnwayUIKit/Tokens/AppIcon.swift` 仍在引用同名资源（`cargo-documents/parcel/box/fragile/other/food/furniture/electronics/clothing`、`vehicle-car/motorcycle/van/bicycle/walking/car-cargo`），且 `Media.xcassets` 内是对应拷贝——仍是现行图标资产 |
 | `docs/design/ICON-CATALOG.md` | 1 | **存疑暂留**：2026-12-08 的 33 个 SF Symbols 图标「名称/语义/尺寸/位置」目录；符号名本身可能仍在用，但文内引用的旧页面/旧五色体系已过时。拿不准不删，列疑点（见 §3） |
+| `docs/design/COMPONENTS.md` | 1 | **恢复并改写（T850）**：旧 v1.0（2026-12-08）已过时；因 `.github/workflows/ci.yml:127` 必需文档清单要求其必须存在，PR #297 CI「文档完整性」红。已按 `bb4cbec` 的 `OnwayUIKit/Tokens/` + `Primitives/`（29 原语）+ `Components/` + `Carry` 现行页面级组件重写为**现行组件规格 v2.0（2026-12-19）**：颜色/圆角/间距/字阶真值、每个组件用途/尺寸/圆角/token/关键态；顶部写明「以主干 bb4cbec 为准；旧版规格已随 T844 清理」并指向本文件。**CI 必需文档，不得删除** |
 | `docs/design/CLEANUP.md` | 1 | 本记录（新增） |
 
-**保留文件数**：`docs/design` 现有 83 个既有文件（glass-shots-v2 50 + glass-shots 16 + icons 16 + ICON-CATALOG.md 1）+ 本文件 = 84。
+**保留文件数**：`docs/design` 现有 84 个既有文件（glass-shots-v2 50 + glass-shots 16 + icons 16 + ICON-CATALOG.md 1 + COMPONENTS.md 1）+ 本文件 = 85。
 
 ---
 
@@ -102,14 +104,14 @@
 
 ## 4. 索引更新
 
-- `docs/README.md`：目录树移除已删除的 `screenshots/`；「相关文档」新增指向本记录与风格参考的说明；其余 `backend/_TEMPLATE.md`、`mobile/_TEMPLATE.md`、`api/BACKEND-SPEC.md`、`mobile/ARCHITECTURE.md`、`product/PRODUCT.md`、`DEVELOPMENT-WORKFLOW.md` 链接均仍有效。
+- `docs/README.md`：目录树移除已删除的 `screenshots/`；「相关文档」新增指向本记录与风格参考的说明，并新增 `design/COMPONENTS.md`（现行组件规格 v2.0，T850 恢复改写）；其余 `backend/_TEMPLATE.md`、`mobile/_TEMPLATE.md`、`api/BACKEND-SPEC.md`、`mobile/ARCHITECTURE.md`、`product/PRODUCT.md`、`DEVELOPMENT-WORKFLOW.md` 链接均仍有效。
 - `docs/design/README.md` 不存在（无需更新）。
 
 ## 5. 统计
 
 | 目录 | 清理前 | 删除 | 保留 |
 |---|---|---|---|
-| `docs/design`（顶层 + 4 子目录） | 107 | 24（顶层 14 + preview 10） | 83 + CLEANUP.md |
+| `docs/design`（顶层 + 4 子目录） | 107 | 23（顶层 13 + preview 10） | 84（含 T850 重写的 COMPONENTS.md）+ CLEANUP.md |
 | `docs/screenshots` | 45 | 45 | 0 |
 | `mobile_app/DesignPreview` | 35 | 35 | 0 |
-| **合计** | **187** | **104** | **83（+1 新文档）** |
+| **合计** | **187** | **103** | **84（+1 新文档 = 85）** |

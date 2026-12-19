@@ -141,3 +141,4 @@ docs/
 | [`product/PRODUCT.md`](product/PRODUCT.md) | 产品需求，12 个模块的依赖关系 |
 | [`DEVELOPMENT-WORKFLOW.md`](DEVELOPMENT-WORKFLOW.md) | 开发流程 |
 | [`design/CLEANUP.md`](design/CLEANUP.md) | 设计文档/旧截图/旧预览工程清理记录（基准 `bb4cbec`，2026-12-19）；含保留的风格参考目录说明 |
+| [`design/COMPONENTS.md`](design/COMPONENTS.md) | 现行组件规格 v2.0（2026-12-19 重写，T850；以 `bb4cbec` 的 `OnwayUIKit` 源码为准；CI 必需文档） |
