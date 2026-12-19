@@ -18,4 +18,3 @@
 #
 # 格式：Sources/OnwayUI/...swift:行号  # 理由｜到期｜跟踪卡
 Sources/OnwayUI/Orders/CancelOrderSheet.swift:147  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
-Sources/OnwayUI/Profile/AccountSubpages.swift:240  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802

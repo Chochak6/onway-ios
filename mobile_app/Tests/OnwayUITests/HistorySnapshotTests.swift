@@ -31,11 +31,14 @@ final class HistorySnapshotTests: XCTestCase {
     // MARK: - 脚手架
 
     private func stage<V: View>(_ view: V) -> some View {
-        view
-            .padding(.horizontal, AppSpacing.pageHorizontal)
-            .padding(.top, AppSpacing.lg)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
+        // T867 玻璃重设计：页面底换成 AppGlassCanvas（与 HistoryView 玻璃外壳一致）。
+        ZStack(alignment: .top) {
+            AppGlassCanvas()
+            view
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.top, AppSpacing.lg)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
     }
 
     // MARK: - 有数据态

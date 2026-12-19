@@ -19,14 +19,32 @@ public struct SavedRoutesView: View {
 
     private let routes: [RouteSummary]
 
+    @Environment(\.dismiss) private var dismiss
+
     public init(routes: [RouteSummary]) {
         self.routes = routes
     }
 
     public var body: some View {
-        AppScreen(title: SavedRoutesCopy.title) {
-            SavedRoutesContent(routes: routes)
+        ZStack(alignment: .top) {
+            AppGlassCanvas()
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                    AppGlassPageHeader(
+                        title: SavedRoutesCopy.title,
+                        backLabel: L10n.text("map.picker.back"),
+                        onBack: { dismiss() }
+                    )
+                    SavedRoutesContent(routes: routes)
+                }
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
         }
+        .modifier(GlassNavBarHiddenModifier())
     }
 }
 
@@ -52,11 +70,11 @@ public struct SavedRoutesContent: View {
     // MARK: 有数据态
 
     private func listContent(routes: [RouteSummary]) -> some View {
-        CardContainer(padding: .compact) {
+        CardContainer(padding: .compact, glass: .glass) {
             VStack(spacing: 0) {
                 ForEach(Array(routes.enumerated()), id: \.offset) { index, route in
                     AppListRow(
-                        symbol: AppIcon.Field.saved,
+                        glyph: .saved,
                         title: Self.routeName(for: route),
                         subtitle: Self.departureText(for: route)
                     )
@@ -64,7 +82,7 @@ public struct SavedRoutesContent: View {
                     .accessibilityElement(children: .combine)
 
                     if index < routes.count - 1 {
-                        AppFormDivider()
+                        AppFormDivider(glass: true)
                     }
                 }
             }
@@ -77,10 +95,10 @@ public struct SavedRoutesContent: View {
         EmptyStateView(
             variant: .noData,
             title: SavedRoutesCopy.emptyTitle,
-            message: SavedRoutesCopy.emptyBody
+            message: SavedRoutesCopy.emptyBody,
+            style: .glass
         )
         .frame(maxWidth: .infinity)
-        .padding(.top, AppSpacing.xxl)
     }
 
 

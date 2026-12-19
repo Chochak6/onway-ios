@@ -10,9 +10,11 @@ enum HomeRoute: Hashable {
     case sendReview
     /// `/carry/order/capacity` —— Carrier 三步 ① 运力（Step 1 of 3，T832）
     case carryOrderCapacity
-    /// `/carry/order/time` —— Carrier 三步 ② 时间（Step 2 of 3，T832）
+    /// `/carry/order/time` —— Carrier 4 步 ② 时间（Step 2 of 4，T832/T865）
     case carryOrderTime
-    /// `/carry/order/review` —— Carrier 三步 ③ 核对与发布（Step 3 of 3，T832）
+    /// `/carry/order/contact` —— Carrier 4 步 ③ 联系信息（Step 3 of 4，T865）
+    case carryOrderContact
+    /// `/carry/order/review` —— Carrier 4 步 ④ 核对与发布（Step 4 of 4，T832/T865）
     case carryOrderReview
     /// `/carry/jobs` —— C4 可接任务列表（T585 接线）
     case carryAvailable

@@ -681,7 +681,10 @@ public struct HomeView: View {
                         onSelectDispatchMode: { mode in
                             carryOrderDraft.dispatchMode = mode
                         },
-                        onNext: advanceToCarryOrderCapacity
+                        onNext: advanceToCarryOrderCapacity,
+                        onSwitchToSend: { segmentState = .send },
+                        onSavedRoutes: { path.append(.savedRoutes) },
+                        onHistory: { path.append(.history) }
                     )
                 },
                 pickup: pickupAddress,
@@ -1199,6 +1202,11 @@ public struct HomeView: View {
         case .carryOrderTime:
             CarryOrderStep2View(initial: carryOrderDraft) { draft in
                 carryOrderDraft = draft
+                path.append(.carryOrderContact)
+            }
+        case .carryOrderContact:
+            CarryOrderContactView(initial: carryOrderDraft) { draft in
+                carryOrderDraft = draft
                 path.append(.carryOrderReview)
             }
         case .carryOrderReview:
@@ -1337,6 +1345,8 @@ public struct HomeView: View {
         switch type {
         case .motorcycle: return .motorcycle
         case .sedan: return .car
+        case .walking: return .walking
+        case .cycling: return .bicycle
         default: return .van
         }
     }

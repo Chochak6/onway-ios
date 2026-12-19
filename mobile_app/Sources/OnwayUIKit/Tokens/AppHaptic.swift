@@ -1,15 +1,3 @@
-// OnwayUIKit —— 设计 token：触觉反馈
-//
-// 全项目触觉反馈的**唯一来源**。页面与组件不得直接调
-// UIImpactFeedbackGenerator / UINotificationFeedbackGenerator，
-// 统一通过 .appHaptic(_:trigger:) 走 SwiftUI 原生 sensoryFeedback。
-// 参考：DESIGN-SYSTEM.md token 约定（触觉同属设计 token，全走 token 不写魔法值）
-//
-// 用 SwiftUI sensoryFeedback（iOS 17+）而非 UIKit generator 的原因：
-// 1. 项目 SwiftUI 优先，最低 iOS 26，无需 UIImpactFeedbackGenerator fallback
-// 2. sensoryFeedback 由系统按场景调度，比手动 generator 更符合 HIG
-// 3. 声明式触发（trigger 变化才触发），避免重复触发与生命周期问题
-
 import SwiftUI
 
 /// 触觉反馈类型 token。每个 case 对应一个系统 SensoryFeedback 值。
@@ -41,9 +29,6 @@ public enum AppHaptic {
 }
 
 public extension View {
-    /// 挂上触觉反馈：`trigger` 值发生变化时按 `haptic` 对应的系统触觉振动一次。
-    ///
-    /// - 用法：`.appHaptic(.success, trigger: viewModel.submitSucceeded)`
     func appHaptic(_ haptic: AppHaptic, trigger: some Equatable) -> some View {
         sensoryFeedback(haptic.sensoryFeedback, trigger: trigger)
     }

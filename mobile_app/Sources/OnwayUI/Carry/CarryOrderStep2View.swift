@@ -23,38 +23,44 @@ public struct CarryOrderStep2Content: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            AppStepBar(current: 2, total: 3)
-
             modeControl
 
-            CardContainer {
+            CardContainer(glass: .glass) {
                 VStack(alignment: .leading, spacing: AppSpacing.lg) {
                     if draft.timeMode == .exact {
                         AppDatePicker(
                             label: CarryOrderCopy.dateLabel,
                             selection: exactBinding,
-                            mode: .dateTime
+                            mode: .dateTime,
+                            glass: true
                         )
                     } else {
                         AppDatePicker(
                             label: CarryOrderCopy.earliestLabel,
                             selection: earliestBinding,
-                            mode: .dateTime
+                            mode: .dateTime,
+                            glass: true
                         )
                         AppDatePicker(
                             label: CarryOrderCopy.latestLabel,
                             selection: latestBinding,
                             mode: .dateTime,
-                            errorMessage: timeErrorMessage
+                            errorMessage: timeErrorMessage,
+                            glass: true
                         )
                     }
                 }
             }
+
+            Text(CarryOrderCopy.timeWindowHint)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.ink2)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: - 模式分段
+    // MARK: - 模式分段（玻璃档）
 
     private var modeControl: some View {
         AppSegmentedControl(
@@ -65,6 +71,7 @@ public struct CarryOrderStep2Content: View {
                 )
             },
             selection: draft.timeMode,
+            glass: true,
             onSelect: selectMode
         )
     }
@@ -110,7 +117,7 @@ public struct CarryOrderStep2Content: View {
     }
 }
 
-// MARK: - 页面外壳（AppScreen / 底部主按钮 / 导航）
+// MARK: - 页面外壳（SendGlassScreen 玻璃壳 / 底部「继续」/ 隐藏 TabBar）
 
 public struct CarryOrderStep2View: View {
 
@@ -143,22 +150,29 @@ public struct CarryOrderStep2View: View {
     }
 
     public var body: some View {
-        AppScreen(
+        SendGlassScreen(
             title: CarryOrderCopy.step2Title,
             subtitle: CarryOrderCopy.step2Subtitle,
+            step: AppGlassPageStep(current: 2, total: 4),
+            backLabel: CarryOrderCopy.back,
             content: {
                 CarryOrderStep2Content(draft: $draft)
             },
             footer: {
                 VStack(alignment: .center, spacing: AppSpacing.sm) {
-                    AppButton(CarryOrderCopy.continue, style: .primary, isEnabled: isNextEnabled) {
+                    AppButton(
+                        CarryOrderCopy.continue,
+                        style: .primary,
+                        isEnabled: isNextEnabled,
+                        glass: true
+                    ) {
                         guard isNextEnabled else { return }
                         onNext(draft)
                     }
                     if let blocker = draft.timeBlocker {
                         Text(L10n.text(blocker.messageKey))
-                            .font(AppFont.footnote)
-                            .foregroundStyle(AppColor.textSecondary)
+                            .appGlassType(.t13)
+                            .foregroundStyle(AppGlassColor.ink2)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     }

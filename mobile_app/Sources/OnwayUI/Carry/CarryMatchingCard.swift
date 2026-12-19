@@ -8,22 +8,18 @@ public struct CarryMatchingCard: View {
     private let referenceDate: Date
     private let onTap: () -> Void
 
-    // MARK: - 设计稿度量（§7.5 原值，集中声明）
+    // MARK: - 设计稿度量（集中声明）
 
     private enum Metrics {
-        static let radius: CGFloat = 20
         static let paddingV: CGFloat = 14
         static let paddingH: CGFloat = 16
         static let iconTile: CGFloat = 40
         static let iconTileRadius: CGFloat = 12
+        static let iconSize: CGFloat = 20
         static let titleGap: CGFloat = 2
-        static let shadowRadius: CGFloat = 12
-        static let shadowY: CGFloat = 4
-        static let shadowOpacity: Double = 0.10
+        static let chevronSize: CGFloat = 14
         static let chevronWidth: CGFloat = 18
     }
-
-    private static let matchingSymbol = "arrow.triangle.2.circlepath"
 
     public init(
         draft: CarryOrderDraft,
@@ -49,21 +45,22 @@ public struct CarryMatchingCard: View {
 
             VStack(alignment: .leading, spacing: Metrics.titleGap) {
                 Text(CarryOrderCopy.matchingTitle)
-                    .font(AppFont.body.weight(.semibold))
-                    .foregroundStyle(AppColor.textPrimary)
+                    .appGlassType(.t17)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(AppGlassColor.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
 
                 Text(routeLine)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(detailLine)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .minimumScaleFactor(0.8)
@@ -71,42 +68,27 @@ public struct CarryMatchingCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .layoutPriority(1)
 
-            Image(systemName: AppIcon.Nav.forward)
-                .font(AppFont.body.weight(.medium))
-                .foregroundStyle(AppColor.textDisabled)
+            AppGlyphView(.chevronRight, size: Metrics.chevronSize, weight: .semibold)
+                .foregroundStyle(AppGlassColor.ink3)
                 .frame(width: Metrics.chevronWidth)
                 .accessibilityHidden(true)
         }
         .padding(.vertical, Metrics.paddingV)
         .padding(.horizontal, Metrics.paddingH)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous)
-                .fill(AppColor.surface)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous)
-                .strokeBorder(AppColor.border, lineWidth: AppStroke.hairline)
-        }
-        .shadow(
-            color: AppColor.textPrimary.opacity(Metrics.shadowOpacity),
-            radius: Metrics.shadowRadius,
-            x: 0,
-            y: Metrics.shadowY
-        )
+        .glassSurface(.glassStrong, radius: AppGlassRadius.card)
         .contentShape(Rectangle())
     }
 
-    // MARK: - 图标托
+    // MARK: - 图标托（40×40 / 圆角 12 / soft 底 + teal 循环箭头）
 
     private var iconTile: some View {
-        Image(systemName: Self.matchingSymbol)
-            .font(AppFont.title.weight(.semibold))
-            .foregroundStyle(AppColor.primary)
+        AppGlyphView(.retry, size: Metrics.iconSize, weight: .semibold)
+            .foregroundStyle(AppGlassColor.teal)
             .frame(width: Metrics.iconTile, height: Metrics.iconTile)
             .background {
                 RoundedRectangle(cornerRadius: Metrics.iconTileRadius, style: .continuous)
-                    .fill(AppColor.primaryContainerSoft)
+                    .fill(AppGlassColor.soft)
             }
             .accessibilityHidden(true)
     }

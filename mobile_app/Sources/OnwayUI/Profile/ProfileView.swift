@@ -94,24 +94,24 @@ public struct ProfileContent: View {
     // MARK: 身份 + 数据
 
     private var identityCard: some View {
-        CardContainer {
+        CardContainer(glass: .glass) {
             VStack(alignment: .leading, spacing: AppSpacing.md) {
                 HStack(spacing: AppSpacing.md) {
                     avatar
 
                     VStack(alignment: .leading, spacing: AppSpacing.xs) {
                         Text(ProfileSampleData.userName)
-                            .font(AppFont.title)
-                            .foregroundStyle(AppColor.textPrimary)
+                            .appGlassType(.t22)
+                            .foregroundStyle(AppGlassColor.ink)
                         Text(ProfileSampleData.userEmail)
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppColor.textSecondary)
+                            .appGlassType(.t13)
+                            .foregroundStyle(AppGlassColor.ink2)
                     }
 
                     Spacer(minLength: 0)
                 }
 
-                AppFormDivider()
+                AppFormDivider(glass: true)
 
                 statsRow
             }
@@ -120,10 +120,10 @@ public struct ProfileContent: View {
 
     private var avatar: some View {
         Text(ProfileSampleData.initial)
-            .font(AppFont.title)
-            .foregroundStyle(AppColor.textSecondary)
+            .font(AppGlassType.t22.font)
+            .foregroundStyle(AppGlassColor.btnInk)
             .frame(width: AppTile.size * 2, height: AppTile.size * 2)
-            .background(AppColor.tileFill, in: Circle())
+            .background(AppGlassColor.teal, in: Circle())
             // 名字就在右边，读屏再念一遍首字母只是噪声。
             .accessibilityHidden(true)
     }
@@ -141,19 +141,19 @@ public struct ProfileContent: View {
     private func stat(label: String, value: String) -> some View {
         VStack(spacing: AppSpacing.xs) {
             Text(value)
-                .font(AppFont.headline)
+                .appGlassType(.t22)
                 .monospacedDigit()
-                .foregroundStyle(AppColor.textPrimary)
+                .foregroundStyle(AppGlassColor.ink)
             Text(label)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.ink2)
         }
         .frame(maxWidth: .infinity)
     }
 
     private var statSeparator: some View {
         Rectangle()
-            .fill(AppColor.border)
+            .fill(AppGlassColor.strip)
             .frame(width: 0.5, height: AppSpacing.xl)
     }
 
@@ -161,15 +161,15 @@ public struct ProfileContent: View {
 
     private var accountSection: some View {
         settingsSection(title: MeCopy.sectionAccount) {
-            settingsLink(symbol: AppIcon.Field.timeline, title: MeCopy.rowOrderHistory) {
+            settingsLink(glyph: .timeline, title: MeCopy.rowOrderHistory) {
                 OrderHistoryPage()
             }
-            AppFormDivider()
-            settingsLink(symbol: AppIcon.Field.money, title: MeCopy.rowPaymentMethod) {
+            AppFormDivider(glass: true)
+            settingsLink(glyph: .money, title: MeCopy.rowPaymentMethod) {
                 PaymentMethodPage()
             }
-            AppFormDivider()
-            settingsLink(symbol: AppIcon.Field.notify, title: MeCopy.rowNotifications) {
+            AppFormDivider(glass: true)
+            settingsLink(glyph: .notify, title: MeCopy.rowNotifications) {
                 NotificationsPage()
             }
         }
@@ -177,15 +177,15 @@ public struct ProfileContent: View {
 
     private var supportSection: some View {
         settingsSection(title: MeCopy.sectionSupport) {
-            settingsLink(symbol: AppIcon.Field.settings, title: MeCopy.rowHelp) {
+            settingsLink(glyph: .settings, title: MeCopy.rowHelp) {
                 HelpPage()
             }
-            AppFormDivider()
-            settingsLink(symbol: AppIcon.Field.lock, title: MeCopy.rowPrivacy) {
+            AppFormDivider(glass: true)
+            settingsLink(glyph: .lock, title: MeCopy.rowPrivacy) {
                 PrivacyPage()
             }
-            AppFormDivider()
-            settingsLink(symbol: AppIcon.Field.info, title: MeCopy.rowAbout) {
+            AppFormDivider(glass: true)
+            settingsLink(glyph: .info, title: MeCopy.rowAbout) {
                 AboutPage()
             }
         }
@@ -196,9 +196,9 @@ public struct ProfileContent: View {
         @ViewBuilder rows: () -> Rows
     ) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
-            SectionHeader(title)
+            SectionHeader(title, glass: true)
 
-            CardContainer(padding: .compact) {
+            CardContainer(padding: .compact, glass: .glass) {
                 VStack(spacing: 0) {
                     rows()
                 }
@@ -207,7 +207,7 @@ public struct ProfileContent: View {
     }
 
     private func settingsLink<Destination: View>(
-        symbol: String,
+        glyph: AppGlyph,
         title: String,
         @ViewBuilder destination: () -> Destination
     ) -> some View {
@@ -215,7 +215,7 @@ public struct ProfileContent: View {
             destination()
         } label: {
             AppListRow(
-                symbol: symbol,
+                glyph: glyph,
                 title: title,
                 showsChevron: true
             )
@@ -227,7 +227,7 @@ public struct ProfileContent: View {
     // MARK: 退出
 
     private var signOutButton: some View {
-        AppButton(MeCopy.actionSignOut, style: .secondary) {
+        AppButton(MeCopy.actionSignOut, style: .secondary, glass: true) {
             onSignOut()
         }
         .padding(.top, AppSpacing.xs)
@@ -238,11 +238,11 @@ public struct ProfileContent: View {
     private var footerNotes: some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             Text(MeCopy.noteCashOnly)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.ink2)
             Text(MeCopy.version)
-                .font(AppFont.captionSmall)
-                .foregroundStyle(AppColor.textDisabled)
+                .appGlassType(.t11)
+                .foregroundStyle(AppGlassColor.ink3)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -261,9 +261,24 @@ public struct ProfileView: View {
 
     public var body: some View {
         NavigationStack {
-            AppScreen(title: L10n.text("me.title")) {
-                ProfileContent(onSignOut: onSignOut)
+            ZStack(alignment: .top) {
+                AppGlassCanvas()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                        AppGlassPageHeader(
+                            title: L10n.text("me.title"),
+                            backLabel: L10n.text("map.picker.back")
+                        )
+                        ProfileContent(onSignOut: onSignOut)
+                    }
+                    .padding(.horizontal, AppSpacing.pageHorizontal)
+                    .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
             }
+            .modifier(GlassNavBarHiddenModifier())
         }
     }
 }

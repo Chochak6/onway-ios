@@ -24,14 +24,32 @@ public struct HistoryView: View {
 
     private let orders: [OrdersListOrder]
 
+    @Environment(\.dismiss) private var dismiss
+
     public init(orders: [OrdersListOrder]) {
         self.orders = orders
     }
 
     public var body: some View {
-        AppScreen(title: HistoryCopy.title) {
-            HistoryContent(orders: orders)
+        ZStack(alignment: .top) {
+            AppGlassCanvas()
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                    AppGlassPageHeader(
+                        title: HistoryCopy.title,
+                        backLabel: L10n.text("map.picker.back"),
+                        onBack: { dismiss() }
+                    )
+                    HistoryContent(orders: orders)
+                }
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
         }
+        .modifier(GlassNavBarHiddenModifier())
     }
 }
 
@@ -70,9 +88,9 @@ public struct HistoryContent: View {
         EmptyStateView(
             variant: .noData,
             title: HistoryCopy.emptyTitle,
-            message: HistoryCopy.emptyBody
+            message: HistoryCopy.emptyBody,
+            style: .glass
         )
         .frame(maxWidth: .infinity)
-        .padding(.top, AppSpacing.xxl)
     }
 }
