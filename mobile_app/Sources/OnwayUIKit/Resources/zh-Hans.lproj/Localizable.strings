@@ -212,6 +212,110 @@
 	<string>本月</string>
 	<key>carry.home.willingToCarry</key>
 	<string>可承载</string>
+	<key>carry.order.capacity.custom</key>
+	<string>自定义</string>
+	<key>carry.order.capacity.hint</key>
+	<string>请填写车型与可载容量后继续</string>
+	<key>carry.order.capacity.kg20</key>
+	<string>20 kg</string>
+	<key>carry.order.capacity.kg5</key>
+	<string>5 kg</string>
+	<key>carry.order.capacity.mustBePositive</key>
+	<string>容量必须大于 0</string>
+	<key>carry.order.capacity.under1kg</key>
+	<string>&lt;1 kg</string>
+	<key>carry.order.continue</key>
+	<string>继续</string>
+	<key>carry.order.count.decrease</key>
+	<string>减少件数</string>
+	<key>carry.order.count.increase</key>
+	<string>增加件数</string>
+	<key>carry.order.dispatch.charter</key>
+	<string>专车</string>
+	<key>carry.order.dispatch.label</key>
+	<string>发车方式</string>
+	<key>carry.order.dispatch.pooled</key>
+	<string>拼车</string>
+	<key>carry.order.field.capacity</key>
+	<string>可载容量</string>
+	<key>carry.order.field.departureTime</key>
+	<string>出发时间</string>
+	<key>carry.order.field.note</key>
+	<string>备注</string>
+	<key>carry.order.field.offeredPrice</key>
+	<string>推荐收益</string>
+	<key>carry.order.field.parcelCount</key>
+	<string>件数</string>
+	<key>carry.order.field.restrictions</key>
+	<string>可带限制</string>
+	<key>carry.order.field.vehicleSize</key>
+	<string>车型</string>
+	<key>carry.order.field.vehicleType</key>
+	<string>车辆类型</string>
+	<key>carry.order.home.hint</key>
+	<string>设置好路线与运力后即可发布</string>
+	<key>carry.order.matching.title</key>
+	<string>正在匹配订单</string>
+	<key>carry.order.next</key>
+	<string>下一步</string>
+	<key>carry.order.note.placeholder</key>
+	<string>添加备注（可选）</string>
+	<key>carry.order.note.tooLong</key>
+	<string>备注太长（最多 500 字）</string>
+	<key>carry.order.publish</key>
+	<string>发布路线</string>
+	<key>carry.order.publishFailed</key>
+	<string>路线没发出去，请重试</string>
+	<key>carry.order.publishing</key>
+	<string>发布中…</string>
+	<key>carry.order.review.hint</key>
+	<string>请返回检查未填的信息</string>
+	<key>carry.order.review.routeDetails</key>
+	<string>路线详情</string>
+	<key>carry.order.step1.caption</key>
+	<string>这些信息有助于匹配顺路的寄件请求。</string>
+	<key>carry.order.step1.subtitle</key>
+	<string>第 1 步，共 3 步</string>
+	<key>carry.order.step1.title</key>
+	<string>运力</string>
+	<key>carry.order.step2.subtitle</key>
+	<string>第 2 步，共 3 步</string>
+	<key>carry.order.step2.title</key>
+	<string>时间</string>
+	<key>carry.order.step3.subtitle</key>
+	<string>第 3 步，共 3 步</string>
+	<key>carry.order.step3.title</key>
+	<string>核对</string>
+	<key>carry.order.time.hint</key>
+	<string>请选择出发时间后继续</string>
+	<key>carry.order.time.latestBeforeEarliest</key>
+	<string>最晚时间不能早于最早时间</string>
+	<key>carry.order.vehicleSize.large</key>
+	<string>大型</string>
+	<key>carry.order.vehicleSize.large.short</key>
+	<string>大</string>
+	<key>carry.order.vehicleSize.medium</key>
+	<string>中型</string>
+	<key>carry.order.vehicleSize.medium.short</key>
+	<string>中</string>
+	<key>carry.order.vehicleSize.small</key>
+	<string>小型</string>
+	<key>carry.order.vehicleSize.small.short</key>
+	<string>小</string>
+	<key>carry.order.vehicleSize.van</key>
+	<string>厢货</string>
+	<key>carry.order.vehicleSize.van.short</key>
+	<string>厢</string>
+	<key>carry.order.vehicleType.cargoVan</key>
+	<string>厢货</string>
+	<key>carry.order.vehicleType.fourWheel</key>
+	<string>四轮</string>
+	<key>carry.order.vehicleType.miniCargoVan</key>
+	<string>小厢货</string>
+	<key>carry.order.vehicleType.motorcycle</key>
+	<string>摩托车</string>
+	<key>carry.order.vehicleType.sedan</key>
+	<string>轿车</string>
 	<key>carry.progress.advance.delivered</key>
 	<string>确认送达</string>
 	<key>carry.progress.advance.failed</key>
