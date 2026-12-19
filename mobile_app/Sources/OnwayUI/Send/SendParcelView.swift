@@ -21,6 +21,150 @@ import SwiftUI
 import OnwayDomain
 import OnwayUIKit
 import Foundation
+#if canImport(UIKit)
+import UIKit
+#endif
+#if canImport(Combine)
+import Combine
+#endif
+
+// MARK: - T861：寄件三步玻璃页共用外壳
+
+/// 玻璃页外壳：`AppGlassCanvas` 底 + `ScrollView` + `AppGlassPageHeader`（T869 玻璃页头）
+/// + `AppFooterBar` footer。替代旧 `AppScreen` 的系统导航栏 chrome；内容层与 footer 之间的
+/// 交互/校验/回调全部由各页原样传入。
+///
+/// 键盘口径与 `AppScreen` 的 T840 修复一致：根尊重键盘（ScrollView 自动缩/滚聚焦框），
+/// footer 仍留在 `safeAreaInset`，键盘可见时用同一套纯函数把 footer 钉回物理屏底
+///（T640/T655：不随键盘上浮），收起归 0。macOS 测试宿主无键盘 → offset 恒 0。
+struct SendGlassScreen<Content: View, Footer: View>: View {
+
+    private let title: String
+    private let subtitle: String?
+    private let step: AppGlassPageStep?
+    private let backLabel: String
+    /// false = 不画 `AppGlassPageHeader`（核对页用居中 inline 标题 + 返回圆钮，自绘在 content 顶部）。
+    private let showsHeader: Bool
+    private let content: Content
+    private let footer: Footer
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var footerKeyboardOffset: CGFloat = 0
+
+    init(
+        title: String,
+        subtitle: String? = nil,
+        step: AppGlassPageStep? = nil,
+        backLabel: String,
+        showsHeader: Bool = true,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder footer: () -> Footer = { EmptyView() }
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.step = step
+        self.backLabel = backLabel
+        self.showsHeader = showsHeader
+        self.content = content()
+        self.footer = footer()
+    }
+
+    private var hasFooter: Bool { Footer.self != EmptyView.self }
+
+    var body: some View {
+        ZStack {
+            AppGlassCanvas()
+            ScrollView { stack }
+                .scrollIndicators(.hidden)
+                .scrollDismissesKeyboard(.interactively)
+                .scrollBounceBehavior(.basedOnSize)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if hasFooter {
+                        AppFooterBar { footer }
+                            .offset(y: footerKeyboardOffset)
+                    }
+                }
+                #if os(iOS)
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+                    updateFooterKeyboardOffset(from: note)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                    updateFooterKeyboardOffset(from: note)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { note in
+                    resetFooterKeyboardOffset(from: note)
+                }
+                #endif
+        }
+        #if os(iOS)
+        // 玻璃页自带 AppGlassPageHeader / 自绘 inline 页头（AppGlassBackButton），
+        // 不再用系统导航栏：隐藏它（旧 AppScreen 用系统栏，所以旧页没有本行）。
+        .toolbar(.hidden, for: .navigationBar)
+        #endif
+    }
+
+    private var stack: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            if showsHeader {
+                AppGlassPageHeader(
+                    title: title,
+                    subtitle: subtitle,
+                    step: step,
+                    backLabel: backLabel,
+                    onBack: { dismiss() }
+                )
+            }
+            content
+        }
+        .padding(.horizontal, AppSpacing.pageHorizontal)
+        .padding(.top, AppSpacing.sm)
+        .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    #if os(iOS)
+    private static func keyboardAnimationDuration(from notification: Notification) -> Double {
+        (notification.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? NSNumber)?.doubleValue ?? 0.25
+    }
+
+    /// 与 `AppScreen.footerKeyboardOffset` 同一纯函数（footer 被键盘安全区顶到键盘顶后，回物理屏底）。
+    private static func footerOffset(
+        keyboardFrameInWindow: CGRect,
+        windowBounds: CGRect,
+        windowBottomSafeArea: CGFloat
+    ) -> CGFloat {
+        guard keyboardFrameInWindow.width >= windowBounds.width - 1 else { return 0 }
+        let overlap = windowBounds.maxY - keyboardFrameInWindow.minY
+        guard overlap > windowBottomSafeArea else { return 0 }
+        return overlap - windowBottomSafeArea
+    }
+
+    private func updateFooterKeyboardOffset(from notification: Notification) {
+        guard hasFooter,
+              let window = UIApplication.shared.connectedScenes
+                  .compactMap({ $0 as? UIWindowScene })
+                  .flatMap(\.windows)
+                  .first(where: { $0.isKeyWindow }),
+              let screenFrame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+        else { return }
+        let duration = Self.keyboardAnimationDuration(from: notification)
+        let frameInWindow = window.convert(screenFrame, from: nil)
+        let target = Self.footerOffset(
+            keyboardFrameInWindow: frameInWindow,
+            windowBounds: window.bounds,
+            windowBottomSafeArea: window.safeAreaInsets.bottom
+        )
+        guard target != footerKeyboardOffset else { return }
+        withAnimation(.easeOut(duration: duration)) { footerKeyboardOffset = target }
+    }
+
+    private func resetFooterKeyboardOffset(from notification: Notification) {
+        guard footerKeyboardOffset != 0 else { return }
+        let duration = Self.keyboardAnimationDuration(from: notification)
+        withAnimation(.easeOut(duration: duration)) { footerKeyboardOffset = 0 }
+    }
+    #endif
+}
 
 // MARK: - 包裹尺寸
 
@@ -477,12 +621,10 @@ public struct SendParcelContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            // T732：三步流程（Sender v3）——顶部三格进度 + 说明句。
-            AppStepBar(current: 1, total: 3)
-
+            // T861：三步进度条已移入玻璃页头（SendGlassScreen → AppGlassPageHeader → AppStepBar(glass: true)）。
             Text(SendParcelCopy.caption)
-                .font(AppFont.subheadline)
-                .foregroundStyle(AppColor.textSecondary)
+                .appGlassType(.t15)
+                .foregroundStyle(AppGlassColor.ink2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -526,7 +668,8 @@ public struct SendParcelContent: View {
             // Item type 胶囊 Documents / Parcel / Fragile / Box / Other。
             // 仅本页传覆盖值；Carry 等旧调用不传 → 组件默认旧序与旧基线零变化。
             sectionOrder: [.size, .kind, .weight],
-            kindOrder: ["documents", "parcel", "fragile", "box", "other"]
+            kindOrder: ["documents", "parcel", "fragile", "box", "other"],
+            glass: true
         )
     }
 
@@ -590,13 +733,12 @@ public struct SendParcelContent: View {
                parcelName: otherName
            ) {
             HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-                Image(systemName: AppIcon.Field.info)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
+                AppGlyphView(.info, size: 13, weight: .regular)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .accessibilityHidden(true)
                 Text(L10n.text(blocker.messageKey))
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -661,9 +803,11 @@ public struct SendParcelView: View {
     }
 
     public var body: some View {
-        AppScreen(
+        SendGlassScreen(
             title: SendParcelCopy.title,
             subtitle: SendParcelCopy.subtitle,
+            step: AppGlassPageStep(current: 1, total: 3),
+            backLabel: L10n.text("map.picker.back"),
             content: {
                 SendParcelContent(
                     kind: $kind,
@@ -690,7 +834,7 @@ public struct SendParcelView: View {
                 // 新位置：`AppScreen` 的 `safeAreaInset(edge: .bottom)`。
                 // 键盘弹出时系统把整条底栏顶到键盘上方，按钮与键盘距离恒定；
                 // 键盘收起时回到底部安全区。平台行为，不靠手算补偿量。
-                AppButton(SendParcelCopy.nextTitle, isEnabled: isNextEnabled) {
+                AppButton(SendParcelCopy.nextTitle, isEnabled: isNextEnabled, glass: true) {
                     hasAttemptedNext = true
                     // 双保险：即使有人把按钮的 isEnabled 接错，这里也不会在非法状态下前进。
                     guard isNextEnabled else { return }
