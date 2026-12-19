@@ -402,11 +402,20 @@ if [ -d Sources/OnwayUI ]; then
          "用 OnwayUIKit 的 AppColor / AppFont / AppSpacing token"
   fi
 
-  # G-14 页面不得直接写 Button / TextField，必须用 AppButton / AppTextField
-  if grep -rn --include="*.swift" -E '^[^/]*\b(Button|TextField|SecureField)\s*\(' Sources/OnwayUI/ 2>/dev/null | grep -v '^[^:]*:[0-9]*: *//' | grep -v 'AppButton\|AppTextField'; then
-    fail "页面层不得直接使用 Button / TextField 原生构造" \
-         "各页自己写按钮会让禁用态、加载态、触控高度不一致" \
-         "用 OnwayUIKit 的 AppButton / AppTextField"
+  # ── G-14 页面层不得裸写原生控件 / 不得用 onTapGesture 伪装按钮（T803 修盲区）──
+  #
+  # 旧正则只认括号写法 `\b(Button|TextField|SecureField)\s*\(`，而页面实际写的是
+  # SwiftUI 尾随闭包 `Button { ... }`，于是 30+ 处裸原生控件全部漏过、门禁假绿。
+  # 现在判据在 scripts/lint-g14-native-controls.py（纯 Python 可单测）：
+  #   抓 Button( / Button { / TextField( / SecureField( / Toggle( / Toggle { /
+  #     Picker( / Picker { / DatePicker( / DatePicker { / onTapGesture；
+  #   排除注释行；OnwayUIKit/ 原语层整体豁免（原语就是要包原生控件）。
+  # 历史欠账用 scripts/g14-known-violations.txt 按 文件:行号 显式登记（理由/到期/跟踪卡），
+  # 未登记命中即红、已修好未删行也红；门禁不降级、不静默放过，也绝不把正则放宽。
+  if ! python3 scripts/lint-g14-native-controls.py; then
+    fail "页面层不得直接使用原生控件构造（Button { / Toggle { / Picker { / DatePicker { / onTapGesture 伪装按钮）" \
+         "各页自己写按钮与开关会让禁用态、加载态、触控高度、无障碍语义各页不一致；onTapGesture 伪装按钮还会丢双击与读屏的按钮角色" \
+         "改用 OnwayUIKit 原语（AppButton / AppTextField / AppToggle / AppPicker / AppDatePicker / AppListRow / CardContainer）；既有欠账按 文件:行号 在 scripts/g14-known-violations.txt 显式登记（带理由、到期、跟踪卡）"
   fi
 
   # G-15 裸数值间距
