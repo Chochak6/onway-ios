@@ -27,7 +27,7 @@ final class OrderProgressSnapshotTests: XCTestCase {
             .padding(.horizontal, AppSpacing.lg)
             .padding(.vertical, AppSpacing.lg)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
+            .background(AppGlassCanvas())
             .environment(\.colorScheme, scheme)
     }
 
@@ -62,7 +62,7 @@ final class OrderProgressSnapshotTests: XCTestCase {
         try SnapshotHarness.assert(
             view,
             name: "OrderProgressContent_accepted",
-            size: CGSize(width: width + 32, height: 560)
+            size: CGSize(width: width + 32, height: 720)
         )
     }
 
@@ -78,7 +78,7 @@ final class OrderProgressSnapshotTests: XCTestCase {
         try SnapshotHarness.assert(
             view,
             name: "OrderProgressContent_inTransit",
-            size: CGSize(width: width + 32, height: 560)
+            size: CGSize(width: width + 32, height: 720)
         )
     }
 
@@ -94,7 +94,7 @@ final class OrderProgressSnapshotTests: XCTestCase {
         try SnapshotHarness.assert(
             view,
             name: "OrderProgressContent_delivered",
-            size: CGSize(width: width + 32, height: 520)
+            size: CGSize(width: width + 32, height: 600)
         )
     }
 }
