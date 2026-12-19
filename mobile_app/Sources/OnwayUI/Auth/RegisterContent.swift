@@ -67,119 +67,93 @@ public struct RegisterContent: View {
     // MARK: - Body
 
     public var body: some View {
-        // ⚠️ 主按钮**不在**这里 —— 它移到了 `RegisterView` 的 AppScreen footer 闭包
-        //   （T171）。按钮放在内容流里时，位置 = f(内容总高度)，键盘一挤压就漂移，
-        //   实测被盖住 83pt。底栏走 safeAreaInset(edge: .bottom)，
-        //   位置相对键盘恒定，是平台行为，不靠任何手算补偿量。
-        VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            formCard
-            signInRow
+        // T859 玻璃重设计（pages/02-auth-register）：
+        //   大标题 `t40` ink → 四个独立 `AppTextField(glass:)` 玻璃槽（标签在槽上方）
+        //   → 阶段提示玻璃卡（已建账号但自动登录失败 / 409 等，逻辑与文案不变）。
+        // 注册入口（signInRow）移到外壳 footer 主按钮下方，与新设计页面底部一致。
+        VStack(alignment: .leading, spacing: 0) {
+            glassTitle
+            formFields
+                .padding(.top, AppSpacing.xxl)
             phaseSection
+                .padding(.top, AppSpacing.lg)
         }
+        .padding(.top, AppSpacing.xl)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: - 表单
+    // MARK: - 玻璃标题（T859）
 
-    private var formCard: some View {
-        // H2（UI-AUDIT-20261212）：这里原先直接堆 4 个 `AppTextField`，
-        // 而 `AppTextField` 自带 1pt 描边白框 —— 于是卡片里又套了四个白框，
-        // 是**两层容器**。设计稿 `glass-shots-v2/02-register.png` 里卡片内是
-        // 「图标 + 标签 + 值」无边框；`AppFormRow.swift:34-38` 的视觉契约也明写
-        // 同一句话：「**无描边**。卡片本身就是容器，行不套第二个框」。
-        //
-        // 现在改成与登录页同一套：`AppFormRow` 提供图标/标签/错误位，
-        // 输入本身用 `AppTextField.bareInput`（无框、无描边），行间用
-        // `AppFormDivider` 分隔。两页形态一致，也不会再各长各的。
-        //
-        // 顺序（Owner 2026-12-09 修订）：Email → Password → Confirm → Display name。
-        // 「先输入账号，才输入密码」符合用户对表单的心理模型；
-        // Display name 是资料项而不是凭据，放最后。
-        //
-        // 刻意**全部内联**在这个 VStack 里，不抽成 emailSection 之类的子属性：
-        // 抽出去之后，源码里 emailLabel 会跑到 passwordLabel 后面（属性定义在下面），
-        // 读源码的人看到的是「密码在邮箱之前」，与实际渲染顺序相反。
-        // 验收也按行号比较（e < p < n），抽出去会直接判失败。
-        //
-        // 这个顺序同时决定 VoiceOver 的朗读顺序。
-        CardContainer {
-            VStack(spacing: 0) {
-                AppFormRow(
-                    icon: AppIcon.Field.email,
+    /// 玻璃注册页的大标题 `t40` 700 `ink`。文案沿用既有「创建账号」键
+    /// `auth.register.submitTitle`（catalog 无独立 title 键；不新增 L10n key）。
+    private var glassTitle: some View {
+        Text(RegisterCopy.submitTitle)
+            .appGlassType(.t40)
+            .foregroundStyle(AppGlassColor.ink)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    // MARK: - 玻璃表单（T859）
+
+    /// 四个独立的 `AppTextField(glass: true)` 玻璃槽 + 槽上方 t13 ink2 标签；
+    /// 行内错误由槽自带 `errorMessage` 承载（文案来源不变）。
+    ///
+    /// **字段顺序不变**（Owner 2026-12-09 修订）：Email → Password → Confirm → Display name；
+    /// 刻意全部内联在这个 VStack 里（源码顺序 = 渲染顺序，与旧实现同一验收口径）。
+    private var formFields: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            // Email + 条件提示（邮箱格式合法后才显示「不可更改」，T859 前既有口径）。
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                AppTextField(
                     label: RegisterCopy.emailLabel,
+                    text: text(for: \.email),
+                    placeholder: RegisterCopy.emailPlaceholder,
+                    glass: true,
                     errorMessage: inlineError(
                         field: AuthValidation.Field.email,
                         local: form.emailError
                     )
-                ) {
-                    AppTextField.bareInput(
-                        kind: .plain,
-                        text: text(for: \.email),
-                        placeholder: RegisterCopy.emailPlaceholder
-                    )
-                    // 「不可更改」提示**按需显示**（Owner 2026-12-09 修订）：
-                    // 只在邮箱已通过格式校验后出现一行 caption，不再常驻。
-                    if showsEmailImmutableNote {
-                        hint(RegisterCopy.emailImmutableNote, symbol: AppIcon.Field.info)
-                    }
-                }
+                )
 
-                AppFormDivider()
-
-                AppFormRow(
-                    icon: AppIcon.Field.password,
-                    label: RegisterCopy.passwordLabel,
-                    errorMessage: inlineError(
-                        field: AuthValidation.Field.password,
-                        local: form.passwordError
-                    )
-                ) {
-                    // H4（UI-AUDIT-20261212）：这里原先没传 placeholder，
-                    // 于是四个框里只有 Password 是纯空白 —— 用户会以为
-                    // 这栏「没加载出来」。补上与另外三栏同规格的占位提示。
-                    AppTextField.bareInput(
-                        kind: .secure,
-                        text: text(for: \.password),
-                        placeholder: RegisterCopy.passwordPlaceholder
-                    )
-                }
-                // 密码规则**不再常驻**（Owner 2026-12-09 修订）。
-                // 规则已在 tooShort / tooLong / tooLongBytes 三个错误态里，
-                // 违规时才会出现——常驻只是把同一句话提前复述一遍，白占首屏。
-
-                AppFormDivider()
-
-                AppFormRow(
-                    icon: AppIcon.Field.checkmarkCircle,
-                    label: RegisterCopy.confirmPasswordLabel,
-                    errorMessage: inlineError(
-                        field: AuthValidation.Field.confirmation,
-                        local: form.confirmationError
-                    )
-                ) {
-                    AppTextField.bareInput(
-                        kind: .secure,
-                        text: text(for: \.confirmation),
-                        placeholder: RegisterCopy.confirmPasswordPlaceholder
-                    )
-                }
-
-                AppFormDivider()
-
-                AppFormRow(
-                    icon: AppIcon.Field.displayName,
-                    label: RegisterCopy.displayNameLabel,
-                    errorMessage: inlineError(
-                        field: AuthValidation.Field.displayName,
-                        local: form.displayNameError
-                    )
-                ) {
-                    AppTextField.bareInput(
-                        kind: .plain,
-                        text: text(for: \.displayName),
-                        placeholder: RegisterCopy.displayNamePlaceholder
-                    )
+                if showsEmailImmutableNote {
+                    hint(RegisterCopy.emailImmutableNote)
                 }
             }
+
+            AppTextField(
+                label: RegisterCopy.passwordLabel,
+                text: text(for: \.password),
+                kind: .secure,
+                placeholder: RegisterCopy.passwordPlaceholder,
+                glass: true,
+                errorMessage: inlineError(
+                    field: AuthValidation.Field.password,
+                    local: form.passwordError
+                )
+            )
+
+            AppTextField(
+                label: RegisterCopy.confirmPasswordLabel,
+                text: text(for: \.confirmation),
+                kind: .secure,
+                placeholder: RegisterCopy.confirmPasswordPlaceholder,
+                glass: true,
+                errorMessage: inlineError(
+                    field: AuthValidation.Field.confirmation,
+                    local: form.confirmationError
+                )
+            )
+
+            AppTextField(
+                label: RegisterCopy.displayNameLabel,
+                text: text(for: \.displayName),
+                placeholder: RegisterCopy.displayNamePlaceholder,
+                glass: true,
+                errorMessage: inlineError(
+                    field: AuthValidation.Field.displayName,
+                    local: form.displayNameError
+                )
+            )
         }
     }
 
@@ -198,16 +172,16 @@ public struct RegisterContent: View {
         return AuthValidation.isValidEmail(form.email)
     }
 
-    /// 字段下方的说明行。图标纯装饰（同一句话已由文字表达），对 VoiceOver 隐藏。
-    private func hint(_ text: String, symbol: String) -> some View {
+    /// 字段下方的说明行（T859 玻璃档：t13 ink2 + `AppGlyphView(.info)`）。
+    /// 图标纯装饰（同一句话已由文字表达），对 VoiceOver 隐藏。
+    private func hint(_ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-            Image(systemName: symbol)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
+            AppGlyphView(.info, size: 13, weight: .regular)
+                .foregroundStyle(AppGlassColor.ink2)
                 .accessibilityHidden(true)
             Text(text)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -239,20 +213,6 @@ public struct RegisterContent: View {
     // ⚠️ 主按钮**不在这里**（T171）。它由 `RegisterView` 交给
     //   `AppScreen` 的 footer 闭包，走 safeAreaInset(edge: .bottom)。
     //   内容层只保留次要入口（去登录页）与整页提示。
-
-    private var signInRow: some View {
-        // 上下排而不是左右排：AppButton 自身是 maxWidth: .infinity，
-        // 塞进 HStack 会把左侧文案挤成两三个字一行。
-        VStack(spacing: AppSpacing.xs) {
-            Text(RegisterCopy.signInPrompt)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
-            AppButton(RegisterCopy.signInAction, style: .text) {
-                onSignIn()
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
 
     // 提交动作**不在这里**了（T171）：主按钮在 `RegisterView` 的 footer 里，
     // 由外壳读同一份 `RegisterFormState` 后调 `AuthViewModel.register`。
@@ -300,38 +260,38 @@ public struct RegisterContent: View {
     }
 
     /// 账号已创建、但自动登录失败。**不是错误**——账号是真的建好了。
+    /// T859：改 L1 玻璃卡（`CardContainer(glass: .glass)`）+ 玻璃字阶；逻辑/文案零改。
     private func accountCreatedSection(email createdEmail: String) -> some View {
-        CardContainer {
+        CardContainer(glass: .glass) {
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-                    Image(systemName: AppIcon.Field.confirm)
-                        .font(AppFont.caption)
-                        .foregroundStyle(AppColor.success)
+                    AppGlyphView(.check, size: 13, weight: .semibold)
+                        .foregroundStyle(AppGlassColor.ok)
                         .accessibilityHidden(true)
                     Text(RegisterCopy.accountCreatedTitle)
-                        .font(AppFont.headline)
-                        .foregroundStyle(AppColor.textPrimary)
+                        .appGlassType(.t17)
+                        .foregroundStyle(AppGlassColor.ink)
                 }
 
                 Text(RegisterCopy.accountCreatedMessage)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
                     .fixedSize(horizontal: false, vertical: true)
 
                 // 决策 4：注册成功后强化一次。此刻账号确实已建，
                 // 是唯一还能把这句话递到用户眼前的时机（成功后页面就跳走了）。
                 Text(RegisterCopy.emailReminderStrong)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.textPrimary)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink)
                     .fixedSize(horizontal: false, vertical: true)
 
                 // 已建账号的邮箱直接展示，避免用户去登录页凭记忆重打一遍
                 Text(createdEmail)
-                    .font(AppFont.callout)
-                    .foregroundStyle(AppColor.primary)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.teal)
                     .textSelection(.enabled)
 
-                AppButton(RegisterCopy.signInAction, style: .secondary) {
+                AppButton(RegisterCopy.signInAction, style: .secondary, glass: true) {
                     onSignIn()
                 }
             }
@@ -342,23 +302,22 @@ public struct RegisterContent: View {
     private func failureSection(_ failure: AuthFailure) -> some View {
         // 逐字段错误由输入框行内承担，这里不再重复一遍
         if let message = FieldErrorText.text(forRegistration: failure) {
-            CardContainer(padding: .compact) {
+            CardContainer(padding: .compact, glass: .glass) {
                 VStack(alignment: .leading, spacing: AppSpacing.sm) {
                     HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-                        Image(systemName: AppIcon.Field.warning)
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppColor.danger)
+                        AppGlyphView(.warning, size: 13, weight: .regular)
+                            .foregroundStyle(AppGlassColor.danger)
                             .accessibilityHidden(true)
                         Text(message)
-                            .font(AppFont.subheadline)
-                            .foregroundStyle(AppColor.danger)
+                            .appGlassType(.t13)
+                            .foregroundStyle(AppGlassColor.danger)
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
                     // AC-F01-19：409 的提示里必须带可点的登录入口。
                     // 场景是真实的：超时重试后收到的 409，那个账号其实是自己刚建的。
                     if failure == .emailAlreadyRegistered {
-                        AppButton(RegisterCopy.signInAction, style: .secondary) {
+                        AppButton(RegisterCopy.signInAction, style: .secondary, glass: true) {
                             onSignIn()
                         }
                     }
@@ -366,4 +325,5 @@ public struct RegisterContent: View {
             }
         }
     }
+
 }

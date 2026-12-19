@@ -172,45 +172,43 @@ public struct RegisterView: View {
         //
         // content 与 footer 两个闭包都读同一个 `form`：
         // 字段在内容层、主按钮在底栏，草稿只有一份。
-        AppScreen(
-            title: "",
+        AuthGlassScreen(
             content: {
-                VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                    // T649：页内大标题「Create account」整块删，改品牌头（与登录页同款）。
-                    // 品牌头仍在内容流里，键盘挤压时跟着压缩，不与导航栏叠两个标题（T611/T162）。
-                    AuthBrandHeader()
-
-                    RegisterContent(
-                        viewModel: viewModel,
-                        form: form,
-                        onSignIn: onSignIn
-                    )
-                }
-                // 内容超高时**优先从顶部裁**，而不是整体上移到状态栏下面。
-                // 没这行的话，键盘挤压会把标题推到 y=16，与状态栏时钟重叠
-                // （实测截图：Create account 压在 11:14 上）。
-                // `alignment: .top` 配合 `clipped()` 保证超出的部分在底部被裁，
-                // 顶部始终贴着安全区，不会越过状态栏。
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                // T859 玻璃重设计（pages/02-auth-register）：标题/表单/阶段卡都在
+                // RegisterContent 内（可离屏渲染）；玻璃画布由 AuthGlassScreen 铺满整屏。
+                RegisterContent(
+                    viewModel: viewModel,
+                    form: form,
+                    onSignIn: onSignIn
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
             },
             footer: {
-                // ── 主按钮固定在底栏，不在内容流里（T171）──────────────────
-                //
-                // 这是「Create account 被键盘盖住 83pt」那个缺陷的修复点。
-                //
-                // 旧位置：按钮是内容层的一个 block。内容被键盘挤压时，
-                //   按钮相对屏幕的 y 坐标 = f(内容总高度)，内容越高它越靠上，
-                //   位置完全由布局推导出来 —— 实测 y=564..612，而键盘顶边 y=529。
-                //
-                // 新位置：`AppScreen` 把它放进 `safeAreaInset(edge: .bottom)`。
-                //   键盘弹出时系统把整个底栏顶到键盘上方，按钮相对键盘的距离恒定；
-                //   键盘收起时回到底部安全区。这是平台行为，不靠任何手算补偿量。
-                AppButton(
-                    RegisterCopy.submitTitle,
-                    isLoading: viewModel.phase.isSubmitting,
-                    isEnabled: !viewModel.phase.isSubmitting
-                ) {
-                    submit()
+                // ── 主按钮固定在底栏，不在内容流里（T171/T840 的键盘避让链不变）────
+                // T859：玻璃主按钮（btnBg/btnInk 胶囊）+ 下方注册入口文字链（新设计位置）。
+                VStack(spacing: AppSpacing.xs) {
+                    AppButton(
+                        RegisterCopy.submitTitle,
+                        isLoading: viewModel.phase.isSubmitting,
+                        isEnabled: !viewModel.phase.isSubmitting,
+                        glass: true
+                    ) {
+                        submit()
+                    }
+
+                    HStack(spacing: AppSpacing.xs) {
+                        Text(RegisterCopy.signInPrompt)
+                            .appGlassType(.t13)
+                            .foregroundStyle(AppGlassColor.ink2)
+
+                        AppPlainButton(action: onSignIn) {
+                            Text(RegisterCopy.signInAction)
+                                .appGlassType(.t15)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(AppGlassColor.teal)
+                                .frame(minHeight: AppTouchTarget.minimum, alignment: .leading)
+                        }
+                    }
                 }
             }
         )
