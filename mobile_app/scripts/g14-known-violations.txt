@@ -17,4 +17,3 @@
 #   （理由/到期/跟踪卡不动）；确认那处确实是违规还在，不要删行。
 #
 # 格式：Sources/OnwayUI/...swift:行号  # 理由｜到期｜跟踪卡
-Sources/OnwayUI/Profile/AccountSubpages.swift:318  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802

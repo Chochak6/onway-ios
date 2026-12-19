@@ -1,3 +1,4 @@
+
 import SwiftUI
 import OnwayDomain
 import OnwayUIKit
@@ -89,7 +90,7 @@ public struct TimelineContent: View {
     }
 
     private var timelineCard: some View {
-        CardContainer {
+        CardContainer(glass: .glass) {
             VStack(spacing: 0) {
                 let items = orderedEvents
                 ForEach(items.indices, id: \.self) { index in
@@ -115,14 +116,14 @@ public struct TimelineContent: View {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
                     Text(TimelineCopy.eventTitle(for: event.toStatus))
                         .font(isLatest ? AppFont.headline : AppFont.body)
-                        .foregroundStyle(AppColor.textPrimary)
+                        .foregroundStyle(AppGlassColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
 
                     Spacer(minLength: AppSpacing.sm)
 
                     Text(Self.timeText(event.at))
                         .font(AppFont.caption)
-                        .foregroundStyle(AppColor.textSecondary)
+                        .foregroundStyle(AppGlassColor.ink2)
                         .monospacedDigit()
                         .lineLimit(1)
                 }
@@ -143,16 +144,16 @@ public struct TimelineContent: View {
         isLast: Bool
     ) -> some View {
         VStack(spacing: 0) {
-            Image(systemName: AppIcon.symbol(for: event.toStatus))
+            AppGlyphView(Self.glyph(for: event.toStatus), size: 13, weight: .semibold)
                 .font(AppFont.caption.weight(AppIcon.weightSmall))
-                .foregroundStyle(isLatest ? AppColor.primary : AppColor.textSecondary)
+                .foregroundStyle(isLatest ? AppGlassColor.teal : AppGlassColor.ink2)
                 .frame(width: Self.dotSize, height: Self.dotSize)
-                .background(AppColor.tileFill, in: Circle())
+                .background(AppGlassColor.soft, in: Circle())
                 .accessibilityHidden(true)
 
             if !isLast {
                 Rectangle()
-                    .fill(AppColor.border)
+                    .fill(AppGlassColor.strip)
                     .frame(width: AppStroke.hairline)
                     .frame(maxHeight: .infinity)
                     .accessibilityHidden(true)
@@ -168,16 +169,28 @@ public struct TimelineContent: View {
             if let name = actorName(actorId), !name.isEmpty {
                 Text(TimelineCopy.noteFrom(name))
                     .font(AppFont.captionSmall)
-                    .foregroundStyle(AppColor.textDisabled)
+                    .foregroundStyle(AppGlassColor.ink3)
             }
             Text(note)
                 .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
+                .foregroundStyle(AppGlassColor.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     // MARK: - 时间格式
+
+    /// T863：时间线节点按状态取 AppGlyph（与 T866 状态大卡同一套六态语义）。
+    private static func glyph(for status: OrderStatus) -> AppGlyph {
+        switch status {
+        case .pending:   return .clock
+        case .accepted:  return .check
+        case .pickedUp:  return .parcel
+        case .inTransit: return .truck
+        case .delivered: return .checkCircle
+        case .cancelled: return .close
+        }
+    }
 
     private static let dotSize: CGFloat = 26
 
@@ -209,7 +222,8 @@ public struct TimelineView: View {
 
     private let orderId: String
     private let cargoSummary: String?
-    private let content: TimelineContent
+    private let events: [StatusHistoryEvent]
+    private let actorName: (String) -> String?
 
     public init(
         orderId: String,
@@ -219,16 +233,19 @@ public struct TimelineView: View {
     ) {
         self.orderId = orderId
         self.cargoSummary = cargoSummary
-        self.content = TimelineContent(events: events, actorName: actorName)
+        self.events = events
+        self.actorName = actorName
     }
 
     public var body: some View {
-        AppScreen(
+        OrdersGlassScreen(
             title: TimelineCopy.title,
-            subtitle: subtitle
-        ) {
-            content
-        }
+            subtitle: subtitle,
+            showsBack: true,
+            content: {
+                TimelineContent(events: events, actorName: actorName)
+            }
+        )
     }
 
     private var subtitle: String {
@@ -244,7 +261,7 @@ public struct TimelineView: View {
         .padding(.horizontal, AppSpacing.pageHorizontal)
         .padding(.top, AppSpacing.lg)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(AppColor.background)
+        .background(AppGlassColor.canvas)
 }
 
 #Preview("B11 · 空态") {
@@ -252,7 +269,7 @@ public struct TimelineView: View {
         .padding(.horizontal, AppSpacing.pageHorizontal)
         .padding(.top, AppSpacing.lg)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(AppColor.background)
+        .background(AppGlassColor.canvas)
 }
 
 /// 预览与快照用的样例事件。
@@ -303,7 +320,6 @@ public enum TimelineDemoHistory {
 
     private typealias Spec = (minutesAgo: Int, from: OrderStatus, to: OrderStatus, noteKey: String?)
 
-    /// 给指定状态的订单生成状态历史。**升序给入**（最早的在前）， 与 `TimelineSample.events` 一致 —— 排序由内容层负责，这里不替它排。
     public static func events(
         for status: OrderStatus,
         orderId: String,

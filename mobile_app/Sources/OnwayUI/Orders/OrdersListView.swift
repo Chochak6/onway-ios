@@ -1,4 +1,63 @@
+
 import SwiftUI
+
+
+// MARK: - T863：订单域玻璃页外壳
+
+/// 订单四页共用玻璃外壳：`AppGlassCanvas` 画布 + `ScrollView` + `AppGlassPageHeader`
+///（大标题 / 副标 / 毛玻璃返回圆钮）+ 可选右上 trailing（订单列表搜索圆钮）。
+/// `showsBack == false` 不画返回钮（Tab 根页）；被 push 的详情 / 时间线传 `true` 走原生 dismiss。
+struct OrdersGlassScreen<Trailing: View, Content: View>: View {
+
+    private let title: String
+    private let subtitle: String?
+    private let showsBack: Bool
+    private let trailing: Trailing
+    private let content: Content
+
+    @Environment(\.dismiss) private var dismiss
+
+    init(
+        title: String,
+        subtitle: String? = nil,
+        showsBack: Bool = false,
+        @ViewBuilder trailing: () -> Trailing = { EmptyView() },
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.showsBack = showsBack
+        self.trailing = trailing()
+        self.content = content()
+    }
+
+    var body: some View {
+        ZStack {
+            AppGlassCanvas()
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                    AppGlassPageHeader(
+                        title: title,
+                        subtitle: subtitle,
+                        backLabel: L10n.text("map.picker.back"),
+                        onBack: showsBack ? { dismiss() } : nil
+                    )
+                    .overlay(alignment: .bottomTrailing) { trailing }
+                    content
+                }
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.top, AppSpacing.xs)
+                .padding(.bottom, AppSpacing.xxl * 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        #if os(iOS)
+        .toolbar(.hidden, for: .navigationBar)
+        #endif
+    }
+}
 import OnwayData
 import OnwayDomain
 import OnwayUIKit
@@ -223,7 +282,6 @@ public enum OrdersListSampleData {
 /// 订单列表的全部可见文案。
 public enum OrdersListCopy {
 
-    /// 大标题。复用 Tab 标签的 key（同一个词，不同位置）—— 另起一个 `orders.title` 会让同一个词有两份译文，改一处漏一处。
     public static var title: String { L10n.text("home.tab.orders") }
 
     /// 右上搜索按钮的读屏标签。
@@ -268,7 +326,6 @@ public struct OrdersListContent: View {
     private let onSelectSection: (OrdersListSection) -> Void
     private let onSelectOrder: (String) -> Void
 
-    /// 调用方传空闭包（空回调比假提示诚实，与 B2/C2 未实现时的取舍一致）
     public init(
         section: OrdersListSection,
         orders: [OrdersListOrder],
@@ -322,29 +379,29 @@ public struct OrdersListContent: View {
 
     private func orderCard(_ order: OrdersListOrder) -> some View {
         AppPlainButton(action: { onSelectOrder(order.id) }) {
-            CardContainer {
+            CardContainer(glass: .glass) {
                 VStack(alignment: .leading, spacing: AppSpacing.sm) {
                     HStack(spacing: AppSpacing.sm) {
                         StatusChip(status: order.status, hasCandidates: order.hasCandidates)
                         Spacer(minLength: AppSpacing.sm)
                         Text(order.id)
                             .font(AppFont.caption)
-                            .foregroundStyle(AppColor.textDisabled)
+                            .foregroundStyle(AppGlassColor.ink3)
                             .monospacedDigit()
                     }
 
                     HStack(spacing: AppSpacing.xs) {
                         Text(order.cargo)
                             .font(AppFont.body.weight(.medium))
-                            .foregroundStyle(AppColor.textPrimary)
+                            .foregroundStyle(AppGlassColor.ink)
                             .lineLimit(1)
                         Text("·")
                             .font(AppFont.subheadline)
-                            .foregroundStyle(AppColor.textDisabled)
+                            .foregroundStyle(AppGlassColor.ink3)
                             .accessibilityHidden(true)
                         Text(order.weight)
                             .font(AppFont.subheadline)
-                            .foregroundStyle(AppColor.textSecondary)
+                            .foregroundStyle(AppGlassColor.ink2)
                             .lineLimit(1)
                         Spacer(minLength: AppSpacing.sm)
                         ServiceTypeBadge(order.serviceType)
@@ -352,17 +409,17 @@ public struct OrdersListContent: View {
 
                     routeRow(pickup: order.pickup, dropoff: order.dropoff)
 
-                    Divider().overlay(AppColor.border)
+                    Divider().overlay(AppGlassColor.strip)
 
                     HStack(spacing: AppSpacing.sm) {
                         Text(order.note.text)
                             .font(AppFont.caption)
-                            .foregroundStyle(AppColor.textSecondary)
+                            .foregroundStyle(AppGlassColor.ink2)
                             .lineLimit(1)
                         Spacer(minLength: AppSpacing.sm)
                         Text(order.amountText)
                             .font(AppFont.subheadline.weight(.semibold))
-                            .foregroundStyle(AppColor.textPrimary)
+                            .foregroundStyle(AppGlassColor.ink)
                             .monospacedDigit()
                     }
                 }
@@ -373,21 +430,21 @@ public struct OrdersListContent: View {
 
     private func routeRow(pickup: String, dropoff: String) -> some View {
         HStack(spacing: AppSpacing.xs) {
-            Image(systemName: AppIcon.Field.pickup)
+            AppGlyphView(.pickup, size: 12, weight: .regular)
                 .font(AppFont.captionSmall)
-                .foregroundStyle(AppColor.textDisabled)
+                .foregroundStyle(AppGlassColor.ink3)
                 .accessibilityHidden(true)
             Text(pickup)
                 .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
+                .foregroundStyle(AppGlassColor.ink2)
                 .lineLimit(1)
-            Image(systemName: AppIcon.Nav.forward)
+            AppGlyphView(.chevronRight, size: 12, weight: .regular)
                 .font(AppFont.captionSmall)
-                .foregroundStyle(AppColor.textDisabled)
+                .foregroundStyle(AppGlassColor.ink3)
                 .accessibilityHidden(true)
             Text(dropoff)
                 .font(AppFont.caption)
-                .foregroundStyle(AppColor.textSecondary)
+                .foregroundStyle(AppGlassColor.ink2)
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
@@ -397,7 +454,7 @@ public struct OrdersListContent: View {
 // MARK: - 外壳（页面骨架 + 分段状态）
 
 /// 订单列表页（Tab 3 · Orders）。
-public struct OrdersListView: View {
+struct OrdersListGlassScreen: View {
 
     private let onSearch: () -> Void
     private let onSelectOrder: (String) -> Void
@@ -410,7 +467,7 @@ public struct OrdersListView: View {
 
     @State private var section: OrdersListSection = .active
 
-    public init(
+    init(
         onSearch: @escaping () -> Void = {},
         onSelectOrder: @escaping (String) -> Void = { _ in },
         orders: any OrderRepository = OrderDetailSampleData.seededRepository,
@@ -698,19 +755,30 @@ public struct OrdersListView: View {
     }
 
     public var body: some View {
+        ZStack {
+            AppGlassCanvas()
         NavigationStack(path: $path) {
-            AppScreen(
+            OrdersGlassScreen(
                 title: OrdersListCopy.title,
                 subtitle: OrdersListCopy.countSubtitle(orders.count),
-                trailing: [searchAction]
-            ) {
+                trailing: {
+                    // T863：右上搜索仍保留原回调 onSearch，换玻璃圆钮。
+                    AppIconButton(
+                        glyph: .search,
+                        accessibilityLabel: OrdersListCopy.search,
+                        glass: true,
+                        action: onSearch
+                    )
+                },
+                content: {
                 OrdersListContent(
                     section: section,
                     orders: orders,
                     onSelectSection: { section = $0 },
                     onSelectOrder: { id in path.append(.orderDetail(id)) }
                 )
-            }
+                }
+            )
             .navigationDestination(for: OrdersListRoute.self) { route in
                 destination(for: route)
             }
@@ -730,6 +798,7 @@ public struct OrdersListView: View {
                 message: L10n.text("common.loadFailed"),
                 tone: .info
             )
+        }
         }
     }
 
@@ -788,28 +857,42 @@ public struct OrdersListView: View {
 
     private func cancelSheet(for orderId: String) -> some View {
         let detail = OrderDetailSampleData.detail(for: orderId)
-        return VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            CancelOrderContent(
-                orderId: orderId,
-                cargoName: detail.cargoName,
-                status: detail.status,
-                reason: $cancelReason,
-                onConfirm: { selected in
-                    cancelReason = selected
-                    confirmCancel(orderId, reason: selected)
-                },
-                onKeep: {
-                    cancelError = nil
-                    cancellingOrderId = nil
+        // T863：取消确认走原生 sheet chrome —— 系统 drag indicator + NavigationStack
+        // inline toolbar 标题（与 AppSheet(glass:) 同构：不手绘抓手/圆角/标题栏）；
+        // 内容铺玻璃画布 + pageHorizontal/lg 内距（旧原始 .sheet(item:) 直放 VStack 无内距）。
+        return VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                Text(CancelOrderCopy.title)
+                    .appGlassType(.t22)
+                    .foregroundStyle(AppGlassColor.ink)
+                    .accessibilityAddTraits(.isHeader)
+                CancelOrderContent(
+                    orderId: orderId,
+                    cargoName: detail.cargoName,
+                    status: detail.status,
+                    reason: $cancelReason,
+                    onConfirm: { selected in
+                        cancelReason = selected
+                        confirmCancel(orderId, reason: selected)
+                    },
+                    onKeep: {
+                        cancelError = nil
+                        cancellingOrderId = nil
+                    }
+                )
+                if let cancelError {
+                    Text(cancelError)
+                        .font(AppFont.subheadline)
+                        .foregroundStyle(AppGlassColor.danger)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-            )
-            if let cancelError {
-                Text(cancelError)
-                    .font(AppFont.subheadline)
-                    .foregroundStyle(AppColor.danger)
-                    .fixedSize(horizontal: false, vertical: true)
             }
-        }
+            .padding(.horizontal, AppSpacing.pageHorizontal)
+            .padding(.top, AppSpacing.xl)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background { AppGlassCanvas() }
+        .presentationDetents([.medium, .large])
+        .presentationCornerRadius(AppRadius.sheet)
+        .presentationDragIndicator(.visible)
         .onAppear {
             if cancelReason != .default {
                 cancelReason = .default
@@ -840,6 +923,39 @@ public struct OrdersListView: View {
 
 // MARK: - Previews
 
+// MARK: - 外壳薄包装（T863）
+
+/// 订单列表页公开外壳：常量委托给内部玻璃壳 `OrdersListGlassScreen`
+///（后者持有分段状态 / 路由栈 / 仓储，body 以 `AppGlassCanvas` 为底包裹原 `NavigationStack`）。
+public struct OrdersListView: View {
+
+    private let onSearch: () -> Void
+    private let onSelectOrder: (String) -> Void
+    private let orderRepository: any OrderRepository
+    private let routes: any RouteRepository
+
+    public init(
+        onSearch: @escaping () -> Void = {},
+        onSelectOrder: @escaping (String) -> Void = { _ in },
+        orders: any OrderRepository = OrderDetailSampleData.seededRepository,
+        routes: any RouteRepository = RouteRepositoryMock.seeded()
+    ) {
+        self.onSearch = onSearch
+        self.onSelectOrder = onSelectOrder
+        self.orderRepository = orders
+        self.routes = routes
+    }
+
+    public var body: some View {
+        OrdersListGlassScreen(
+            onSearch: onSearch,
+            onSelectOrder: onSelectOrder,
+            orders: orderRepository,
+            routes: routes
+        )
+    }
+}
+
 private struct OrdersListPreviewStage<Content: View>: View {
     let content: Content
     var colorScheme: ColorScheme = .light
@@ -854,7 +970,7 @@ private struct OrdersListPreviewStage<Content: View>: View {
             .padding(.horizontal, AppSpacing.pageHorizontal)
             .padding(.top, AppSpacing.lg)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
+            .background(AppGlassColor.canvas)
             .preferredColorScheme(colorScheme)
     }
 }
