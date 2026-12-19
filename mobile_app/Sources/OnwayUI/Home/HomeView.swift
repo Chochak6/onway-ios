@@ -1129,7 +1129,11 @@ public struct HomeView: View {
                         // 方法引用而非字面量 `onNext: {` —— 既有结构测试按第一个
                         // `onNext: {` 定位寄件段 Next 闭包（SendParcelStructureTests），
                         // 这里不抢那个锚点；行为不变：未落点拦截（双保险），落点齐 → push Step 1。
-                        onNext: advanceToCarryOrderCapacity
+                        onNext: advanceToCarryOrderCapacity,
+                        // T865：设计页 20 快捷区三行接线（optional 回调，传入即渲染整块）。
+                        onSwitchToSend: { segmentState = .send },
+                        onSavedRoutes: { path.append(.savedRoutes) },
+                        onHistory: { path.append(.history) }
                     )
                 },
                 // ── T733（Sender v3 · 3/3）：地址卡数据 + 接线 ──
@@ -1847,6 +1851,13 @@ public struct HomeView: View {
         case .carryOrderTime:
             CarryOrderStep2View(initial: carryOrderDraft) { draft in
                 carryOrderDraft = draft
+                path.append(.carryOrderContact)
+            }
+        case .carryOrderContact:
+            // T865：Step 3 联系信息（姓名/手机号/车牌；步行无车牌）。写回共享草稿后进核对；
+            // `carryOrderDraft.contact*` 有值 → `isReadyToPublish` 才能为真（T882 阻断根因）。
+            CarryOrderContactView(initial: carryOrderDraft) { draft in
+                carryOrderDraft = draft
                 path.append(.carryOrderReview)
             }
         case .carryOrderReview:
@@ -2066,6 +2077,9 @@ public struct HomeView: View {
         switch type {
         case .motorcycle: return .motorcycle
         case .sedan: return .car
+        case .walking: return .walking
+        case .cycling: return .bicycle
+        // 四轮 / 厢货 / 小厢货 / 面包车 / 依维柯 → 载货档 `.van`（最接近的既有五档）。
         default: return .van
         }
     }

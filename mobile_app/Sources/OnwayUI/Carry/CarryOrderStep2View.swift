@@ -1,17 +1,18 @@
-// OnwayUI —— T832 Carrier 下单三步流程 · Step 2 of 3「时间」
+// OnwayUI —— T865 玻璃重设计 ⑨ · Carrier 4 步下单 · Step 2 of 4「时间」
 //
 // ═══════════════════════════════════════════════════════════════════════════
-// 这一页画什么（设计帧 02-step2 / T825 README §3、interaction-spec §3/§4）
+// 这一页画什么（设计页 `pages/22-carry-step2-time`）
 // ═══════════════════════════════════════════════════════════════════════════
 //
-//   外壳 AppScreen（大标题「时间」+ 副标「第 2 步，共 3 步」）
-//   ├─ AppStepBar(current: 2, total: 3)（前两段 done）
-//   ├─ 分段「出发预约时间 / 出发时间段」（`SendTimeMode`，复用 `carry.time.mode.*` 文案）
-//   ├─ 一张白卡：
-//   │    · `.exact` → **只有**一个「日期」AppDatePicker（日期+时间）
-//   │    · `.window` → 「最早」「最晚」两个 AppDatePicker
+//   玻璃页头（`SendGlassScreen` → `AppGlassPageHeader`）：返回圆钮 + 「时间」t34 +
+//   「第 2 步，共 4 步」+ `AppStepBar(glass: true)`（4 段，前两段已达）
+//   ├─ `AppSegmentedControl(glass: true)`「出发预约时间 / 出发时间段」（`SendTimeMode`）
+//   ├─ 一张 L1 玻璃卡（`CardContainer(glass: .glass)`）：
+//   │    · `.exact` → 一个 `AppDatePicker(glass: true)`「日期」
+//   │    · `.window` → 「最早」「最晚」两个玻璃 AppDatePicker
 //   │                   （最晚 ≤ 最早 → 最晚一格行内红字「最晚时间不能早于最早时间」）
-//   └─ footer：胶囊主按钮「继续」+ 置灰说明句（`draft.timeBlocker`）
+//   ├─ 提示句「选「出发时间段」可填最早 / 最晚时间。」（`carry.order.time.windowHint`）
+//   └─ footer：玻璃主按钮「继续」+ 置灰说明句（`draft.timeBlocker`）
 //
 // 两模式字段互斥：`.exact` 不看 earliest/latest，`.window` 不看 exact（T830 校验同源）。
 // 进页/切到某模式时若该模式尚无值，按 Sender 默认刻度补齐（15:00 / 9:00–12:00，同一固定
@@ -42,38 +43,44 @@ public struct CarryOrderStep2Content: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            AppStepBar(current: 2, total: 3)
-
             modeControl
 
-            CardContainer {
+            CardContainer(glass: .glass) {
                 VStack(alignment: .leading, spacing: AppSpacing.lg) {
                     if draft.timeMode == .exact {
                         AppDatePicker(
                             label: CarryOrderCopy.dateLabel,
                             selection: exactBinding,
-                            mode: .dateTime
+                            mode: .dateTime,
+                            glass: true
                         )
                     } else {
                         AppDatePicker(
                             label: CarryOrderCopy.earliestLabel,
                             selection: earliestBinding,
-                            mode: .dateTime
+                            mode: .dateTime,
+                            glass: true
                         )
                         AppDatePicker(
                             label: CarryOrderCopy.latestLabel,
                             selection: latestBinding,
                             mode: .dateTime,
-                            errorMessage: timeErrorMessage
+                            errorMessage: timeErrorMessage,
+                            glass: true
                         )
                     }
                 }
             }
+
+            Text(CarryOrderCopy.timeWindowHint)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.ink2)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: - 模式分段
+    // MARK: - 模式分段（玻璃档）
 
     private var modeControl: some View {
         AppSegmentedControl(
@@ -84,6 +91,7 @@ public struct CarryOrderStep2Content: View {
                 )
             },
             selection: draft.timeMode,
+            glass: true,
             onSelect: selectMode
         )
     }
@@ -131,7 +139,7 @@ public struct CarryOrderStep2Content: View {
     }
 }
 
-// MARK: - 页面外壳（AppScreen / 底部主按钮 / 导航）
+// MARK: - 页面外壳（SendGlassScreen 玻璃壳 / 底部「继续」/ 隐藏 TabBar）
 
 public struct CarryOrderStep2View: View {
 
@@ -167,22 +175,29 @@ public struct CarryOrderStep2View: View {
     }
 
     public var body: some View {
-        AppScreen(
+        SendGlassScreen(
             title: CarryOrderCopy.step2Title,
             subtitle: CarryOrderCopy.step2Subtitle,
+            step: AppGlassPageStep(current: 2, total: 4),
+            backLabel: CarryOrderCopy.back,
             content: {
                 CarryOrderStep2Content(draft: $draft)
             },
             footer: {
                 VStack(alignment: .center, spacing: AppSpacing.sm) {
-                    AppButton(CarryOrderCopy.continue, style: .primary, isEnabled: isNextEnabled) {
+                    AppButton(
+                        CarryOrderCopy.continue,
+                        style: .primary,
+                        isEnabled: isNextEnabled,
+                        glass: true
+                    ) {
                         guard isNextEnabled else { return }
                         onNext(draft)
                     }
                     if let blocker = draft.timeBlocker {
                         Text(L10n.text(blocker.messageKey))
-                            .font(AppFont.footnote)
-                            .foregroundStyle(AppColor.textSecondary)
+                            .appGlassType(.t13)
+                            .foregroundStyle(AppGlassColor.ink2)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     }

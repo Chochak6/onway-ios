@@ -9,6 +9,8 @@ import OnwaySnapshotSupport
 /// T864：Home / Step1 改玻璃版 → 舞台改铺 `AppGlassCanvas`（与真实页面同底）；
 /// 另加 `CarryOrderHomeContent_shortcuts_*`（optional 回调整快捷区）与
 /// `CarryOrderStep1Content_walking_*`（步行态：小车型 + 车辆类型小档三选）。
+/// T865：Step2 / Step3 / MatchingCard 同换玻璃舞台并重录；新增 ContactContent（默认/步行）
+/// 与 Step4 整页构图 `CarryOrderStep3View_*`（inline 页头 + 核对内容 + 可点的「发布路线」）。
 ///
 /// 快照对象（都可离屏渲染；外壳 `CarryOrderStepNView` 因 body 是 `AppScreen`(ScrollView) 不可拍，
 /// 由 G-16 的 is_shell_view 结构性豁免，视觉由本文件的内容层基线 + 真机走查共同看守）：
@@ -56,6 +58,9 @@ final class CarryOrderFlowSnapshotTests: XCTestCase {
             exact: fixedDate(hour: 15),
             earliest: nil,
             latest: nil,
+            contactName: "蒙祖泽",
+            contactPhone: "+60 12-345 6789",
+            plateNumber: "WA 1234 A",
             restrictions: CarryRestrictionsDraft(selected: [.noLimit]),
             offeredPriceRM: 20
         )
@@ -266,23 +271,139 @@ final class CarryOrderFlowSnapshotTests: XCTestCase {
         )
     }
 
+    // MARK: - T865 · CarryOrderContactContent（Step 3 联系信息：默认 / 步行无车牌）
+
+    /// 步行联系态：小车型 + 步行；**车牌为空**（步行不渲染车牌字段、不校验）。
+    private func walkingContactDraft() -> CarryOrderDraft {
+        var draft = readyDraft()
+        draft.vehicleSize = .small
+        draft.vehicleType = .walking
+        draft.plateNumber = ""
+        draft.contactName = "蒙祖泽"
+        draft.contactPhone = "+60 12-345 6789"
+        return draft
+    }
+
+    @MainActor
+    func testContactContentDefault() throws {
+        try SnapshotHarness.assert(
+            glassStage(
+                CarryOrderContactContent(
+                    draft: .constant(readyDraft()),
+                    hasAttemptedNext: .constant(false)
+                )
+            ),
+            name: "CarryOrderContactContent_default",
+            size: CGSize(width: width, height: 540)
+        )
+    }
+
+    @MainActor
+    func testContactContentDark() throws {
+        try SnapshotHarness.assert(
+            glassStage(
+                CarryOrderContactContent(
+                    draft: .constant(readyDraft()),
+                    hasAttemptedNext: .constant(false)
+                ),
+                scheme: .dark
+            ),
+            name: "CarryOrderContactContent_default_dark",
+            size: CGSize(width: width, height: 540),
+            scheme: .dark
+        )
+    }
+
+    @MainActor
+    func testContactContentWalkingDefault() throws {
+        try SnapshotHarness.assert(
+            glassStage(
+                CarryOrderContactContent(
+                    draft: .constant(walkingContactDraft()),
+                    hasAttemptedNext: .constant(false)
+                )
+            ),
+            name: "CarryOrderContactContent_walking_default",
+            size: CGSize(width: width, height: 540)
+        )
+    }
+
+    @MainActor
+    func testContactContentWalkingDark() throws {
+        try SnapshotHarness.assert(
+            glassStage(
+                CarryOrderContactContent(
+                    draft: .constant(walkingContactDraft()),
+                    hasAttemptedNext: .constant(false)
+                ),
+                scheme: .dark
+            ),
+            name: "CarryOrderContactContent_walking_default_dark",
+            size: CGSize(width: width, height: 540),
+            scheme: .dark
+        )
+    }
+
+    // MARK: - T865 · CarryOrderStep3View（Step 4 核对整页扁平构图：inline 页头 + 内容 + 底栏）
+
+    /// 整页静态构图（与真页同一批生产子视图：`CarryOrderReviewInlineHeader` +
+    /// `CarryOrderStep3Content` + `CarryOrderStep3Footer`）；不含 ScrollView。
+    /// 用来拍「核对页可发布」状态：readyDraft 联系信息齐全 → 发布按钮 enabled（深色胶囊）。
+    private func step4PageComposition(draft: CarryOrderDraft) -> some View {
+        ZStack {
+            AppGlassCanvas()
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                    CarryOrderReviewInlineHeader(onBack: {})
+                    CarryOrderStep3Content(draft: draft, onAmountChange: { _ in })
+                }
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.top, AppSpacing.sm)
+                Spacer(minLength: 0)
+                CarryOrderStep3Footer(draft: draft, isPublishing: false, onSubmit: {})
+                    .padding(.horizontal, AppSpacing.pageHorizontal)
+                    .padding(.top, AppSpacing.md)
+                    .padding(.bottom, AppSpacing.md)
+            }
+        }
+    }
+
+    @MainActor
+    func testStep4PageDefault() throws {
+        try SnapshotHarness.assert(
+            step4PageComposition(draft: readyDraft()),
+            name: "CarryOrderStep3View_default",
+            size: CGSize(width: width, height: 900)
+        )
+    }
+
+    @MainActor
+    func testStep4PageDark() throws {
+        try SnapshotHarness.assert(
+            step4PageComposition(draft: readyDraft()).environment(\.colorScheme, .dark),
+            name: "CarryOrderStep3View_default_dark",
+            size: CGSize(width: width, height: 900),
+            scheme: .dark
+        )
+    }
+
     // MARK: - CarryOrderStep2Content（.exact 单日期）
 
     @MainActor
     func testStep2ContentDefault() throws {
         try SnapshotHarness.assert(
-            stage(CarryOrderStep2Content(draft: .constant(readyDraft()))),
+            glassStage(CarryOrderStep2Content(draft: .constant(readyDraft()))),
             name: "CarryOrderStep2Content_default",
-            size: CGSize(width: width, height: 320)
+            size: CGSize(width: width, height: 420)
         )
     }
 
     @MainActor
     func testStep2ContentDark() throws {
         try SnapshotHarness.assert(
-            stage(CarryOrderStep2Content(draft: .constant(readyDraft())), scheme: .dark),
+            glassStage(CarryOrderStep2Content(draft: .constant(readyDraft())), scheme: .dark),
             name: "CarryOrderStep2Content_default_dark",
-            size: CGSize(width: width, height: 320),
+            size: CGSize(width: width, height: 420),
             scheme: .dark
         )
     }
@@ -292,18 +413,18 @@ final class CarryOrderFlowSnapshotTests: XCTestCase {
     @MainActor
     func testStep3ContentDefault() throws {
         try SnapshotHarness.assert(
-            stage(CarryOrderStep3Content(draft: readyDraft())),
+            glassStage(CarryOrderStep3Content(draft: readyDraft())),
             name: "CarryOrderStep3Content_default",
-            size: CGSize(width: width, height: 640)
+            size: CGSize(width: width, height: 760)
         )
     }
 
     @MainActor
     func testStep3ContentDark() throws {
         try SnapshotHarness.assert(
-            stage(CarryOrderStep3Content(draft: readyDraft()), scheme: .dark),
+            glassStage(CarryOrderStep3Content(draft: readyDraft()), scheme: .dark),
             name: "CarryOrderStep3Content_default_dark",
-            size: CGSize(width: width, height: 640),
+            size: CGSize(width: width, height: 760),
             scheme: .dark
         )
     }
@@ -320,7 +441,7 @@ final class CarryOrderFlowSnapshotTests: XCTestCase {
     @MainActor
     func testMatchingCardDefault() throws {
         try SnapshotHarness.assert(
-            stage(CarryMatchingCard(draft: matchingDraft(), referenceDate: fixedDate(hour: 12))),
+            glassStage(CarryMatchingCard(draft: matchingDraft(), referenceDate: fixedDate(hour: 12))),
             name: "CarryMatchingCard_default",
             size: CGSize(width: width, height: 170)
         )
@@ -329,7 +450,7 @@ final class CarryOrderFlowSnapshotTests: XCTestCase {
     @MainActor
     func testMatchingCardDark() throws {
         try SnapshotHarness.assert(
-            stage(
+            glassStage(
                 CarryMatchingCard(draft: matchingDraft(), referenceDate: fixedDate(hour: 12)),
                 scheme: .dark
             ),
