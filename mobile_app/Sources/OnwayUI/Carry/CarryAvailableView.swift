@@ -1,34 +1,3 @@
-// OnwayUI —— C4 可接任务列表（M-07）
-//
-// ═══════════════════════════════════════════════════════════════════════════
-// 这一页解决什么
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// 承运方发布了路线之后，需要看到「有哪些货顺路可以带」。
-// 没有这一页，C1–C3 发布完就断了 —— 用户不知道下一步能干什么。
-//
-// ─────────────────────────────────────────────────────────────────
-// 设计稿的核心约束：绕行距离必须显式给出
-// ─────────────────────────────────────────────────────────────────
-//
-//   `DesignPreview/Screens/C4AvailableJobsScreen.swift` 第一句注释：
-//   「关键：绕行距离必须显式给出，不能只说『顺路』」
-//
-//   所以每张任务卡都有一个 `Only 0.8 km off your route` 这样的行。
-//   只说「顺路」等于让用户自己猜要绕多远 —— 而绕多远正是他决定接不接的依据。
-//
-// ─────────────────────────────────────────────────────────────────
-// 四态必须齐全（M-07-10 / 11 / 12）
-// ─────────────────────────────────────────────────────────────────
-//
-//   加载中 —— 不显示「0 matching jobs」，那是把「还没拉到」说成「没有」
-//   空     —— 「Nothing along your route」+ 引导去发布运力
-//   失败   —— 错误 + 重试，**与空态分开**
-//   正常   —— 路线卡 + 任务列表
-//
-//   空态与失败混在一起是最常见的错误：用户看到「没有顺路的活」，
-//   实际上是网络断了。他关掉页面就不会再来了。
-
 import SwiftUI
 import OnwayDomain
 import OnwayUIKit
@@ -52,9 +21,6 @@ public enum CarryAvailableCopy {
     public static var retry: String { L10n.text("carry.available.retry") }
 
     /// 「仅绕行 X km」。
-    ///
-    /// 用 `%@` 占位符而不是字符串拼接 —— 单位（km / m）由格式化决定，
-    /// 拼接会让不同语言下的语序出错。
     public static var detourFormat: String { L10n.text("carry.available.detour") }
 
     /// 报价：`RM 189`。
@@ -66,10 +32,6 @@ public enum CarryAvailableCopy {
 // MARK: - 数据
 
 /// 一张可接任务卡需要的最小信息。
-///
-/// 为什么不直接用 `OrderSummary`：那个没有「绕行距离」和「报价展示形态」，
-/// 而这两样是这一页的**核心决策依据**。用一个专门的展示模型，
-/// 让「这一页需要什么」在类型上就看得出来。
 public struct CarryAvailableJob: Identifiable, Equatable, Sendable {
     public let id: String
     /// 货物与服务类型，如 `Small parcel · Express`。
@@ -79,10 +41,6 @@ public struct CarryAvailableJob: Identifiable, Equatable, Sendable {
     /// 报价（已格式化），如 `RM 18.00`。
     public let payout: String
     /// 绕行距离（已格式化），如 `0.8 km`。
-    ///
-    /// **不允许为空**。设计稿明确要求显式给出。如果服务端算不出来，
-    /// 这条任务就不该出现在列表里 —— 让用户点进去才发现不知道要绕多远，
-    /// 比直接不显示更糟。
     public let detour: String
     /// 起终点摘要。
     public let pickup: String
@@ -113,8 +71,8 @@ public struct CarryAvailableJob: Identifiable, Equatable, Sendable {
 
 /// 当前路线摘要（列表顶部的卡）。
 public struct CarryCurrentRoute: Equatable, Sendable {
-    public let summary: String   // `Pavilion KL → Mid Valley`
-    public let detail: String    // `Departing 14:30 · Perodua Bezza`
+    public let summary: String
+    public let detail: String
 
     public init(summary: String, detail: String) {
         self.summary = summary
@@ -123,10 +81,6 @@ public struct CarryCurrentRoute: Equatable, Sendable {
 }
 
 /// 页面状态。
-///
-/// **四态做成枚举而不是用 `isLoading` / `error` 两个 Bool 组合**：
-/// 两个 Bool 有四种组合，其中一种是「既在加载又有错误」——
-/// 那是表达不了的态，用 Bool 就会有人写出那个分支。
 public enum CarryAvailableState: Equatable, Sendable {
     case loading
     case loaded(route: CarryCurrentRoute, jobs: [CarryAvailableJob])
@@ -135,12 +89,7 @@ public enum CarryAvailableState: Equatable, Sendable {
 
 // MARK: - 内容层
 
-/// C4 的内容层。无状态，可离屏渲染（`ImageRenderer` 渲染不了 ScrollView，
-/// 所以快照可拍内容层或 `CarryAvailableGlassScreen(scrolling: false)`）。
-///
-/// T866 玻璃重设计：页头/画布由外壳提供；本层全部走 OnwayUIKit glass 原语
-/// （`AppGlassCard` / `glassSurface` / `AppButton(glass:)` / `AppPlainButton` / `AppGlyphView`），
-/// 颜色/圆角/字阶只用 `AppGlass*`。交互、数据模型与全部文案原样保留。
+/// C4 的内容层。无状态，可离屏渲染（`ImageRenderer` 渲染不了 ScrollView， 所以快照可拍内容层或 `CarryAvailableGlassScreen(scrolling: false)`）。
 public struct CarryAvailableContent: View {
 
     private let state: CarryAvailableState
@@ -169,7 +118,6 @@ public struct CarryAvailableContent: View {
                 failedView
             case .loaded(let route, let jobs):
                 if jobs.isEmpty {
-                    // 设计 30-carry-empty：空态只留居中引导，不再先摆一张空路线卡。
                     emptyView
                 } else {
                     routeCard(route)
@@ -204,8 +152,6 @@ public struct CarryAvailableContent: View {
 
             Spacer(minLength: AppSpacing.xs)
 
-            // 行内文字动作：原生 AppPlainButton（Button + .plain），不用 AppButton(.text)
-            // 以免被撑成主按钮；触控仍 ≥ AppTouchTarget.minimum。
             AppPlainButton(action: onChangeRoute) {
                 Text(CarryAvailableCopy.changeRoute)
                     .appGlassType(.t15)
@@ -250,7 +196,6 @@ public struct CarryAvailableContent: View {
                         .layoutPriority(1)
                     }
 
-                    // 绕行距离。设计稿要求「必须显式给出，不能只说顺路」。
                     HStack(spacing: AppSpacing.xs) {
                         AppGlyphView(.route, size: 13, weight: .regular)
                             .foregroundStyle(AppGlassColor.teal)
@@ -288,7 +233,6 @@ public struct CarryAvailableContent: View {
 
     // MARK: 三态（玻璃）
 
-    /// 加载态：骨架玻璃条，不显示「0 jobs」。
     private var loadingView: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             ForEach(0..<3, id: \.self) { _ in
@@ -305,7 +249,6 @@ public struct CarryAvailableContent: View {
         .accessibilityLabel(Text(L10n.text("carry.available.loading")))
     }
 
-    /// 失败态：玻璃面板 + 玻璃主按钮重试，与空态分开。
     private var failedView: some View {
         VStack(spacing: AppSpacing.sm) {
             ZStack {
@@ -338,7 +281,6 @@ public struct CarryAvailableContent: View {
         .glassSurface(.glass, radius: AppGlassRadius.card)
     }
 
-    /// 空态（设计 30-carry-empty）：96pt 玻璃圆托卡车图标 + 标题/说明 + 更换路线胶囊。
     private var emptyView: some View {
         let bubbleSide = AppSpacing.xxl * 3
         return VStack(spacing: 0) {
@@ -380,7 +322,6 @@ public struct CarryAvailableContent: View {
 // MARK: - 外壳（T866 玻璃页）
 
 /// C4 页面外壳：`AppGlassCanvas` 画布 + `AppGlassPageHeader`（毛玻璃返回圆钮）+ 可滚动内容。
-/// 旧 AppScreen 改为玻璃壳；导航动作仍是原生 dismiss，交互/数据/文案不变。
 public struct CarryAvailableView: View {
 
     private let state: CarryAvailableState
@@ -412,8 +353,6 @@ public struct CarryAvailableView: View {
 }
 
 /// 内部玻璃页面（非 public，不单独计入 G-16）。
-/// `scrolling: false` 只给离屏快照用（ImageRenderer 不布局 ScrollView 内容），
-/// 真实页面恒为 `true`；两种模式的页头/内容排布完全相同。
 struct CarryAvailableGlassScreen: View {
 
     let state: CarryAvailableState
@@ -464,7 +403,6 @@ struct CarryAvailableGlassScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// 设计 30：空态在标题下方留出呼吸区，让引导块落在页面中段。
     private var emptyTopGap: CGFloat {
         if case .loaded(_, let jobs) = state, jobs.isEmpty {
             return AppSpacing.xxl * 6

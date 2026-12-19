@@ -1,22 +1,3 @@
-// OnwayUI —— T832 Carrier 下单三步流程 · Step 2 of 3「时间」
-//
-// ═══════════════════════════════════════════════════════════════════════════
-// 这一页画什么（设计帧 02-step2 / T825 README §3、interaction-spec §3/§4）
-// ═══════════════════════════════════════════════════════════════════════════
-//
-//   外壳 AppScreen（大标题「时间」+ 副标「第 2 步，共 3 步」）
-//   ├─ AppStepBar(current: 2, total: 3)（前两段 done）
-//   ├─ 分段「出发预约时间 / 出发时间段」（`SendTimeMode`，复用 `carry.time.mode.*` 文案）
-//   ├─ 一张白卡：
-//   │    · `.exact` → **只有**一个「日期」AppDatePicker（日期+时间）
-//   │    · `.window` → 「最早」「最晚」两个 AppDatePicker
-//   │                   （最晚 ≤ 最早 → 最晚一格行内红字「最晚时间不能早于最早时间」）
-//   └─ footer：胶囊主按钮「继续」+ 置灰说明句（`draft.timeBlocker`）
-//
-// 两模式字段互斥：`.exact` 不看 earliest/latest，`.window` 不看 exact（T830 校验同源）。
-// 进页/切到某模式时若该模式尚无值，按 Sender 默认刻度补齐（15:00 / 9:00–12:00，同一固定
-// 基线日 2026-12-12，保证快照与行为可复现）；用户仍然可以自由改，改到非法时被校验拦下。
-
 import SwiftUI
 import OnwayUIKit
 
@@ -88,7 +69,6 @@ public struct CarryOrderStep2Content: View {
         )
     }
 
-    /// 切模式：清空是不允许的（页面上没法"未选"），给该模式补上默认刻度；已有值不覆盖。
     private func selectMode(_ mode: SendTimeMode) {
         guard mode != draft.timeMode else { return }
         draft.timeMode = mode
@@ -124,7 +104,6 @@ public struct CarryOrderStep2Content: View {
         )
     }
 
-    /// `.window` 顺序错误文案（最晚 ≤ 最早）。只在两个时刻都在时由 draft 报出。
     private var timeErrorMessage: String? {
         guard let error = draft.timeFieldError else { return nil }
         return L10n.text(error.messageKey)
@@ -147,8 +126,6 @@ public struct CarryOrderStep2View: View {
         self._draft = State(initialValue: Self.seeded(initial))
     }
 
-    /// 进页补齐当前模式缺失的默认时刻（`.exact` 15:00 / `.window` 9:00–12:00）。
-    /// T830 的 `CarryOrderDraft` 默认 `exact == nil`；页面用「默认选中」起步，与 Sender 时间页一致。
     private static func seeded(_ draft: CarryOrderDraft) -> CarryOrderDraft {
         var seeded = draft
         switch seeded.timeMode {
@@ -161,7 +138,6 @@ public struct CarryOrderStep2View: View {
         return seeded
     }
 
-    /// 与按钮启用态同源：当前模式必填已选 + 窗口顺序合法（T830 `isTimeStepValid`）。
     private var isNextEnabled: Bool {
         draft.isTimeStepValid
     }

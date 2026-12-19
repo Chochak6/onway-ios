@@ -1,58 +1,16 @@
-// OnwayUI —— 「我的」页六个子页（订单历史 / 支付方式 / 通知 / 帮助 / 隐私 / 关于）
-//
-// ═══════════════════════════════════════════════════════════════════════════
-// 本文件做什么
-// ═══════════════════════════════════════════════════════════════════════════
-// 「我的」页六行原来是「即将上线」的死行（点了没反应）。本页把六行全部接成
-// 真的可进可退的子页，且每一页的落点都复用既有组件/既有口径，不新造列表：
-//
-//   1. 订单历史   —— 复用 `OrdersListContent`（含双视角分段），不另造列表
-//   2. 支付方式   —— 只做现金说明（线下现金到付，无卡、无钱包、无入口）
-//   3. 通知       —— 开关列表（`AppToggle`），只存本地，本期无推送通道
-//   4. 帮助       —— FAQ 行列表，点行展开问答，无新接口
-//   5. 隐私       —— 只读文本（收集什么 / 不收集什么，按 M-02 契约）
-//   6. 关于       —— 版本号 + 现金说明 + 账号只读三行（姓名/电话/邮箱，无编辑入口）
-//
-// ─────────────────────────────────────────────────────────────────
-// 为什么在 `ProfileView` 外单独一个文件
-// ─────────────────────────────────────────────────────────────────
-// 六页加起来近 500 行，塞进已 460 行的 `ProfileView.swift` 会让它超千行、
-// 且每次改六页里的任何一页都要打开整文件。本文件只放子页，
-// `ProfileView` 只负责六行的导航接线（`NavigationLink`）。
-//
-// ─────────────────────────────────────────────────────────────────
-// 导航形态：只用内容层，不自带栈
-// ─────────────────────────────────────────────────────────────────
-// 六页是被「我的」Tab 的 `NavigationStack` push 进来的子页。
-// 本文件所有页面都用 `AppScreen` 套内容层，**不自带 `NavigationStack`** ——
-// 再套一层内层栈就是两个返回键（与 T180 / #132 同一类缺陷，
-// 本项目踩过两次）。
-//
-// ─────────────────────────────────────────────────────────────────
-// 文案：全部走 L10n，集中在 `AccountSubpageCopy`
-// ─────────────────────────────────────────────────────────────────
-// 六页正文全部经 `L10n.text("me.page.<页>.<名>")`，与 `MeCopy` 同一取舍：
-// 视图里只引用枚举成员，改词只改一处。现金说明复用首页口径
-// `home.note.cashOnly`（「全站现金口径只有一句」），不在此另造第二句。
-
-// T453 运行验收证据见 PR 正文（Privacy 真机截图已存 evidence/T453）。
 import SwiftUI
 import OnwayUIKit
 
 // MARK: - 文案（单一来源）
 
 /// 六个子页的全部可见文案。
-///
-/// 与 `MeCopy` 同一取舍：集中一处，视图只引用成员。
-/// 全部走 `L10n.text(...)`，不留英文字面量（门禁会拦）。
 enum AccountSubpageCopy {
 
     // MARK: 支付方式
 
     static var paymentTitle: String { L10n.text("me.page.payment.title") }
     static var paymentNoCard: String { L10n.text("me.page.payment.noCard") }
-    /// 现金口径全站只有一句，复用首页的 `home.note.cashOnly`，
-    /// 不在这里另写一份（两份迟早漂移成两种说法）。
+    /// 现金口径全站只有一句，复用首页的 `home.note.cashOnly`， 不在这里另写一份（两份迟早漂移成两种说法）。
     static var paymentCashNote: String { HomeCopy.paymentNote }
 
     // MARK: 通知
@@ -100,13 +58,6 @@ enum AccountSubpageCopy {
 // MARK: - 账号只读资料（骨架展示数据，接真接口时替换）
 
 /// 关于页要展示的账号只读三行 + 版本信息。
-///
-/// **这是骨架阶段的展示数据**，与 `MeCopy` 里的样例账号（Meng 等）同一批来源，
-/// 接真接口（`GET /me` 之类）时由 ViewModel 注入。本卡不发网络请求
-/// （后端未接，与订单历史样例数据的取舍一致）。
-///
-/// 为什么不在这里放默认真值以外的占位：关于页的职责是「让用户核对自己是谁」
-/// （M-02-02）。空值会让这一页看起来像坏了；样例值则如实标明「这是样例」。
 public struct AccountProfileSummary: Equatable, Sendable {
 
     public init(name: String, phoneNumber: String, email: String) {
@@ -122,8 +73,7 @@ public struct AccountProfileSummary: Equatable, Sendable {
     /// 邮箱（只读）。头像旁那行邮箱与身份卡共用同一来源。
     public let email: String
 
-    /// 样例数据。与个人页身份卡同源（`Meng`/`meng@example.com`），
-    /// 接真接口时整组替换，不散改单行。
+    /// 样例数据。与个人页身份卡同源（`Meng`/`meng@example.com`）， 接真接口时整组替换，不散改单行。
     public static let sample = AccountProfileSummary(
         name: "Meng",
         phoneNumber: "+60123456789",
@@ -134,13 +84,6 @@ public struct AccountProfileSummary: Equatable, Sendable {
 // MARK: - 1. 订单历史（复用现列表）
 
 /// 「我的」→ 订单历史。
-///
-/// **复用 `OrdersListContent`**（含 Active/Completed 分段），不另造列表：
-/// 两处列表同源才能保证「首页 See all」与「订单历史」看到的是同一批订单、
-/// 同一种卡片。数据走 `OrdersListSampleData`（接真接口时换
-/// `GET /orders/mine` 的结果，本页结构不动）。
-///
-/// 分段状态留在本页（`@State`），切分段只换数据、不换页。
 public struct OrderHistoryPage: View {
 
     @State private var section: OrdersListSection = .active
@@ -158,7 +101,6 @@ public struct OrderHistoryPage: View {
                 section: section,
                 orders: OrdersListSampleData.orders(in: section),
                 onSelectSection: { section = $0 },
-                // 本期无订单详情页：空回调比假提示诚实（与 B2/C2 一致）。
                 onSelectOrder: { _ in }
             )
         }
@@ -168,10 +110,6 @@ public struct OrderHistoryPage: View {
 // MARK: - 2. 支付方式（只做现金说明）
 
 /// 「我的」→ 支付方式。
-///
-/// **只做现金说明，没有在线支付**（PRODUCT §5.1 硬边界：无钱包、无银行卡、
-/// 不接支付网关，全程线下现金）。本页不放任何卡号输入、不放付款按钮——
-/// 出现任何「付款」语义都会让用户以为 App 会代收货款。
 public struct PaymentMethodPage: View {
 
     public init() {}
@@ -210,13 +148,6 @@ public struct PaymentMethodPage: View {
 // MARK: - 3. 通知（开关本地存）
 
 /// 「我的」→ 通知。
-///
-/// **本期无推送通道**：开关只存本地（`@AppStorage`），不发网络请求、
-/// 不注册远程通知。这一页头就把这句话写明（`notificationsIntro`）——
-/// 否则用户会以为拨了开关就能收到推送。
-///
-/// 开关状态用 `@AppStorage` 而不是 `@State`：关页再进、杀 App 重启，
-/// 用户的偏好必须还在。存的只是布尔值，无敏感数据，不需要进 Keychain。
 public struct NotificationsPage: View {
 
     @AppStorage("prefs.notifications.orderUpdates") private var orderUpdates = true
@@ -235,9 +166,6 @@ public struct NotificationsPage: View {
 
                 CardContainer {
                     VStack(alignment: .leading, spacing: 0) {
-                        // T698：三行各加副标题（T696 第二稿定版）。页内 VStack 组合
-                        // AppToggle + 副标题小字，不动 AppToggle 签名；开关关时
-                        // 副标题仍显（说明它关了什么），不靠颜色区分开关状态。
                         notificationRow(
                             label: AccountSubpageCopy.notificationsOrderUpdates,
                             detail: AccountSubpageCopy.notificationsOrderUpdatesDetail,
@@ -263,7 +191,6 @@ public struct NotificationsPage: View {
         }
     }
 
-    /// 一行通知开关 + 副标题（T698）：副标题在开关行下方，整行无障碍读整句。
     private func notificationRow(label: String, detail: String, isOn: Binding<Bool>) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
             AppToggle(label: label, isOn: isOn)
@@ -280,10 +207,6 @@ public struct NotificationsPage: View {
 // MARK: - 4. 帮助（FAQ 展开）
 
 /// 「我的」→ 帮助与支持。
-///
-/// FAQ 行列表，点行展开答案（手风琴）。内容按产品问答（下单/接单/付款/取消），
-/// 无新接口。展开状态用单个 `expandedIndex` 管理：同时只展开一行，
-/// 避免四行全开把这一屏撑出首屏。
 public struct HelpPage: View {
 
     @State private var expandedIndex: Int?
@@ -310,7 +233,6 @@ public struct HelpPage: View {
         }
     }
 
-    /// 一行 FAQ：问题行可点展开，答案在下方就地展开（不跳页）。
     private func faqRow(question: String, answer: String, index: Int) -> some View {
         let isExpanded = expandedIndex == index
 
@@ -330,7 +252,6 @@ public struct HelpPage: View {
                     Image(systemName: AppIcon.Nav.forward)
                         .font(AppFont.caption)
                         .foregroundStyle(AppColor.textSecondary)
-                        // 箭头随展开状态转 90°，与订单行/地址行的展开约定一致。
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                         .accessibilityHidden(true)
                 }
@@ -354,10 +275,6 @@ public struct HelpPage: View {
 // MARK: - 5. 隐私（只读文本）
 
 /// 「我的」→ 隐私。
-///
-/// 只读文本，分两块：**收集什么**与**不收集什么**（按 M-02 契约）。
-/// 不收集那块与 PRODUCTS §5.1 的四条硬边界对齐（无在线支付→不收集卡信息；
-/// 无实时追踪→不收集实时位置流）。
 public struct PrivacyPage: View {
 
     public init() {}
@@ -379,7 +296,6 @@ public struct PrivacyPage: View {
         }
     }
 
-    /// 一个「标题 + 正文」区块，与个人页分组同一形态。
     private func privacySection(title: String, body: String) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
             SectionHeader(title)
@@ -398,10 +314,6 @@ public struct PrivacyPage: View {
 // MARK: - 6. 关于（只读三行 + 版本 + 现金说明）
 
 /// 「我的」→ 关于 Onway。
-///
-/// 按 M-02-02：姓名 / 电话 / 邮箱三行**只读展示，无编辑入口、无右侧箭头**
-/// （契约里没有改资料接口，画箭头会变成点不动的假入口）。
-/// 底部带版本号与现金说明，与「我的」页页脚同一口径。
 public struct AboutPage: View {
 
     private let profile: AccountProfileSummary
@@ -448,11 +360,6 @@ public struct AboutPage: View {
         }
     }
 
-    /// 只读资料行：标签在左、值靠左紧跟其后（无箭头、无动作）。
-    ///
-    /// 与 B4 复核页 / 地址只读行同一形态（图标省略，只留标签与值）——
-    /// 但这里**不加图标**：三行同类信息，图标无区分价值，
-    /// 清单式排版与 M-02 的「三行只读」描述一致。
     private func readOnlyRow(label: String, value: String) -> some View {
         AppFormRow(icon: AppIcon.Field.person, label: label) {
             Text(value)

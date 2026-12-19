@@ -1,63 +1,3 @@
-// OnwayUI —— B4 寄件：核对与提交（Sender v3 · Step 3 of 3，T732 重写）
-//
-// ═══════════════════════════════════════════════════════════════════════════
-// 这一页做什么
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// 寄件流程第三步（最后一步）：把前三步收的东西摊给用户看一眼，然后提交。
-// 定稿帧：~/.dsh/evidence/T740/sender-v3/06-review-step3of3.png、
-// 06b-review-amount-adjusted.png。
-//
-// ─────────────────────────────────────────────────────────────────
-// 三张白卡（CardContainer）
-// ─────────────────────────────────────────────────────────────────
-//   ① Address：P/D 两行（圆标 + 地名 + 区域小字 + 联系人行）。
-//      数据来自 `draft.route`：`value` = 地名、`detail` = 区域小字（T732 新增）；
-//      联系人 `draft.senderContact`（P）/ `draft.recipientContact`（D）。
-//   ② Order details：一张卡内 key-value 行（Item / Note / Send as / Pickup），
-//      走既有 `AppKeyValueRow` 的文本边界档（T732 新增可选参数）：
-//        · 左标签固定单行不压缩（`fixedSize(horizontal: true, vertical: false)`）；
-//        · 右值右对齐自动换行、`lineLimit(3)`、`fixedSize(horizontal: false, vertical: true)`，
-//          整卡随内容长高；缺值用「—」占位（不编数字）。
-//      Item = `draft.cargo` 首个非空值（`draft.quantity > 1` 时追加「 × n」）；
-//      Pickup = `draft.when` 首个非空值；Send as = `draft.serviceMode?.title`；
-//      Note = `draft.note`（optional，空/缺 → 「—」）。
-//   ③ Recommended amount：大号当前金额 + 左右 44pt「−」「+」圆钮
-//      （复用同文件共享的 `AppStepper`：`AppFont.display.weight(.bold)`、铺满父宽使圆钮贴边金额居中）
-//      + 小字「Suggested RM xx · You can adjust the amount」/「Paid in cash on delivery」。
-//      无推荐值（`recommendedAmount == nil` 或 < RM 1）→ 当前金额显示「—」、步进器整组禁用。
-//   底部 `Submit request` 固定在外壳 `AppScreen` 的 footer（T632 既有口径）。
-//
-// ─────────────────────────────────────────────────────────────────
-// 金额口径（T732）
-// ─────────────────────────────────────────────────────────────────
-//   · 整数 RM，下限 RM 1；默认取 `draft.recommendedAmount`，每次 ± 步进 1 RM。
-//   · 提交值复用既有 `RequestDraft.userOfferedPrice`（`Money(cents: RM × 100)`）——
-//     本页只经 `onAmountChange` 回传用户所选的整数 RM（nil = 无金额），
-//     不新增第二套价格字段、不发真请求（提交仍只调 `onSubmit` 空参闭包）。
-//   · 大号金额：`AppStepper` 内置 `.monospacedDigit()` 防 ± 跳动 +
-//     `.lineLimit(1)` + `.minimumScaleFactor(0.6)`：RM 1,000+ 位数多时缩字不换行，
-//     44pt 圆钮定宽不压缩，金额在中间剩余宽度内居中，不与圆钮重叠。
-//
-// ─────────────────────────────────────────────────────────────────
-// 文本边界（plan §4）
-// ─────────────────────────────────────────────────────────────────
-//   · 地址地名/区域：`lineLimit(2)` + `.fixedSize(horizontal: false, vertical: true)`；
-//     联系人行：`lineLimit(1)` + `.truncationMode(.tail)` + `.layoutPriority(1)`；
-//     圆标 28pt 定宽（`AppTile.size` + `.fixedSize()`、`.layoutPriority(0)`）不压缩。
-//   · Order details：见 ②（AppKeyValueRow 边界档）。
-//   · 整页：走 `AppScreen` 可滚内容槽，footer 由系统安全区固定，SE 375×667 /
-//     Dynamic Type 放大下三卡与按钮不被遮挡、无横向溢出。
-//
-// ─────────────────────────────────────────────────────────────────
-// 产品底线（SCREENS B4，本文件必须守住）
-// ─────────────────────────────────────────────────────────────────
-//   1. 价格区**只**以「推荐金额 / 可调金额 / 送达时现金结算」口径呈现
-//   2. **不出现** `Pay` / `Checkout` / `Total due` / 任何付款按钮
-//
-// 这两条是产品底线：Onway 不经手钱，显示一个「立即支付」会让用户以为能在线付。
-// 视觉细节一律走 token；文案一律走 L10n 键；本文件不写裸数值与裸字符串。
-
 import SwiftUI
 import Foundation
 import OnwayUIKit
@@ -74,7 +14,6 @@ public struct SendReviewItem: Identifiable, Equatable, Sendable {
     /// 行首图标（AppIcon 命名）。既有调用不传时默认 parcel（旧行为）。
     public let icon: String
     /// T732 新增：次级说明（Address 卡的区域小字，如 `Bukit Bintang, Kuala Lumpur`）。
-    /// `nil` / 空 = 不渲染该行；既有调用不传 → nil（旧行为不变）。
     public let detail: String?
 
     public init(
@@ -95,9 +34,6 @@ public struct SendReviewItem: Identifiable, Equatable, Sendable {
 // MARK: - 寄件方式（T732）
 
 /// 寄件方式（Sender v3 定稿 01/06 帧的 `Send as Pooled | Charter`；Review Order details 回显）。
-///
-/// 文案键由 T731 落库：`send.mode.pooled` / `send.mode.charter`（`send.mode.label` = Send as）。
-/// 定义在 OnwayUI 内，供首页（T733）与 Review 共用同一枚举，不复制第二套。
 public enum SendServiceMode: String, CaseIterable, Hashable, Sendable {
     case pooled
     case charter
@@ -111,9 +47,6 @@ public enum SendServiceMode: String, CaseIterable, Hashable, Sendable {
 // MARK: - 金额口径（T732）
 
 /// 复核页金额口径（整数 RM）。
-///
-/// 提交值复用既有 `RequestDraft.userOfferedPrice`：本页给整数 RM，
-/// `offeredPriceMoney(_:)` 映射到既有 `Money`（分 = RM × 100，MYR），不新增第二套价格字段。
 public enum SendReviewAmount {
 
     /// 下限 RM 1（用户可调的最小金额；推荐值也须 ≥ 1 才算有效推荐）。
@@ -140,7 +73,6 @@ public enum SendReviewAmount {
     }
 
     /// 提交值映射：整数 RM → 既有 `RequestDraft.userOfferedPrice` 的 `Money`（分 = RM × 100）。
-    /// `nil` / < 1 → nil（不编数字）。
     public static func offeredPriceMoney(_ amountRM: Int?) -> Money? {
         guard let amountRM, amountRM >= minimumRM else { return nil }
         return Money(cents: amountRM * 100)
@@ -150,12 +82,6 @@ public enum SendReviewAmount {
 // MARK: - 草稿
 
 /// B4 的汇总数据。由前三步拼出来，本页只读。
-///
-/// ── T732 扩展（全部带默认值；旧调用 `SendReviewDraft(route:when:cargo:)` 仍可编译）──
-/// 新增字段供首页（T733）装配：`senderContact` / `recipientContact`（联系人行）、
-/// `serviceMode`（Send as）、`quantity`（Item 行 `× n`）、`note`（Note 行）、
-/// `recommendedAmount`（推荐金额，整数 RM；nil = 无推荐值 → 显示 `—` 且步进器禁用）。
-/// `route` / `when` / `cargo` / `sender` / `carrier` 既有字段语义不变。
 public struct SendReviewDraft: Equatable, Sendable {
 
     public let route: [SendReviewItem]
@@ -215,26 +141,10 @@ public struct SendReviewDraft: Equatable, Sendable {
 
 // MARK: - T770：Item 行「主值 + 副行」拆法（方案 A）
 
-/// T770（设计落地 1/N · Review 方案 A「主副两行」）：把 `cargo` 的展示串拆成
-/// **主值 + 规格副行**（设计：`structure-A-main-sub-light.png`）。
-///
-/// 现状数据：`SendReviewDraft.cargo` 的 value 是 `HomeView.parcelCargoItems()` 用
-/// ` · ` 连接好的 `Parcel · M · 3 kg`，数量另存 `draft.quantity`（=2）。本卡不改
-/// `HomeView.swift`（不在 allowed），在复核页把展示串拆回两行：
-///
-///     `Parcel · M · 3 kg` + quantity 2 → 主值 `Parcel`，副行 `M · 3 kg · ×2`
-///
-///   · 主值 = 首段（品名）；副行 = 其余规格段 + 数量（`quantity > 1` 才加 `×n`），
-///     段间用 ` · ` 连接（设计副行 `M · 3 kg · ×2`）；
-///   · 没有规格段且数量为 1 → 副行 nil（Item 退回单值行，不硬造空副行）；
-///   · 空 / 缺 cargo → 主值占位 `—`、副行 nil（不编数据，T732 口径）。
-///
-/// 纯展示逻辑，不改 draft、不改金额/数量口径；文案 `—` 为既有缺值占位。
+/// T770（设计落地 1/N · Review 方案 A「主副两行」）：把 `cargo` 的展示串拆成 **主值 + 规格副行**（设计：`structure-A-main-sub-light.png`）。
 public enum SendReviewItemSpec {
 
-    /// - Returns: 主值（品名）+ `chips`（副行的胶囊数组，T772 设计稿 `row_item()`：
-    ///   `<span class="chp">M</span><span class="chp">3 kg</span><span class="chp">×2</span>`）。
-    ///   没有规格段且数量为 1 → chips 空数组（Item 退回单值行）。
+    /// `<span class="chp">M</span><span class="chp">3 kg</span><span class="chp">×2</span>`）。
     public static func split(cargo: String?, quantity: Int) -> (name: String, chips: [String]) {
         guard let cargo else { return ("—", []) }
         let trimmed = cargo.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -258,18 +168,15 @@ public enum SendReviewCopy {
     public static var title: String { L10n.text("send.review.title") }
     public static var subtitle: String { L10n.text("send.review.subtitle") }
 
-    // 三张卡的分区标题（T731 落库）
     public static var sectionAddress: String { L10n.text("send.review.sectionAddress") }
     public static var sectionOrder: String { L10n.text("send.review.sectionOrder") }
     public static var sectionAmount: String { L10n.text("send.review.sectionAmount") }
 
-    // Order details 行标签
     public static var item: String { L10n.text("send.review.item") }
     public static var note: String { L10n.text("send.review.note") }
     public static var sendAs: String { L10n.text("send.review.sendAs") }
     public static var pickup: String { L10n.text("send.review.pickup") }
 
-    // 金额卡
     public static var amountDecrease: String { L10n.text("send.review.amount.decrease") }
     public static var amountIncrease: String { L10n.text("send.review.amount.increase") }
     /// `You can adjust the amount`
@@ -284,9 +191,6 @@ public enum SendReviewCopy {
 }
 
 /// B4 两种用途（T425）：新建寄件 / 编辑已有寄件单。
-///
-/// `.edit` 只改主按钮文案（Save changes），仍然只调 `onSubmit` 回调、不发请求——
-/// 后端本期没有编辑接口（U-2），所以保存只是退栈回详情，不写新单号、不建单。
 public enum SendReviewMode {
     case create
     case edit
@@ -298,14 +202,9 @@ public enum SendReviewMode {
 public struct SendReviewContent: View {
 
     private let draft: SendReviewDraft
-    /// 旧版调用兼容参数（T632 起传 `suggestedPrice`）。T732 起金额取 `draft.recommendedAmount`，
-    /// 此参数不再参与渲染，仅为不破坏旧调用 `SendReviewContent(draft:suggestedPrice:)` 保留。
     private let suggestedPrice: String
-    /// T732：用户调整后的当前金额（整数 RM）回传；nil = 无推荐值。
-    /// T733 用来写既有 `RequestDraft.userOfferedPrice`（见 `SendReviewAmount.offeredPriceMoney`）。
     private let onAmountChange: ((Int?) -> Void)?
 
-    /// 当前金额（整数 RM）。`nil` = 无推荐值 → 显示 `—`、步进器整组禁用。
     @State private var amountRM: Int?
 
     public init(
@@ -321,48 +220,29 @@ public struct SendReviewContent: View {
 
     // MARK: - 设计稿常量（t769_base.py / t769_review.py，页面内集中，不散落裸数值）
 
-    /// `.rsb{height:35px}` —— 细 Route Thread 总高。
     private static let threadHeight: CGFloat = 35
-    /// `.rsb .dot{width:12px;height:12px}` —— 圆点直径。
     private static let threadDot: CGFloat = 12
-    /// `.rsb .st{gap:5px}` —— 圆点与标签间距。
     private static let threadDotGap: CGFloat = 5
-    /// `.hr{margin:14px 0}` —— 主卡内分隔线上下留白。
     private static let cardSeparatorGap: CGFloat = 14
-    /// `.card{padding:16px}` —— 主卡与金额卡内边距。
     private static let cardPadding: CGFloat = 16
-    /// `.drow{padding:4px 0}` —— Order details 行上下留白。
     private static let detailRowGap: CGFloat = 4
-    /// `.sectitle{margin-bottom:6px}`。
     private static let sectionTitleGap: CGFloat = 6
-    /// `.amtrow{margin-top:6px}`。
     private static let amountRowGap: CGFloat = 6
-    /// `.cap{margin-top:8px}`。
     private static let amountCapGap: CGFloat = 8
-    /// `.amtcard{margin-top:12px}` —— 卡间距。
     private static let cardGap: CGFloat = 12
-    /// `.srow{gap:11px}` / `.drow{gap:10px}` / `.stepper{gap:8px}`。
     private static let addressIconGap: CGFloat = 11
     private static let rowIconGap: CGFloat = 10
     private static let stepperGap: CGFloat = 8
-    /// `.dic{width:20px}` / `.badge{width:26px}` / `.vth{height:16px;margin-left:12px}`。
     private static let rowIconWidth: CGFloat = 20
     private static let addressBadgeSize: CGFloat = 26
     private static let addressThreadHeight: CGFloat = 16
     private static let addressThreadInset: CGFloat = 12
-    /// `.amt .cur{margin-right:3px}`。
     private static let amountCurrencyGap: CGFloat = 3
-    /// `.l3c{margin-top:2px}` / `.more{margin-top:2px}` / `.dchips{margin-top:4px}`。
     private static let lineGap: CGFloat = 2
 
     // MARK: - Body
 
     public var body: some View {
-        // T778：按设计稿 `~/.dsh/evidence/T769/src/t769_review.py`（`review_inner`）1:1 重排：
-        //   `top_chrome` 之后是 `.content` → **细 Route Thread** → **一张主卡**
-        //   （地址块 + `.hr` + Order details 都在同一张 `.card` 里）→ **金额卡**（`.card.amtcard`，
-        //   `margin-top:12px`）。不再用「3 个段标题 + 3 张独立 AppInsetGroupedSection」——
-        //   那是真 iOS 净空 −109pt 的根因（多出约 200pt）。
         VStack(alignment: .leading, spacing: Self.cardGap) {
             routeThread
             mainCard
@@ -376,17 +256,6 @@ public struct SendReviewContent: View {
 
     private enum StepState { case done, current }
 
-    /// `.rsb`（t769_base.py 逐字）：
-    ///   `.rsb{height:35px}`；`.rail{left:16.666%;right:16.666%;top:5px;height:2px;background:var(--brand)}`
-    ///   `.st{width:33.333%;display:flex;flex-direction:column;align-items:center;gap:5px}`
-    ///   `.dot{width:12px;height:12px;border-radius:50%}`；
-    ///   `.cur .dot{background:var(--brand);box-shadow:0 0 0 4px var(--soft)}`；
-    ///   `.done .dot{background:var(--brand)}`；`.todo .dot{border:2px solid var(--dim)}`
-    ///   `.slab{font-size:13px;line-height:18px;font-weight:500;color:var(--ink3)}`
-    ///   `.cur .slab{font-weight:600;color:var(--ink)}`；`.done .slab{color:var(--ink2)}`
-    ///
-    /// 设计稿 Review 帧（cur=3）从左到右：`Review`(当前) / `Parcel` / `Schedule`
-    /// （见 `review-final-light.png`）。文案走已有键：`send.review.title` / `send.parcel.title` / `send.time.title`。
     private var routeThread: some View {
         ZStack(alignment: .top) {
             GeometryReader { proxy in
@@ -396,9 +265,6 @@ public struct SendReviewContent: View {
                     .frame(width: proxy.size.width - inset * 2, height: AppStroke.hairline * 2)
                     .offset(x: inset, y: Self.threadDot / 2 - AppStroke.hairline)
             }
-            // T781（设计 T780 裁定：源码顺序对、PNG 错 —— PNG 的 `.rail` 参与 `:nth-of-type`
-            // 导致整体错位一格，设计已修并重导出）：三步从左到右 **Parcel → Schedule → Review**，
-            // 当前步 Review 在最右（`Step 3 of 3` 语义 / T767 全流程一致 / DESIGN-SYSTEM §8）。
             HStack(spacing: 0) {
                 routeStep(label: SendParcelCopy.title, state: .done)
                 routeStep(label: SendTimeCopy.title, state: .done)
@@ -417,7 +283,6 @@ public struct SendReviewContent: View {
                 .frame(width: Self.threadDot, height: Self.threadDot)
                 .background {
                     if state == .current {
-                        // `.cur .dot{box-shadow:0 0 0 4px var(--soft)}` → 12 + 4×2 = 20pt 光环
                         Circle()
                             .fill(AppGlassColor.soft)
                             .frame(width: Self.threadDot + AppSpacing.sm, height: Self.threadDot + AppSpacing.sm)
@@ -434,9 +299,6 @@ public struct SendReviewContent: View {
 
     // MARK: - 主卡：地址 + `.hr` + Order details（设计稿 `<section class="card">`）
 
-    /// `.card{background:var(--surface);border-radius:16px;padding:16px}`：
-    ///   `addr_block()` + `<div class="hr"></div>`（`.hr{height:1px;background:var(--line);margin:14px 0}`）
-    ///   + `details_b()`（卡内 `.sectitle` 「Order details」）。
     private var mainCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             addressBlock
@@ -454,7 +316,6 @@ public struct SendReviewContent: View {
 
     // MARK: - ① 地址块（卡内，无独立段标题）
 
-    /// `.addr{padding:2px 0}`，两侧 `_srow`，中间 `.vth`。
     private var addressBlock: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(draft.route.enumerated()), id: \.element.id) { index, item in
@@ -465,7 +326,6 @@ public struct SendReviewContent: View {
         .padding(.vertical, Self.lineGap)
     }
 
-    /// `.vth{height:16px;margin-left:12px;border-left:2px dotted var(--dim);width:0}`
     private var addressThread: some View {
         Path { path in
             path.move(to: CGPoint(x: 1, y: 0))
@@ -477,12 +337,6 @@ public struct SendReviewContent: View {
         .accessibilityHidden(true)
     }
 
-    /// `.srow{display:flex;align-items:center;gap:11px}`：
-    ///   圆标 26pt（`.badge{width:26px;height:26px;font-size:13px;font-weight:700}`；
-    ///   `.badge.p{background:var(--soft);color:var(--brand)}`、`.badge.d{background:var(--brand);color:#FFFFFF}`）
-    ///   + `.atxt`：`.l1{font-size:17px;font-weight:600;line-height:22px}` 单行省略；
-    ///     `.l2{font-size:13px;font-weight:400;line-height:18px;color:var(--ink2)}`；
-    ///     `.l3c{margin-top:2px;font-size:13px;line-height:18px;font-weight:400;color:var(--ink2)}` 单行省略。
     private func addressRow(_ item: SendReviewItem) -> some View {
         let isPickup = item.id == "pickup"
         let contact = isPickup ? draft.senderContact : draft.recipientContact
@@ -494,7 +348,7 @@ public struct SendReviewContent: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.value)
-                    .font(AppFont.headline)                 // 17/600（`.l1`）
+                    .font(AppFont.headline)
                     .foregroundStyle(AppGlassColor.ink)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -502,7 +356,7 @@ public struct SendReviewContent: View {
 
                 if let region = trimmed(item.detail) {
                     Text(region)
-                        .font(AppFont.footnote)             // 13/400 `--ink2`
+                        .font(AppFont.footnote)
                         .foregroundStyle(AppGlassColor.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
@@ -510,7 +364,7 @@ public struct SendReviewContent: View {
 
                 if let contact = trimmed(contact) {
                     Text(contact)
-                        .font(AppFont.footnote)             // 13/400 `--ink2`
+                        .font(AppFont.footnote)
                         .foregroundStyle(AppGlassColor.ink2)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -524,7 +378,6 @@ public struct SendReviewContent: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// 圆标字母：pickup → `P`、dropoff → `D`；其它 id 取 label 首字母（不崩）。
     private func addressLetter(for item: SendReviewItem) -> String {
         switch item.id {
         case "pickup": return "P"
@@ -533,7 +386,6 @@ public struct SendReviewContent: View {
         }
     }
 
-    /// 26pt 圆标：P 用 `primaryContainer`（≈`--soft`）+ `primary` 字；D 用 `primary` 实底 + `onPrimary` 字；13/700。
     private func addressBadge(letter: String, isPickup: Bool) -> some View {
         Text(letter)
             .font(AppGlassType.t13.font.weight(.bold))
@@ -559,11 +411,8 @@ public struct SendReviewContent: View {
         var chips: [String] = []
     }
 
-    /// T772：Note 展开态（`More ⌄` 可点 → 页内展开全文；再点 `Less ⌃` 收起）。
     @State private var isNoteExpanded = false
 
-    /// `.sectitle{font-size:13px;line-height:18px;font-weight:600;color:var(--ink2);margin-bottom:6px}`
-    /// + `.drow{padding:4px 0}` 四行（Item / Note / Send as / Pickup）。
     private var orderDetailsBlock: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(SendReviewCopy.sectionOrder)
@@ -578,9 +427,6 @@ public struct SendReviewContent: View {
                     noteDetailRow(row)
                         .padding(.vertical, Self.detailRowGap)
                 } else {
-                    // T772（设计稿 T769 review-final）：行首 20pt 图标（`symbol`）+
-                    // label 13/400 secondary + 值 17/600 primary 右对齐；Item 值下方 3 个 chip 胶囊。
-                    // T778：`.dv:not(.noteval){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`
                     AppKeyValueRow(
                         label: row.label,
                         value: row.value,
@@ -597,9 +443,7 @@ public struct SendReviewContent: View {
         }
     }
 
-    /// T772/T778：Note 行 —— 设计稿 `row_note(collapsed=True)`：
-    /// 图标 + label `Note` + 值 17/600 `noteval`、2 行 clamp + 尾部省略；
-    /// 长备注（>44 字）右侧出现绿色 `More` + `⌄`（**可点**展开全文，再点 `Less ⌃` 收起）。
+    /// T772/T778：Note 行 —— 设计稿 `row_note(collapsed=True)`： 图标 + label `Note` + 值 17/600 `noteval`、2 行 clamp + 尾部省略；…
     @ViewBuilder
     private func noteDetailRow(_ row: DetailRow) -> some View {
         HStack(alignment: .top, spacing: Self.rowIconGap) {
@@ -627,8 +471,6 @@ public struct SendReviewContent: View {
                 if row.value.count > 44 {
                     HStack {
                         Spacer(minLength: 0)
-                        // T804：More/Less 走 `AppPlainButton`（原生 Button + `.plain`），
-                        // 不再用点击手势 + 手补 isButton 伪装。
                         AppPlainButton(action: { isNoteExpanded.toggle() }) {
                             VStack(spacing: -1) {
                                 Text(isNoteExpanded ? "Less" : "More")
@@ -646,7 +488,6 @@ public struct SendReviewContent: View {
         }
     }
 
-    /// Order details 四行值：缺值一律「—」占位（不编造数据）。
     private var detailRows: [DetailRow] {
         let cargoText = draft.cargo
             .map(\.value)
@@ -661,7 +502,6 @@ public struct SendReviewContent: View {
             .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? "—"
 
         return [
-            // T772：按设计稿 `row_*()` 的顺序与图标：cube / 文档 / box / clock。
             DetailRow(id: "item", label: SendReviewCopy.item, value: item.name,
                       symbol: AppIcon.Field.parcel, chips: item.chips),
             DetailRow(id: "note", label: SendReviewCopy.note, value: noteText,
@@ -675,11 +515,6 @@ public struct SendReviewContent: View {
 
     // MARK: - ③ 金额卡（设计稿 `.card.amtcard`，margin-top 12）
 
-    /// `.card` + `.amtcard{margin-top:12px}`：
-    ///   `.eyebrow{font-size:13px;line-height:18px;font-weight:600;color:var(--brand)}` 在卡内；
-    ///   `.amtrow{display:flex;align-items:center;justify-content:space-between;margin-top:6px}`
-    ///   `.amt{font-size:34px;font-weight:700}` + `.cur` 20/600；`.stepper{gap:8px}` + `.rb` 44pt；
-    ///   `.cap{font-size:13px;line-height:18px;color:var(--ink2);margin-top:8px}`。
     private var amountCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(SendReviewCopy.sectionAmount)
@@ -735,13 +570,11 @@ public struct SendReviewContent: View {
         }
     }
 
-    /// 金额卡 `.cap` 说明。有推荐值时带 `Suggested RM<n>`（既有口径），无推荐值只剩现金结算句。
     private var amountFootnote: String {
         guard let suggestedLine else { return SendReviewCopy.amountCashNote }
         return "\(SendReviewCopy.amountCashNote) · \(suggestedLine)"
     }
 
-    /// `Suggested RM 20 · You can adjust the amount`（有推荐值才有；调整后仍提示原推荐值）。
     private var suggestedLine: String? {
         guard let recommended = draft.recommendedAmount else { return nil }
         let suggested = L10n.text(
@@ -751,7 +584,6 @@ public struct SendReviewContent: View {
         return "\(suggested) · \(SendReviewCopy.amountAdjust)"
     }
 
-    /// ± 步进 1 RM（整数），夹在 1...maximumRM；无金额（无推荐值）时不动、不编数。
     private func adjustAmount(by delta: Int) {
         guard let next = SendReviewAmount.stepped(amountRM, by: delta), next != amountRM else { return }
         amountRM = next
@@ -775,18 +607,10 @@ public struct SendReviewView: View {
     private let suggestedPrice: String
     private let isSubmitting: Bool
     private let mode: SendReviewMode
-    /// T747：标题形态。Review 要一屏看完，调用方传 `.inline` 省掉展开态大标题；
-    /// 默认 `.large` 保持既有调用与预览不变。
-    ///
-    /// 用 `AppScreenTitleDisplayMode`（文件级枚举，与 `AppScreen.TitleDisplayMode` 同型），
-    /// 不自造第二套同义枚举。
     private let titleDisplayMode: AppScreenTitleDisplayMode
-    /// T732：金额变动回传（整数 RM；nil = 无推荐值）。默认 nil 不影响旧调用。
     private let onAmountChange: ((Int?) -> Void)?
     private let onSubmit: () -> Void
 
-    /// T861：玻璃化后页头恒为居中 inline 标题（设计 `09-send-step3-review`），不再有系统大标题；
-    /// 参数保留以兼容既有调用（HomeView 仍传 `.inline`），属性不参与玻璃页渲染。
     @Environment(\.dismiss) private var dismiss
 
     public init(
@@ -807,9 +631,6 @@ public struct SendReviewView: View {
         self.onSubmit = onSubmit
     }
 
-    /// T861：玻璃页居中 inline 页头——左侧 44pt 毛玻璃返回圆钮 + 居中标题「核对」。
-    /// 不用 `AppGlassPageHeader`（它是左对齐大标题 + 副标 + step bar）；核对页按设计
-    /// `09-send-step3-review`：返回圆钮与居中标题同一行，步骤用下方细 Route Thread 表达。
     private var reviewInlineHeader: some View {
         ZStack {
             Text(SendReviewCopy.title)
@@ -843,7 +664,6 @@ public struct SendReviewView: View {
                 }
             },
             footer: {
-                // ── 主按钮固定在底栏（T632，照 B1 #215 范例）──
                 AppButton(
                     isSubmitting ? SendReviewCopy.submitting
                         : (mode == .edit ? SendReviewCopy.saveChanges : SendReviewCopy.submit),

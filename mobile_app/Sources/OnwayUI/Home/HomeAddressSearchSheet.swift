@@ -1,21 +1,3 @@
-//
-//  HomeAddressSearchSheet.swift
-//  OnwayUI
-//
-//  T842 · 首页地址详情「Address >」上叠的**纯内容层**搜索（T796 方案 B）。
-//
-//  T893 复审：弹窗 chrome（grabber / 标题 / 关闭 / 圆角 / 玻璃底）一律交给 `AppSheet`：
-//  调用方用 `.appSheet(isPresented:config: AppSheetConfig(title:, detents:[.large],
-//  showsCloseButton: true, glass: true))` 承载 —— 标题与关闭走原生 toolbar、抓手走系统
-//  `.presentationDragIndicator(.visible)`。本文件只画 searchField / Choose on map / 四态内容。
-//
-//  `AppSearchPanel` 缺 `Choose on map` 一行且形态不同；本项目只复用它的搜索状态机
-//  `AppSearchModel`（`MKLocalSearchCompleter` + `MKLocalSearch` 的封装），不重写搜索。
-//  点候选 → `model.resolve` → `onPick(result)`；调用方用 `applyAddressSelection`
-//  只写地址三字段（楼层/姓名/电话不动）。不做 Confirm 二次确认（1 步回填）。
-//  文案由调用方注入（`HomeAddressSearchCopy`），本文件不认页面 key。
-//
-
 import SwiftUI
 import MapKit
 import OnwayUIKit
@@ -55,16 +37,9 @@ struct HomeAddressSearchSheet: View {
     private let onPick: (AppSearchResult) -> Void
     private let onChooseOnMap: () -> Void
 
-    /// 复用 UIKit 原语里的搜索状态机（`AddressSearchModel` 是同一个类型）。
     @StateObject private var model = AppSearchModel()
-    /// 进来自动聚焦搜索框（T793 B1）。选中候选后置 false 收键盘。
     @FocusState private var isSearchFocused: Bool
 
-    /// - Parameters:
-    ///   - copy: 全部可见文案（调用方注入）。`title` 同时喂给 `AppSheetConfig.title`。
-    ///   - initialQuery: 预填词（打开时带当前地址，让建议立刻出来）。
-    ///   - onPick: 选中一条并解析完成后回调（调用方关抽屉并回填 Address）。
-    ///   - onChooseOnMap: 点 `Choose on map` → 调用方关抽屉并转单点 `MapPickerView`。
     init(
         copy: HomeAddressSearchCopy,
         initialQuery: String = "",
@@ -97,7 +72,6 @@ struct HomeAddressSearchSheet: View {
 
     // MARK: 搜索框
 
-    /// 原生输入基座（`AppTextField.bareInput`）+ 放大镜 + 清空 ×。
     private var searchField: some View {
         AppTextField.bareInput(
             kind: .plain,
@@ -175,7 +149,6 @@ struct HomeAddressSearchSheet: View {
             .padding(.top, AppSpacing.md)
     }
 
-    /// 失败态：错误说明 + 重试（**不提供**「照手打的用」——地址回填必须先解析出真实地点）。
     private var failureBlock: some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
             message(copy.failedText, isError: true)
@@ -187,13 +160,11 @@ struct HomeAddressSearchSheet: View {
     }
 
     private var suggestionList: some View {
-        // 外层 `AppSheet` 已是 ScrollView：这里只排列表，不再套第二层滚动。
         LazyVStack(spacing: 0) {
                 ForEach(Array(model.suggestions.enumerated()), id: \.offset) { index, suggestion in
                     AppPlainButton(action: { pick(suggestion) }) {
                         suggestionRow(suggestion)
                     }
-                    // 读屏要把地名与详细地址一起念（同 AppSearchPanel 口径）。
                     .accessibilityLabel("\(suggestion.title), \(suggestion.subtitle)")
 
                     if index < model.suggestions.count - 1 {
@@ -206,7 +177,6 @@ struct HomeAddressSearchSheet: View {
             .padding(.top, AppSpacing.xs)
     }
 
-    /// T792 候选行规格：固定 64pt、主行 17/400 一行尾截断、副行 12/400 一行尾截断、右箭头。
     private func suggestionRow(_ suggestion: MKLocalSearchCompletion) -> some View {
         HStack(alignment: .center, spacing: AppSpacing.sm) {
             VStack(alignment: .leading, spacing: 2) {
@@ -236,7 +206,6 @@ struct HomeAddressSearchSheet: View {
 
     // MARK: 行为
 
-    /// 点候选：解析坐标 → 1 步回调 `onPick`（由调用方关抽屉并回填 Address）。
     private func pick(_ suggestion: MKLocalSearchCompletion) {
         model.resolve(suggestion) { result in
             isSearchFocused = false
@@ -244,7 +213,6 @@ struct HomeAddressSearchSheet: View {
         }
     }
 
-    /// 失败后重试：清空片段再写回，确保 completer 重发同一片段。
     private func retry() {
         let text = model.query
         model.query = ""

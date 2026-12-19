@@ -1,20 +1,3 @@
-// OnwayUI —— T832 Carrier 下单三步流程 · Step 3 of 3「核对」
-//
-// ═══════════════════════════════════════════════════════════════════════════
-// 这一页画什么（设计帧 03-step3 / T825 README §3 / interaction-spec §5、§6）
-// ═══════════════════════════════════════════════════════════════════════════
-//
-//   外壳 AppScreen（inline 标题「核对」，同 Sender Review）
-//   ├─ Route thread 三节点（不用 StepBar）：车型（done）── 时间（done）── 核对（current + 4pt halo）
-//   ├─ 地址卡（白卡）：起（soft 徽章）/ 终（brand 徽章）+ 起终点名
-//   ├─ 路线详情卡：「路线详情」小标 + 车型（值 + 车型小标）/ 可载容量 / 可带限制 / 出发时间
-//   ├─ 推荐收益卡：「推荐收益」小标（brand）+ 大号 RM 20 + 44pt − / + 圆钮（`AppIconButton`）
-//   │                  + 小字「线下现金结算 · 建议 RM 20 · 您可以调整金额」
-//   └─ footer：胶囊主按钮「发布路线」（发布中 → 「发布中…」兼禁用）+ 前置不全的置灰说明句
-//
-// 校验单纯读 `CarryOrderDraft`（T830）：`isReadyToPublish` / `publishBlocker`；
-// 收益 ± 复用 `SendReviewAmount.stepped`（1...999_999，回调整数 RM，由 HomeView 写回 draft）。
-
 import Foundation
 import SwiftUI
 import OnwayUIKit
@@ -100,7 +83,6 @@ public struct CarryOrderStep3Content: View {
     private let draft: CarryOrderDraft
     private let onAmountChange: ((Int) -> Void)?
 
-    // 设计稿度量（`~/.dsh/evidence/T825` 03-step3 帧 / Sender Review 同源，集中声明）
     private enum Metrics {
         static let threadHeight: CGFloat = 35
         static let threadDot: CGFloat = 12
@@ -171,7 +153,6 @@ public struct CarryOrderStep3Content: View {
                 .frame(width: Metrics.threadDot, height: Metrics.threadDot)
                 .background {
                     if state == .current {
-                        // `.cur .dot{box-shadow:0 0 0 4px var(--soft)}`：12 + 4×2 = 20pt 光环
                         Circle()
                             .fill(AppColor.primaryContainer)
                             .frame(width: Metrics.threadDot + AppSpacing.sm, height: Metrics.threadDot + AppSpacing.sm)
@@ -260,7 +241,6 @@ public struct CarryOrderStep3Content: View {
         }
     }
 
-    /// 一行详情：左标签（body / textPrimary）+ 右值（body / textPrimary，可带 26pt 小标）。
     private func detailRow(label: String, value: String, badge: String? = nil) -> some View {
         HStack(alignment: .center, spacing: AppSpacing.sm) {
             Text(label)
@@ -325,7 +305,6 @@ public struct CarryOrderStep3Content: View {
         }
     }
 
-    /// 大号 `RM` + 数字（同 Sender Review `.amt`：RM 20/600、数字 34/700，等宽防跳动）。
     private var amountHeroText: some View {
         let text = SendReviewAmount.displayText(draft.offeredPriceRM)
         return HStack(alignment: .firstTextBaseline, spacing: Metrics.amountCurrencyGap) {
@@ -343,7 +322,6 @@ public struct CarryOrderStep3Content: View {
         .accessibilityLabel(text)
     }
 
-    /// 「线下现金结算 · 建议 RM 20 · 您可以调整金额」（复用 Sender 三条既有文案键，不自造）。
     private var amountFootnote: String {
         let suggested = L10n.text(
             "send.review.amount.suggested",
@@ -352,7 +330,6 @@ public struct CarryOrderStep3Content: View {
         return "\(SendReviewCopy.amountCashNote) · \(suggested) · \(SendReviewCopy.amountAdjust)"
     }
 
-    /// ± 步进 1 RM（夹在 `SendReviewAmount.minimumRM...maximumRM`）；回调由 HomeView 写回 draft。
     private func adjustAmount(by delta: Int) {
         guard let next = SendReviewAmount.stepped(draft.offeredPriceRM, by: delta),
               next != draft.offeredPriceRM else { return }
@@ -381,7 +358,6 @@ public struct CarryOrderStep3View: View {
         self.onSubmit = onSubmit
     }
 
-    /// 与按钮启用态同源：前置全过才可发布（T830 `isReadyToPublish`）；发布中禁用防连点。
     private var canSubmit: Bool {
         draft.isReadyToPublish && !isPublishing
     }
