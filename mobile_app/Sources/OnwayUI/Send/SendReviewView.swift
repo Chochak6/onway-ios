@@ -392,7 +392,7 @@ public struct SendReviewContent: View {
             GeometryReader { proxy in
                 let inset = proxy.size.width / 6
                 Rectangle()
-                    .fill(AppColor.primary)
+                    .fill(AppGlassColor.teal)
                     .frame(width: proxy.size.width - inset * 2, height: AppStroke.hairline * 2)
                     .offset(x: inset, y: Self.threadDot / 2 - AppStroke.hairline)
             }
@@ -413,20 +413,20 @@ public struct SendReviewContent: View {
     private func routeStep(label: String, state: StepState) -> some View {
         VStack(spacing: Self.threadDotGap) {
             Circle()
-                .fill(AppColor.primary)
+                .fill(AppGlassColor.teal)
                 .frame(width: Self.threadDot, height: Self.threadDot)
                 .background {
                     if state == .current {
                         // `.cur .dot{box-shadow:0 0 0 4px var(--soft)}` → 12 + 4×2 = 20pt 光环
                         Circle()
-                            .fill(AppColor.primaryContainer)
+                            .fill(AppGlassColor.soft)
                             .frame(width: Self.threadDot + AppSpacing.sm, height: Self.threadDot + AppSpacing.sm)
                     }
                 }
                 .frame(height: Self.threadDot)
             Text(label)
                 .font(AppFont.footnote.weight(state == .current ? .semibold : .medium))
-                .foregroundStyle(state == .current ? AppColor.textPrimary : AppColor.textSecondary)
+                .foregroundStyle(state == .current ? AppGlassColor.ink : AppGlassColor.ink2)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
@@ -441,7 +441,7 @@ public struct SendReviewContent: View {
         VStack(alignment: .leading, spacing: 0) {
             addressBlock
             Rectangle()
-                .fill(AppColor.border)
+                .fill(AppGlassColor.strip)
                 .frame(height: AppStroke.hairline)
                 .padding(.vertical, Self.cardSeparatorGap)
                 .accessibilityHidden(true)
@@ -449,9 +449,7 @@ public struct SendReviewContent: View {
         }
         .padding(Self.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(AppColor.surface)
-        }
+        .glassSurface(.glass, radius: AppGlassRadius.card)
     }
 
     // MARK: - ① 地址块（卡内，无独立段标题）
@@ -473,7 +471,7 @@ public struct SendReviewContent: View {
             path.move(to: CGPoint(x: 1, y: 0))
             path.addLine(to: CGPoint(x: 1, y: 16))
         }
-        .stroke(AppColor.primaryBorderSoft, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [0.01, 6]))
+        .stroke(AppGlassColor.teal2, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [0.01, 6]))
         .frame(width: 2, height: Self.addressThreadHeight)
         .padding(.leading, Self.addressThreadInset)
         .accessibilityHidden(true)
@@ -497,7 +495,7 @@ public struct SendReviewContent: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.value)
                     .font(AppFont.headline)                 // 17/600（`.l1`）
-                    .foregroundStyle(AppColor.textPrimary)
+                    .foregroundStyle(AppGlassColor.ink)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .fixedSize(horizontal: false, vertical: true)
@@ -505,7 +503,7 @@ public struct SendReviewContent: View {
                 if let region = trimmed(item.detail) {
                     Text(region)
                         .font(AppFont.footnote)             // 13/400 `--ink2`
-                        .foregroundStyle(AppColor.textSecondary)
+                        .foregroundStyle(AppGlassColor.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
                 }
@@ -513,7 +511,7 @@ public struct SendReviewContent: View {
                 if let contact = trimmed(contact) {
                     Text(contact)
                         .font(AppFont.footnote)             // 13/400 `--ink2`
-                        .foregroundStyle(AppColor.textSecondary)
+                        .foregroundStyle(AppGlassColor.ink2)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .layoutPriority(1)
@@ -538,11 +536,11 @@ public struct SendReviewContent: View {
     /// 26pt 圆标：P 用 `primaryContainer`（≈`--soft`）+ `primary` 字；D 用 `primary` 实底 + `onPrimary` 字；13/700。
     private func addressBadge(letter: String, isPickup: Bool) -> some View {
         Text(letter)
-            .font(AppFont.footnote.weight(.bold))
-            .foregroundStyle(isPickup ? AppColor.primary : AppColor.onPrimary)
+            .font(AppGlassType.t13.font.weight(.bold))
+            .foregroundStyle(isPickup ? AppGlassColor.teal : AppGlassColor.btnInk)
             .frame(width: Self.addressBadgeSize, height: Self.addressBadgeSize)
             .background {
-                Circle().fill(isPickup ? AppColor.primaryContainer : AppColor.primary)
+                Circle().fill(isPickup ? AppGlassColor.soft : AppGlassColor.teal)
             }
             .accessibilityHidden(true)
     }
@@ -570,7 +568,7 @@ public struct SendReviewContent: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(SendReviewCopy.sectionOrder)
                 .font(AppFont.footnote.weight(.semibold))
-                .foregroundStyle(AppColor.textSecondary)
+                .foregroundStyle(AppGlassColor.ink2)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, Self.sectionTitleGap)
                 .accessibilityAddTraits(.isHeader)
@@ -588,7 +586,8 @@ public struct SendReviewContent: View {
                         value: row.value,
                         subvalue: row.subvalue,
                         symbol: row.symbol,
-                        chips: row.chips
+                        chips: row.chips,
+                        glass: true
                     )
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -604,9 +603,8 @@ public struct SendReviewContent: View {
     @ViewBuilder
     private func noteDetailRow(_ row: DetailRow) -> some View {
         HStack(alignment: .top, spacing: Self.rowIconGap) {
-            Image(systemName: row.symbol ?? AppIcon.Cargo.documents)
-                .font(AppFont.title)
-                .foregroundStyle(AppColor.textSecondary)
+            AppGlyphView(row.id == "note" ? .note : .documents, size: 20)
+                .foregroundStyle(AppGlassColor.ink2)
                 .frame(width: Self.rowIconWidth, alignment: .center)
                 .padding(.top, 1)
                 .accessibilityHidden(true)
@@ -615,12 +613,12 @@ public struct SendReviewContent: View {
                 HStack(alignment: .firstTextBaseline, spacing: Self.rowIconGap) {
                     Text(row.label)
                         .font(AppFont.footnote)
-                        .foregroundStyle(AppColor.textSecondary)
+                        .foregroundStyle(AppGlassColor.ink2)
                         .fixedSize(horizontal: true, vertical: false)
                     Spacer(minLength: Self.rowIconGap)
                     Text(row.value)
                         .font(AppFont.headline)
-                        .foregroundStyle(AppColor.textPrimary)
+                        .foregroundStyle(AppGlassColor.ink)
                         .monospacedDigit()
                         .multilineTextAlignment(.trailing)
                         .lineLimit(isNoteExpanded ? nil : 2)
@@ -635,10 +633,9 @@ public struct SendReviewContent: View {
                             VStack(spacing: -1) {
                                 Text(isNoteExpanded ? "Less" : "More")
                                     .font(AppFont.footnote.weight(.semibold))
-                                Image(systemName: isNoteExpanded ? "chevron.up" : "chevron.down")
-                                    .font(AppFont.captionSmall.weight(.semibold))
+                                AppGlyphView(isNoteExpanded ? .chevronUp : .chevronDown, size: 11, weight: .semibold)
                             }
-                            .foregroundStyle(AppColor.primary)
+                            .foregroundStyle(AppGlassColor.teal)
                             .contentShape(Rectangle())
                         }
                         .accessibilityLabel(isNoteExpanded ? "Less" : "More")
@@ -687,7 +684,7 @@ public struct SendReviewContent: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(SendReviewCopy.sectionAmount)
                 .font(AppFont.footnote.weight(.semibold))
-                .foregroundStyle(AppColor.primary)
+                .foregroundStyle(AppGlassColor.teal)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
 
@@ -695,8 +692,8 @@ public struct SendReviewContent: View {
                 amountHeroText
                 Spacer(minLength: AppSpacing.sm)
                 HStack(spacing: Self.stepperGap) {
-                    AppIconButton(symbol: "minus", accessibilityLabel: SendReviewCopy.amountDecrease) { adjustAmount(by: -1) }
-                    AppIconButton(symbol: "plus", accessibilityLabel: SendReviewCopy.amountIncrease) { adjustAmount(by: 1) }
+                    AppIconButton(symbol: "minus", accessibilityLabel: SendReviewCopy.amountDecrease, glass: true) { adjustAmount(by: -1) }
+                    AppIconButton(symbol: "plus", accessibilityLabel: SendReviewCopy.amountIncrease, glass: true) { adjustAmount(by: 1) }
                 }
             }
             .padding(.top, Self.amountRowGap)
@@ -704,15 +701,13 @@ public struct SendReviewContent: View {
 
             Text(amountFootnote)
                 .font(AppFont.footnote)
-                .foregroundStyle(AppColor.textSecondary)
+                .foregroundStyle(AppGlassColor.ink2)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, Self.amountCapGap)
         }
         .padding(Self.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(AppColor.surface)
-        }
+        .glassSurface(.glass, radius: AppGlassRadius.card)
     }
 
     /// 设计稿 `.amt`：`RM` 20/600 + 数字 34/700；无推荐值 → `—`。
@@ -723,10 +718,10 @@ public struct SendReviewContent: View {
             HStack(alignment: .firstTextBaseline, spacing: Self.amountCurrencyGap) {
                 Text("RM")
                     .font(AppFont.title.weight(.semibold))
-                    .foregroundStyle(AppColor.textPrimary)
+                    .foregroundStyle(AppGlassColor.ink)
                 Text(String(text.dropFirst(3)))
                     .font(AppFont.amountHero)
-                    .foregroundStyle(AppColor.textPrimary)
+                    .foregroundStyle(AppGlassColor.ink)
                     .monospacedDigit()
             }
             .lineLimit(1)
@@ -734,7 +729,7 @@ public struct SendReviewContent: View {
         } else {
             Text(text)
                 .font(AppFont.amountHero)
-                .foregroundStyle(AppColor.textPrimary)
+                .foregroundStyle(AppGlassColor.ink)
                 .monospacedDigit()
                 .lineLimit(1)
         }
@@ -790,6 +785,10 @@ public struct SendReviewView: View {
     private let onAmountChange: ((Int?) -> Void)?
     private let onSubmit: () -> Void
 
+    /// T861：玻璃化后页头恒为居中 inline 标题（设计 `09-send-step3-review`），不再有系统大标题；
+    /// 参数保留以兼容既有调用（HomeView 仍传 `.inline`），属性不参与玻璃页渲染。
+    @Environment(\.dismiss) private var dismiss
+
     public init(
         draft: SendReviewDraft,
         suggestedPrice: String = "—",
@@ -808,20 +807,40 @@ public struct SendReviewView: View {
         self.onSubmit = onSubmit
     }
 
-    public var body: some View {
-        AppScreen(
-            title: SendReviewCopy.title,
-            // T785：删掉 `Step 3 of 3` 副标题（用户反馈「这个 step 提示就不要了，没必要留着」）。
-            // 步骤进度已由顶部 Route Thread 的三个圆点 + 标签表达，文字重复且占一行高度。
-            // 无障碍标签（routeThread 的 accessibilityLabel）仍保留完整语义，读屏用户不受影响。
-            subtitle: nil,
-            titleDisplayMode: titleDisplayMode,
-            content: {
-                SendReviewContent(
-                    draft: draft,
-                    suggestedPrice: suggestedPrice,
-                    onAmountChange: onAmountChange
+    /// T861：玻璃页居中 inline 页头——左侧 44pt 毛玻璃返回圆钮 + 居中标题「核对」。
+    /// 不用 `AppGlassPageHeader`（它是左对齐大标题 + 副标 + step bar）；核对页按设计
+    /// `09-send-step3-review`：返回圆钮与居中标题同一行，步骤用下方细 Route Thread 表达。
+    private var reviewInlineHeader: some View {
+        ZStack {
+            Text(SendReviewCopy.title)
+                .appGlassType(.t17)
+                .fontWeight(.semibold)
+                .foregroundStyle(AppGlassColor.ink)
+                .accessibilityAddTraits(.isHeader)
+            HStack {
+                AppGlassBackButton(
+                    accessibilityLabel: L10n.text("map.picker.back"),
+                    action: { dismiss() }
                 )
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    public var body: some View {
+        SendGlassScreen(
+            title: SendReviewCopy.title,
+            backLabel: L10n.text("map.picker.back"),
+            showsHeader: false,
+            content: {
+                VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                    reviewInlineHeader
+                    SendReviewContent(
+                        draft: draft,
+                        suggestedPrice: suggestedPrice,
+                        onAmountChange: onAmountChange
+                    )
+                }
             },
             footer: {
                 // ── 主按钮固定在底栏（T632，照 B1 #215 范例）──
@@ -829,7 +848,8 @@ public struct SendReviewView: View {
                     isSubmitting ? SendReviewCopy.submitting
                         : (mode == .edit ? SendReviewCopy.saveChanges : SendReviewCopy.submit),
                     style: .primary,
-                    isLoading: isSubmitting
+                    isLoading: isSubmitting,
+                    glass: true
                 ) {
                     onSubmit()
                 }

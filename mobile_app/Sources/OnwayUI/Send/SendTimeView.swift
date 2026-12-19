@@ -211,18 +211,18 @@ public struct TimeModeContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            AppStepBar(current: stepBar.current, total: stepBar.total)
-
-            // 模式切换：标签按角色取键（取货/出发），控件同一份。
+            // T861：步骤条在玻璃页头里（`SendGlassScreen` → `AppGlassPageHeader` → `AppStepBar(glass: true)`）。
+            // 模式切换：标签按角色取键（取货/出发），控件同一份；玻璃版 48 高胶囊槽。
             AppSegmentedControl(
                 options: SendTimeMode.allCases.map {
                     .init(id: $0, label: L10n.text($0.titleKey(for: role)))
                 },
                 selection: draft.mode,
+                glass: true,
                 onSelect: { draft.mode = $0 }
             )
 
-            CardContainer {
+            CardContainer(glass: .glass) {
                 VStack(alignment: .leading, spacing: 0) {
                     if draft.mode == .exact {
                         exactRow
@@ -245,7 +245,8 @@ public struct TimeModeContent: View {
         AppDatePicker(
             label: SendTimeCopy.dateLabel,
             selection: $draft.exact,
-            mode: .dateTime
+            mode: .dateTime,
+            glass: true
         )
     }
 
@@ -253,7 +254,8 @@ public struct TimeModeContent: View {
         AppDatePicker(
             label: SendTimeCopy.earliestLabel,
             selection: $draft.earliest,
-            mode: .dateTime
+            mode: .dateTime,
+            glass: true
         )
     }
 
@@ -262,12 +264,13 @@ public struct TimeModeContent: View {
             label: SendTimeCopy.latestLabel,
             selection: $draft.latest,
             mode: .dateTime,
-            errorMessage: blocker
+            errorMessage: blocker,
+            glass: true
         )
     }
 
     private var nextButton: some View {
-        AppButton(SendTimeCopy.next, style: .primary) {
+        AppButton(SendTimeCopy.next, style: .primary, glass: true) {
             didAttemptSubmit = true
             guard draft.validate() == nil else { return }
             onNext(draft)
@@ -278,8 +281,8 @@ public struct TimeModeContent: View {
     private var blockerHint: some View {
         if let blocker {
             Text(blocker)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.danger)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.danger)
                 .accessibilityLabel(blocker)
         }
     }
@@ -308,9 +311,11 @@ public struct SendTimeView: View {
     }
 
     public var body: some View {
-        AppScreen(
+        SendGlassScreen(
             title: SendTimeCopy.title,
             subtitle: SendTimeCopy.subtitle,
+            step: AppGlassPageStep(current: 2, total: 3),
+            backLabel: L10n.text("map.picker.back"),
             content: {
                 SendTimeContent(
                     draft: $draft,
@@ -321,7 +326,7 @@ public struct SendTimeView: View {
             },
             footer: {
                 // ── 主按钮固定在底栏（T609，照 B1 #215 范例）──
-                AppButton(SendTimeCopy.next, style: .primary, isEnabled: isNextEnabled) {
+                AppButton(SendTimeCopy.next, style: .primary, isEnabled: isNextEnabled, glass: true) {
                     didAttemptSubmit = true
                     // 双保险：即使有人把按钮的 isEnabled 接错，也不会在非法状态下前进。
                     guard isNextEnabled else { return }

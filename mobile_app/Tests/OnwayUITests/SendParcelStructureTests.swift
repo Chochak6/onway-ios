@@ -47,13 +47,20 @@ final class SendParcelStructureTests: XCTestCase {
     /// 这是 B1 在寄件流程里的位置标记。`total` 写错成 4（旧四步流程）
     /// 不会截断编译，只会让用户看到错误的进度。
     func testPageHasStepBarAtStepOne() throws {
+        // T861：进度条移入玻璃页头（`AppGlassPageHeader` 内含 `AppStepBar(glass: true)`）；
+        // 判据「第 1/3 步」不变，只是钉到新实现的参数上。
         let lines = try codeLines(of: pagePath)
         XCTAssertTrue(
-            lines.contains { $0.contains("AppStepBar(current: 1, total: 3)") },
-            "B1 是三步流程第一步，必须是 AppStepBar(current: 1, total: 3)"
+            lines.contains { $0.contains("AppGlassPageHeader(") },
+            "B1 顶部必须走 AppGlassPageHeader（T869 玻璃页头，内含 AppStepBar(glass: true)）"
+        )
+        XCTAssertTrue(
+            lines.contains { $0.contains("step: AppGlassPageStep(current: 1, total: 3)") },
+            "B1 是三步流程第一步，必须是 AppGlassPageStep(current: 1, total: 3)"
         )
         XCTAssertFalse(
-            lines.contains { $0.contains("AppStepBar(current: 1, total: 4)") },
+            lines.contains { $0.contains("AppStepBar(current: 1, total: 4)") }
+                || lines.contains { $0.contains("AppGlassPageStep(current: 1, total: 4)") },
             "T732：Sender v3 三步流程，不得残留 total: 4"
         )
     }
@@ -70,9 +77,20 @@ final class SendParcelStructureTests: XCTestCase {
     func testPageUsesScrollingScreenAndRemovedParamsStayRemoved() throws {
         let lines = try codeLines(of: pagePath)
 
+        // T861：玻璃页不走系统导航栏 chrome 的 AppScreen，改走玻璃壳
+        // `SendGlassScreen`（ZStack AppGlassCanvas + ScrollView + AppGlassPageHeader + footer）；
+        // 「可滚 + 底栏走 safeAreaInset + 不免除键盘」的判据由下面的结构断言与 AppScreen 自身测试继续守。
         XCTAssertTrue(
-            lines.contains { $0.contains("AppScreen(") },
-            "B1 必须走 AppScreen 骨架"
+            lines.contains { $0.contains("SendGlassScreen(") },
+            "B1 必须走 SendGlassScreen 玻璃骨架"
+        )
+        XCTAssertTrue(
+            lines.contains { $0.contains("AppGlassCanvas()") },
+            "玻璃页必须铺 AppGlassCanvas 底"
+        )
+        XCTAssertTrue(
+            lines.contains { $0.contains("ScrollView {") },
+            "B1 内容必须在 ScrollView 里（仍是可滚页面，键盘/长内容不被截）"
         )
 
         for removed in ["scrolls:", "titleDisplayMode:", "keyboardPadding:"] {
@@ -118,7 +136,7 @@ final class SendParcelStructureTests: XCTestCase {
         // AppTextField / AppChoiceGrid / CardContainer（全在组件体内），
         // 所以这三项改判为「AppParcelOptions 存在即可」；AppButton( /
         // AppScreen( 仍须各自存在，判据强度不变。
-        for component in ["AppButton(", "AppScreen("] {
+        for component in ["AppButton(", "SendGlassScreen("] {
             XCTAssertTrue(
                 lines.contains { $0.contains(component) },
                 "缺少 \(component)：页面必须在 OnwayUIKit 里取组件"
@@ -455,10 +473,18 @@ final class SendParcelStructureTests: XCTestCase {
             home.contains { $0.contains("titleDisplayMode: .inline") },
             "Review 必须传 titleDisplayMode: .inline（T747 一屏化）；大标题展开态会挤掉内容"
         )
+        // T861：玻璃核对页不再走 AppScreen 系统大标题，改为自己的居中 inline 玻璃页头
+        //（返回圆钮 + 标题「核对」同一行，步骤用下方细 Route Thread）；判据「Review 必须是 inline 小标题」
+        // 不变，只是钉到新实现上。titleDisplayMode 参数保留兼容 HomeView 的既有调用。
         let review = try codeLines(of: "Sources/OnwayUI/Send/SendReviewView.swift")
         XCTAssertTrue(
-            review.contains { $0.contains("titleDisplayMode: titleDisplayMode") },
-            "SendReviewView 必须把 titleDisplayMode 透传给 AppScreen，否则 HomeView 传了也没用"
+            review.contains { $0.contains("showsHeader: false") }
+                && review.contains { $0.contains("private var reviewInlineHeader: some View") },
+            "SendReviewView 必须画自己的居中 inline 页头（showsHeader: false + reviewInlineHeader）"
+        )
+        XCTAssertTrue(
+            review.contains { $0.contains("titleDisplayMode: AppScreenTitleDisplayMode = .large") },
+            "titleDisplayMode 参数保留（兼容既有调用）；玻璃页恒为 inline"
         )
     }
 
