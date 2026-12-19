@@ -25,6 +25,14 @@
 //      本组件只做「把输入与建议画出来」，模型由页面持有 —— 这样本组件可以放在
 //      `OnwayUIKit`（不依赖 `OnwayUI` 的搜索实现），页面也能自己决定搜索范围。
 //
+// ── T870（玻璃重设计 ②c，additive）────────────────────────────────────────
+// 新增 `AppSearchFieldStyle.glass`（15-search 板「搜索框 AppSearchField」）：
+//   glass 玻璃卡（28 圆角、内边距 12）+ 放大镜 20 `ink3` + 输入 15pt `ink`
+//   + 非空时右侧 13/600 `teal` 文字「清除」（`copy.clearTitle ?? copy.clear`）。
+//   输入本体仍走 `ObservableField`（与 `bareInput` 同一套「自绘可见层 + 原生交互层」），
+//   但不带 bareInput 自带的 `segmentTrack` 胶囊底 —— 玻璃下不需要第二层灰底。
+//   建议列表也换成玻璃结果卡（`AppGlassSearchResultsCard`）。
+//   默认 `.standard` 的视图树与旧值一字未动 → 旧页面与旧快照 0 漂移。
 
 import SwiftUI
 
@@ -46,6 +54,9 @@ public struct AppSearchFieldCopy: Equatable, Sendable {
     public var retry: String
     /// 清空按钮的无障碍标签。
     public var clear: String
+    /// 玻璃皮肤下清空按钮的**可见**文字（如「清除」）。nil = 回退 `clear`（旧值多为无障碍短语）。
+    /// T870 新增（additive，默认 nil：旧调用不受影响）。
+    public var clearTitle: String?
 
     public init(
         placeholder: String,
@@ -53,7 +64,8 @@ public struct AppSearchFieldCopy: Equatable, Sendable {
         noResult: String,
         failed: String,
         retry: String,
-        clear: String
+        clear: String,
+        clearTitle: String? = nil
     ) {
         self.placeholder = placeholder
         self.searching = searching
@@ -61,7 +73,16 @@ public struct AppSearchFieldCopy: Equatable, Sendable {
         self.failed = failed
         self.retry = retry
         self.clear = clear
+        self.clearTitle = clearTitle
     }
+}
+
+/// 搜索框皮肤（T870 additive）。
+public enum AppSearchFieldStyle: Sendable {
+    /// 旧默认：segmentedTrack 胶囊输入 + 原有下拉列表（既有像素不变）。
+    case standard
+    /// 玻璃：glass 卡（28 圆角）+ `AppGlyphView` 放大镜 + t15 输入 + 文字清除；列表走玻璃结果卡。
+    case glass
 }
 
 /// 建议列表的状态。与 `AddressSearchModel.Phase` 同构，但**不复用那个类型** ——
@@ -114,6 +135,7 @@ public struct AppSearchField: View {
     /// 外部焦点绑定（T410）。默认 nil = `BareInputField` 内部焦点，既有行为与
     /// 基线不变；非 nil 时宿主在选中建议/确认后置 false 收键盘。
     private let isFocused: Binding<Bool>?
+    private let style: AppSearchFieldStyle
 
     public init(
         text: Binding<String>,
@@ -124,9 +146,11 @@ public struct AppSearchField: View {
         onSelect: @escaping (Int) -> Void = { _ in },
         onClear: @escaping () -> Void = {},
         onRetry: @escaping () -> Void = {},
-        isFocused: Binding<Bool>? = nil
+        isFocused: Binding<Bool>? = nil,
+        style: AppSearchFieldStyle = .standard
     ) {
         self.isFocused = isFocused
+        self.style = style
         self._text = text
         self.results = results
         self.details = details
@@ -138,6 +162,17 @@ public struct AppSearchField: View {
     }
 
     public var body: some View {
+        switch style {
+        case .standard:
+            standardBody
+        case .glass:
+            glassBody
+        }
+    }
+
+    // MARK: 旧默认（T870 未改一个修饰器：旧快照逐像素不变）
+
+    private var standardBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             field
 
@@ -156,6 +191,80 @@ public struct AppSearchField: View {
                     .frame(maxHeight: 280)
                     .transition(.opacity)
             }
+        }
+    }
+
+    // MARK: 玻璃（T870 新增；15-search「搜索框 AppSearchField」）
+
+    private var glassBody: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            glassField
+
+            if showsList {
+                glassList
+                    .padding(.top, AppSpacing.sm)
+                    .frame(maxHeight: 280)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    /// 玻璃搜索条：`.glass` 卡（28 圆角、内边距 12）+ 放大镜 + 输入 + 文字清除。
+    private var glassField: some View {
+        GlassSearchInputRow(
+            text: $text,
+            placeholder: copy.placeholder,
+            clearTitle: copy.clearTitle ?? copy.clear,
+            clearAccessibilityLabel: copy.clear,
+            externalFocus: isFocused,
+            onClear: onClear
+        )
+        .padding(.horizontal, AppSpacing.md)
+        .padding(.vertical, AppSearchFieldGlassMetrics.verticalPadding)
+        .glassSurface(.glass, radius: AppGlassRadius.card)
+        .accessibilityLabel(copy.placeholder)
+    }
+
+    @ViewBuilder
+    private var glassList: some View {
+        if !results.isEmpty {
+            AppGlassSearchResultsCard(
+                items: results.enumerated().map { index, title in
+                    AppGlassSearchResultItem(id: index, title: title, subtitle: detail(at: index))
+                },
+                onSelect: onSelect
+            )
+        } else {
+            glassStatus
+        }
+    }
+
+    @ViewBuilder
+    private var glassStatus: some View {
+        switch status {
+        case .searching:
+            AppGlassSearchMessageCard(text: copy.searching, showsProgress: true)
+        case .noResult:
+            AppGlassSearchMessageCard(text: copy.noResult)
+        case .failed:
+            VStack(spacing: AppSpacing.sm) {
+                AppGlassSearchMessageCard(text: copy.failed)
+                Button {
+                    onRetry()
+                } label: {
+                    Text(copy.retry)
+                        .appGlassType(.t13)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(AppGlassColor.teal)
+                        .padding(.horizontal, AppSpacing.lg)
+                        .frame(minHeight: AppTouchTarget.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .frame(maxWidth: .infinity)
+        case .idle, .results:
+            EmptyView()
         }
     }
 
@@ -313,6 +422,88 @@ public struct AppSearchField: View {
         case .noResult: return copy.noResult
         case .failed: return copy.failed
         case .idle, .results: return ""
+        }
+    }
+}
+
+
+// MARK: - 玻璃搜索输入行（T870）
+
+/// 15-search `.glass.card` 里的输入行：放大镜 20 `ink3` + 输入 `t15` `ink` +
+/// 非空时右侧 13/600 `teal` 文字清除。
+///
+/// 为什么直接用 `ObservableField` 而不是 `AppTextField.bareInput`：
+/// `bareInput` 自带 `AppColor.segmentTrack` 胶囊底（旧灰底）；玻璃卡里再叠一层灰胶囊
+/// 就不是 15-search 板的「玻璃上直接放文字」。`ObservableField` 正是 `bareInput` 内部
+/// 同一套「自绘可见层 + 原生交互层」的可离屏渲染输入核（公开层由 AppTextField.swift 看守），
+/// 这里只补焦点双向同步（与 bareInput 同口径）。等 T858 给 bareInput 加无底/glass 槽后可回迁。
+private struct AppSearchFieldGlassMetrics {
+    static let verticalPadding: CGFloat = 12
+    /// 行内纵向留白：把可点区域撑到接近 44pt 触控底线（12×2 + 行高 21 + 8 ≈ 53）。
+    static let rowVerticalPadding: CGFloat = 4
+}
+
+struct GlassSearchInputRow: View {
+
+    @Binding var text: String
+    let placeholder: String
+    /// 清除按钮的可见文字；nil = 不显示清除动作（`AppSearchPanel` 旧行为没有清除钮）。
+    let clearTitle: String?
+    let clearAccessibilityLabel: String
+    let externalFocus: Binding<Bool>?
+    let onClear: () -> Void
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        HStack(spacing: AppSpacing.sm) {
+            AppGlyphView(.search, size: 20, weight: .regular)
+                .foregroundStyle(AppGlassColor.ink3)
+                .accessibilityHidden(true)
+
+            ObservableField(
+                kind: .plain,
+                text: $text,
+                placeholder: placeholder,
+                isFocused: $isFocused,
+                isEnabled: true,
+                font: AppGlassType.t15.font,
+                textColor: AppGlassColor.ink,
+                placeholderColor: AppGlassColor.ink3
+            )
+
+            if let clearTitle, !text.isEmpty {
+                Button {
+                    text = ""
+                    onClear()
+                } label: {
+                    Text(clearTitle)
+                        .appGlassType(.t13)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(AppGlassColor.teal)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(clearAccessibilityLabel)
+            }
+        }
+        .padding(.vertical, AppSearchFieldGlassMetrics.rowVerticalPadding)
+        .frame(minHeight: AppTouchTarget.minimum)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            // 与 ObservableField 自身点击聚焦同义：点整条玻璃搜索条都算点输入框。
+            isFocused = true
+        }
+        .onChange(of: externalFocus?.wrappedValue) { _, newValue in
+            // 外部 → 内部：宿主置 false 收键盘时同步进来（沿用 bareInput 同款同步）。
+            if let newValue, newValue != isFocused { isFocused = newValue }
+        }
+        .onChange(of: isFocused) { _, newValue in
+            // 内部 → 外部：用户点入时把焦点写回宿主，宿主收键盘才有得置。
+            if let externalFocus, externalFocus.wrappedValue != newValue {
+                externalFocus.wrappedValue = newValue
+            }
         }
     }
 }

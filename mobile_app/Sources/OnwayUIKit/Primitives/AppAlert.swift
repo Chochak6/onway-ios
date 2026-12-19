@@ -15,6 +15,12 @@
 //
 // 规格 §2.8.3 明确：**用系统 `.alert`，不自绘对话框。**
 // 深色/AX3 由系统自动处理，不干预（规格 §2.8.6/§2.8.7：不限制 message 行数）。
+//
+// ── T870（玻璃重设计 ②c，additive）────────────────────────────────────────
+// `AppAlertStyle.glass`：不改默认系统弹窗；新增 `AppGlassAlertDialog`（玻璃强卡
+// 28 圆角 + 标题 22/700 + 说明 15/400 ink2 + 取消/确认胶囊钮），由 `AppAlert` 在
+// `.glass` 皮肤下以 overlay 呈现。**默认 `.system` 走原 `.alert(...)` 代码一字未动**。
+// 加载/错误两态沿用同一语义：loading 两钮禁用 + 转圈；error 在卡内显示 danger 行。
 
 import SwiftUI
 
@@ -46,6 +52,14 @@ public struct AppAlertConfig: Equatable {
     }
 }
 
+/// 弹窗皮肤（T870 additive）。
+public enum AppAlertStyle: Sendable {
+    /// 旧默认：系统 `.alert`（规格 §2.8.3）。
+    case system
+    /// 玻璃：`AppGlassAlertDialog` 浮层卡（`glassStrong` / 28 圆角）。
+    case glass
+}
+
 public struct AppAlert: ViewModifier {
 
     // MARK: - 状态
@@ -63,6 +77,7 @@ public struct AppAlert: ViewModifier {
     private let config: AppAlertConfig
     @Binding private var isPresented: Bool
     private let phase: Phase
+    private let style: AppAlertStyle
     private let onConfirm: () -> Void
     private let onCancel: () -> Void
 
@@ -70,17 +85,31 @@ public struct AppAlert: ViewModifier {
         isPresented: Binding<Bool>,
         config: AppAlertConfig,
         phase: Phase = .idle,
+        style: AppAlertStyle = .system,
         onConfirm: @escaping () -> Void,
         onCancel: @escaping () -> Void = {}
     ) {
         self._isPresented = isPresented
         self.config = config
         self.phase = phase
+        self.style = style
         self.onConfirm = onConfirm
         self.onCancel = onCancel
     }
 
+    @ViewBuilder
     public func body(content: Content) -> some View {
+        switch style {
+        case .system:
+            systemAlert(content: content)
+        case .glass:
+            glassAlert(content: content)
+        }
+    }
+
+    // MARK: 旧默认（T870 未改一个修饰器：系统弹窗与旧行为等价）
+
+    private func systemAlert(content: Content) -> some View {
         content
             .alert(config.title, isPresented: $isPresented) {
                 // 取消按钮：loading 时也禁用——状态不确定时两个按钮都不许点，
@@ -121,6 +150,169 @@ public struct AppAlert: ViewModifier {
                 }
             }
     }
+
+    // MARK: 玻璃（T870 新增；AppGlassAlertDialog 浮层）
+
+    private func glassAlert(content: Content) -> some View {
+        content.overlay {
+            if isPresented {
+                ZStack {
+                    // 遮罩：让底层内容退后（AppGlassColor.ink 低透，浅深同源）。
+                    AppGlassColor.ink.opacity(0.28)
+                        .ignoresSafeArea()
+                    AppGlassAlertDialog(
+                        config: config,
+                        phase: phase,
+                        onConfirm: onConfirm,
+                        onCancel: onCancel
+                    )
+                    .padding(.horizontal, AppSpacing.pageHorizontal)
+                }
+            }
+        }
+    }
+}
+
+/// 玻璃风格的确认弹窗卡（T870 新增）。
+///
+/// 结构：`glassStrong` 玻璃卡（28 圆角）+ 标题 `t22` ink + 说明 `t15` ink2 +
+/// 可选 loading / error 行 + 两枚胶囊钮（取消：软玻璃；确认：`btnBg`/`btnInk`，
+/// 破坏性动作用 `danger`）。两钮在 loading 期间禁用（规格 §2.8.4）。
+/// 无障碍：整卡 `contain`，标题/说明/按钮各自可被读屏读到。
+public struct AppGlassAlertDialog: View {
+
+    private let config: AppAlertConfig
+    private let phase: AppAlert.Phase
+    private let onConfirm: () -> Void
+    private let onCancel: () -> Void
+
+    public init(
+        config: AppAlertConfig,
+        phase: AppAlert.Phase = .idle,
+        onConfirm: @escaping () -> Void,
+        onCancel: @escaping () -> Void = {}
+    ) {
+        self.config = config
+        self.phase = phase
+        self.onConfirm = onConfirm
+        self.onCancel = onCancel
+    }
+
+    private var isLoading: Bool {
+        if case .loading = phase { return true }
+        return false
+    }
+
+    private var confirmTitle: String {
+        isLoading ? "…" : config.confirmTitle
+    }
+
+    public var body: some View {
+        VStack(alignment: .center, spacing: 0) {
+            Text(config.title)
+                .appGlassType(.t22)
+                .foregroundStyle(AppGlassColor.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+
+            Text(config.message)
+                .appGlassType(.t15)
+                .foregroundStyle(AppGlassColor.ink2)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, AppGlassAlertMetrics.titleMessageGap)
+
+            phaseLine
+                .padding(.top, AppSpacing.sm)
+
+            HStack(spacing: AppGlassAlertMetrics.buttonGap) {
+                Button {
+                    onCancel()
+                } label: {
+                    Text(config.cancelTitle)
+                        .appGlassType(.t15)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(AppGlassColor.ink)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: AppGlassAlertMetrics.buttonHeight)
+                        .glassSurface(.glass, radius: AppRadius.capsule)
+                        .contentShape(Capsule(style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(isLoading)
+                .opacity(isLoading ? 0.5 : 1)
+
+                Button {
+                    onConfirm()
+                } label: {
+                    Text(confirmTitle)
+                        .appGlassType(.t15)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(confirmForeground)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: AppGlassAlertMetrics.buttonHeight)
+                        .background(
+                            Capsule(style: .continuous).fill(confirmFill)
+                        )
+                        .contentShape(Capsule(style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(isLoading)
+                .opacity(isLoading ? 0.5 : 1)
+            }
+            .padding(.top, AppGlassAlertMetrics.bodyButtonGap)
+        }
+        .padding(AppGlassAlertMetrics.cardPadding)
+        .frame(maxWidth: .infinity)
+        .glassSurface(.glassStrong, radius: AppGlassRadius.card)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// 确认钮填色：破坏性 → danger；普通 → btnBg（新设计深色钮在深色是浅薄荷）。
+    private var confirmFill: Color {
+        config.isDestructive ? AppGlassColor.danger : AppGlassColor.btnBg
+    }
+
+    /// 确认钮字色：破坏性 → btnInk（浅色下为白，深色为深字）；普通 → btnInk。
+    private var confirmForeground: Color {
+        AppGlassColor.btnInk
+    }
+
+    @ViewBuilder
+    private var phaseLine: some View {
+        switch phase {
+        case .loading:
+            // 不画 ProgressView：`ImageRenderer` 离屏会把系统 ProgressView 退化成黄色占位符
+            // （同 AppButton 文件头记录的 AppKit 文本/系统控件退化）。loading 的可见反馈 =
+            // 两钮禁用置灰 + 进行中文字；真机按钮同时禁用防重复提交（规格 §2.8.4 语义不变）。
+            HStack(spacing: AppSpacing.xs) {
+                AppGlyphView(.clock, size: 14, weight: .regular)
+                    .foregroundStyle(AppGlassColor.ink2)
+                    .accessibilityHidden(true)
+                Text(L10n.text("common.processing"))
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
+            }
+        case .error(let message):
+            Text(message)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.danger)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        case .idle:
+            EmptyView()
+        }
+    }
+}
+
+/// `AppGlassAlertDialog` 的间距常量（新设计网格：内边距 20、两钮间距 10、钮高 48）。
+private enum AppGlassAlertMetrics {
+    static let cardPadding: CGFloat = 20
+    static let titleMessageGap: CGFloat = 8
+    static let bodyButtonGap: CGFloat = 18
+    static let buttonGap: CGFloat = 10
+    static let buttonHeight: CGFloat = 48
 }
 
 extension View {
@@ -129,6 +321,7 @@ extension View {
         isPresented: Binding<Bool>,
         config: AppAlertConfig,
         phase: AppAlert.Phase = .idle,
+        style: AppAlertStyle = .system,
         onConfirm: @escaping () -> Void,
         onCancel: @escaping () -> Void = {}
     ) -> some View {
@@ -137,6 +330,7 @@ extension View {
                 isPresented: isPresented,
                 config: config,
                 phase: phase,
+                style: style,
                 onConfirm: onConfirm,
                 onCancel: onCancel
             )

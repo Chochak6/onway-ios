@@ -27,6 +27,12 @@
 // `noMatch` 与 `routeFailure` 在类型层面就不可能有同一个图标——与 StatusChip
 // 收枚举是同一个思路。需要自定义图标时加 case，不要在调用点覆盖。
 
+// ── T870（玻璃重设计 ②c，additive）────────────────────────────────────────
+// 新增 `EmptyStateViewStyle.glass`（14-feedback 板「Empty state」）：
+//   `glass` 玻璃卡（28 圆角，内边距 22×16）+ 62pt `soft` 圆底 teal 图标（`AppGlyphView` 28pt）
+//   + 标题 t17 ink（上距 10）+ 说明 t13 ink2（上距 3）；操作按钮仍走既有 `actionStack`。
+//   默认 `.standard` 的视图树与旧值一字未动 → 旧页面与旧快照 0 漂移。
+
 import SwiftUI
 
 // MARK: - 空态变体
@@ -85,6 +91,35 @@ public enum EmptyStateVariant: Sendable, Equatable, CaseIterable {
         case .routeFailure: return "Retry"
         }
     }
+
+    /// 玻璃变体的语义图标（`AppGlyphView`，换图标只改 AppGlyph 一处）。
+    /// `noData` 用货车（14-feedback 的空态示例）；`noMatch` 放大镜；`routeFailure` 警告三角
+    /// —— 与旧 `icon` 的三条语义一一对应（只是把 tray 换成更贴合配送语境的货车）。
+    var glassGlyph: AppGlyph {
+        switch self {
+        case .noData:       return .truck
+        case .noMatch:      return .search
+        case .routeFailure: return .warning
+        }
+    }
+}
+
+/// 空态皮肤（T870 additive）。
+public enum EmptyStateViewStyle: Sendable {
+    /// 旧默认：旧插图圆底 + AppFont/AppColor（既有像素不变）。
+    case standard
+    /// 玻璃：`glass` 玻璃卡 + 62pt soft 圆底 + t17/t13 新字阶（14-feedback 板）。
+    case glass
+}
+
+/// 14-feedback 空态示例的尺寸：`.glass card padding:22px 16px`；圆底 62、图标 28；
+/// 标题上距 10、说明上距 3。
+private enum EmptyStateGlassMetrics {
+    static let illustrationSide: CGFloat = 62
+    static let glyphSize: CGFloat = 28
+    static let verticalPadding: CGFloat = 22
+    static let titleTopGap: CGFloat = 10
+    static let messageTopGap: CGFloat = 3
 }
 
 // MARK: - 操作
@@ -113,6 +148,7 @@ public struct EmptyStateView: View {
     private let primaryAction: EmptyAction?
     private let secondaryAction: EmptyAction?
     private let isPrimaryDisabled: Bool
+    private let style: EmptyStateViewStyle
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -128,7 +164,8 @@ public struct EmptyStateView: View {
         message: String,
         primaryAction: EmptyAction? = nil,
         secondaryAction: EmptyAction? = nil,
-        isPrimaryDisabled: Bool = false
+        isPrimaryDisabled: Bool = false,
+        style: EmptyStateViewStyle = .standard
     ) {
         self.variant = variant
         self.title = title ?? variant.defaultTitle
@@ -136,9 +173,21 @@ public struct EmptyStateView: View {
         self.primaryAction = primaryAction
         self.secondaryAction = secondaryAction
         self.isPrimaryDisabled = isPrimaryDisabled
+        self.style = style
     }
 
     public var body: some View {
+        switch style {
+        case .standard:
+            standardBody
+        case .glass:
+            glassBody
+        }
+    }
+
+    // MARK: 旧默认（T870 未改一个修饰器：旧快照逐像素不变）
+
+    private var standardBody: some View {
         VStack(spacing: AppSpacing.md) {
             illustration
 
@@ -161,6 +210,51 @@ public struct EmptyStateView: View {
         .padding(AppSpacing.lg)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
+    }
+
+    // MARK: 玻璃（T870 新增；14-feedback「Empty state」）
+
+    private var glassBody: some View {
+        VStack(spacing: 0) {
+            glassIllustration
+
+            Text(title)
+                .appGlassType(.t17)
+                .foregroundStyle(AppGlassColor.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, EmptyStateGlassMetrics.titleTopGap)
+
+            Text(message)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.ink2)
+                .multilineTextAlignment(.center)
+                // 说明最多 3 行后省略（§3.7.7 同一口径）
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, EmptyStateGlassMetrics.messageTopGap)
+
+            if primaryAction != nil || secondaryAction != nil {
+                actionStack
+            }
+        }
+        .padding(.horizontal, AppSpacing.lg)
+        .padding(.vertical, EmptyStateGlassMetrics.verticalPadding)
+        .frame(maxWidth: .infinity)
+        .glassSurface(.glass, radius: AppGlassRadius.card)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// 62pt `soft` 圆底 + 28pt teal 语义图标（`AppGlyphView`）。
+    private var glassIllustration: some View {
+        ZStack {
+            Circle().fill(AppGlassColor.soft)
+            AppGlyphView(variant.glassGlyph, size: EmptyStateGlassMetrics.glyphSize, weight: .regular)
+                .foregroundStyle(AppGlassColor.teal)
+        }
+        .frame(width: EmptyStateGlassMetrics.illustrationSide, height: EmptyStateGlassMetrics.illustrationSide)
+        // 图标与标题同义，对 VoiceOver 是噪音，直接隐藏
+        .accessibilityHidden(true)
     }
 
     // MARK: - 插图

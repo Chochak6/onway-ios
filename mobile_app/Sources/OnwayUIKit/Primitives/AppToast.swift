@@ -13,6 +13,13 @@
 //
 // 深色：底 surface(深)，**不用毛玻璃**——`accessibilityReduceTransparency`
 // 开启时会失效（规格 §2.11.6）。
+//
+// ── T870（玻璃重设计 ②c，additive）────────────────────────────────────────
+// 新增 `AppToastStyle.glass`：`AppGlassLevel.glassStrong` 胶囊 + 玻璃描边 +
+// 轻阴影（设计：components/14-feedback，`.toast`），**行内胶囊**（按内容宽，
+// 不带 Spacer），文字 15/600 `AppGlassType.t15` + `AppGlassColor.ink`，
+// 图标走 `AppGlyphView`（18pt 勾/信息）。**默认 `.standard` 的视图树一字未动**
+// → 旧页面与旧快照 0 漂移。旧 `standard` 仍用 AppColor/AppFont（不迁，保持像素）。
 
 import SwiftUI
 
@@ -39,17 +46,38 @@ public enum ToastTone {
     }
 }
 
+/// 轻提示皮肤（T870 additive）。
+public enum AppToastStyle: Sendable {
+    /// 旧默认：surface 底 + 发丝描边 + `AppShadow` md（既有像素不变）。
+    case standard
+    /// 玻璃：`glassStrong` 胶囊 + 玻璃描边 + 轻阴影；行内按内容宽（14-feedback 板）。
+    case glass
+}
+
 public struct AppToast: View {
 
     private let message: String
     private let tone: ToastTone
+    private let style: AppToastStyle
 
-    public init(message: String, tone: ToastTone = .success) {
+    public init(message: String, tone: ToastTone = .success, style: AppToastStyle = .standard) {
         self.message = message
         self.tone = tone
+        self.style = style
     }
 
     public var body: some View {
+        switch style {
+        case .standard:
+            standardBody
+        case .glass:
+            glassBody
+        }
+    }
+
+    // MARK: 旧默认（T870 未改一个修饰器：旧快照逐像素不变）
+
+    private var standardBody: some View {
         HStack(spacing: AppSpacing.sm) {
             Image(systemName: tone.systemImage)
                 .font(AppFont.subheadline)
@@ -78,6 +106,46 @@ public struct AppToast: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(message)
         .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    // MARK: 玻璃（T870 新增；14-feedback `.toast`）
+
+    /// 14-feedback 板：Toast 是**按内容宽的行内胶囊**（`display:inline-flex`，没有 Spacer）。
+    private var glassBody: some View {
+        HStack(spacing: AppSpacing.sm) {
+            AppGlyphView(tone.glassGlyph, size: 18, weight: .semibold)
+                .foregroundStyle(AppGlassColor.ink)
+                .accessibilityHidden(true)
+
+            Text(message)
+                .appGlassType(.t15)
+                .fontWeight(.semibold)
+                .foregroundStyle(AppGlassColor.ink)
+                // 长文案仍换行（同 §2.11.7），行内胶囊随内容增高。
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, AppSpacing.lg)
+        .padding(.vertical, AppToastStyleMetrics.glassVerticalPadding)
+        .glassSurface(.glassStrong, radius: AppRadius.capsule)
+        // 合并为一个朗读单元：图标是装饰，只念文案
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(message)
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+/// 14-feedback `.toast{padding:10px 16px}` 的纵向内边距：`AppSpacing` 没有 10pt 档。
+private enum AppToastStyleMetrics {
+    static let glassVerticalPadding: CGFloat = 10
+}
+
+private extension ToastTone {
+    /// 玻璃 Toast 的语义图标（走 `AppGlyphView`，以后换图只改 AppGlyph 一处）。
+    var glassGlyph: AppGlyph {
+        switch self {
+        case .success: return .check
+        case .info:    return .info
+        }
     }
 }
 
