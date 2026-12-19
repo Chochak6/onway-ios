@@ -89,6 +89,10 @@ public struct AddressInputRow: View {
     /// 直接走原来那棵视图树。「空槽零基线变化」靠的是这条，不是靠「看起来一样」。
     private let accessory: AnyView?
     private let presentation: Presentation
+    /// T869：玻璃档（默认 `false` = 旧外观零漂移）。
+    /// `true` 时 standalone 走 `glassSurface(.glass)` 圆角 28（地址 tile，设计页 05/25）；
+    /// 文案 t17/t15（ink / ink2）；P = `soft` 柔底青字、D = `teal` 实底 `btnInk` 字。
+    private let glass: Bool
 
     /// 圆标基准 24pt。必须 `@ScaledMetric`——写死会让大字号下圆标相对文案过小（§3.6.7）。
     @ScaledMetric(relativeTo: .body) private var markerSize: CGFloat = 24
@@ -99,7 +103,8 @@ public struct AddressInputRow: View {
         subtitle: String,
         state: AddressRowState = .filled,
         onTap: (() -> Void)? = nil,
-        presentation: Presentation = .standalone
+        presentation: Presentation = .standalone,
+        glass: Bool = false
     ) {
         self.kind = kind
         self.title = title
@@ -108,6 +113,7 @@ public struct AddressInputRow: View {
         self.onTap = onTap
         self.presentation = presentation
         self.accessory = nil
+        self.glass = glass
     }
 
     /// 带行尾附加控件的写法（T388）。
@@ -125,6 +131,7 @@ public struct AddressInputRow: View {
         state: AddressRowState = .filled,
         onTap: (() -> Void)? = nil,
         presentation: Presentation = .standalone,
+        glass: Bool = false,
         @ViewBuilder accessory: () -> Accessory
     ) {
         self.kind = kind
@@ -134,9 +141,40 @@ public struct AddressInputRow: View {
         self.onTap = onTap
         self.presentation = presentation
         self.accessory = AnyView(accessory())
+        self.glass = glass
     }
 
+    @ViewBuilder
     public var body: some View {
+        if glass {
+            glassBody
+        } else {
+            legacyBody
+        }
+    }
+
+    // MARK: - T869 玻璃档（additive）
+
+    @ViewBuilder
+    private var glassBody: some View {
+        if onTap != nil {
+            rowContent
+                .contentShape(Rectangle())
+                .accessibilityElement(children: accessory == nil ? .ignore : .contain)
+                .accessibilityLabel(accessibilityLabel)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { onTap?() }
+        } else {
+            rowContent
+                .contentShape(Rectangle())
+                .accessibilityElement(children: accessory == nil ? .ignore : .contain)
+                .accessibilityLabel(accessibilityLabel)
+        }
+    }
+
+    // MARK: - 旧外观（默认路径，一字未改）
+
+    private var legacyBody: some View {
         rowContent
             // 为什么不用 `Button(action:)` 包整行：
             // 1. 这一行视觉上不是按钮（无高亮底、无边框），用 Button 会把系统按钮的
@@ -166,7 +204,46 @@ public struct AddressInputRow: View {
 
     // MARK: - 行内容
 
+    @ViewBuilder
     private var rowContent: some View {
+        if glass {
+            if presentation == .standalone {
+                rowStack
+                    .glassSurface(.glass, radius: AppGlassRadius.card)
+                    .overlay {
+                        if state == .error {
+                            RoundedRectangle(cornerRadius: AppGlassRadius.card, style: .continuous)
+                                .strokeBorder(AppGlassColor.danger, lineWidth: 1.5)
+                        }
+                    }
+                    .contentShape(Rectangle())
+            } else {
+                rowStack
+                    .overlay {
+                        if state == .error {
+                            RoundedRectangle(cornerRadius: AppGlassRadius.card, style: .continuous)
+                                .strokeBorder(AppGlassColor.danger, lineWidth: 1.5)
+                        }
+                    }
+                    .contentShape(Rectangle())
+            }
+        } else {
+            rowStack
+                .background(presentation == .standalone ? AppColor.surface : Color.clear)
+                // HTML v3：radius 12pt；error 1.5pt danger（其余描边 1pt outline）。
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    if presentation == .standalone {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(borderColor, lineWidth: state == .error ? 1.5 : 1)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+    }
+
+    /// 行的排版主体（玻璃档与旧档共用同一结构，只换 token：字阶/颜色/图标托）。
+    private var rowStack: some View {
         HStack(spacing: AppSpacing.sm) {
             // 点击热区只覆盖主体（圆标 + 文案 + Spacer 到 accessory 左边缘）。
             // accessory 在此之外，点它不会触发整行 onTap；空槽时热区即整行，
@@ -175,19 +252,7 @@ public struct AddressInputRow: View {
                 if onTap != nil {
                     HStack(spacing: AppSpacing.sm) {
                         marker
-
-                        VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                            Text(title)
-                                .font(AppFont.body)
-                                .foregroundStyle(titleColor)
-                                .fixedSize(horizontal: false, vertical: true)
-
-                            Text(subtitle)
-                                .font(AppFont.caption)
-                                .foregroundStyle(subtitleColor)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-
+                        titleBlock
                         Spacer(minLength: AppSpacing.xs)
                     }
                     .contentShape(Rectangle())
@@ -195,19 +260,7 @@ public struct AddressInputRow: View {
                 } else {
                     HStack(spacing: AppSpacing.sm) {
                         marker
-
-                        VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                            Text(title)
-                                .font(AppFont.body)
-                                .foregroundStyle(titleColor)
-                                .fixedSize(horizontal: false, vertical: true)
-
-                            Text(subtitle)
-                                .font(AppFont.caption)
-                                .foregroundStyle(subtitleColor)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-
+                        titleBlock
                         Spacer(minLength: AppSpacing.xs)
                     }
                 }
@@ -219,26 +272,33 @@ public struct AddressInputRow: View {
 
             // chevron 固定在右，不参与换行（§3.6.7）
             if onTap != nil {
-                Image(systemName: "chevron.right")
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .accessibilityHidden(true)
+                if glass {
+                    AppGlyphView(.chevronRight, size: 14, weight: .semibold)
+                        .foregroundStyle(AppGlassColor.ink3)
+                        .accessibilityHidden(true)
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .accessibilityHidden(true)
+                }
             }
         }
-        .padding(AppSpacing.sm)
-        // 内嵌形态（T422 V3）：外层单卡负责底/clip/描边，本行不自带边框。
-        // error 不画整行红框，改行内信号：副文案 danger（subtitleColor 已是）+
-        // 圆标描边 danger（marker），与 B2 行内红字口径一致；可达性保留。
-        .background(presentation == .standalone ? AppColor.surface : Color.clear)
-        // HTML v3：radius 12pt；error 1.5pt danger（其余描边 1pt outline）。
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay {
-            if presentation == .standalone {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(borderColor, lineWidth: state == .error ? 1.5 : 1)
-            }
+        .padding(glass ? AppSpacing.md : AppSpacing.sm)
+    }
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            Text(title)
+                .font(glass ? AppGlassType.t17.font : AppFont.body)
+                .foregroundStyle(titleColor)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(subtitle)
+                .font(glass ? AppGlassType.t15.font : AppFont.caption)
+                .foregroundStyle(subtitleColor)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .contentShape(Rectangle())
     }
 
     /// 行尾附加控件（T388）。
@@ -267,8 +327,8 @@ public struct AddressInputRow: View {
                     .strokeBorder(AppColor.danger, lineWidth: 1.5)
             }
             Text(kind.letter)
-                .font(AppFont.caption)
-                .foregroundStyle(AppColor.onPrimary)
+                .font(glass ? AppGlassType.t13.font.weight(.semibold) : AppFont.caption)
+                .foregroundStyle(markerInk)
         }
         .frame(width: markerSize, height: markerSize)
         .accessibilityHidden(true)
@@ -279,13 +339,33 @@ public struct AddressInputRow: View {
     /// HTML v3：P 反相（textPrimary 黑/近白、深色自动反相），D 品牌青 primary。
     /// 旧口径 D 用 progress 琥珀已按 v3 改品牌青；marker 24pt 圆（@ScaledMetric）不变。
     private var markerFill: Color {
+        if glass {
+            switch kind {
+            case .pickup:  return AppGlassColor.soft
+            case .dropoff: return AppGlassColor.teal
+            }
+        }
         switch kind {
         case .pickup:  return AppColor.textPrimary
         case .dropoff: return AppColor.primary
         }
     }
 
+    /// 圆标字母色：玻璃档 P = 青字配柔底，D = `btnInk` 配 teal 实底（深浅自适应）；旧档不变。
+    private var markerInk: Color {
+        if glass {
+            switch kind {
+            case .pickup:  return AppGlassColor.teal
+            case .dropoff: return AppGlassColor.btnInk
+            }
+        }
+        return AppColor.onPrimary
+    }
+
     private var borderColor: Color {
+        if glass {
+            return state == .error ? AppGlassColor.danger : AppGlassColor.glassBorder
+        }
         switch state {
         case .error: return AppColor.danger
         case .filled, .placeholder: return AppColor.outline
@@ -296,6 +376,13 @@ public struct AddressInputRow: View {
     /// 与 `.filled` 的 `textPrimary` 形成明显反差；但**颜色不是唯一信号**，
     /// 文案本身就是 `Tap to edit pickup` / `Enter unloading address` 这类引导语（§1.6）。
     private var titleColor: Color {
+        if glass {
+            switch state {
+            case .filled: return AppGlassColor.ink
+            case .placeholder: return AppGlassColor.ink3
+            case .error: return AppGlassColor.ink
+            }
+        }
         switch state {
         case .filled: return AppColor.textPrimary
         case .placeholder: return AppColor.textDisabled
@@ -306,6 +393,9 @@ public struct AddressInputRow: View {
     /// 错误态副文案承载具体说明（如「Required」「Paste recognition supported」），
     /// 用 `danger`——因为此时副文案就是错误内容本身。
     private var subtitleColor: Color {
+        if glass {
+            return state == .error ? AppGlassColor.danger : AppGlassColor.ink2
+        }
         switch state {
         case .error: return AppColor.danger
         case .filled, .placeholder: return AppColor.textSecondary

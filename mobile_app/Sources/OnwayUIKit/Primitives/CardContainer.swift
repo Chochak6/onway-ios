@@ -14,6 +14,12 @@
 // - empty     N/A —— 空态用 EmptyStateView 替换整个容器
 //
 // 深色：底 surface(深)，**不加阴影**（iOS 深色不用阴影，靠内边距与文字层级区分）。
+//
+// T869（玻璃重设计 ②b）：加 **additive** 的玻璃档 —— `glass: AppGlassLevel?`。
+//   · `nil`（默认）= 上面这套 v2.0 实心外观，**一字未改** → 旧页面 / 旧快照零漂移；
+//   · `.glass` / `.glassStrong` = T857 的毛玻璃卡（圆角 28 `AppGlassRadius.card`、
+//     1pt `glassBorder` 白描边 + 顶边内高光 + 浅色轻投影），颜色/半径全部来自 AppGlass*。
+//   对照设计组件板 `components/07-cards.png`（glass 卡 / strong 浮层面板）。
 
 import SwiftUI
 
@@ -37,26 +43,55 @@ public struct CardContainer<Content: View>: View {
     private let padding: Padding
     private let isInteractive: Bool
     private let showsOutline: Bool
+    /// T869：`nil` = 旧实心外观（默认）；非 nil = 玻璃层级（`.glass` 通用卡 / `.glassStrong` 强调卡）。
+    private let glass: AppGlassLevel?
     private let content: Content
 
     /// - Parameters:
     ///   - padding: 内边距档位，默认 `.standard`
     ///   - isInteractive: 卡片整体是否可点。true 时加按压反馈与按钮无障碍特征
     ///   - showsOutline: 是否加 1pt 描边。规格：仅当卡片底色与页面底色接近时用
+    ///   - glass: T869 玻璃层级。默认 `nil` = 旧外观不变；传 `.glass` / `.glassStrong` 走毛玻璃卡
+    ///     （玻璃档自带 1pt `glassBorder` 描边与内高光，不再使用 `showsOutline`）
     ///   - content: 卡片内容
     public init(
         padding: Padding = .standard,
         isInteractive: Bool = false,
         showsOutline: Bool = false,
+        glass: AppGlassLevel? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.padding = padding
         self.isInteractive = isInteractive
         self.showsOutline = showsOutline
+        self.glass = glass
         self.content = content()
     }
 
     public var body: some View {
+        if let glass {
+            glassBody(glass)
+        } else {
+            classicBody
+        }
+    }
+
+    // MARK: - T869 玻璃卡（additive）
+
+    /// 毛玻璃卡：内边距档位照旧，圆角 28（`AppGlassRadius.card`），表面完全由 T857 `glassSurface` 画
+    /// （半透明渐变填充 + 1pt 白玻璃描边 + 顶边内高光 + 轻投影，深浅自动跟随）。
+    private func glassBody(_ level: AppGlassLevel) -> some View {
+        content
+            .padding(padding.value)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassSurface(level, radius: AppGlassRadius.card, showsOutline: true)
+            // 可点卡片合并为一个朗读单元，VoiceOver 不会逐个念内部碎片（与旧档同口径）
+            .accessibilityElement(children: isInteractive ? .combine : .contain)
+    }
+
+    // MARK: - 旧外观（默认路径，一字未改）
+
+    private var classicBody: some View {
         content
             .padding(padding.value)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -137,4 +172,3 @@ public struct CardContainer<Content: View>: View {
 //
 // 那段警告当年确实重要（合并分支会让 CI 升 macOS 时 81 张基线整批变红），
 // 现在的前提消失了：不再有平台/版本分支，快照宿主与真机走同一条路径。
-

@@ -41,6 +41,11 @@
 //     **左侧内缩 16pt**（系统在文字左缘起画，不在分组边缘起画）
 //   · 分组之间：`AppSpacing.xl`（24pt）
 //   · 全部走既有 token，无裸数值、无新配色。
+//
+// T869（玻璃重设计 02b）：加 **additive** 玻璃档 `glass: Bool = false`。
+//   · 默认 `false` = 旧实心 surface 卡（`AppRadius.card` 24），**一字未改**；
+//   · `true` = T857 `glassSurface(.glass)`（圆角 28 `AppGlassRadius.card`、白玻璃描边、内高光、轻投影），
+//     行间分隔线改用 `AppGlassColor.strip`。对照设计板 `components/08-rows.png` 的玻璃分组。
 
 import SwiftUI
 
@@ -60,12 +65,29 @@ import SwiftUI
 public struct AppInsetGroupedSection<Content: View>: View {
 
     private let content: Content
+    private let glass: Bool
 
-    public init(@ViewBuilder content: () -> Content) {
+    /// - Parameter glass: T869 玻璃档（默认 `false` = 旧实心分组，零漂移）。
+    public init(glass: Bool = false, @ViewBuilder content: () -> Content) {
+        self.glass = glass
         self.content = content()
     }
 
+    @ViewBuilder
     public var body: some View {
+        if glass {
+            VStack(alignment: .leading, spacing: 0) {
+                content
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(AppSpacing.lg)
+            .glassSurface(.glass, radius: AppGlassRadius.card)
+        } else {
+            classicBody
+        }
+    }
+
+    private var classicBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             content
         }
@@ -86,13 +108,16 @@ public struct AppInsetGroupedSection<Content: View>: View {
 public struct AppInsetGroupedRow<Content: View>: View {
 
     private let isFirst: Bool
+    private let glass: Bool
     private let content: Content
 
     /// - Parameters:
     ///   - isFirst: 是否是分组第一行。true 时不画上分隔线。
+    ///   - glass: T869 玻璃档：分隔线改用 `AppGlassColor.strip`（默认 `false` 保持旧 hairline）。
     ///   - content: 行内容（`LabeledContent` / `Button` / 任意 View）。
-    public init(isFirst: Bool = false, @ViewBuilder content: () -> Content) {
+    public init(isFirst: Bool = false, glass: Bool = false, @ViewBuilder content: () -> Content) {
         self.isFirst = isFirst
+        self.glass = glass
         self.content = content()
     }
 
@@ -100,7 +125,7 @@ public struct AppInsetGroupedRow<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             if !isFirst {
                 Rectangle()
-                    .fill(AppColor.hairline)
+                    .fill(glass ? AppGlassColor.strip : AppColor.hairline)
                     .frame(height: AppStroke.hairline)
                     // 系统分隔线从文字左缘起画，不在分组边缘起画。
                     .padding(.leading, AppSpacing.lg)

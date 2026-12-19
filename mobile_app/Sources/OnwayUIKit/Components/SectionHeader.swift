@@ -31,6 +31,9 @@ public struct SectionHeader: View {
     /// 其余 `SectionHeader` 调用只传 title。**本条原写「4 处」，是错的** ——
     /// 评审核出来后更正（T382）。
     private let trailingAction: (() -> Void)?
+    /// T869：玻璃档（默认 `false` = 旧外观零漂移）。`true` 时标题 `t22/ink`、
+    /// 右侧文字 `t15`（有动作 `teal` / 纯文字 `ink2`）——设计板 07-cards 的区块标题。
+    private let glass: Bool
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -40,11 +43,13 @@ public struct SectionHeader: View {
     public init(
         _ title: String,
         trailingText: String? = nil,
-        trailingAction: (() -> Void)? = nil
+        trailingAction: (() -> Void)? = nil,
+        glass: Bool = false
     ) {
         self.title = title
         self.trailingText = trailingText
         self.trailingAction = trailingAction
+        self.glass = glass
     }
 
     public var body: some View {
@@ -72,8 +77,8 @@ public struct SectionHeader: View {
 
     private var titleText: some View {
         Text(title)
-            .font(AppFont.title)
-            .foregroundStyle(AppColor.textPrimary)
+            .font(glass ? AppGlassType.t22.font : AppFont.title)
+            .foregroundStyle(glass ? AppGlassColor.ink : AppColor.textPrimary)
             // 标题绝不截断（§1.2）——多行时纵向撑开
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -112,8 +117,12 @@ public struct SectionHeader: View {
     /// 纯文字（单号等信息）保持 secondary，两条路径靠「有没有动作」区分而非靠字号。
     private func trailingLabel(_ text: String) -> some View {
         Text(text)
-            .font(AppFont.subheadline)
-            .foregroundStyle(trailingAction != nil ? AppColor.primary : AppColor.textSecondary)
+            .font(glass ? AppGlassType.t15.font : AppFont.subheadline)
+            .foregroundStyle(
+                glass
+                    ? (trailingAction != nil ? AppGlassColor.teal : AppGlassColor.ink2)
+                    : (trailingAction != nil ? AppColor.primary : AppColor.textSecondary)
+            )
             // 右侧辅助文字属于「允许 lineLimit(1)」的类别（§1.2），
             // 但 AX3 下换行到标题下方后要能完整显示，故只在横排时限制单行。
             .lineLimit(shouldStackTrailing ? nil : 1)

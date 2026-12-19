@@ -22,6 +22,11 @@
 // 2. EmptyStateView 属 Components/（另一任务范围），硬依赖会造成跨任务编译阻塞。
 //
 // AX3：行高随内容撑开，**禁止固定 rowHeight**（规格 §2.7.7）。
+//
+// T869（玻璃重设计 02b）：加 **additive** 玻璃档 `glass: Bool = false`。
+//   · 默认 `false` = 旧 `AppColor.background` 底 + 旧错误态 token，**一字未改**；
+//   · `true` = 列表底换成 T857 `AppGlassCanvas`（玻璃画布），错误/加载态文案与图标用 `AppGlass*`。
+//     （`AppList` 建在 `List` 上、离屏不可拍，本档外观由页面真机截图验收，与既有口径一致。）
 
 import SwiftUI
 
@@ -40,17 +45,20 @@ public struct AppList<Item: Identifiable, Row: View, EmptyContent: View>: View {
     private let items: [Item]
     private let state: State
     private let onRefresh: (() async -> Void)?
+    private let glass: Bool
     private let row: (Item) -> Row
 
     public init(
         items: [Item],
         state: State = .default,
         onRefresh: (() async -> Void)? = nil,
+        glass: Bool = false,
         @ViewBuilder row: @escaping (Item) -> Row
     ) {
         self.items = items
         self.state = state
         self.onRefresh = onRefresh
+        self.glass = glass
         self.row = row
     }
 
@@ -109,7 +117,13 @@ public struct AppList<Item: Identifiable, Row: View, EmptyContent: View>: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(AppColor.background)
+        .background {
+            if glass {
+                AppGlassCanvas()
+            } else {
+                AppColor.background
+            }
+        }
         .refreshable {
             if let onRefresh {
                 await onRefresh()
@@ -121,16 +135,16 @@ public struct AppList<Item: Identifiable, Row: View, EmptyContent: View>: View {
         VStack(spacing: AppSpacing.md) {
             Image(systemName: "exclamationmark.triangle")
                 .font(AppFont.titleLarge)
-                .foregroundStyle(AppColor.danger)
+                .foregroundStyle(glass ? AppGlassColor.danger : AppColor.danger)
                 .accessibilityHidden(true)
 
             Text(L10n.text("common.loadFailed"))
                 .font(AppFont.headline)
-                .foregroundStyle(AppColor.textPrimary)
+                .foregroundStyle(glass ? AppGlassColor.ink : AppColor.textPrimary)
 
             Text(message)
                 .font(AppFont.callout)
-                .foregroundStyle(AppColor.textSecondary)
+                .foregroundStyle(glass ? AppGlassColor.ink2 : AppColor.textSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -150,9 +164,10 @@ extension AppList where EmptyContent == EmptyView {
         items: [Item],
         state: State = .default,
         onRefresh: (() async -> Void)? = nil,
+        glass: Bool = false,
         @ViewBuilder row: @escaping (Item) -> Row
     ) {
-        self.init(items: items, state: state, onRefresh: onRefresh, row: row)
+        self.init(items: items, state: state, onRefresh: onRefresh, glass: glass, row: row)
     }
 }
 

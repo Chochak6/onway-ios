@@ -15,6 +15,12 @@
 //
 // 无 symbol 的旧路径仍是 T758 的 `LabeledContent` 单值行（+ T770 的 subvalue 副行、
 // `@Environment(\.font)` 调用处字号）；有 symbol 才走 T772 的设计稿布局。
+//
+// T869（玻璃重设计 02b）：加 **additive** 玻璃档 `glass: Bool = false`。
+//   · 默认 `false` = 旧路径（含 `LabeledContent` / `@Environment(\.font)`），**一字未改**；
+//   · `true` = 设计板 `components/08-rows.png` 的键值行：标签 `AppGlassType.t15` + `ink2`、
+//     值 `t17` + `ink`（`valueTint` 显式传色时仍以传入色为准）、副行 `t13` + `ink2`；
+//     无 `LabeledContent`（避免旧系统字号渗进玻璃字阶）。
 
 import SwiftUI
 
@@ -23,9 +29,13 @@ public struct AppKeyValueRow: View {
     private let label: String
     private let value: String
     private let subvalue: String?
-    private let valueTint: Color
+    /// T869：改为可选 —— `nil` 时按档取默认色（旧档 `AppColor.textPrimary` / 玻璃档 `AppGlassColor.ink`）。
+    /// 显式传色的调用方（旧档仅 2 处）行为不变。
+    private let valueTint: Color?
     private let symbol: String?
     private let chips: [String]
+    /// T869：玻璃档开关（默认 `false` = 旧外观零漂移）。
+    private let glass: Bool
 
     /// T770 追加：调用处 `.font(...)` 指定的字号（SwiftUI 环境字体），零新参数。
     @Environment(\.font) private var envFont
@@ -40,10 +50,11 @@ public struct AppKeyValueRow: View {
     public init(
         label: String,
         value: String,
-        valueTint: Color = AppColor.textPrimary,
+        valueTint: Color? = nil,
         subvalue: String? = nil,
         symbol: String? = nil,
-        chips: [String] = []
+        chips: [String] = [],
+        glass: Bool = false
     ) {
         self.label = label
         self.value = value
@@ -51,6 +62,12 @@ public struct AppKeyValueRow: View {
         self.subvalue = subvalue
         self.symbol = symbol
         self.chips = chips
+        self.glass = glass
+    }
+
+    /// 值的颜色：显式传入优先；否则旧档 `AppColor.textPrimary`、玻璃档 `AppGlassColor.ink`。
+    private var resolvedValueTint: Color {
+        valueTint ?? (glass ? AppGlassColor.ink : AppColor.textPrimary)
     }
 
     /// 去掉首尾空白后的副行；空串 → nil。
@@ -60,15 +77,115 @@ public struct AppKeyValueRow: View {
         return trimmed.isEmpty ? nil : trimmed
     }
 
+    @ViewBuilder
     public var body: some View {
-        if let symbol {
-            // T772：设计稿 Order details 行（图标 + label/value + chips）
-            designRow(symbol: symbol)
-        } else if let subvalue = trimmedSubvalue {
-            subvalueBody(subvalue)
+        if glass {
+            glassBody
         } else {
-            legacySingleValueBody
+            if let symbol {
+                // T772：设计稿 Order details 行（图标 + label/value + chips）
+                designRow(symbol: symbol)
+            } else if let subvalue = trimmedSubvalue {
+                subvalueBody(subvalue)
+            } else {
+                legacySingleValueBody
+            }
         }
+    }
+
+    // MARK: - T869 玻璃档（additive）
+
+    @ViewBuilder
+    private var glassBody: some View {
+        if let symbol {
+            glassDesignRow(symbol: symbol)
+        } else if let subvalue = trimmedSubvalue {
+            glassSubvalueRow(subvalue)
+        } else {
+            glassSingleRow
+        }
+    }
+
+    /// 单值行：标签 t15 ink2 / 值 t17 ink。
+    private var glassSingleRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+            Text(label)
+                .appGlassType(.t15)
+                .foregroundStyle(AppGlassColor.ink2)
+            Spacer(minLength: AppSpacing.sm)
+            Text(value)
+                .appGlassType(.t17)
+                .foregroundStyle(resolvedValueTint)
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.accessibilityText(label: label, value: value, subvalue: nil))
+    }
+
+    /// 主值 + 副行：副行 t13 ink2，靠右。
+    private func glassSubvalueRow(_ subvalue: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+                Text(label)
+                    .appGlassType(.t15)
+                    .foregroundStyle(AppGlassColor.ink2)
+                Spacer(minLength: AppSpacing.sm)
+                Text(value)
+                    .appGlassType(.t17)
+                    .foregroundStyle(resolvedValueTint)
+                    .monospacedDigit()
+                    .multilineTextAlignment(.trailing)
+            }
+            Text(subvalue)
+                .appGlassType(.t13)
+                .foregroundStyle(AppGlassColor.ink2)
+                .multilineTextAlignment(.trailing)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.accessibilityText(label: label, value: value, subvalue: subvalue))
+    }
+
+    /// T772 设计稿行（带 symbol）的玻璃版：图标 ink2、label t13 ink2、value t17 ink、chips 软玻璃胶囊。
+    private func glassDesignRow(symbol: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: symbol)
+                .font(AppFont.title)
+                .foregroundStyle(AppGlassColor.ink2)
+                .frame(width: 20, alignment: .center)
+                .padding(.top, 1)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(label)
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.ink2)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 10)
+                    Text(value)
+                        .appGlassType(.t17)
+                        .foregroundStyle(resolvedValueTint)
+                        .monospacedDigit()
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                if !chips.isEmpty {
+                    chipsRow
+                } else if let subvalue = trimmedSubvalue {
+                    Text(subvalue)
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.ink2)
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.top, 2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.accessibilityText(label: label, value: value, subvalue: chips.isEmpty ? trimmedSubvalue : chips.joined(separator: ", ")))
     }
 
     // MARK: - T772 设计稿行（有 symbol）
@@ -95,7 +212,7 @@ public struct AppKeyValueRow: View {
                     Spacer(minLength: 10)
                     Text(value)
                         .font(AppFont.headline)                 // 17/600
-                        .foregroundStyle(valueTint)
+                        .foregroundStyle(resolvedValueTint)
                         .monospacedDigit()
                         .multilineTextAlignment(.trailing)
                         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -124,18 +241,37 @@ public struct AppKeyValueRow: View {
         HStack(spacing: 6) {
             Spacer(minLength: 0)
             ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
-                Text(chip)
-                    .font(AppFont.footnote.weight(.medium))
-                    .foregroundStyle(AppColor.textPrimary)
-                    .lineLimit(1)
-                    .padding(.horizontal, 9)
-                    .frame(height: 24)
-                    .background {
-                        Capsule(style: .continuous).fill(AppColor.segmentTrack)
-                    }
+                chipView(chip)
             }
         }
         .padding(.top, 4)
+    }
+
+    /// 胶囊内容（字号/间距/高度两档共用）。
+    private func chipBase(_ chip: String) -> some View {
+        Text(chip)
+            .font(AppFont.footnote.weight(.medium))
+            .lineLimit(1)
+            .padding(.horizontal, 9)
+            .frame(height: 24)
+    }
+
+    /// T869：玻璃档 `soft` 柔底 + ink 字；旧档逐字保留 `segmentTrack` + textPrimary。
+    @ViewBuilder
+    private func chipView(_ chip: String) -> some View {
+        if glass {
+            chipBase(chip)
+                .foregroundStyle(AppGlassColor.ink)
+                .background {
+                    Capsule(style: .continuous).fill(AppGlassColor.soft)
+                }
+        } else {
+            chipBase(chip)
+                .foregroundStyle(AppColor.textPrimary)
+                .background {
+                    Capsule(style: .continuous).fill(AppColor.segmentTrack)
+                }
+        }
     }
 
     // MARK: - T770 旧路径（无 symbol）
@@ -144,7 +280,7 @@ public struct AppKeyValueRow: View {
     private var legacySingleValueBody: some View {
         LabeledContent {
             Text(value)
-                .foregroundStyle(valueTint)
+                .foregroundStyle(resolvedValueTint)
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
         } label: {
@@ -158,7 +294,7 @@ public struct AppKeyValueRow: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(value)
                     .font(envFont ?? AppFont.headline)
-                    .foregroundStyle(valueTint)
+                    .foregroundStyle(resolvedValueTint)
                     .monospacedDigit()
                     .multilineTextAlignment(.trailing)
                 Text(subvalue)

@@ -13,6 +13,12 @@
 //   · 行内上下留白 10pt、行间靠 AppFormDivider 分隔（与 AppFormRow 同规）
 // 点击用 onTapGesture（与 AddressInputRow 同一做法）：包成系统 Button 会把
 // 按下反馈风格套上来，且 ImageRenderer 画不出系统 Button —— 基线会失效。
+//
+// T869（玻璃重设计 02b）：加 **additive** 玻璃档 `glass: Bool = false`。
+//   · 默认 `false` = 旧外观（`onTapGesture` 路径），**一字未改**；
+//   · `true` = 玻璃档：标签 `t13/ink2`、值 `t15/ink`（未选 `ink3`）、`AppGlyphView` chevron，
+//     点击改用**原生 `Button` + `.buttonStyle(.plain)`**（T800 已实测原生 Button 可离屏渲染；
+//     同时补上系统按钮语义，读屏不再只靠手加 trait）。
 
 import SwiftUI
 
@@ -25,19 +31,23 @@ public struct AppValueRow: View {
     private let value: String?
     private let placeholder: String
     private let onTap: () -> Void
+    /// T869：玻璃档开关（默认 `false` 零漂移）。
+    private let glass: Bool
 
     public init(
         icon: String?,
         label: String,
         value: String?,
         placeholder: String,
-        onTap: @escaping () -> Void
+        onTap: @escaping () -> Void,
+        glass: Bool = false
     ) {
         self.icon = icon
         self.label = label
         self.value = value
         self.placeholder = placeholder
         self.onTap = onTap
+        self.glass = glass
     }
 
     private var hasValue: Bool {
@@ -45,7 +55,61 @@ public struct AppValueRow: View {
         return !value.isEmpty
     }
 
+    @ViewBuilder
     public var body: some View {
+        if glass {
+            glassBody
+        } else {
+            legacyBody
+        }
+    }
+
+    // MARK: - T869 玻璃档（additive）
+
+    private var glassBody: some View {
+        Button(action: onTap) {
+            glassRow
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label): \(hasValue ? value! : placeholder)")
+    }
+
+    private var glassRow: some View {
+        HStack(alignment: .top, spacing: AppSpacing.sm) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(.system(size: 16, weight: AppIcon.weightSmall))
+                    .foregroundStyle(AppGlassColor.ink2)
+                    .frame(width: 20, alignment: .leading)
+                    .accessibilityHidden(true)
+            }
+
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                Text(label)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
+
+                Text(hasValue ? value! : placeholder)
+                    .appGlassType(.t15)
+                    .foregroundStyle(hasValue ? AppGlassColor.ink : AppGlassColor.ink3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 0)
+
+            AppGlyphView(.chevronRight, size: 14, weight: .semibold)
+                .foregroundStyle(AppGlassColor.ink3)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: 56)
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+    }
+
+    // MARK: - 旧外观（默认路径，一字未改）
+
+    private var legacyBody: some View {
         HStack(alignment: .top, spacing: AppSpacing.sm) {
             if let icon {
                 Image(systemName: icon)

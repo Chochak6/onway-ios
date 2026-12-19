@@ -482,6 +482,109 @@ extension AppScreen where Footer == EmptyView {
     }
 }
 
+// MARK: - T869 玻璃页头 / 导航辅助（additive）
+
+/// 玻璃页头的步骤信息（第 n 步，共 total 步）。
+///
+/// 只承载两个数：页头据此选字阶（有步骤 → `t34`，普通页 → `t40`）并画 `AppStepBar(glass: true)`。
+public struct AppGlassPageStep: Equatable, Sendable {
+    public let current: Int
+    public let total: Int
+
+    /// - Parameters: current 超出范围时由 `AppStepBar` 夹取（与本条一致，不崩）。
+    public init(current: Int, total: Int = 4) {
+        self.current = current
+        self.total = max(total, 1)
+    }
+}
+
+/// T869 玻璃页头：毛玻璃返回圆钮（44×44）+ 大标题 + 副标题 + 可选玻璃步骤条。
+///
+/// 对照设计 `components/10-nav.png` 与步骤页（如 22-carry-step2-time）：
+///   · 返回圆钮顶边距屏幕顶 54pt（`AppGlassBackButton.topInset`）；
+///   · 步骤页标题 `t34`（普通页 `t40`）、副标题 `t15/ink2`、步骤条 `AppStepBar(glass: true)`；
+///   · 全部颜色/字阶来自 `AppGlass*`，深浅自动跟随；图标走 `AppGlyphView`（经 AppGlassBackButton）。
+///
+/// 不改 `AppScreen` 既有系统导航栏：旧页面继续用旧 chrome（零漂移）；
+/// 玻璃页面把本页头放在内容顶部即可（可与 `AppGlassCanvas` / `AppGlassCard` 自由组合）。
+///
+/// 用法：
+/// ```swift
+/// ZStack {
+///     AppGlassCanvas()
+///     ScrollView {
+///         VStack(alignment: .leading, spacing: AppSpacing.lg) {
+///             AppGlassPageHeader(
+///                 title: "时间",
+///                 subtitle: "第 2 步，共 4 步",
+///                 step: AppGlassPageStep(current: 2, total: 4),
+///                 backLabel: "返回",
+///                 onBack: { dismiss() }
+///             )
+///             …
+///         }
+///         .padding(.horizontal, AppSpacing.pageHorizontal)
+///     }
+/// }
+/// ```
+public struct AppGlassPageHeader: View {
+
+    private let title: String
+    private let subtitle: String?
+    private let step: AppGlassPageStep?
+    private let backLabel: String
+    private let onBack: (() -> Void)?
+
+    /// - Parameters:
+    ///   - title: 页面大标题（步骤页 `t34`、普通页 `t40`）。
+    ///   - subtitle: 标题下的一句说明（`t15/ink2`）；`nil` 不占位。
+    ///   - step: 步骤信息；非 nil 时画 `AppStepBar(glass: true)`，并把标题字阶降到 `t34`。
+    ///   - backLabel: 返回圆钮的读屏文案（调用方本地化；如 "返回"）。
+    ///   - onBack: 返回动作；`nil` 不画返回圆钮（Tab 根页）。
+    public init(
+        title: String,
+        subtitle: String? = nil,
+        step: AppGlassPageStep? = nil,
+        backLabel: String = "Back",
+        onBack: (() -> Void)? = nil
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.step = step
+        self.backLabel = backLabel
+        self.onBack = onBack
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let onBack {
+                AppGlassBackButton(accessibilityLabel: backLabel, action: onBack)
+                Spacer().frame(height: AppSpacing.md)
+            }
+
+            Text(title)
+                .appGlassType(step == nil ? .t40 : .t34)
+                .foregroundStyle(AppGlassColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+
+            if let subtitle {
+                Text(subtitle)
+                    .appGlassType(.t15)
+                    .foregroundStyle(AppGlassColor.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
+            }
+
+            if let step {
+                AppStepBar(current: step.current, total: step.total, glass: true)
+                    .padding(.top, AppSpacing.sm)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 #if canImport(UIKit)
 extension UIView {
     /// 当前第一响应者（UIKit 无现成公开 API，递归问子视图）。

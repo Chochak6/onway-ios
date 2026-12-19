@@ -19,6 +19,11 @@
 // interactiveDismissDisabled 只在 loading 且未 disabled 时生效。
 //
 // AX3：`.medium` detent 可能装不下 → 自动切 `.large`（规格 §2.9.7）。
+//
+// T869（玻璃重设计 02b）：`AppSheetConfig` 加 **additive** `glass: Bool = false`。
+//   · 默认 `false` = 旧 `AppColor.surface` 底 + 旧标题字阶（**一字未改**，旧页面/旧基线零漂移）；
+//   · `true` = 抽屉底铺 T857 `AppGlassCanvas`、顶部圆角 `AppGlassRadius.sheet`（36）、
+//     正文标题 `t22/ink`、关闭 `xmark` 用 `ink2`（设计板 `components/11-sheet.png`）。
 
 import SwiftUI
 
@@ -29,17 +34,21 @@ public struct AppSheetConfig {
     /// 用户能否用下拉手势关闭。loading 时置 false。
     public let isDismissible: Bool
     public let showsCloseButton: Bool
+    /// T869：玻璃抽屉开关（默认 `false` = 旧外观）。
+    public let glass: Bool
 
     public init(
         title: String,
         detents: Set<PresentationDetent> = [.medium, .large],
         isDismissible: Bool = true,
-        showsCloseButton: Bool = true
+        showsCloseButton: Bool = true,
+        glass: Bool = false
     ) {
         self.title = title
         self.detents = detents
         self.isDismissible = isDismissible
         self.showsCloseButton = showsCloseButton
+        self.glass = glass
     }
 }
 
@@ -106,10 +115,17 @@ public struct AppSheetModifier<SheetContent: View>: ViewModifier {
                     }
                 }
         }
-        .background(AppColor.surface)
+        .background {
+            if config.glass {
+                AppGlassCanvas()
+            } else {
+                AppColor.surface
+            }
+        }
         .presentationDetents(effectiveDetents)
         // T795：顶部大圆角 = `AppRadius.sheet`（36pt，Apple Maps iOS 26 浮层抽屉观感）。
-        .presentationCornerRadius(AppRadius.sheet)
+        // T869：玻璃档走同为 36 的 `AppGlassRadius.sheet`。
+        .presentationCornerRadius(config.glass ? AppGlassRadius.sheet : AppRadius.sheet)
         // 系统画的抓手，替代原手绘 Capsule。
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(shouldBlockDismiss)
@@ -261,14 +277,20 @@ public struct AppSheetBody<Content: View>: View {
         .padding(AppSpacing.pageHorizontal)
         .padding(.top, AppSpacing.lg)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(AppColor.background)
+        .background {
+            if config.glass {
+                AppGlassCanvas()
+            } else {
+                AppColor.background
+            }
+        }
     }
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
             Text(config.title)
-                .font(AppFont.titleLarge)
-                .foregroundStyle(AppColor.textPrimary)
+                .font(config.glass ? AppGlassType.t22.font : AppFont.titleLarge)
+                .foregroundStyle(config.glass ? AppGlassColor.ink : AppColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
 
             Spacer(minLength: AppSpacing.sm)
@@ -277,7 +299,7 @@ public struct AppSheetBody<Content: View>: View {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                         .font(AppFont.subheadline)
-                        .foregroundStyle(AppColor.textSecondary)
+                        .foregroundStyle(config.glass ? AppGlassColor.ink2 : AppColor.textSecondary)
                 }
                 .accessibilityLabel(L10n.text("a11y.close"))
             }
