@@ -18,14 +18,9 @@
 #
 # 格式：Sources/OnwayUI/...swift:行号  # 理由｜到期｜跟踪卡
 Sources/OnwayUI/Carry/CarryCapacityView.swift:455  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
-Sources/OnwayUI/Carry/CarryRestrictionsView.swift:525  # 裸 Toggle→AppToggle（T801）｜到期 2027-01-31｜跟踪卡 T801
-Sources/OnwayUI/Carry/CarryRestrictionsView.swift:566  # 裸 Toggle→AppToggle（T801）｜到期 2027-01-31｜跟踪卡 T801
 Sources/OnwayUI/Home/HomeContent.swift:682  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
 Sources/OnwayUI/Orders/CancelOrderSheet.swift:215  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
 Sources/OnwayUI/Profile/AccountSubpages.swift:318  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
 Sources/OnwayUI/Send/SendPlaceView.swift:439  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
 Sources/OnwayUI/Send/SendPlaceView.swift:529  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
 Sources/OnwayUI/Send/SendPlaceView.swift:573  # 页面层裸 Button→改 AppButton 或下沉原语（T802/T801）｜到期 2027-01-31｜跟踪卡 T802
-Sources/OnwayUI/Send/SendTimeView.swift:246  # 裸 DatePicker→AppDatePicker（T801）｜到期 2027-01-31｜跟踪卡 T801
-Sources/OnwayUI/Send/SendTimeView.swift:258  # 裸 DatePicker→AppDatePicker（T801）｜到期 2027-01-31｜跟踪卡 T801
-Sources/OnwayUI/Send/SendTimeView.swift:274  # 裸 DatePicker→AppDatePicker（T801）｜到期 2027-01-31｜跟踪卡 T801

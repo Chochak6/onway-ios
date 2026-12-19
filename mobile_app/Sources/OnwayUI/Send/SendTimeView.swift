@@ -242,43 +242,28 @@ public struct TimeModeContent: View {
     }
 
     private var exactRow: some View {
-        AppFormRow(icon: AppIcon.Field.clock, label: SendTimeCopy.dateLabel) {
-            DatePicker(
-                "",
-                selection: $draft.exact,
-                displayedComponents: [.date, .hourAndMinute]
-            )
-            .labelsHidden()
-            .accessibilityLabel(SendTimeCopy.dateLabel)
-        }
+        AppDatePicker(
+            label: SendTimeCopy.dateLabel,
+            selection: $draft.exact,
+            mode: .dateTime
+        )
     }
 
     private var earliestRow: some View {
-        AppFormRow(icon: AppIcon.Field.clock, label: SendTimeCopy.earliestLabel) {
-            DatePicker(
-                "",
-                selection: $draft.earliest,
-                displayedComponents: [.date, .hourAndMinute]
-            )
-            .labelsHidden()
-            .accessibilityLabel(SendTimeCopy.earliestLabel)
-        }
+        AppDatePicker(
+            label: SendTimeCopy.earliestLabel,
+            selection: $draft.earliest,
+            mode: .dateTime
+        )
     }
 
     private var latestRow: some View {
-        AppFormRow(
-            icon: AppIcon.Field.clock,
+        AppDatePicker(
             label: SendTimeCopy.latestLabel,
+            selection: $draft.latest,
+            mode: .dateTime,
             errorMessage: blocker
-        ) {
-            DatePicker(
-                "",
-                selection: $draft.latest,
-                displayedComponents: [.date, .hourAndMinute]
-            )
-            .labelsHidden()
-            .accessibilityLabel(SendTimeCopy.latestLabel)
-        }
+        )
     }
 
     private var nextButton: some View {
