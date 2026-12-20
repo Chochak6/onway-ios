@@ -307,7 +307,8 @@ public struct HomeCarryFooter: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, AppSpacing.xs + 2)
+                    // T1008：与寄件 `HomeSendFooter` 共用同一个度量（原来写 xs + 2 = 6，比寄件少 4pt）。
+                    .padding(.top, HomeFooterMetrics.hintTopGap)
             }
         }
     }

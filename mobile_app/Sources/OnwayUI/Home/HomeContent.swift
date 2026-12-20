@@ -164,6 +164,18 @@ public struct HomeSendAddress: Equatable, Sendable {
     )
 }
 
+// MARK: - 首页底部条共享度量（T1008）
+
+/// 寄件 `HomeSendFooter` 与承运 `HomeCarryFooter` 共用的底部条度量。
+///
+/// 用户实机反馈：两页「下一步」按钮与提示行的上下间距不一样（承运按钮整体低 4pt、
+/// 按钮到提示的间距少 4pt）。根因是两个 footer 各写各的提示上间距（寄件 10、承运 6）。
+/// 这里收成**唯一常量**，两页都引用它，改一处两页同步。
+public enum HomeFooterMetrics {
+    /// 主按钮 → 提示文字的上间距（设计 `.hintline{margin-top:10px}`）。
+    public static let hintTopGap: CGFloat = 10
+}
+
 // MARK: - 首页内容
 
 private enum AddressTileSpec {
@@ -585,7 +597,7 @@ public struct HomeSendFooter: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, AddressTileSpec.emptyHintTopGap)
+                    .padding(.top, HomeFooterMetrics.hintTopGap)
             }
         }
     }

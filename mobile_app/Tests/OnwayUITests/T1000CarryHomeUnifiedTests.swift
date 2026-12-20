@@ -173,6 +173,15 @@ final class T1000CarryHomeUnifiedTests: XCTestCase {
         XCTAssertTrue(carry.contains("public struct HomeCarryFooter: View"), "新增承运底部固定条")
         XCTAssertTrue(carry.contains(".disabled(!draft.isHomeValid)"), "disabled 与内容层同源")
         XCTAssertTrue(carry.contains("if let blocker = draft.homeBlocker"), "提示读 homeBlocker")
+        // T1008：与寄件 footer 共用同一个提示上间距常量（不再各写一套）。
+        XCTAssertTrue(carry.contains(".padding(.top, HomeFooterMetrics.hintTopGap)"),
+                      "承运 footer 的提示上间距必须引用共享度量")
+        XCTAssertFalse(carry.contains("AppSpacing.xs + 2"), "不得再写 xs + 2（比寄件少 4pt）")
+        let send = try source("Sources/OnwayUI/Home/HomeContent.swift")
+        XCTAssertTrue(send.contains("public enum HomeFooterMetrics"), "共享度量定义在 HomeContent.swift")
+        XCTAssertTrue(send.contains("public static let hintTopGap: CGFloat = 10"), "10pt 是唯一取值")
+        XCTAssertTrue(send.contains(".padding(.top, HomeFooterMetrics.hintTopGap)"),
+                      "寄件 footer 也引用同一个常量（不是各留一个 10）")
 
         let home = try source("Sources/OnwayUI/Home/HomeView.swift")
         XCTAssertTrue(home.contains("HomeCarryFooter(draft: carryOrderDraft, onNext: advanceToCarryOrderCapacity)"),
