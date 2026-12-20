@@ -1,3 +1,4 @@
+// 历史页（设计 19）：标题 +「已完成的 N 单」+ 只读已完成订单卡；无分段控件（T964 去掉假分段）。
 import SwiftUI
 import OnwayDomain
 import OnwayUIKit
