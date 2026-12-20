@@ -916,24 +916,58 @@
 	<string>最低价格</string>
 	<key>matches.count</key>
 	<string>%@ 个匹配结果</string>
+	<key>matches.detail.capabilityNote</key>
+	<string>不含冷链 / 不接大件。</string>
+	<key>matches.detail.capabilityTitle</key>
+	<string>可承接类型</string>
 	<key>matches.detail.capacity</key>
-	<string>车辆容量</string>
+	<string>可载空间</string>
+	<key>matches.detail.capacitySample</key>
+	<string>1.5 – 2.0 t · 12.3 – 19.8 m³</string>
+	<key>matches.detail.cargo.documents</key>
+	<string>文件</string>
+	<key>matches.detail.cargo.fragile</key>
+	<string>易碎品</string>
+	<key>matches.detail.cargo.parcel</key>
+	<string>包裹</string>
+	<key>matches.detail.cargo.smallParcel</key>
+	<string>小件货物</string>
 	<key>matches.detail.carrierRun</key>
 	<string>承运方行程</string>
+	<key>matches.detail.completedOrders</key>
+	<string>已完成 %@ 单</string>
+	<key>matches.detail.detourOnly</key>
+	<string>仅绕行 %@</string>
 	<key>matches.detail.extraDetour</key>
 	<string>额外绕行</string>
 	<key>matches.detail.from</key>
 	<string>出发地</string>
+	<key>matches.detail.onTimeRate</key>
+	<string>准时率 %@</string>
+	<key>matches.detail.profileSubtitle</key>
+	<string>承运人资料</string>
 	<key>matches.detail.request</key>
-	<string>选择该承运方</string>
+	<string>选择这位承运人 · %@</string>
+	<key>matches.detail.requestPlain</key>
+	<string>选择这位承运人</string>
+	<key>matches.detail.selectedNotice</key>
+	<string>已选择 %@，等待承运人确认。</string>
+	<key>matches.detail.selectedPlain</key>
+	<string>已选择这位承运人</string>
+	<key>matches.detail.selectedTitle</key>
+	<string>已选择这位承运人 · %@</string>
 	<key>matches.detail.timeWindow</key>
 	<string>时间窗</string>
 	<key>matches.detail.title</key>
-	<string>路线</string>
+	<string>路线匹配</string>
 	<key>matches.detail.tripDistance</key>
 	<string>行程距离</string>
 	<key>matches.detail.vehicle</key>
-	<string>车型</string>
+	<string>车辆</string>
+	<key>matches.detail.vehicleColorSilver</key>
+	<string>银色</string>
+	<key>matches.detail.verifiedRating</key>
+	<string>已实名认证 · 评分 %@</string>
 	<key>matches.detail.waiting</key>
 	<string>接单由承运方在任务详情中完成，分配后将通知你。</string>
 	<key>matches.detail.yourWindow</key>
@@ -960,6 +994,8 @@
 	<string>匹配加载中…</string>
 	<key>matches.retry</key>
 	<string>重试</string>
+	<key>matches.selectedBadge</key>
+	<string>已选择 · 等待确认</string>
 	<key>matches.subtitle</key>
 	<string>该路线承运方</string>
 	<key>matches.title</key>

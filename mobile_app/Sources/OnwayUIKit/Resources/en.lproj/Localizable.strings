@@ -916,24 +916,58 @@ Share a trip or go solo — you pick the route.</string>
 	<string>Lowest price</string>
 	<key>matches.count</key>
 	<string>%@ matches</string>
+	<key>matches.detail.capabilityNote</key>
+	<string>No cold chain / no bulky items.</string>
+	<key>matches.detail.capabilityTitle</key>
+	<string>Cargo types</string>
 	<key>matches.detail.capacity</key>
-	<string>Vehicle capacity</string>
+	<string>Load capacity</string>
+	<key>matches.detail.capacitySample</key>
+	<string>1.5 – 2.0 t · 12.3 – 19.8 m³</string>
+	<key>matches.detail.cargo.documents</key>
+	<string>Docs</string>
+	<key>matches.detail.cargo.fragile</key>
+	<string>Fragile</string>
+	<key>matches.detail.cargo.parcel</key>
+	<string>Parcels</string>
+	<key>matches.detail.cargo.smallParcel</key>
+	<string>Small</string>
 	<key>matches.detail.carrierRun</key>
 	<string>Carrier route</string>
+	<key>matches.detail.completedOrders</key>
+	<string>%@ orders</string>
+	<key>matches.detail.detourOnly</key>
+	<string>Only %@ detour</string>
 	<key>matches.detail.extraDetour</key>
 	<string>Additional detour</string>
 	<key>matches.detail.from</key>
 	<string>From</string>
+	<key>matches.detail.onTimeRate</key>
+	<string>%@ on time</string>
+	<key>matches.detail.profileSubtitle</key>
+	<string>Carrier profile</string>
 	<key>matches.detail.request</key>
-	<string>Request this carrier</string>
+	<string>Choose this carrier · %@</string>
+	<key>matches.detail.requestPlain</key>
+	<string>Choose this carrier</string>
+	<key>matches.detail.selectedNotice</key>
+	<string>%@ selected. Waiting for carrier confirmation.</string>
+	<key>matches.detail.selectedPlain</key>
+	<string>Selected this carrier</string>
+	<key>matches.detail.selectedTitle</key>
+	<string>Selected · %@</string>
 	<key>matches.detail.timeWindow</key>
 	<string>Time window</string>
 	<key>matches.detail.title</key>
-	<string>Route</string>
+	<string>Route match</string>
 	<key>matches.detail.tripDistance</key>
 	<string>Trip distance</string>
 	<key>matches.detail.vehicle</key>
 	<string>Vehicle</string>
+	<key>matches.detail.vehicleColorSilver</key>
+	<string>Silver</string>
+	<key>matches.detail.verifiedRating</key>
+	<string>ID verified · Rating %@</string>
 	<key>matches.detail.waiting</key>
 	<string>Acceptance is completed by the carrier in the job details. We will notify you once assigned.</string>
 	<key>matches.detail.yourWindow</key>
@@ -960,6 +994,8 @@ Share a trip or go solo — you pick the route.</string>
 	<string>Loading matches…</string>
 	<key>matches.retry</key>
 	<string>Retry</string>
+	<key>matches.selectedBadge</key>
+	<string>Selected · awaiting confirmation</string>
 	<key>matches.subtitle</key>
 	<string>Carriers along this route</string>
 	<key>matches.title</key>

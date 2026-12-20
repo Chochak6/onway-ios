@@ -168,7 +168,9 @@ final class T770ReviewItemSubvalueTests: XCTestCase {
             let text = try String(contentsOf: sources.appendingPathComponent("OnwayUI/" + rel), encoding: .utf8)
             total += text.components(separatedBy: "AppKeyValueRow(").count - 1
         }
-        XCTAssertEqual(total, 15, "非 Review 的 4 个页面 15 处 AppKeyValueRow 调用必须仍在、一处不改")
+        // T960：CandidateDetailView 按设计 11 改为承运人资料自定义卡片（不再用 AppKeyValueRow），
+        // 其余三页 14 处保持不变。
+        XCTAssertEqual(total, 14, "非 Review 的其它三页 14 处 AppKeyValueRow 调用必须仍在、一处不改")
         let review = try String(contentsOf: sources.appendingPathComponent("OnwayUI/Send/SendReviewView.swift"), encoding: .utf8)
         XCTAssertEqual(review.components(separatedBy: "AppKeyValueRow(").count - 1, 1,
                        "Review 只一处 AppKeyValueRow（Item/Send as/Pickup 共用；Note 走可展开自绘行）")

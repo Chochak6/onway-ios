@@ -7464,19 +7464,130 @@
         }
       }
     },
-    "matches.detail.capacity": {
-      "extractionState": "manual",
+    "matches.detail.capabilityNote": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vehicle capacity"
+            "value": "No cold chain / no bulky items."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "车辆容量"
+            "value": "不含冷链 / 不接大件。"
+          }
+        }
+      }
+    },
+    "matches.detail.capabilityTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargo types"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可承接类型"
+          }
+        }
+      }
+    },
+    "matches.detail.capacity": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load capacity"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可载空间"
+          }
+        }
+      }
+    },
+    "matches.detail.capacitySample": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1.5 – 2.0 t · 12.3 – 19.8 m³"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1.5 – 2.0 t · 12.3 – 19.8 m³"
+          }
+        }
+      }
+    },
+    "matches.detail.cargo.documents": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Docs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件"
+          }
+        }
+      }
+    },
+    "matches.detail.cargo.fragile": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fragile"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "易碎品"
+          }
+        }
+      }
+    },
+    "matches.detail.cargo.parcel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parcels"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包裹"
+          }
+        }
+      }
+    },
+    "matches.detail.cargo.smallParcel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Small"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小件货物"
           }
         }
       }
@@ -7494,6 +7605,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "承运方行程"
+          }
+        }
+      }
+    },
+    "matches.detail.completedOrders": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ orders"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成 %@ 单"
+          }
+        }
+      }
+    },
+    "matches.detail.detourOnly": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only %@ detour"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅绕行 %@"
           }
         }
       }
@@ -7532,19 +7675,114 @@
         }
       }
     },
-    "matches.detail.request": {
-      "extractionState": "manual",
+    "matches.detail.onTimeRate": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request this carrier"
+            "value": "%@ on time"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择该承运方"
+            "value": "准时率 %@"
+          }
+        }
+      }
+    },
+    "matches.detail.profileSubtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carrier profile"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承运人资料"
+          }
+        }
+      }
+    },
+    "matches.detail.request": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose this carrier · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择这位承运人 · %@"
+          }
+        }
+      }
+    },
+    "matches.detail.requestPlain": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose this carrier"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择这位承运人"
+          }
+        }
+      }
+    },
+    "matches.detail.selectedNotice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ selected. Waiting for carrier confirmation."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选择 %@，等待承运人确认。"
+          }
+        }
+      }
+    },
+    "matches.detail.selectedPlain": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected this carrier"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选择这位承运人"
+          }
+        }
+      }
+    },
+    "matches.detail.selectedTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选择这位承运人 · %@"
           }
         }
       }
@@ -7567,18 +7805,17 @@
       }
     },
     "matches.detail.title": {
-      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Route"
+            "value": "Route match"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "路线"
+            "value": "路线匹配"
           }
         }
       }
@@ -7601,7 +7838,6 @@
       }
     },
     "matches.detail.vehicle": {
-      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7612,7 +7848,39 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "车型"
+            "value": "车辆"
+          }
+        }
+      }
+    },
+    "matches.detail.vehicleColorSilver": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silver"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "银色"
+          }
+        }
+      }
+    },
+    "matches.detail.verifiedRating": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID verified · Rating %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已实名认证 · 评分 %@"
           }
         }
       }
@@ -7834,6 +8102,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "重试"
+          }
+        }
+      }
+    },
+    "matches.selectedBadge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected · awaiting confirmation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选择 · 等待确认"
           }
         }
       }
