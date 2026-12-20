@@ -183,13 +183,13 @@ final class T774ParcelSizeDialTests: XCTestCase {
 
     // MARK: - 3. Sender Parcel 主表内联（撤回 T763 的 sheet 方向）
 
-    /// 主表：AppStepBar → caption → AppParcelOptions（Size → Item type → Weight → Quantity → Note）。
+    /// 主表：AppStepBar → SendParcelOptions（Size → Item type → Weight → Quantity → Note）；T956 起无 caption 行。
     /// T763 的 5 行 LabeledContent + 三张 sheet 全部撤掉（`SendParcelSheets.swift` 删除）。
     func testSenderParcelTableIsInlineAgainNotSheets() throws {
         let page = try codeLines(of: pagePath)
         XCTAssertTrue(
-            page.contains { $0.contains("AppParcelOptions(") },
-            "Parcel 主表必须重新内联共用组件（T763 收 sheet 方向撤回）"
+            page.contains { $0.contains("SendParcelOptions(") },
+            "Parcel 主表内联 Send 专用选项组件（T956：AppParcelOptions 的 Send 本地变体）"
         )
         XCTAssertTrue(
             page.contains { $0.contains("sectionOrder: [.size, .kind, .weight]") },
@@ -226,12 +226,10 @@ final class T774ParcelSizeDialTests: XCTestCase {
             "T774：Parcel 推入页必须挂 HidesTabBarOnPush（T767 03 帧全屏无底栏）"
         )
 
+        // T956（设计 07）：自动 caption 行已删除（进度条后直接「尺寸 *」）；选项组紧随其后。
         let captionIndex = page.firstIndex { $0.contains("Text(SendParcelCopy.caption)") }
-        let optionsIndex = page.firstIndex { $0.contains("AppParcelOptions(") }
-        XCTAssertNotNil(captionIndex)
-        XCTAssertNotNil(optionsIndex)
-        if let captionIndex, let optionsIndex {
-            XCTAssertLessThan(captionIndex, optionsIndex, "03 帧：caption 在上、选项组在下")
-        }
+        let optionsIndex = page.firstIndex { $0.contains("SendParcelOptions(") }
+        XCTAssertNil(captionIndex, "T956：设计 07 不得再渲染 caption 行")
+        XCTAssertNotNil(optionsIndex, "SendParcelOptions 选项组必须存在")
     }
 }

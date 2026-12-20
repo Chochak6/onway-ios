@@ -65,7 +65,7 @@ final class SendParcelValidationTests: XCTestCase {
     /// 重量与尺寸的上限不同，各自独立生效。
     func testWeightBoundaryIsSeparateFromDimension() {
         let maxWeight = ParcelValidation.weightMaxKilograms
-        XCTAssertEqual(ParcelValidation.positiveKilograms("\(maxWeight)"), maxWeight)
+        XCTAssertEqual(ParcelValidation.positiveKilograms("\(maxWeight)"), Double(maxWeight), "T956：重量改为正小数解析 → 返回 Double")
         XCTAssertNil(ParcelValidation.positiveKilograms("\(maxWeight + 1)"))
         XCTAssertNil(ParcelValidation.positiveKilograms("0"))
         XCTAssertNil(ParcelValidation.positiveKilograms("-5"))
@@ -131,7 +131,8 @@ final class SendParcelValidationTests: XCTestCase {
         XCTAssertEqual(ParcelValidation.weightError("  ")?.code, .required)
         XCTAssertEqual(ParcelValidation.weightError("abc")?.code, .invalidFormat)
         XCTAssertEqual(ParcelValidation.weightError("0")?.code, .tooShort)
-        XCTAssertEqual(ParcelValidation.weightError("-2")?.code, .tooShort)
+        // T971：parseDecimal 收紧为十进制字面量 → 负号属格式非法（invalidFormat），而不是 tooShort。
+        XCTAssertEqual(ParcelValidation.weightError("-2")?.code, .invalidFormat)
         XCTAssertEqual(
             ParcelValidation.weightError("\(ParcelValidation.weightMaxKilograms + 1)")?.code,
             .tooLong

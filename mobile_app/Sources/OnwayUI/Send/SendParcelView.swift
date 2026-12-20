@@ -271,10 +271,27 @@ public enum ParcelValidation {
     }
 
     /// 重量解析（同样的规则，只是上限不同）。
-    public static func positiveKilograms(_ raw: String) -> Int? {
-        guard let value = parseInt(raw), value > 0, value <= weightMaxKilograms else {
+    /// T956：重量允许正小数（设计 07「自定义」+ 既有 `<1 kg` 档；1.5/2.5/3.0 合法，0/-1 非法；上限 500）。
+    public static func positiveKilograms(_ raw: String) -> Double? {
+        guard let value = parseDecimal(raw), value > 0, value <= Double(weightMaxKilograms) else {
             return nil
         }
+        return value
+    }
+
+    /// 正小数解析（重量专用；尺寸仍是整数 `parseInt`，不混用）。
+    /// T971：只接受十进制字面量——ASCII 数字 + 至多一个小数点，且小数点两侧都要有数字：
+    /// `1.5` / `3.0` / `0.5` / `5` / ` 1.5 ` 合法；`1e2` / `+3` / `3.` / `.5` / `1,5` / 全角数字 / 非数字 → nil。
+    private static func parseDecimal(_ raw: String) -> Double? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let parts = trimmed.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count <= 2 else { return nil }
+        let digits = CharacterSet(charactersIn: "0123456789")
+        for part in parts {
+            guard !part.isEmpty, part.unicodeScalars.allSatisfy({ digits.contains($0) }) else { return nil }
+        }
+        guard let value = Double(trimmed), value.isFinite else { return nil }
         return value
     }
 
@@ -314,13 +331,13 @@ public enum ParcelValidation {
         if trimmed.isEmpty {
             return FieldError(field: "weight", code: .required)
         }
-        guard let value = parseInt(trimmed) else {
+        guard let value = parseDecimal(trimmed) else {
             return FieldError(field: "weight", code: .invalidFormat)
         }
         if value <= 0 {
             return FieldError(field: "weight", code: .tooShort, arguments: ["1"])
         }
-        if value > weightMaxKilograms {
+        if value > Double(weightMaxKilograms) {
             return FieldError(
                 field: "weight",
                 code: .tooLong,
@@ -409,8 +426,14 @@ public enum SendParcelCopy {
     /// 副标题「Step 1 of 3」（T732：三步流程，T731 已改文案键）。
     public static var subtitle: String { L10n.text("send.parcel.subtitle") }
 
-    /// 顶部说明句（T732，定稿 02/11 帧）：`These details help us match the right vehicle for your parcel.` 无 carrier / sender 字样。
+    /// 顶部说明句（T732 旧 07 帧）。T956：设计 07 进度条后直接「尺寸 *」→ 页面不再渲染此句；key 保留不删。
     public static var caption: String { L10n.text("send.parcel.caption") }
+
+    /// T956（设计 07）：数量步进右侧说明「最少 1 件」。
+    public static var quantityMinimum: String { L10n.text("send.parcel.quantity.minimum") }
+
+    /// T971：重量 ≤0 的行内错误（0.5 kg 合法 → 不再复用通用的字符长度 `.tooShort` 文案或「至少 1 kg」）。
+    public static var weightMustBePositive: String { L10n.text("send.parcel.weight.error.mustBePositive") }
 
     public static var lengthLabel: String { L10n.text("send.parcel.dimension.length") }
     public static var widthLabel: String { L10n.text("send.parcel.dimension.width") }
@@ -477,22 +500,16 @@ public struct SendParcelContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            Text(SendParcelCopy.caption)
-                .appGlassType(.t15)
-                .foregroundStyle(AppGlassColor.ink2)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
             parcelOptions
 
             blockerHint
         }
     }
 
-    // MARK: - 包裹选项三段（T645 共用组件）
+    // MARK: - 包裹选项三段（T956：Send 专用 SendParcelOptions —— 设计 07 纯文字物品胶囊 + 最少 1 件说明）
 
     private var parcelOptions: some View {
-        AppParcelOptions(
+        SendParcelOptions(
             preset: $sizePreset,
             lengthText: $dimensions.length,
             widthText: $dimensions.width,
@@ -549,6 +566,11 @@ public struct SendParcelContent: View {
             return nil
         }
         guard let error = ParcelValidation.weightError(weight) else { return nil }
+        if error.code == .tooShort {
+            // T971：`FieldErrorText` 的通用 `.tooShort` 是字符长度语义（「长度至少需要 %@ 个字符」），对重量（≤0）误导；
+            // 且 T956 起 0.5 kg 合法，不能再提示「至少 1 kg」。重量专用：必须大于 0 kg。
+            return SendParcelCopy.weightMustBePositive
+        }
         return FieldErrorText.text(for: error)
     }
 

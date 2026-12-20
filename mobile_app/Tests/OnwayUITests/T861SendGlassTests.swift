@@ -73,7 +73,7 @@ final class T861SendGlassTests: XCTestCase {
 
     func testSendParcelGlassWiring() throws {
         let lines = try codeLines(parcel)
-        XCTAssertTrue(lines.contains { $0.contains("AppParcelOptions(") }, "B1 仍走共用 AppParcelOptions")
+        XCTAssertTrue(lines.contains { $0.contains("SendParcelOptions(") }, "B1 走 Send 专用 SendParcelOptions（T956，AppParcelOptions 的 Send 本地变体）")
         XCTAssertTrue(lines.contains { $0.contains("glass: true") }, "AppParcelOptions / AppButton 必须传 glass: true")
         XCTAssertTrue(lines.contains { $0.contains("AppButton(SendParcelCopy.nextTitle, isEnabled: isNextEnabled, glass: true)") },
                       "B1 footer 主按钮走玻璃 AppButton 且仍接校验")

@@ -1344,6 +1344,8 @@ Share a trip or go solo — you pick the route.</string>
 	<string>Increase quantity</string>
 	<key>send.parcel.quantity.label</key>
 	<string>Quantity</string>
+	<key>send.parcel.quantity.minimum</key>
+	<string>Minimum 1 item</string>
 	<key>send.parcel.size.extraLarge.caption</key>
 	<string>&gt;80cm</string>
 	<key>send.parcel.size.extraLarge.echo</key>
@@ -1376,6 +1378,8 @@ Share a trip or go solo — you pick the route.</string>
 	<string>Custom weight replaces the selected preset.</string>
 	<key>send.parcel.weight.custom.placeholder</key>
 	<string>Enter weight</string>
+	<key>send.parcel.weight.error.mustBePositive</key>
+	<string>Weight must be greater than 0 kg.</string>
 	<key>send.parcel.weight.label</key>
 	<string>Weight</string>
 	<key>send.parcel.weight.lessThanOne</key>
