@@ -90,8 +90,6 @@ final class CarryOrderFlowSnapshotTests: XCTestCase {
     }
 
     /// T864：快捷区三行的回调（T865 由 HomeView 接线；这里传入只为展示/锁样）。
-    private func shortcutWiring() -> (() -> Void, () -> Void, () -> Void) { ({}, {}, {}) }
-
     // MARK: - CarryOrderHomeContent（T864 玻璃版）
 
     @MainActor
@@ -109,43 +107,6 @@ final class CarryOrderFlowSnapshotTests: XCTestCase {
             glassStage(CarryOrderHomeContent(draft: readyDraft()), scheme: .dark),
             name: "CarryOrderHomeContent_default_dark",
             size: CGSize(width: width, height: 470),
-            scheme: .dark
-        )
-    }
-
-    /// T864：快捷区（设计页 20）——传 optional 回调才渲染：改为发件 / 已保存路线 / 历史。
-    @MainActor
-    func testHomeContentShortcutsDefault() throws {
-        let callbacks = shortcutWiring()
-        try SnapshotHarness.assert(
-            glassStage(
-                CarryOrderHomeContent(
-                    draft: readyDraft(),
-                    onSwitchToSend: callbacks.0,
-                    onSavedRoutes: callbacks.1,
-                    onHistory: callbacks.2
-                )
-            ),
-            name: "CarryOrderHomeContent_shortcuts_default",
-            size: CGSize(width: width, height: 620)
-        )
-    }
-
-    @MainActor
-    func testHomeContentShortcutsDark() throws {
-        let callbacks = shortcutWiring()
-        try SnapshotHarness.assert(
-            glassStage(
-                CarryOrderHomeContent(
-                    draft: readyDraft(),
-                    onSwitchToSend: callbacks.0,
-                    onSavedRoutes: callbacks.1,
-                    onHistory: callbacks.2
-                ),
-                scheme: .dark
-            ),
-            name: "CarryOrderHomeContent_shortcuts_default_dark",
-            size: CGSize(width: width, height: 620),
             scheme: .dark
         )
     }

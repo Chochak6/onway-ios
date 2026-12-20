@@ -4483,6 +4483,40 @@
         }
       }
     },
+    "carry.order.home.destinationHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick the end on the map, or search a place."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在地图上选择终点，或搜索地点"
+          }
+        }
+      }
+    },
+    "carry.order.home.originHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick the start on the map, or search a place."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在地图上选择起点，或搜索地点"
+          }
+        }
+      }
+    },
     "carry.order.home.destinationMark": {
       "extractionState": "manual",
       "localizations": {

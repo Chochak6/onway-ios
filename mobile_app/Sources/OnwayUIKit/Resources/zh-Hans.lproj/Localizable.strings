@@ -332,6 +332,8 @@
 	<string>车辆类型</string>
 	<key>carry.order.home.destinationBadge</key>
 	<string>终</string>
+	<key>carry.order.home.destinationHint</key>
+	<string>在地图上选择终点，或搜索地点</string>
 	<key>carry.order.home.destinationMark</key>
 	<string>D</string>
 	<key>carry.order.home.destinationPlaceholder</key>
@@ -340,6 +342,8 @@
 	<string>设置好路线与运力后即可发布</string>
 	<key>carry.order.home.originBadge</key>
 	<string>起</string>
+	<key>carry.order.home.originHint</key>
+	<string>在地图上选择起点，或搜索地点</string>
 	<key>carry.order.home.originMark</key>
 	<string>P</string>
 	<key>carry.order.home.originPlaceholder</key>
@@ -862,6 +866,10 @@
 	<string>我的</string>
 	<key>home.tab.orders</key>
 	<string>订单</string>
+	<key>home.title.carry</key>
+	<string>承运</string>
+	<key>home.title.carry.subtitle</key>
+	<string>顺路接单，把空位变成收入</string>
 	<key>home.title.send</key>
 	<string>寄件</string>
 	<key>home.title.send.subtitle</key>

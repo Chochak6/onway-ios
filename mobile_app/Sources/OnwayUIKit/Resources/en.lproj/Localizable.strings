@@ -332,6 +332,8 @@ Share a trip or go solo — you pick the route.</string>
 	<string>Vehicle type</string>
 	<key>carry.order.home.destinationBadge</key>
 	<string>D</string>
+	<key>carry.order.home.destinationHint</key>
+	<string>Pick the end on the map, or search a place.</string>
 	<key>carry.order.home.destinationMark</key>
 	<string>D</string>
 	<key>carry.order.home.destinationPlaceholder</key>
@@ -340,6 +342,8 @@ Share a trip or go solo — you pick the route.</string>
 	<string>Set the route and capacity to publish.</string>
 	<key>carry.order.home.originBadge</key>
 	<string>O</string>
+	<key>carry.order.home.originHint</key>
+	<string>Pick the start on the map, or search a place.</string>
 	<key>carry.order.home.originMark</key>
 	<string>P</string>
 	<key>carry.order.home.originPlaceholder</key>
@@ -862,6 +866,10 @@ Share a trip or go solo — you pick the route.</string>
 	<string>Me</string>
 	<key>home.tab.orders</key>
 	<string>Orders</string>
+	<key>home.title.carry</key>
+	<string>Carry</string>
+	<key>home.title.carry.subtitle</key>
+	<string>Earn on trips you're already making.</string>
 	<key>home.title.send</key>
 	<string>Send</string>
 	<key>home.title.send.subtitle</key>
