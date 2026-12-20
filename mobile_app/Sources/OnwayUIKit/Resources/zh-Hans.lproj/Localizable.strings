@@ -823,7 +823,7 @@
 	<key>home.title.send</key>
 	<string>寄件</string>
 	<key>home.title.send.subtitle</key>
-	<string>把包裹托付给顺路的人</string>
+	<string>把包裹托给顺路的人</string>
 	<key>map.picker.back</key>
 	<string>返回</string>
 	<key>map.picker.confirm</key>
