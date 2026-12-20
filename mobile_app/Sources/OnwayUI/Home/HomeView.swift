@@ -611,7 +611,11 @@ public struct HomeView: View {
         )
         let detail = [
             CarryOrderDisplay.departureText(carryOrderDraft),
-            CarryOrderDisplay.vehicleTypeText(carryOrderDraft.vehicleType),
+            // T968：车型展示与设计 25/27 一致（类型 · 档位，如「四轮 · 中型」）。
+            CarryOrderDisplay.vehicleSummaryText(
+                type: carryOrderDraft.vehicleType,
+                size: carryOrderDraft.vehicleSize
+            ),
         ].joined(separator: " · ")
         return CarryCurrentRoute(summary: summary, detail: detail)
     }

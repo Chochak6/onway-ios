@@ -123,9 +123,9 @@
 	<key>carry.available.detour</key>
 	<string>仅绕行 %@</string>
 	<key>carry.available.empty.message</key>
-	<string>寄件方发布请求后，相关请求将显示在此处。</string>
+	<string>有人发布请求时会出现在这里。</string>
 	<key>carry.available.empty.title</key>
-	<string>该路线暂无可接请求</string>
+	<string>这条路线暂时没有顺路的活</string>
 	<key>carry.available.error.message</key>
 	<string>网络不可用，请检查网络连接后重试</string>
 	<key>carry.available.error.title</key>
@@ -137,7 +137,7 @@
 	<key>carry.available.retry</key>
 	<string>重试</string>
 	<key>carry.available.subtitle</key>
-	<string>今日顺路可接请求</string>
+	<string>今天顺路的活</string>
 	<key>carry.available.title</key>
 	<string>可接任务</string>
 	<key>carry.canCarry.hint</key>
@@ -603,9 +603,9 @@
 	<key>carry.route.unit.litre</key>
 	<string>L</string>
 	<key>carry.task.accept</key>
-	<string>接受任务</string>
+	<string>接这一单</string>
 	<key>carry.task.accept.note</key>
-	<string>接受后，该订单即归你所有，接受后不可取消。</string>
+	<string>接单后此订单将分配给你，接单后无法取消。</string>
 	<key>carry.task.accept.note.notOnRoute</key>
 	<string>这一单不顺路，无法接受。</string>
 	<key>carry.task.accept.note.unavailable</key>
@@ -625,7 +625,7 @@
 	<key>carry.task.failed.title</key>
 	<string>无法接受该任务</string>
 	<key>carry.task.fitsRoute</key>
-	<string>与该路线匹配</string>
+	<string>顺路</string>
 	<key>carry.task.fitsRoute.yes</key>
 	<string>是，%@</string>
 	<key>carry.task.gone.back</key>
@@ -635,7 +635,7 @@
 	<key>carry.task.gone.title</key>
 	<string>该任务已不可用</string>
 	<key>carry.task.noExtraFees</key>
-	<string>佣金由寄件方承担，无附加费用</string>
+	<string>寄件方佣金 · 无额外费用</string>
 	<key>carry.task.orderNote</key>
 	<string>订单备注</string>
 	<key>carry.task.pickup</key>
@@ -652,6 +652,8 @@
 	<string>该请求已由其他承运方接受，未产生任何费用。</string>
 	<key>carry.task.taken.title</key>
 	<string>该任务已被接单</string>
+	<key>carry.task.title</key>
+	<string>任务详情</string>
 	<key>carry.task.window</key>
 	<string>时间窗</string>
 	<key>carry.time.mode.exact</key>
@@ -660,6 +662,8 @@
 	<string>出发时间段</string>
 	<key>carry.time.subtitle</key>
 	<string>第 4 步，共 5 步</string>
+	<key>carry.unit.km</key>
+	<string>公里</string>
 	<key>common.actionUnavailable</key>
 	<string>该操作暂不可用。</string>
 	<key>common.loadFailed</key>

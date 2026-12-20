@@ -164,7 +164,44 @@ public struct CarryAvailableContent: View {
         .padding(.horizontal, AppSpacing.md)
         .padding(.vertical, AppSpacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassSurface(.glassStrong, radius: AppGlassRadius.card)
+        .background { routeCardSurface }
+    }
+
+    /// T968：路线条按设计 27 走浅 teal 玻璃（深色为深 teal），与白色任务卡区分层级。
+    /// 底仍是既有 L2 `glassStrong`，只叠一层品牌青柔光；描边/内高光/阴影沿用玻璃口径。
+    private var routeCardSurface: some View {
+        let shape = RoundedRectangle(cornerRadius: AppGlassRadius.card, style: .continuous)
+        let level = AppGlassLevel.glassStrong
+        return shape
+            .fill(level.fill)
+            .overlay {
+                shape.fill(
+                    LinearGradient(
+                        colors: [AppGlassColor.teal2.opacity(0.30), AppGlassColor.soft2],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+            }
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [level.innerHighlightColor, level.innerHighlightColor.opacity(0)],
+                        startPoint: .top,
+                        endPoint: UnitPoint(x: 0.5, y: 0.55)
+                    ),
+                    lineWidth: AppStroke.hairline
+                )
+            }
+            .overlay {
+                shape.strokeBorder(AppGlassColor.glassBorder, lineWidth: AppStroke.hairline)
+            }
+            .shadow(
+                color: level.shadowColor,
+                radius: level.shadowRadius,
+                x: 0,
+                y: level.shadowOffsetY
+            )
     }
 
     // MARK: 任务卡（设计 27 · L1 玻璃卡 + 绕行距离必须显式给出）
