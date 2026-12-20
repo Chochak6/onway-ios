@@ -151,7 +151,10 @@ final class T858GlassIntegrityTests: XCTestCase {
 
     // MARK: - 4. T841：AppDatePicker 命中区修复
 
-    func testAppDatePickerHasNoInvisibleHitAreaAndUsesNativePickerPopover() throws {
+    /// T1012：弹层从 `.popover`（气泡，周围会露出底层表单文字/按钮边）改为系统模态 `.sheet`
+    /// （不透明画布 + 原生 toolbar 标题/「完成」+ 系统 DatePicker）。T841 的「不靠隐形控件吃点击」
+    /// 与「用系统 DatePicker 本体」两条不变。
+    func testAppDatePickerHasNoInvisibleHitAreaAndUsesNativePickerSheet() throws {
         let code = try codeLines("Sources/OnwayUIKit/Primitives/AppDatePicker.swift").joined(separator: "\n")
         XCTAssertFalse(code.contains("opacity(0.02)"), "不得再靠 opacity(0.02) 的隐形 DatePicker 吃点击")
         XCTAssertFalse(code.contains("opacity(0.0"), "不得再用极低透明度的隐形控件")
@@ -159,8 +162,14 @@ final class T858GlassIntegrityTests: XCTestCase {
         // 整块槽的原生命中区：原生 AppPlainButton（内部 Button + plain）→ presentPicker。
         XCTAssertTrue(code.contains("AppPlainButton(action: presentPicker)"), "整块值槽应由原生 AppPlainButton 触发")
         XCTAssertTrue(code.contains("showPicker = true"), "点击后应打开选择器面板")
-        XCTAssertTrue(code.contains(".popover(isPresented: $showPicker)"), "用 popover 承载系统 DatePicker")
-        XCTAssertTrue(code.contains(".presentationCompactAdaptation(.popover)"), "iPhone 上也保持系统 popover")
+        XCTAssertTrue(code.contains(".sheet(isPresented: $showPicker)"), "用系统模态 sheet 承载 DatePicker")
+        XCTAssertFalse(code.contains(".popover(isPresented: $showPicker)"), "不得再用 popover（底层内容会从上沿/两侧透出）")
+        XCTAssertFalse(code.contains(".presentationCompactAdaptation(.popover)"), "不再强制 popover 适配")
+        XCTAssertTrue(code.contains(".presentationDetents([.large])"), "sheet 撑满，底层页面不可见")
+        XCTAssertTrue(code.contains(".presentationDragIndicator(.visible)"), "抓手交给系统")
+        XCTAssertTrue(code.contains("NavigationStack {"), "标题/完成走原生 toolbar")
+        XCTAssertTrue(code.contains("ToolbarItem(placement: .confirmationAction)"), "「完成」在原生 toolbar")
+        XCTAssertTrue(code.contains("AppGlassColor.canvas"), "sheet 底不透明")
         XCTAssertTrue(code.contains("styledNativePicker("), "面板必须用系统 DatePicker 本体")
 
         // 旧 compact DatePicker 只保留为布局占位：不可见、不可点、无读屏 —— 绝不是命中区。

@@ -672,6 +672,8 @@ Share a trip or go solo — you pick the route.</string>
 	<string>This action is currently unavailable.</string>
 	<key>common.dateTime.format</key>
 	<string>d MMM yyyy, HH:mm</string>
+	<key>common.done</key>
+	<string>Done</string>
 	<key>common.loadFailed</key>
 	<string>Failed to load</string>
 	<key>common.loading</key>

@@ -672,6 +672,8 @@
 	<string>该操作暂不可用。</string>
 	<key>common.dateTime.format</key>
 	<string>yyyy 年 M 月 d 日，HH:mm</string>
+	<key>common.done</key>
+	<string>完成</string>
 	<key>common.loadFailed</key>
 	<string>加载失败</string>
 	<key>common.loading</key>
