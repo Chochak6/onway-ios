@@ -72,6 +72,9 @@ public struct HomeView: View {
 
     @State private var carryOrderDraft: CarryOrderDraft = CarryOrderDraft()
     @State private var carryMatchingCardVisible = false
+    /// T958：27 可接任务列表（数据源 = `requests.fetchAvailableRequests`，与 `acceptRequest` 同一仓储；
+    /// 不再硬编码 GP-2614 / GP-2609）。`.loaded(route:, jobs: [])` → 30 空态。
+    @State private var carryAvailableState: CarryAvailableState = .loading
     @State private var isPublishingCarryOrder = false
     @State private var carryOrderPublished = false
     @State private var carryPublishErrorMessage: String?
@@ -522,7 +525,18 @@ public struct HomeView: View {
             do {
                 let accepted = try await requests.acceptRequest(id: requestId)
                 acceptState = .accepted(orderId: accepted.orderId)
-                path.append(.orderDetail(accepted.orderId))
+                advanceError = nil
+                // T958：接单成功 → 29 进度页。
+                //   · 状态置 accepted（进度页从 Accepted 起步可推进，而不是样例的 inTransit）；
+                //   · 把接到的单登记进订单仓储（mock 种子只有 GP-*，不登记 updateStatus 会 notFound）；
+                //   · 用 `.carryOrderProgress` 替换 28 的 destination：返回即回 27 列表（此时已空 → 30 空态）。
+                registerAcceptedOrderForProgress(accepted)
+                advancedStatusByOrder[accepted.orderId] = accepted.status
+                if let last = path.last, case .carryTaskDetail = last {
+                    path[path.count - 1] = .carryOrderProgress(accepted.orderId)
+                } else {
+                    path.append(.carryOrderProgress(accepted.orderId))
+                }
             } catch AppError.conflict {
                 // 409 已被别人原子抢占：留页，内容替换为被抢界面。
                 acceptState = .takenByOther
@@ -584,6 +598,80 @@ public struct HomeView: View {
             )
         }
         return base
+    }
+
+    // MARK: - T958 · 可接任务（数据源与 acceptRequest 同源）＋ 27 顶部路线
+
+    /// 27 顶部路线卡：用刚发布的 `carryOrderDraft` —— summary = 起点→终点，detail = 出发时间 · 车型。
+    /// 不再写死示例路线/示例车名（T951 P2-A）。
+    private var carryAvailableRoute: CarryCurrentRoute {
+        let summary = CarryOrderDisplay.routeLine(
+            origin: carryOrderDraft.origin,
+            destination: carryOrderDraft.destination
+        )
+        let detail = [
+            CarryOrderDisplay.departureText(carryOrderDraft),
+            CarryOrderDisplay.vehicleTypeText(carryOrderDraft.vehicleType),
+        ].joined(separator: " · ")
+        return CarryCurrentRoute(summary: summary, detail: detail)
+    }
+
+    /// 一条仓储可接请求 → 27 任务卡。id/报价来自仓储返回的同一请求（可被 `acceptRequest` 接受）；
+    /// 货描/取送点等明细 mock 期用 `TaskDetailSampleData`（与 28 详情页同一份样例，不另编）。
+    private func carryAvailableJob(for summary: OrderSummary) -> CarryAvailableJob {
+        let detail = TaskDetailSampleData.task(for: summary.requestId)
+        let payout = summary.suggestedPrice?.displayString
+            ?? Money(cents: 1_800)?.displayString
+            ?? CarryOrderDisplay.dash
+        return CarryAvailableJob(
+            id: summary.requestId,
+            cargo: "\(detail.cargoName) · \(detail.serviceType)",
+            spec: detail.specText,
+            payout: payout,
+            detour: detail.detourText ?? CarryOrderDisplay.dash,
+            pickup: detail.pickupLabel,
+            dropoff: detail.dropoffLabel,
+            timing: detail.windowText ?? ""
+        )
+    }
+
+    /// 拉可接任务。`RequestRepositoryMock.seeded()` 里只有他人发、PENDING、无承运方的 `REQ-SEED-4` 可接；
+    /// 接受成功后它不再 pending → 再进 27 就是 `.loaded(route:, jobs: [])` → 30 空态（真实数据驱动，不硬编码）。
+    private func loadCarryAvailable() async {
+        carryAvailableState = .loading
+        guard let page1 = PositiveInt(1), let size = PositiveInt(50) else {
+            carryAvailableState = .failed
+            return
+        }
+        do {
+            let result = try await requests.fetchAvailableRequests(
+                OrderQuery(relationship: .all, group: .pending, page: page1, pageSize: size)
+            )
+            // 双保险：仅 status PENDING 且尚未被接的请求才可接受（与 acceptRequest 的守卫一致）。
+            let jobs = result.items
+                .filter { $0.status == .pending && $0.carrierId == nil }
+                .map { carryAvailableJob(for: $0) }
+            carryAvailableState = .loaded(route: carryAvailableRoute, jobs: jobs)
+        } catch {
+            carryAvailableState = .failed
+        }
+    }
+
+    /// T958：把 `acceptRequest` 返回的已接订单登记进订单仓储（`OrderRepositoryMock`），
+    /// 让 29 进度页的 `updateStatus` 推进状态（accepted → pickedUp → inTransit → delivered）
+    /// 与 `fetchOrderDetail` 都能在这个仓储里查到它。非 mock 仓储时不做任何事。
+    private func registerAcceptedOrderForProgress(_ accepted: AcceptedOrder) {
+        guard let mock = orders as? OrderRepositoryMock else { return }
+        mock.seed(OrderSummary(
+            orderId: accepted.orderId,
+            requestId: accepted.orderId,
+            status: accepted.status,
+            hasCandidates: false,
+            carrierId: accepted.carrierId,
+            senderId: accepted.senderId,
+            createdAt: Date(),
+            suggestedPrice: nil
+        ))
     }
 
     private func progressJob(for orderNumber: String) -> OrderProgressJob {
@@ -1083,41 +1171,22 @@ public struct HomeView: View {
             }
 
         case .carryAvailable:
+            // T958：数据驱动（`loadCarryAvailable`）—— 列表来自 `requests.fetchAvailableRequests`，
+            // 顶部路线来自刚发布的 `carryOrderDraft`；接完所有可接任务后 jobs 为空 → 30 空态。
             CarryAvailableView(
-                state: .loaded(
-                    route: CarryCurrentRoute(
-                        summary: "Pavilion KL → Mid Valley",
-                        detail: "Departing 14:30 · Perodua Bezza"
-                    ),
-                    jobs: [
-                        CarryAvailableJob(
-                            id: "GP-2614",
-                            cargo: "Small parcel · Express",
-                            spec: "2 kg · 30×20×10 cm",
-                            payout: "RM 18.00",
-                            detour: "0.8 km",
-                            pickup: "Pavilion KL",
-                            dropoff: "Mid Valley",
-                            timing: "Pickup in 35 min"
-                        ),
-                        CarryAvailableJob(
-                            id: "GP-2609",
-                            cargo: "Documents · Same day",
-                            spec: "0.5 kg · 30×22×3 cm",
-                            payout: "RM 12.00",
-                            detour: "1.2 km",
-                            pickup: "KL Sentral",
-                            dropoff: "Bangsar South",
-                            timing: "Tomorrow morning"
-                        ),
-                    ]
-                ),
+                state: carryAvailableState,
+                onRetry: { Task { await loadCarryAvailable() } },
                 onChangeRoute: {
                     segmentState = .carry
                     path.removeAll()
                 },
-                onSelectJob: { id in path.append(.carryTaskDetail(id)) }
+                onSelectJob: { id in
+                    acceptState = .idle
+                    acceptingRequestId = nil
+                    path.append(.carryTaskDetail(id))
+                }
             )
+            .task { await loadCarryAvailable() }
         case .carryTaskDetail(let requestId):
             TaskDetailView(
                 task: TaskDetailSampleData.task(for: requestId),
