@@ -224,34 +224,22 @@ final class CandidateDetailSnapshotTests: XCTestCase {
         XCTAssertNotEqual(CandidateDetailCopy.selectedTitle(price: "RM 18.00"), CandidateDetailCopy.requestTitle(price: "RM 18.00"))
     }
 
-    // MARK: - T979：底部主按钮避让悬浮玻璃 TabBar
+    // MARK: - T995：底栏改回系统原生 TabView → CTA 不再自让 94pt
 
-    /// 底部 CTA 的让位 = 浮条高 68 + 底距 18 + 间距 8 = 94pt（与 T940 `HomeView` 同口径），
-    /// 必须 ≥ 浮条自身占用（86），否则主按钮/已选择提示行又会被浮条压住（T970 复测 P1）。
-    func testCandidateDetailCTAClearsGlassTabBar() {
-        XCTAssertEqual(
-            CandidateDetailView.glassTabBarClearance,
-            AppGlassTabBar<Int>.height + AppGlassTabBar<Int>.bottomInset + AppSpacing.sm
-        )
-        XCTAssertGreaterThanOrEqual(
-            CandidateDetailView.glassTabBarClearance,
-            AppGlassTabBar<Int>.height + AppGlassTabBar<Int>.bottomInset
-        )
-    }
-
-    /// 源码接线：CTA 容器真的用了这个让位（防止常量写了但没用）。
-    func testCandidateDetailViewAppliesTabBarClearance() throws {
+    /// 原生栏高度由系统计入 safe area；CTA 保留自己的常规内边距即可。
+    /// 旧自绘浮条的避让常量（T979）必须删掉，否则原生栏上方多出一截空白。
+    func testCandidateDetailCTADoesNotSelfPadForGlassTabBar() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .appendingPathComponent("Sources/OnwayUI/Send/CandidateDetailView.swift")
         let source = try String(contentsOf: url, encoding: .utf8)
-        XCTAssertTrue(source.contains(".padding(.bottom, Self.glassTabBarClearance)"))
-        XCTAssertTrue(source.contains("AppGlassTabBar<Int>.height + AppGlassTabBar<Int>.bottomInset + AppSpacing.sm"))
-        // 不得用散落魔法数撑开底栏。
+        XCTAssertFalse(source.contains("glassTabBarClearance"), "旧自绘浮条避让常量必须删掉（T995）")
+        XCTAssertFalse(source.contains("AppGlassTabBar<Int>"), "CTA 不应再引用自绘浮条常量")
         XCTAssertFalse(source.contains(".padding(.bottom, 86)"))
         XCTAssertFalse(source.contains(".padding(.bottom, 94)"))
+        XCTAssertTrue(source.contains(".padding(.bottom, AppSpacing.md)"), "CTA 常规底部内边距保留")
     }
 
     // MARK: - 收尾
