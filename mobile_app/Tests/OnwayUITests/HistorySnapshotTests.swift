@@ -12,10 +12,11 @@ import OnwaySnapshotSupport
 /// 整页渲染出来只剩背景 —— 与 SavedRoutesSnapshotTests 同一约定。
 ///
 /// 两态基线守的不是样例文案本身，是：
-/// - 有数据态：直接复用订单页 `OrdersListContent` 的分段控件 + 订单卡
-///   （Completed 段两张卡：delivered / cancelled），证明「没有复制一份列表」
+/// - 有数据态：T964 起不再借 `OrdersListContent`（它带三段分段控件，历史上被写死
+///   `.completed` + 空闭包 → T957 P2 假控件）；`HistoryContent` 自己排只读订单卡
+///   （视觉同订单页：状态胶囊 + 单号 / 货名·重量 + 金额 / 路线），页头只读副标计数。
 /// - 空态：`EmptyStateView(.noData)` 插图 + 本页 `history.empty.*` 文案的居中排布
-/// - 深色 token（`AppColor.background` / `surface`）
+/// - 深色 token（`AppGlassCanvas`）
 ///
 /// 尺寸：宽 393 与 OrdersListSnapshotTests 同画布（iPhone 393pt 宽）；
 /// completed 段高度沿用其 `shortCanvas`（440），空态同高。
@@ -102,6 +103,38 @@ final class HistorySnapshotTests: XCTestCase {
         }
         // 与订单页 Completed 段是同一份数据（同一入口取数，不另抄一份）。
         XCTAssertEqual(completedOrders, OrdersListSampleData.orders(in: .completed))
+    }
+
+    // MARK: - T964：历史页没有假分段（设计 19 无分段控件）
+
+    /// 设计 19（`pages/19-history-*.png`）：历史页 = 标题 +「已完成的 N 单」+ 只读订单卡，
+    /// **没有分段控件**。`HistoryContent` 不得再借带三段的 `OrdersListContent`，也不得出现
+    /// `AppSegmentedControl` / `onSelectSection`（T957 P2 假控件）。
+    func testHistoryContentHasNoSegmentedControl() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()   // Tests/OnwayUITests
+            .deletingLastPathComponent()   // Tests
+            .deletingLastPathComponent()   // mobile_app
+            .appendingPathComponent("Sources/OnwayUI/History/HistoryView.swift")
+        let source = try String(contentsOf: url, encoding: .utf8)
+        // 只看代码行（去掉 `//` 注释行；历史注释里会提到旧的 OrdersListContent/onSelectSection）
+        let code = source.split(separator: "\n")
+            .map(String.init)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+
+        for forbidden in ["OrdersListContent(", "AppSegmentedControl", "onSelectSection", "OrdersListSection"] {
+            XCTAssertFalse(code.contains(forbidden), "HistoryView 仍含假分段/旧复用：\(forbidden)")
+        }
+        for expected in [
+            "private func historyCard(_ order: OrdersListOrder)",
+            "HistoryStatusChip(status: order.status)",
+            "HistoryCopy.countSubtitle(orders.count)",
+            "subtitle: HistoryCopy.countSubtitle(orders.count)",
+            ".navigationDestination(item: $selectedOrderId)",
+        ] {
+            XCTAssertTrue(code.contains(expected), "HistoryView.swift 缺 \(expected)")
+        }
     }
 
     // MARK: - 文案清单

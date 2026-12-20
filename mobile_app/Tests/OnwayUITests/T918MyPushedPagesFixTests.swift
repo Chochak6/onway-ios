@@ -101,8 +101,12 @@ final class T918MyPushedPagesFixTests: XCTestCase {
             lines.contains { $0.contains("OrderDetailView(detail: OrderDetailSampleData.detail(for: orderId))") },
             "历史页点卡必须进 OrderDetailView 详情页"
         )
-        // 进详情后退回仍在「已完成」分段：section 仍钉 .completed。
-        XCTAssertTrue(lines.contains { $0.contains("section: .completed") })
+        // T964：设计 19 历史页无分段 → 不再有写死的 `section: .completed`（T957 P2 假控件已移除）；
+        // 卡片改为自己排只读列表并直接回调 `onSelectOrder(order.id)`。
+        XCTAssertFalse(lines.contains { $0.contains("section: .completed") })
+        XCTAssertFalse(lines.contains { $0.contains("OrdersListContent(") })
+        XCTAssertFalse(lines.contains { $0.contains("AppSegmentedControl") })
+        XCTAssertTrue(lines.contains { $0.contains("onSelectOrder(order.id)") })
 
         // 守住 T938：navigationDestination 不得再挂回 HistoryContent（位于 ScrollView 内部）。
         guard let contentStart = lines.firstIndex(where: { $0.contains("struct HistoryContent: View") }) else {
@@ -114,8 +118,8 @@ final class T918MyPushedPagesFixTests: XCTestCase {
             "HistoryContent 内不得再挂 navigationDestination（T931：Home 栈下不触发，须在 HistoryView 根上）"
         )
         XCTAssertTrue(
-            contentLines.contains { $0.contains("onSelectOrder: onSelectOrder") },
-            "HistoryContent 必须把 onSelectOrder 透传给 OrdersListContent（不能走默认空闭包）"
+            contentLines.contains { $0.contains("onSelectOrder(order.id)") },
+            "HistoryContent 的只读卡片必须回调 onSelectOrder（不能走默认空闭包）"
         )
     }
 
