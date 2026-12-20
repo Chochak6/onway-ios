@@ -54,10 +54,26 @@ public enum OrderProgressCopy {
     /// 按钮上方的小标签：`NEXT UPDATE`。
     public static var nextStep: String { L10n.text("carry.progress.nextStep") }
 
-    /// 三个推进按钮。**文案是「我做了什么」，不是状态名** —— 承运方点按钮时说的是自己刚做了什么事，写状态名（`PICKED_UP`）
+    /// 三个推进按钮。**文案是「我做了什么」，不是状态名** —— 承运方点按钮时说的是自己刚做了什么事，写状态名（`PICKED_UP`）。
+    ///
+    /// T967（设计 29 对齐）：恢复设计稿的第一人称文案 ——
+    ///   · accepted →「我已取到包裹」/ I have picked up the parcel
+    ///   · pickedUp →「我正在路上」/ I am on the way（T441 改成了「前往取件」，与「已取件后送往送达点」矛盾）
+    ///   · inTransit →「我已送达」/ I have delivered it
     public static var advancePickup: String { L10n.text("carry.progress.advance.pickup") }
     public static var advanceOnTheWay: String { L10n.text("carry.progress.advance.onTheWay") }
     public static var advanceDelivered: String { L10n.text("carry.progress.advance.delivered") }
+
+    // MARK: 4 节点进度条（设计 29：已发布 / 已接单 / 已取件 / 已送达）
+
+    /// 第 1 个节点「已发布」（设计 29；状态里没有对应标题，单列 key）。
+    public static var milestonePublished: String { L10n.text("carry.progress.milestone.published") }
+
+    /// 设计 29 的 4 个节点文案。与 `statusTitle` 分开：节点是里程碑（已发布→已接单→已取件→已送达），
+    /// 状态标题仍是状态名（如 inTransit =「运送中」）。
+    public static var milestones: [String] {
+        [milestonePublished, statusTitle(.accepted), statusTitle(.pickedUp), statusTitle(.delivered)]
+    }
 
     /// 推进失败提示（T591）：装配层在 catch 里回填，内容层只画横幅。
     public static var advanceFailed: String { L10n.text("carry.progress.advance.failed") }
@@ -270,21 +286,19 @@ public struct OrderProgressContent: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// T967：设计 29 的 4 节点 = 已发布 / 已接单 / 已取件 / 已送达（旧实现把「运送中」当节点、缺「已发布」）。
     private var progressMilestones: [String] {
-        [
-            OrderProgressCopy.statusTitle(.accepted),
-            OrderProgressCopy.statusTitle(.pickedUp),
-            OrderProgressCopy.statusTitle(.inTransit),
-            OrderProgressCopy.statusTitle(.delivered),
-        ]
+        OrderProgressCopy.milestones
     }
 
+    /// 点亮到第几个节点（1-based 计数，`index < progressCount` 点亮）。
+    /// 已发布在接单后才出现（`pending` 还没人接 → 0），所以：
+    /// accepted = 已发布 + 已接单（2）；pickedUp = +已取件（3）；inTransit 仍是已取件（3，节点里没有「运送中」）；delivered = 4。
     private var progressCount: Int {
         switch job.status {
         case .pending, .cancelled: return 0
-        case .accepted: return 1
-        case .pickedUp: return 2
-        case .inTransit: return 3
+        case .accepted: return 2
+        case .pickedUp, .inTransit: return 3
         case .delivered: return 4
         }
     }

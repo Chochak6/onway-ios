@@ -772,7 +772,9 @@ public struct HomeView: View {
                         onNext: advanceToCarryOrderCapacity,
                         onSwitchToSend: { segmentState = .send },
                         onSavedRoutes: { path.append(.savedRoutes) },
-                        onHistory: { path.append(.history) }
+                        onHistory: { path.append(.history) },
+                        // T967：发布后「正在匹配订单」浮卡在场时收紧内容节奏，三行快捷区不被浮卡压住。
+                        compactForMatchingCard: showsCarryMatchingCard
                     )
                 },
                 pickup: pickupAddress,
@@ -797,7 +799,8 @@ public struct HomeView: View {
             )
                 }
                 .padding(.horizontal, AppSpacing.pageHorizontal)
-                .padding(.top, AppSpacing.lg)
+                // T967：匹配浮卡在场时顶部间距 lg(16)→xs(4)，与内容收紧一起把快捷区三行抬到浮卡上方。
+                .padding(.top, showsCarryMatchingCard ? AppSpacing.xs : AppSpacing.lg)
                 .padding(.bottom, AppSpacing.xxl + AppSpacing.xxl)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -813,6 +816,12 @@ public struct HomeView: View {
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
+    }
+
+    /// T967：首页承运段「正在匹配订单」浮卡是否在场（= 底部 safeAreaInset 里那张 `CarryMatchingCard`）。
+    /// 与 `homeFooter` 的显示条件同一判据；布局用它收紧内容，避免浮卡压住快捷区第三行「历史」。
+    private var showsCarryMatchingCard: Bool {
+        carryMatchingCardVisible && segmentState == .carry
     }
 
     /// T940：首页底栏要让给悬浮玻璃 TabBar 的底部空间 =

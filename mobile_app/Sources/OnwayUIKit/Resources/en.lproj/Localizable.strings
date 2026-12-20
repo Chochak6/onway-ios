@@ -441,13 +441,13 @@ Share a trip or go solo — you pick the route.</string>
 	<key>carry.order.vehicleType.walking</key>
 	<string>Walking</string>
 	<key>carry.progress.advance.delivered</key>
-	<string>Mark as delivered</string>
+	<string>I have delivered it</string>
 	<key>carry.progress.advance.failed</key>
 	<string>Could not update the status. Please check your connection and try again.</string>
 	<key>carry.progress.advance.onTheWay</key>
-	<string>On the way</string>
+	<string>I am on the way</string>
 	<key>carry.progress.advance.pickup</key>
-	<string>Confirm pickup</string>
+	<string>I have picked up the parcel</string>
 	<key>carry.progress.advance.unavailable</key>
 	<string>Status updates are not available yet.</string>
 	<key>carry.progress.call</key>
@@ -470,6 +470,8 @@ Share a trip or go solo — you pick the route.</string>
 	<string>Delivered</string>
 	<key>carry.progress.hint.pickup</key>
 	<string>Head to %@ to collect</string>
+	<key>carry.progress.milestone.published</key>
+	<string>Published</string>
 	<key>carry.progress.nextStep</key>
 	<string>Next step</string>
 	<key>carry.progress.parcel</key>
