@@ -142,6 +142,10 @@ public enum MapPickerCopy {
     public static var searchClose: String { L10n.text("a11y.close") }
     /// 输入框清空按钮的无障碍标签（T389）。借 `a11y.close`。
     public static var searchClear: String { L10n.text("a11y.close") }
+    /// T922（设计 12）：候选列表尾行「＋ 在地图上选点」。借既有 `send.place.pickOnMap`。
+    public static var pickOnMap: String { L10n.text("send.place.pickOnMap") }
+    /// T922（设计 12）：搜索态底部主按钮「使用此地点」。
+    public static var usePlace: String { L10n.text("map.picker.usePlace") }
 
     /// 全部文案，供测试断言「无身份名词」「全部已解析」。
     public static var allStrings: [String] {
@@ -153,6 +157,7 @@ public enum MapPickerCopy {
             servicesDisabledMessage, imprecise, retryLocation,
             searchPlaceholder, searchHint, searching, searchNoResult,
             searchFailed, searchRetry, searchUseTyped, searchClose, searchClear,
+            pickOnMap, usePlace,
         ]
     }
 }
@@ -473,7 +478,9 @@ public struct MapPickerView: View {
 
     @StateObject private var searchModel = AddressSearchModel()
 
-    @FocusState private var isSearchFocused: Bool
+    /// T922：纯状态标记（不是 `.focused` 绑定的 FocusState —— 那个改值不会触发子视图 onChange，
+    /// 选完候选键盘不收起，底部确认一直被挡）。`AppSearchField` 的 `isFocused` Binding 读写它。
+    @State private var isSearchFocused = false
 
     // MARK: 依赖
 
@@ -535,10 +542,20 @@ public struct MapPickerView: View {
         MapReader { proxy in
             ZStack(alignment: .top) {
                 map(proxy: proxy)
-                overlayContent
+                if isSearchSuggesting {
+                    // T922（设计 12）：搜索态 = 全屏玻璃底 + 搜索框 + 候选列表 + 「使用此地点」。
+                    // 地图（含定位提示/选点卡）让位，不压过候选列表；「在地图上选点」可回到地图态。
+                    AppGlassCanvas()
+                }
+                if !isSearchSuggesting {
+                    overlayContent
+                }
                 searchEntry
                     .padding(.horizontal, AppSpacing.pageHorizontal)
                     .padding(.top, AppSpacing.sm)
+                if isSearchSuggesting, !searchModel.suggestions.isEmpty {
+                    searchUsePlaceCard
+                }
             }
         }
         .task { await startLocation() }
@@ -555,24 +572,92 @@ public struct MapPickerView: View {
     // MARK: - 搜索（T338 建立 / T389 改成原地输入）
 
     private var searchEntry: some View {
-        AppSearchField(
-            text: $searchModel.query,
-            results: showsSuggestions ? searchModel.suggestions.map(\.title) : [],
-            details: showsSuggestions ? searchModel.suggestions.map(\.subtitle) : [],
-            status: fieldStatus,
-            copy: searchFieldCopy,
-            onSelect: { index in selectSuggestion(at: index) },
-            onClear: {
-                isSearchExpanded = false
-            },
-            onRetry: {
-                let current = searchModel.query
-                searchModel.query = ""
-                searchModel.query = current
-            },
-            isFocused: Binding(get: { isSearchFocused }, set: { isSearchFocused = $0 }),
-            style: .glass
-        )
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            AppSearchField(
+                text: $searchModel.query,
+                results: showsSuggestions ? searchModel.suggestions.map(\.title) : [],
+                details: showsSuggestions ? searchModel.suggestions.map(\.subtitle) : [],
+                status: fieldStatus,
+                copy: searchFieldCopy,
+                onSelect: { index in selectSuggestion(at: index) },
+                onClear: {
+                    isSearchExpanded = false
+                },
+                onRetry: {
+                    let current = searchModel.query
+                    searchModel.query = ""
+                    searchModel.query = current
+                },
+                isFocused: Binding(get: { isSearchFocused }, set: { isSearchFocused = $0 }),
+                style: .glass
+            )
+            // T922（设计 12）：候选列表最后一行「＋ 在地图上选点」——收键盘、清候选，回到地图选点。
+            if showsSuggestions, !searchModel.suggestions.isEmpty {
+                pickOnMapRow
+            }
+        }
+    }
+
+    /// T922（设计 12）：候选卡下方「＋ 在地图上选点」行。
+    private var pickOnMapRow: some View {
+        AppPlainButton(action: dismissSearchToMap) {
+            HStack(spacing: AppSpacing.sm) {
+                AppGlyphView(.plus, size: 14, weight: .semibold)
+                    .foregroundStyle(AppGlassColor.teal)
+                    .accessibilityHidden(true)
+                Text(MapPickerCopy.pickOnMap)
+                    .appGlassType(.t15)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(AppGlassColor.teal)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, AppSpacing.md)
+            .frame(maxWidth: .infinity, minHeight: AppTouchTarget.minimum, alignment: .leading)
+            .glassSurface(.glass, radius: AppGlassRadius.card)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(MapPickerCopy.pickOnMap)
+    }
+
+    /// T922（设计 12）：搜索态底部「使用此地点」悬浮卡 —— 显示首条候选 + 主按钮，
+    /// 点按走与点列表首行相同的 resolve→apply（地图移过去、落 pin、回填地址）。
+    private var searchUsePlaceCard: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            if let first = searchModel.suggestions.first {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(first.title)
+                        .appGlassType(.t17)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(AppGlassColor.ink)
+                        .lineLimit(1)
+                    Text(first.subtitle)
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.ink2)
+                        .lineLimit(1)
+                }
+                AppButton(MapPickerCopy.usePlace, style: .primary, glass: true) {
+                    selectSuggestion(at: 0)
+                }
+            }
+        }
+        .padding(AppSpacing.md)
+        .glassSurface(.floating, radius: AppGlassRadius.card)
+        .padding(.horizontal, AppSpacing.pageHorizontal)
+        .padding(.bottom, AppSpacing.md)
+        .frame(maxHeight: .infinity, alignment: .bottom)
+    }
+
+    /// 输入非空且在展示候选/搜索状态卡：此时隐藏底部选点卡（T922·设计 12）。
+    private var isSearchSuggesting: Bool {
+        showsSuggestions && !searchModel.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// 收起搜索、收键盘、清掉候选，回到地图选点。
+    private func dismissSearchToMap() {
+        isSearchExpanded = false
+        isSearchFocused = false
+        searchModel.query = ""
+        lastSelectedName = nil
     }
 
     private var showsSuggestions: Bool {
@@ -607,6 +692,8 @@ public struct MapPickerView: View {
         let completion = searchModel.suggestions[index]
 
         isSearchExpanded = false
+        // T922：点了候选立刻收键盘（等 resolve 回来再收会一直挡住底部确认）。
+        isSearchFocused = false
 
         searchModel.resolve(completion) { result in
             lastSelectedName = result.name

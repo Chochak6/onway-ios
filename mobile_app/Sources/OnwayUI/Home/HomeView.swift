@@ -730,6 +730,17 @@ public struct HomeView: View {
         if submittedOrderId != nil {
             inProgressCard
         }
+        // T922（设计 04/05）：寄件段「下一步」+ 空态提示固定贴底（TabBar 上方），不再紧跟寄送方式。
+        if segmentState == .send, submittedOrderId == nil {
+            HomeSendFooter(
+                pickup: pickupAddress,
+                dropoff: dropoffAddress,
+                onNext: {
+                    onSendEntry()
+                    path.append(.sendParcel)
+                }
+            )
+        }
         if carryMatchingCardVisible, segmentState == .carry {
             CarryMatchingCard(draft: carryOrderDraft, onTap: { path.append(.carryAvailable) })
         }

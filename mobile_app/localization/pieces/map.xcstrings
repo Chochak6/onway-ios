@@ -320,6 +320,23 @@
         }
       }
     },
+    "map.picker.usePlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this place"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用此地点"
+          }
+        }
+      }
+    },
     "map.picker.useCurrentLocation": {
       "extractionState": "manual",
       "localizations": {

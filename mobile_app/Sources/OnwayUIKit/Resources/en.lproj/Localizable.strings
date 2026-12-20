@@ -822,6 +822,8 @@
 	<string>Orders</string>
 	<key>home.title.send</key>
 	<string>Send</string>
+	<key>home.title.send.subtitle</key>
+	<string>Hand your parcel to someone headed the same way.</string>
 	<key>map.picker.back</key>
 	<string>Back</string>
 	<key>map.picker.confirm</key>
@@ -864,6 +866,8 @@
 	<string>Swap pickup and drop-off</string>
 	<key>map.picker.useCurrentLocation</key>
 	<string>Use current location</string>
+	<key>map.picker.usePlace</key>
+	<string>Use this place</string>
 	<key>matches.action.request</key>
 	<string>Request</string>
 	<key>matches.action.requesting</key>

@@ -13,6 +13,9 @@ public enum HomeCopy {
     public static var nextTitle: String { L10n.text("home.send.next") }
     /// T860：玻璃重设计页面大标题（`home.title.send` = `Send`，与设计板 `04-send-home` 的 大号页题同位）。复用既有键，不新增文案。
     public static var pageTitle: String { L10n.text("home.title.send") }
+
+    /// T922：大标题下一行副标（设计 04「把包裹托付给顺路的人」）。
+    public static var pageSubtitle: String { L10n.text("home.title.send.subtitle") }
     /// D 行未填联系人时的动作行：`Add recipient details`（定稿 01 帧的 `+ Add recipient details *`； `+` 图标与 `*` 必填标由视图排出）。
     public static var addRecipient: String { L10n.text("home.send.recipient.add") }
     /// `Send as` 行标签（T731 落库键 `send.mode.label`）。
@@ -253,8 +256,7 @@ public struct HomeContent<CarryContent: View>: View {
             options: HomeSegment.allCases.map {
                 AppSegmentedControl<HomeSegment>.Option(
                     id: $0,
-                    label: L10n.text($0.labelKey),
-                    icon: $0 == .send ? AppIcon.Cargo.box : AppIcon.Vehicle.van
+                    label: L10n.text($0.labelKey)
                 )
             },
             selection: segment,
@@ -277,15 +279,23 @@ public struct HomeContent<CarryContent: View>: View {
         VStack(alignment: .leading, spacing: AppSpacing.xl) {
             titleBlock
             addressSection
-            nextButton
         }
     }
 
     private var titleBlock: some View {
-        Text(HomeCopy.pageTitle)
-            .appGlassType(.t40)
-            .foregroundStyle(AppGlassColor.ink)
-            .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(HomeCopy.pageTitle)
+                .appGlassType(.t40)
+                .foregroundStyle(AppGlassColor.ink)
+                .accessibilityAddTraits(.isHeader)
+            // T922：设计 04 大标题下副标（与 AppGlassPageHeader 副标同档：t15 / ink2）。
+            Text(HomeCopy.pageSubtitle)
+                .appGlassType(.t15)
+                .foregroundStyle(AppGlassColor.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var addressSection: some View {
@@ -513,8 +523,7 @@ public struct HomeContent<CarryContent: View>: View {
                 options: SendServiceMode.allCases.map {
                     AppSegmentedControl<SendServiceMode>.Option(
                         id: $0,
-                        label: $0.title,
-                        icon: $0 == .pooled ? AppIcon.Cargo.box : AppIcon.Vehicle.van
+                        label: $0.title
                     )
                 },
                 selection: serviceMode,
@@ -527,7 +536,42 @@ public struct HomeContent<CarryContent: View>: View {
         .padding(.bottom, AppSpacing.xs)
     }
 
-    private var nextButton: some View {
+    private func isEmpty(_ address: HomeSendAddress) -> Bool {
+        trimmed(address.name) == nil
+    }
+
+    private var isEmptyAddressCard: Bool {
+        isEmpty(pickup) || isEmpty(dropoff)
+    }
+
+    private func trimmed(_ raw: String) -> String? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
+    }
+}
+
+
+// MARK: - Send 段底部「下一步」悬浮条（T922 · 设计 04/05：贴底部 TabBar 上方）
+
+/// 首页 Send 段的底部悬浮条：主按钮 + 空态提示。由 `HomeView` 放进 `safeAreaInset` 固定底部，
+/// 不再紧跟「寄送方式」行（设计 04/05 中它贴近底部 TabBar）。
+public struct HomeSendFooter: View {
+
+    private let pickup: HomeSendAddress
+    private let dropoff: HomeSendAddress
+    private let onNext: () -> Void
+
+    public init(
+        pickup: HomeSendAddress,
+        dropoff: HomeSendAddress,
+        onNext: @escaping () -> Void
+    ) {
+        self.pickup = pickup
+        self.dropoff = dropoff
+        self.onNext = onNext
+    }
+
+    public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             AppButton(HomeCopy.nextTitle, style: .primary, glass: true) {
                 onNext()
