@@ -86,4 +86,65 @@ final class T956SendParcelStep1DesignTests: XCTestCase {
         XCTAssertTrue(options.contains("struct SendParcelOptions: View"), "Send 变体在 Send 目录内定义")
         XCTAssertFalse(options.contains("struct AppParcelOptions"), "不得重定义/遮蔽 UIKit 共用 AppParcelOptions")
     }
+
+    // MARK: - T956 追加 3 项（T955 同轮 07 实测）
+
+    func testWeightAcceptsPositiveDecimals() throws {
+        // 1.5 / 2.5 / 3.0 有效；0 / 负值 / 非数字 / 超上限无效。
+        for raw in ["1.5", "2.5", "3.0", "0.5", "500"] {
+            XCTAssertNotNil(ParcelValidation.positiveKilograms(raw), "T956：正小数重量应合法：\(raw)")
+        }
+        for raw in ["0", "0.0", "-1", "-1.5", "abc", "", "500.01"] {
+            XCTAssertNil(ParcelValidation.positiveKilograms(raw), "T956：非法重量应拒绝：\(raw)")
+        }
+        for raw in ["1.5", "2.5", "3.0", "0.5", "5"] {
+            XCTAssertNil(ParcelValidation.weightError(raw), "T956：小数重量不应报错：\(raw)")
+        }
+        XCTAssertEqual(ParcelValidation.weightError("0")?.code, .tooShort)
+        XCTAssertEqual(ParcelValidation.weightError("-1.5")?.code, .tooShort)
+        XCTAssertEqual(ParcelValidation.weightError("500.01")?.code, .tooLong)
+        XCTAssertEqual(ParcelValidation.weightError("abc")?.code, .invalidFormat)
+        // 尺寸仍只接受整数（不被本次重量改动带偏）。
+        XCTAssertNil(ParcelValidation.positiveCentimetres("2.5"), "T956：尺寸仍为整数语义")
+        // 步进/草稿可用性走同一校验。
+        XCTAssertTrue(ParcelValidation.isStepValid(
+            dimensions: ParcelDimensions(length: "30", width: "20", height: "10"),
+            weight: "2.5"
+        ), "T956：尺寸合法 + 小数重量 2.5 → Step1 可继续")
+        XCTAssertFalse(ParcelValidation.isStepValid(
+            dimensions: ParcelDimensions(length: "30", width: "20", height: "10"),
+            weight: "0"
+        ), "T956：重量 0 仍禁用 Next")
+    }
+
+    func testCustomWeightPrefillClearsPresetAndQuantityDecrementDisabled() throws {
+        let options = try source("Sources/OnwayUI/Send/SendParcelOptions.swift")
+        // ② 点「自定义」若当前是预设值 → 清空输入框（不把旧值 3 留在框里变 32.5）。
+        guard let customStart = options.range(of: "private var customWeightChip: some View {")?.lowerBound,
+              let enterStart = options.range(of: "private func enterCustomWeight() {")?.lowerBound,
+              let enterEnd = options.range(of: "private func selectWeightPreset", options: [], range: enterStart..<options.endIndex)?.lowerBound
+                ?? options.range(of: "private static let kindRaws", options: [], range: enterStart..<options.endIndex)?.lowerBound
+        else { return XCTFail("找不到 customWeightChip/enterCustomWeight 切片") }
+        let customChipSlice = options[customStart..<enterStart]
+        XCTAssertTrue(customChipSlice.contains("enterCustomWeight()"), "自定义 chip 必须走 enterCustomWeight()")
+        let enterSlice = options[enterStart..<enterEnd]
+        XCTAssertTrue(enterSlice.contains("weightCustomExpanded = true"))
+        XCTAssertTrue(enterSlice.contains("ParcelWeightPreset.allCases.contains(where: { $0.kilogramsText == weightText })"),
+                      "仅在当前值是预设旧值时清空")
+        XCTAssertTrue(enterSlice.contains("weightText = \"\""), "清空预填 → 空框首键即替换，不拼接旧值")
+        XCTAssertTrue(enterSlice.contains("selectedWeightPreset = nil"))
+        XCTAssertTrue(options.contains("kind: .decimal"), "自定义重量输入用 decimal 键盘（支持小数点）")
+        // ③ 数量=1 时减号 disabled/置灰；加号正常；触盒分发仍走 AppStepper 等价组件。
+        guard let qStart = options.range(of: "private func quantitySection")?.lowerBound,
+              let qEnd = options.range(of: "static let minQuantity", options: [], range: qStart..<options.endIndex)?.lowerBound
+        else { return XCTFail("找不到 quantitySection 切片") }
+        let qSlice = options[qStart..<qEnd]
+        XCTAssertTrue(qSlice.contains("SendParcelStepper("), "T956：数量步进走 Send 变体（可单独禁用减号）")
+        XCTAssertTrue(qSlice.contains("decreasesEnabled: current > Self.minQuantity"), "数量=1 时 decreasesEnabled=false")
+        XCTAssertTrue(options.contains("let decreasesEnabled: Bool"))
+        XCTAssertTrue(options.contains("foregroundStyle(disabled ? AppGlassColor.ink3 : AppGlassColor.teal)"),
+                      "减号置灰：disabled 时 ink3，正常 teal")
+        XCTAssertTrue(options.contains(".disabled(disabled)"), "disabled 态原生 Button 不可点（行为+读屏）")
+        XCTAssertTrue(options.contains("private func glassStepButton"), "glass 步进圆钮（15pt glyph / 44 触盒）")
+    }
 }

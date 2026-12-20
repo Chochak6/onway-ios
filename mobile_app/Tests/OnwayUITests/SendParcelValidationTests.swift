@@ -65,7 +65,7 @@ final class SendParcelValidationTests: XCTestCase {
     /// 重量与尺寸的上限不同，各自独立生效。
     func testWeightBoundaryIsSeparateFromDimension() {
         let maxWeight = ParcelValidation.weightMaxKilograms
-        XCTAssertEqual(ParcelValidation.positiveKilograms("\(maxWeight)"), maxWeight)
+        XCTAssertEqual(ParcelValidation.positiveKilograms("\(maxWeight)"), Double(maxWeight), "T956：重量改为正小数解析 → 返回 Double")
         XCTAssertNil(ParcelValidation.positiveKilograms("\(maxWeight + 1)"))
         XCTAssertNil(ParcelValidation.positiveKilograms("0"))
         XCTAssertNil(ParcelValidation.positiveKilograms("-5"))

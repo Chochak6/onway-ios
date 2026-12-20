@@ -170,11 +170,12 @@ struct SendParcelOptions: View {
         return HStack(alignment: .center, spacing: AppSpacing.lg) {
             sectionLabel(label, isRequired: false)
 
-            AppStepper(
+            SendParcelStepper(
                 valueText: "\(current)",
                 decreaseLabel: L10n.text("send.parcel.quantity.decrease"),
                 increaseLabel: L10n.text("send.parcel.quantity.increase"),
                 glass: glass,
+                decreasesEnabled: current > Self.minQuantity,
                 onDecrease: {
                     quantity.wrappedValue = Self.clampedQuantity(quantity.wrappedValue - 1)
                 },
@@ -482,7 +483,7 @@ struct SendParcelOptions: View {
 
     private var customWeightChip: some View {
         AppPlainButton(action: {
-            weightCustomExpanded = true
+            enterCustomWeight()
         }) {
             chipLabel(L10n.text("send.parcel.weight.custom"), isSelected: isCustomWeight)
         }
@@ -593,6 +594,15 @@ struct SendParcelOptions: View {
         weightCustomExpanded = false
         selectedWeightPreset = item
         weightText = item.kilogramsText
+    }
+
+    /// T956：进入「自定义」时若框里还是预设旧值（如 3），先清空 → 首键即替换，不会拼成 32.5。
+    private func enterCustomWeight() {
+        weightCustomExpanded = true
+        if ParcelWeightPreset.allCases.contains(where: { $0.kilogramsText == weightText }) {
+            weightText = ""
+        }
+        selectedWeightPreset = nil
     }
 
     // MARK: - Item type
@@ -814,3 +824,101 @@ struct SendParcelChipBackground: View {
         }
     }
 }
+
+// MARK: - T956 · Send 数量步进器（AppStepper 本地变体：min=1 时减号 disabled/置灰）
+
+/// 与 UIKit `AppStepper` 同外观（glass 圆钮 + 胶囊壳），增加 `decreasesEnabled`：
+/// 数量到最小值 1 时减号置灰（ink3）且不可点；加号照常。页层按钮走 `AppPlainButton`（G-14）。
+private struct SendParcelStepper: View {
+
+    let valueText: String
+    let decreaseLabel: String
+    let increaseLabel: String
+    let glass: Bool
+    let decreasesEnabled: Bool
+    let onDecrease: () -> Void
+    let onIncrease: () -> Void
+
+    @Environment(\.isEnabled) private var envEnabled
+
+    var body: some View {
+        if glass {
+            glassBody
+        } else {
+            classicBody
+        }
+    }
+
+    private var glassBody: some View {
+        HStack(spacing: 0) {
+            glassStepButton(glyph: .minus, label: decreaseLabel, disabled: !decreasesEnabled || !envEnabled, action: onDecrease)
+
+            Spacer(minLength: AppSpacing.sm)
+
+            Text(valueText)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+
+            Spacer(minLength: AppSpacing.sm)
+
+            glassStepButton(glyph: .plus, label: increaseLabel, disabled: !envEnabled, action: onIncrease)
+        }
+    }
+
+    private var classicBody: some View {
+        HStack(spacing: 0) {
+            classicStepButton(symbol: "minus", label: decreaseLabel, disabled: !decreasesEnabled || !envEnabled, action: onDecrease)
+
+            Spacer(minLength: AppSpacing.sm)
+
+            Text(valueText)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+
+            Spacer(minLength: AppSpacing.sm)
+
+            classicStepButton(symbol: "plus", label: increaseLabel, disabled: !envEnabled, action: onIncrease)
+        }
+    }
+
+    private func glassStepButton(
+        glyph: AppGlyph,
+        label: String,
+        disabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        AppPlainButton(action: { if !disabled { action() } }) {
+            AppGlyphView(glyph, size: 15, weight: .semibold)
+                .foregroundStyle(disabled ? AppGlassColor.ink3 : AppGlassColor.teal)
+                .frame(width: AppGlassControlMetrics.stepperButton,
+                       height: AppGlassControlMetrics.stepperButton)
+                .glassSurface(.soft, radius: AppGlassControlMetrics.stepperButton / 2)
+                .contentShape(Circle())
+        }
+        .disabled(disabled)
+        .accessibilityLabel(label)
+    }
+
+    private func classicStepButton(
+        symbol: String,
+        label: String,
+        disabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        AppPlainButton(action: { if !disabled { action() } }) {
+            Image(systemName: symbol)
+                .font(AppFont.body.weight(.semibold))
+                .foregroundStyle(disabled ? AppColor.textDisabled : AppColor.primary)
+                .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
+                .background {
+                    Circle().fill(AppColor.segmentTrack)
+                }
+                .contentShape(Circle())
+        }
+        .disabled(disabled)
+        .accessibilityLabel(label)
+    }
+}
+

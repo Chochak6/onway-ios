@@ -271,10 +271,18 @@ public enum ParcelValidation {
     }
 
     /// 重量解析（同样的规则，只是上限不同）。
-    public static func positiveKilograms(_ raw: String) -> Int? {
-        guard let value = parseInt(raw), value > 0, value <= weightMaxKilograms else {
+    /// T956：重量允许正小数（设计 07「自定义」+ 既有 `<1 kg` 档；1.5/2.5/3.0 合法，0/-1 非法；上限 500）。
+    public static func positiveKilograms(_ raw: String) -> Double? {
+        guard let value = parseDecimal(raw), value > 0, value <= Double(weightMaxKilograms) else {
             return nil
         }
+        return value
+    }
+
+    /// 正小数解析（重量专用；尺寸仍是整数 `parseInt`，不混用）。
+    private static func parseDecimal(_ raw: String) -> Double? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let value = Double(trimmed), value.isFinite else { return nil }
         return value
     }
 
@@ -314,13 +322,13 @@ public enum ParcelValidation {
         if trimmed.isEmpty {
             return FieldError(field: "weight", code: .required)
         }
-        guard let value = parseInt(trimmed) else {
+        guard let value = parseDecimal(trimmed) else {
             return FieldError(field: "weight", code: .invalidFormat)
         }
         if value <= 0 {
             return FieldError(field: "weight", code: .tooShort, arguments: ["1"])
         }
-        if value > weightMaxKilograms {
+        if value > Double(weightMaxKilograms) {
             return FieldError(
                 field: "weight",
                 code: .tooLong,
