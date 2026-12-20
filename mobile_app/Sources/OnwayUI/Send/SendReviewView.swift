@@ -631,21 +631,14 @@ public struct SendReviewView: View {
         self.onSubmit = onSubmit
     }
 
+    /// T1011（用户指令）：左上角返回改用 iOS 原生导航栏返回按钮，不再自绘玻璃圆钮。
     private var reviewInlineHeader: some View {
-        ZStack {
-            Text(SendReviewCopy.title)
-                .appGlassType(.t17)
-                .fontWeight(.semibold)
-                .foregroundStyle(AppGlassColor.ink)
-                .accessibilityAddTraits(.isHeader)
-            HStack {
-                AppGlassBackButton(
-                    accessibilityLabel: L10n.text("map.picker.back"),
-                    action: { dismiss() }
-                )
-                Spacer(minLength: 0)
-            }
-        }
+        Text(SendReviewCopy.title)
+            .appGlassType(.t17)
+            .fontWeight(.semibold)
+            .foregroundStyle(AppGlassColor.ink)
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .center)
     }
 
     public var body: some View {

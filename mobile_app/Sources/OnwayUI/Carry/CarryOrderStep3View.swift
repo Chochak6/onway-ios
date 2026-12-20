@@ -416,7 +416,7 @@ public struct CarryOrderStep3View: View {
             showsHeader: false,
             content: {
                 VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                    CarryOrderReviewInlineHeader(onBack: { dismiss() })
+                    CarryOrderReviewInlineHeader()
                     CarryOrderStep3Content(draft: draft, onAmountChange: onAmountChange)
                 }
             },
@@ -436,23 +436,15 @@ public struct CarryOrderStep3View: View {
 
 /// 玻璃页居中 inline 页头：左侧 44pt 毛玻璃返回圆钮 + 居中标题「核对」（设计页 25；…
 struct CarryOrderReviewInlineHeader: View {
-    let onBack: () -> Void
 
     var body: some View {
-        ZStack {
-            Text(CarryOrderCopy.step4Title)
-                .appGlassType(.t17)
-                .fontWeight(.semibold)
-                .foregroundStyle(AppGlassColor.ink)
-                .accessibilityAddTraits(.isHeader)
-            HStack {
-                AppGlassBackButton(
-                    accessibilityLabel: CarryOrderCopy.back,
-                    action: onBack
-                )
-                Spacer(minLength: 0)
-            }
-        }
+        // T1011（用户指令）：左上角返回改用 iOS 原生导航栏返回按钮，不再自绘玻璃圆钮。
+        Text(CarryOrderCopy.step4Title)
+            .appGlassType(.t17)
+            .fontWeight(.semibold)
+            .foregroundStyle(AppGlassColor.ink)
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .center)
     }
 }
 

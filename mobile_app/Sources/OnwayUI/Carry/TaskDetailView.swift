@@ -504,7 +504,8 @@ struct TaskDetailGlassScreen: View {
             }
         }
         #if os(iOS)
-        .toolbar(.hidden, for: .navigationBar)
+        // T1011（用户指令）：不再隐藏系统导航栏 —— 左上角用 iOS 原生返回按钮，不自绘圆钮。
+        .navigationBarTitleDisplayMode(.inline)
         .modifier(HidesTabBarOnPush())
         #endif
     }
@@ -515,7 +516,6 @@ struct TaskDetailGlassScreen: View {
                 title: TaskDetailCopy.title,
                 subtitle: task.requestId,
                 backLabel: L10n.text("map.picker.back"),
-                onBack: { dismiss() }
             )
             TaskDetailContent(
                 task: task,

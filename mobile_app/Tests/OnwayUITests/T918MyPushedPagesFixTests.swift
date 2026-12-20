@@ -62,7 +62,9 @@ final class T918MyPushedPagesFixTests: XCTestCase {
         // 六个子页共用同一个壳：壳里有一处 HidesTabBarOnPush 即覆盖全部六页。
         XCTAssertTrue(lines.contains { $0.contains("struct AccountGlassScreen<Content: View>: View") })
         XCTAssertTrue(lines.contains { $0.contains(".modifier(HidesTabBarOnPush())") })
-        XCTAssertTrue(lines.contains { $0.contains(".modifier(GlassNavBarHiddenModifier())") })
+        // T1011（用户指令）：推入页不再隐藏系统导航栏（左上角改 iOS 原生返回按钮）。
+        XCTAssertFalse(lines.contains { $0.contains(".modifier(GlassNavBarHiddenModifier())") },
+                       "AccountGlassScreen 不应再隐藏系统导航栏（原生返回按钮要显示）")
     }
 
     func testOrderHistoryOrderCardNavigatesToDetail() throws {

@@ -50,7 +50,7 @@
 | `.glassSurface(_ level: AppGlassLevel = .glass, radius: CGFloat = AppGlassRadius.card, showsOutline: Bool = true)` | `View` 扩展（`Primitives/AppGlassSurface.swift`）：给任意视图加玻璃底 + 描边 |
 | `AppGlassCanvas` | 玻璃页面画布（`canvas` 底 + 浅/深两套光斑） |
 | `AppGlassPageHeader` / `AppGlassPageStep` | 在 `Primitives/AppScreen.swift`：玻璃页头（大标题、返回、`Step x of N`）与步号模型 |
-| `AppGlassBackButton` | 玻璃返回钮 |
+| `AppGlassBackButton` | 玻璃返回钮（**组件库资产**：T1011 起页面改用 iOS 原生导航栏返回按钮，不再自绘） |
 | `AppGlassControls`（`AppGlassControlMetrics`） | 玻璃控件统一尺寸：controlHeight 48 · focusRingWidth 3 · errorBorderWidth 1.5 · stepperButton 42 · fieldHorizontalPadding 14 · switch 51×31… |
 | `AppGlassTabBar`（Components） | 玻璃 TabBar（`AppGlassTab<ID>`） |
 | `AppSegmentedControl(glass: true)` | 走 `glassBody`：`.glassSurface(.glass, radius: AppRadius.capsule)` + 选中片 `glassStrong` + 描边/阴影（见 §2 该行） |

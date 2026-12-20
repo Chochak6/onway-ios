@@ -315,7 +315,7 @@ final class CarryOrderFlowSnapshotTests: XCTestCase {
             AppGlassCanvas()
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                    CarryOrderReviewInlineHeader(onBack: {})
+                    CarryOrderReviewInlineHeader()
                     CarryOrderStep3Content(draft: draft, onAmountChange: { _ in })
                 }
                 .padding(.horizontal, AppSpacing.pageHorizontal)

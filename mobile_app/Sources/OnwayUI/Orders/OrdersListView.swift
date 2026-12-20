@@ -40,8 +40,7 @@ struct OrdersGlassScreen<Trailing: View, Content: View>: View {
                         title: title,
                         subtitle: subtitle,
                         backLabel: L10n.text("map.picker.back"),
-                        onBack: showsBack ? { dismiss() } : nil
-                    )
+                                            )
                     .overlay(alignment: .bottomTrailing) { trailing }
                     content
                 }
@@ -54,7 +53,8 @@ struct OrdersGlassScreen<Trailing: View, Content: View>: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         #if os(iOS)
-        .toolbar(.hidden, for: .navigationBar)
+        // T1011（用户指令）：不再隐藏系统导航栏 —— 左上角用 iOS 原生返回按钮，不自绘圆钮。
+        .navigationBarTitleDisplayMode(.inline)
         #endif
     }
 }

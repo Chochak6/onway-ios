@@ -22,7 +22,6 @@ struct SendGlassScreen<Content: View, Footer: View>: View {
     private let content: Content
     private let footer: Footer
 
-    @Environment(\.dismiss) private var dismiss
     @State private var footerKeyboardOffset: CGFloat = 0
 
     init(
@@ -71,20 +70,27 @@ struct SendGlassScreen<Content: View, Footer: View>: View {
                 #endif
         }
         #if os(iOS)
-        .toolbar(.hidden, for: .navigationBar)
+        // T1011（用户指令）：推入页不再隐藏系统导航栏 —— 左上角用 iOS 原生返回按钮，
+        // 不自绘圆钮。标题走 inline + 空标题，避免与页内大标题重复。
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) { EmptyView() }
+        }
         #endif
     }
 
     private var stack: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             if showsHeader {
+                // T1011：不传 onBack —— 返回由系统导航栏承担（AppGlassPageHeader 不再画自绘圆钮）。
                 AppGlassPageHeader(
                     title: title,
                     subtitle: subtitle,
                     step: step,
-                    backLabel: backLabel,
-                    onBack: { dismiss() }
+                    backLabel: backLabel
                 )
+                // 系统导航栏在顶部，页头不再需要原来的返回钮留白。
+                .padding(.top, AppSpacing.xs)
             }
             content
         }

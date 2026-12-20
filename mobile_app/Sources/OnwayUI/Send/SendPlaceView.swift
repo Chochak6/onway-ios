@@ -249,7 +249,6 @@ public struct SendPlaceContent: View {
                     applyMapPoint(point, to: field)
                     mapField = nil
                 },
-                onBack: { mapField = nil }
             )
             .ignoresSafeArea(edges: .bottom)
         }
@@ -448,8 +447,7 @@ public struct SendPlaceView: View {
                     AppGlassPageHeader(
                         title: SendPlaceCopy.title,
                         subtitle: SendPlaceCopy.subtitle,
-                        backLabel: L10n.text("map.picker.back"),
-                        onBack: { dismiss() }
+                        backLabel: L10n.text("map.picker.back")
                     )
                     SendPlaceContent(
                         draft: $draft,
@@ -477,7 +475,8 @@ public struct SendPlaceView: View {
             }
         }
         #if os(iOS)
-        .toolbar(.hidden, for: .navigationBar)
+        // T1011（用户指令）：不再隐藏系统导航栏 —— 左上角用 iOS 原生返回按钮，不自绘圆钮。
+        .navigationBarTitleDisplayMode(.inline)
         #endif
     }
 }
