@@ -38,13 +38,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I already have one"
+            "value": "I already have an account — sign in"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "我已经有账号了"
+            "value": "我已有账号，去登录"
           }
         }
       }
@@ -182,13 +182,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your password"
+            "value": "••••••••"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的密码"
+            "value": "••••••••"
           }
         }
       }
@@ -230,13 +230,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in with the email you registered."
+            "value": "Sign in and continue your journey."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用注册时的邮箱登录。"
+            "value": "登录继续你的顺路之旅"
           }
         }
       }
@@ -332,7 +332,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示名"
+            "value": "显示名称"
           }
         }
       }
@@ -364,7 +364,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "账号创建后邮箱不可更改。"
+            "value": "邮箱创建后不可更改。"
           }
         }
       }
@@ -438,13 +438,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create a password"
+            "value": "8–64 characters"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "创建密码"
+            "value": "8–64 位字符"
           }
         }
       }
@@ -509,6 +509,230 @@
           "stringUnit": {
             "state": "translated",
             "value": "Onway"
+          }
+        }
+      }
+    },
+    "a1.welcome.headline": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On your way,\ndeliver the parcel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顺路，\n把包裹带到目的地"
+          }
+        }
+      }
+    },
+    "a1.welcome.intro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onway hands what you send to someone already heading that way.\nShare a trip or go solo — you pick the route."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onway 把要寄的东西，交给正好顺路的人。\n拼单或独享，路线由你选。"
+          }
+        }
+      }
+    },
+    "a1.welcome.sendTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send · Share or go solo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "寄件 · 拼单或独享"
+          }
+        }
+      }
+    },
+    "a1.welcome.sendSubtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter pickup and drop-off, then submit in three steps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填写取送地址，三步提交寄件请求"
+          }
+        }
+      }
+    },
+    "a1.welcome.carryTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carry · Earn on your route"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承运 · 顺路接单"
+          }
+        }
+      }
+    },
+    "a1.welcome.carrySubtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post your route and capacity, then wait for a match"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布路线与可载空间，等待匹配"
+          }
+        }
+      }
+    },
+    "a1.welcome.getStarted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get started"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始使用"
+          }
+        }
+      }
+    },
+    "auth.register.subtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let's get to know you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先认识一下你"
+          }
+        }
+      }
+    },
+    "auth.register.passwordRuleHelper": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Password 8–64 characters, max 72 bytes (UTF-8)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码 8–64 位字符，最多 72 字节（UTF-8）。"
+          }
+        }
+      }
+    },
+    "auth.login.forgotPassword": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forgot password?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忘记密码？"
+          }
+        }
+      }
+    },
+    "auth.login.forgotPasswordAlertTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Password recovery isn't available"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法找回密码"
+          }
+        }
+      }
+    },
+    "auth.login.forgotPasswordAlertMessage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Password recovery isn't available in this version. Check the email you used to register, or create a new account."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前版本暂不支持找回密码。请确认你注册时使用的邮箱，或重新注册一个账号。"
+          }
+        }
+      }
+    },
+    "auth.login.forgotPasswordAlertOK": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "知道了"
+          }
+        }
+      }
+    },
+    "auth.login.forgotPasswordAlertCancel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
           }
         }
       }

@@ -21,11 +21,21 @@ public enum LoginCopy {
     public static var createAccountPrompt: String { L10n.text("auth.login.createAccountPrompt") }
     public static var createAccountAction: String { L10n.text("auth.login.createAccountAction") }
 
+    public static var forgotPassword: String { L10n.text("auth.login.forgotPassword") }
+    public static var forgotPasswordAlertTitle: String { L10n.text("auth.login.forgotPasswordAlertTitle") }
+    public static var forgotPasswordAlertMessage: String { L10n.text("auth.login.forgotPasswordAlertMessage") }
+    public static var forgotPasswordAlertOK: String { L10n.text("auth.login.forgotPasswordAlertOK") }
+    public static var forgotPasswordAlertCancel: String { L10n.text("auth.login.forgotPasswordAlertCancel") }
+
     /// 渲染顺序即清单顺序。
     public static var allStrings: [String] {
         [
+            title, subtitle,
             emailLabel, emailPlaceholder,
             passwordLabel, passwordPlaceholder,
+            forgotPassword,
+            forgotPasswordAlertTitle, forgotPasswordAlertMessage,
+            forgotPasswordAlertOK, forgotPasswordAlertCancel,
             submitTitle,
             createAccountPrompt, createAccountAction,
         ]
@@ -71,6 +81,7 @@ public struct LoginView: View {
                     onCreateAccount: onCreateAccount
                 )
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .containerRelativeFrame(.vertical, alignment: .top)
             },
             footer: {
                 VStack(spacing: AppSpacing.xs) {

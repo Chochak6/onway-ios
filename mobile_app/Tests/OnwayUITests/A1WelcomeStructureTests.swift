@@ -123,8 +123,21 @@ final class A1WelcomeStructureTests: XCTestCase {
         // I already have one 描边）。风格写错在像素上很难看出，在源码上很好断言。
         XCTAssertEqual(
             lines.filter { $0.contains("AppButton(") }.count, 2,
-            "欢迎页必须恰好两个 AppButton（注册 + 登录）"
+            "欢迎页必须恰好两个 AppButton（开始使用 + 去登录）"
         )
+        XCTAssertTrue(
+            lines.contains { $0.contains("AppPlainButton(") },
+            "设计 01 的入口卡必须走 AppPlainButton 原语"
+        )
+        let cardCalls = lines.filter {
+            $0.contains("entryCard(") && !$0.contains("private func entryCard(")
+        }
+        XCTAssertEqual(
+            cardCalls.count, 2,
+            "设计 01 必须有寄件/承运两张入口卡（entryCard 被调用两次）"
+        )
+        XCTAssertTrue(lines.contains { $0.contains("A1WelcomeCopy.sendTitle") })
+        XCTAssertTrue(lines.contains { $0.contains("A1WelcomeCopy.carryTitle") })
         XCTAssertTrue(
             lines.contains { $0.contains("style: .primary") },
             "「Create an account」必须是主按钮"
@@ -143,7 +156,7 @@ final class A1WelcomeStructureTests: XCTestCase {
         let forbiddenPatterns: [(String, String)] = [
             ("(?<!App)TextField\\(", "裸 TextField"),
             ("(?<!App)SecureField\\(", "裸 SecureField"),
-            ("(?<!App)Button\\(", "裸 Button"),
+            ("(?<!App)(?<!Plain)Button\\(", "裸 Button（AppButton / AppPlainButton）"),
             ("Color\\(", "直接写 Color（取 AppColor）"),
             ("Font\\.system\\(", "写死字号（用 AppFont）"),
             ("padding\\([0-9]", "裸数值 padding（用 AppSpacing）"),
@@ -177,11 +190,15 @@ final class A1WelcomeStructureTests: XCTestCase {
         // 现在仍是 SF Symbols，将来换图只改 AppGlyph 一处。不得裸写 SF Symbol 字符串。
         XCTAssertTrue(
             lines.contains { $0.contains("AppGlyphView(.box") },
-            "品牌区图标必须走 AppGlyphView(.box)（语义 key，不写裸字符串）"
+            "寄件卡图标必须走 AppGlyphView(.box)（语义 key，不写裸字符串）"
         )
         XCTAssertTrue(
-            lines.contains { $0.contains("AppGlyphView(.lock") },
-            "隐私说明的锁图标必须走 AppGlyphView(.lock)"
+            lines.contains { $0.contains("glyph: .route") },
+            "承运卡图标必须走 AppGlyphView(.route)"
+        )
+        XCTAssertTrue(
+            lines.contains { $0.contains("AppGlyphView(.chevronRight") },
+            "入口卡右侧箭头必须走 AppGlyphView(.chevronRight)"
         )
 
         // 任何 `Image(systemName:` 后面紧跟双引号字面量 = 裸符号名
@@ -231,13 +248,17 @@ final class A1WelcomeStructureTests: XCTestCase {
     @MainActor
     func testCopyTableCoversEveryVisibleString() {
         let all = A1WelcomeCopy.allStrings
-        XCTAssertEqual(all.count, 5, "欢迎页有五条可见文案：品牌字、副标、两个按钮、隐私说明")
+        XCTAssertEqual(all.count, 8, "设计 01 欢迎页有八条可见文案：大标题、说明、两张卡的标题/副标、主按钮、登录链")
 
-        XCTAssertEqual(all[0], A1WelcomeCopy.brand)
-        XCTAssertEqual(all[1], A1WelcomeCopy.tagline)
-        XCTAssertEqual(all[2], A1WelcomeCopy.createAccount)
-        XCTAssertEqual(all[3], A1WelcomeCopy.signIn)
-        XCTAssertEqual(all[4], A1WelcomeCopy.privacyNote)
+        XCTAssertEqual(all[0], A1WelcomeCopy.headline)
+        XCTAssertEqual(all[1], A1WelcomeCopy.intro)
+        XCTAssertEqual(all[2], A1WelcomeCopy.sendTitle)
+        XCTAssertEqual(all[3], A1WelcomeCopy.sendSubtitle)
+        XCTAssertEqual(all[4], A1WelcomeCopy.carryTitle)
+        XCTAssertEqual(all[5], A1WelcomeCopy.carrySubtitle)
+        XCTAssertEqual(all[6], A1WelcomeCopy.getStarted)
+        XCTAssertEqual(all[7], A1WelcomeCopy.signIn)
+        XCTAssertTrue(A1WelcomeCopy.headline.contains("\n"), "设计 01 的标题分两行")
 
         // 文案必须真的查到了译文，不能是 key 本身回显。
         // NSLocalizedString 查不到时原样返回 key，症状是页面上显示 "a1.welcome.brand"。
@@ -249,8 +270,9 @@ final class A1WelcomeStructureTests: XCTestCase {
             )
         }
 
-        // 品牌名不翻译，但中文表里也必须是 Onway
-        XCTAssertEqual(A1WelcomeCopy.brand, "Onway")
+        // 中文主文案按设计稿：大标题与两卡标题（测试环境取当前 locale）
+        XCTAssertTrue(A1WelcomeCopy.headline.contains("顺路") || A1WelcomeCopy.headline.contains("On your way"))
+        XCTAssertTrue(A1WelcomeCopy.sendTitle.contains("寄件") || A1WelcomeCopy.sendTitle.contains("Send"))
     }
 
     /// 两个按钮的动作必须真的接到传入的闭包上。

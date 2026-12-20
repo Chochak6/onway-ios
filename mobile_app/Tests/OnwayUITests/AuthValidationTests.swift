@@ -466,16 +466,20 @@ final class AuthValidationTests: XCTestCase {
         // 2026-12-09 Owner 修订后的顺序：Email → Password → Confirm → Display name。
         // 同时删掉了密码规则常驻 hint（`8–64 characters…` 那行），
         // 规则改由 tooShort / tooLong / tooLongBytes 三个错误态承载。
+        // T921：按设计 02-auth-register 对齐——副标、显示名称在首、密码 placeholder
+        // 「8–64 位字符」、两行常驻 helper；校验错误文案不变。
         let expected = [
-            "Email",
-            "you@example.com",
-            "Email cannot be changed after account creation.",
-            "Password",
-            "Create a password",
-            "Confirm password",
-            "Re-enter your password",
+            "Let's get to know you",
             "Display name",
             "Your name",
+            "Email",
+            "you@example.com",
+            "Password",
+            "8–64 characters",
+            "Confirm password",
+            "Re-enter your password",
+            "Email cannot be changed after account creation.",
+            "Password 8–64 characters, max 72 bytes (UTF-8).",
             "Create account",
             "Already have an account?",
             "Sign in",
@@ -517,13 +521,9 @@ final class AuthValidationTests: XCTestCase {
         )
     }
 
-    /// 提示降级后的显示条件：只有「格式合法的邮箱」才触发那行 caption。
-    ///
-    /// 守的是 `showsEmailImmutableNote` 的判定口径——它必须是
-    /// 「非空 + isValidEmail」，不是「用户点过提交」也不是「非空即可」。
-    /// 若哪天有人把它放宽成 `!email.isEmpty`，用户打第一个字母就会看到
-    /// 「不可更改」，提示重新变成噪音，等于本次修订被回退。
-    func testEmailImmutableNoteShowsOnlyForValidEmail() {
+    /// T921：设计 02 把不可更改/密码规则改为常驻 helper（在确认密码下面两行）；
+    /// 邮箱格式校验本身的边界仍保持原口径（这里继续守 isValidEmail 的分界）。
+    func testEmailValidationBoundaryStillGatesValidEmail() {
         // 空 → 不显示
         XCTAssertFalse(AuthValidation.isValidEmail(""))
         // 半截输入 → 不显示
@@ -535,14 +535,11 @@ final class AuthValidationTests: XCTestCase {
         XCTAssertTrue(AuthValidation.isValidEmail("a@b.co"))
     }
 
-    /// 密码规则常驻 hint 已删除（2026-12-09 Owner 修订）。
-    ///
-    /// 规则本身没丢——它还在 tooShort / tooLong / tooLongBytes 三个错误态里。
-    /// 本条钉住「常驻那行不回来」，同时钉住「规则文案仍在 catalog 里可用」。
-    func testPasswordRuleHintIsNotPersistent() {
-        XCTAssertFalse(
-            RegisterCopy.allStrings.contains("8–64 characters, and at most 72 bytes (UTF-8)."),
-            "密码规则不该再常驻——它属于错误态，违规时才出现"
+    /// T921：设计 02 要求密码规则 helper 常驻；同时三个错误态的文案仍在。
+    func testPasswordRuleHelperIsPersistentAndErrorsRemain() {
+        XCTAssertTrue(
+            RegisterCopy.allStrings.contains("Password 8–64 characters, max 72 bytes (UTF-8)."),
+            "设计 02 的 helper 必须常驻在确认密码下方"
         )
         // 但规则必须仍在：三个错误态各自能取到文案
         for code in [FieldErrorCode.tooShort, .tooLong, .tooLongBytes] {
@@ -573,10 +570,17 @@ final class AuthValidationTests: XCTestCase {
         let english = try keys.map { try catalogValue(forKey: $0, locale: "en") }
 
         let expected = [
+            "Welcome back",
+            "Sign in and continue your journey.",
             "Email",
             "you@example.com",
             "Password",
-            "Your password",
+            "••••••••",
+            "Forgot password?",
+            "Password recovery isn't available",
+            "Password recovery isn't available in this version. Check the email you used to register, or create a new account.",
+            "Got it",
+            "Close",
             "Sign in",
             "New to Onway?",
             "Create an account",
@@ -593,42 +597,28 @@ final class AuthValidationTests: XCTestCase {
         }
     }
 
-    /// AC-F01-8：登录页**不画**凭据恢复入口（不是置灰，是不画）。
-    ///
-    /// 两条断言缺一不可：
-    /// 1. 文案清单里没有这类字样（用户看不到）
-    /// 2. 源码里也没有（注释里留着就会在下一轮被「顺手实现」）
-    func testLoginPageHasNoCredentialRecoveryEntry() throws {
-        let forbidden = [
-            "forgot",
-            "forgotten",
-            "reset password",
-            "password reset",
-            "recover password",
-            "password recovery",
-            "restore access",
-        ]
+    /// T921：设计 03 要求密码框下显示「忘记密码？」；但产品没有重置密码接口/流程。
+    /// 因此链接必须给原生玻璃提示说明「无法找回」，不能静默死链，也不能假装已实现重置。
+    func testLoginShowsForgotPasswordAsInformationalNoticeOnly() throws {
+        XCTAssertFalse(LoginCopy.forgotPassword.isEmpty)
+        let message = try catalogValue(forKey: "auth.login.forgotPasswordAlertMessage", locale: "en")
+        XCTAssertTrue(
+            message.lowercased().contains("isn't available") || message.lowercased().contains("not available"),
+            "提示必须明确告知当前版本不支持找回密码"
+        )
+        let title = try catalogValue(forKey: "auth.login.forgotPasswordAlertTitle", locale: "en")
+        XCTAssertTrue(title.lowercased().contains("isn't available") || title.lowercased().contains("not available"))
 
-        for copy in LoginCopy.allStrings {
-            for token in forbidden {
-                XCTAssertFalse(
-                    copy.lowercased().contains(token),
-                    "登录页出现了凭据恢复入口字样「\(token)」——契约无此接口，必须不画"
-                )
-            }
-        }
-
-        let source = try String(
-            contentsOf: packageRoot.appendingPathComponent("Sources/OnwayUI/Auth/LoginView.swift"),
-            encoding: .utf8
-        ).lowercased()
-
-        for token in forbidden {
-            XCTAssertFalse(
-                source.contains(token),
-                "LoginView.swift 里出现了「\(token)」——即使是注释也要删，下一个人会照着实现"
-            )
-        }
+        let viewSource = try [
+            "Sources/OnwayUI/Auth/LoginView.swift",
+            "Sources/OnwayUI/Auth/LoginContent.swift",
+        ].map {
+            try String(contentsOf: packageRoot.appendingPathComponent($0), encoding: .utf8)
+        }.joined().lowercased()
+        XCTAssertTrue(viewSource.contains(".appalert("), "忘记密码链接必须弹出提示，不能是死链")
+        XCTAssertTrue(viewSource.contains("auth.login.forgotpasswordalertmessage"), "提示文案必须走 L10n")
+        XCTAssertFalse(viewSource.contains("resetpassword") || viewSource.contains("forgotpassword("),
+            "没有重置流程，页面不得调用任何伪造的重置接口")
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -737,16 +727,17 @@ final class AuthValidationTests: XCTestCase {
 /// 而 en 原文比对是 locale 无关的。
 private enum RegisterCopyKeys {
     static let all = [
+        "auth.register.subtitle",
+        "auth.register.displayNameLabel",
+        "auth.register.displayNamePlaceholder",
         "auth.register.emailLabel",
         "auth.register.emailPlaceholder",
-        "auth.register.emailImmutableNote",
         "auth.register.passwordLabel",
-        // auth.register.passwordHint 已随 2026-12-09 Owner 修订删除（规则改由错误态承载）
         "auth.register.passwordPlaceholder",
         "auth.register.confirmPasswordLabel",
         "auth.register.confirmPasswordPlaceholder",
-        "auth.register.displayNameLabel",
-        "auth.register.displayNamePlaceholder",
+        "auth.register.emailImmutableNote",
+        "auth.register.passwordRuleHelper",
         "auth.register.submitTitle",
         "auth.register.signInPrompt",
         "auth.register.signInAction",
@@ -758,10 +749,17 @@ private enum RegisterCopyKeys {
 
 private enum LoginCopyKeys {
     static let all = [
+        "auth.login.title",
+        "auth.login.subtitle",
         "auth.login.emailLabel",
         "auth.login.emailPlaceholder",
         "auth.login.passwordLabel",
         "auth.login.passwordPlaceholder",
+        "auth.login.forgotPassword",
+        "auth.login.forgotPasswordAlertTitle",
+        "auth.login.forgotPasswordAlertMessage",
+        "auth.login.forgotPasswordAlertOK",
+        "auth.login.forgotPasswordAlertCancel",
         "auth.login.submitTitle",
         "auth.login.createAccountPrompt",
         "auth.login.createAccountAction",

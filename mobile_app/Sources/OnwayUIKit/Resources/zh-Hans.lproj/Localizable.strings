@@ -4,10 +4,26 @@
 <dict>
 	<key>a1.welcome.brand</key>
 	<string>Onway</string>
+	<key>a1.welcome.carrySubtitle</key>
+	<string>发布路线与可载空间，等待匹配</string>
+	<key>a1.welcome.carryTitle</key>
+	<string>承运 · 顺路接单</string>
+	<key>a1.welcome.getStarted</key>
+	<string>开始使用</string>
+	<key>a1.welcome.headline</key>
+	<string>顺路，
+把包裹带到目的地</string>
+	<key>a1.welcome.intro</key>
+	<string>Onway 把要寄的东西，交给正好顺路的人。
+拼单或独享，路线由你选。</string>
 	<key>a1.welcome.privacyNote</key>
 	<string>App 内不经手任何付款</string>
+	<key>a1.welcome.sendSubtitle</key>
+	<string>填写取送地址，三步提交寄件请求</string>
+	<key>a1.welcome.sendTitle</key>
+	<string>寄件 · 拼单或独享</string>
 	<key>a1.welcome.signIn</key>
-	<string>我已经有账号了</string>
+	<string>我已有账号，去登录</string>
 	<key>a1.welcome.tagline</key>
 	<string>顺路共运，随行抵达</string>
 	<key>a11y.button.loading</key>
@@ -42,16 +58,26 @@
 	<string>邮箱</string>
 	<key>auth.login.emailPlaceholder</key>
 	<string>you@example.com</string>
+	<key>auth.login.forgotPassword</key>
+	<string>忘记密码？</string>
+	<key>auth.login.forgotPasswordAlertCancel</key>
+	<string>关闭</string>
+	<key>auth.login.forgotPasswordAlertMessage</key>
+	<string>当前版本暂不支持找回密码。请确认你注册时使用的邮箱，或重新注册一个账号。</string>
+	<key>auth.login.forgotPasswordAlertOK</key>
+	<string>知道了</string>
+	<key>auth.login.forgotPasswordAlertTitle</key>
+	<string>无法找回密码</string>
 	<key>auth.login.passwordLabel</key>
 	<string>密码</string>
 	<key>auth.login.passwordPlaceholder</key>
-	<string>你的密码</string>
+	<string>••••••••</string>
 	<key>auth.login.passwordStepSubtitle</key>
 	<string>输入密码以继续。</string>
 	<key>auth.login.submitTitle</key>
 	<string>登录</string>
 	<key>auth.login.subtitle</key>
-	<string>用注册时的邮箱登录。</string>
+	<string>登录继续你的顺路之旅</string>
 	<key>auth.login.title</key>
 	<string>欢迎回来</string>
 	<key>auth.register.accountCreatedMessage</key>
@@ -63,11 +89,11 @@
 	<key>auth.register.confirmPasswordPlaceholder</key>
 	<string>再次输入密码</string>
 	<key>auth.register.displayNameLabel</key>
-	<string>显示名</string>
+	<string>显示名称</string>
 	<key>auth.register.displayNamePlaceholder</key>
 	<string>你的名字</string>
 	<key>auth.register.emailImmutableNote</key>
-	<string>账号创建后邮箱不可更改。</string>
+	<string>邮箱创建后不可更改。</string>
 	<key>auth.register.emailLabel</key>
 	<string>邮箱</string>
 	<key>auth.register.emailPlaceholder</key>
@@ -77,13 +103,17 @@
 	<key>auth.register.passwordLabel</key>
 	<string>密码</string>
 	<key>auth.register.passwordPlaceholder</key>
-	<string>创建密码</string>
+	<string>8–64 位字符</string>
+	<key>auth.register.passwordRuleHelper</key>
+	<string>密码 8–64 位字符，最多 72 字节（UTF-8）。</string>
 	<key>auth.register.signInAction</key>
 	<string>登录</string>
 	<key>auth.register.signInPrompt</key>
 	<string>已有账号？</string>
 	<key>auth.register.submitTitle</key>
 	<string>创建账号</string>
+	<key>auth.register.subtitle</key>
+	<string>先认识一下你</string>
 	<key>carry.available.change</key>
 	<string>更换路线</string>
 	<key>carry.available.detour</key>

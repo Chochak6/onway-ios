@@ -11,6 +11,7 @@ public struct LoginContent: View {
 
     private let viewModel: AuthViewModel
     private let onCreateAccount: () -> Void
+    @State private var showsForgotNotice = false
 
     // MARK: 表单草稿
     private let form: LoginFormState
@@ -34,11 +35,20 @@ public struct LoginContent: View {
             titleBlock
             formFields
                 .padding(.top, AppSpacing.xxl)
+            forgotRow
+                .padding(.top, AppSpacing.sm)
             failureSection
                 .padding(.top, AppSpacing.lg)
         }
         .padding(.top, AppSpacing.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .appAlert(
+            isPresented: $showsForgotNotice,
+            config: AlertConfig.forgotPassword,
+            style: .glass,
+            onConfirm: { showsForgotNotice = false },
+            onCancel: { showsForgotNotice = false }
+        )
     }
 
     private var titleBlock: some View {
@@ -86,6 +96,20 @@ public struct LoginContent: View {
         }
     }
 
+    private var forgotRow: some View {
+        HStack(spacing: 0) {
+            Spacer(minLength: 0)
+            AppPlainButton(action: { showsForgotNotice = true }) {
+                Text(LoginCopy.forgotPassword)
+                    .appGlassType(.t15)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(AppGlassColor.teal)
+                    .frame(minHeight: AppTouchTarget.minimum, alignment: .trailing)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
     // MARK: - 行内错误
 
     private func serverErrorText(for field: String) -> String? {
@@ -118,5 +142,16 @@ public struct LoginContent: View {
                 }
             }
         }
+    }
+}
+
+private enum AlertConfig {
+    static var forgotPassword: AppAlertConfig {
+        AppAlertConfig(
+            title: LoginCopy.forgotPasswordAlertTitle,
+            message: LoginCopy.forgotPasswordAlertMessage,
+            confirmTitle: LoginCopy.forgotPasswordAlertOK,
+            cancelTitle: LoginCopy.forgotPasswordAlertCancel
+        )
     }
 }

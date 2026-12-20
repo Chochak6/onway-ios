@@ -34,6 +34,8 @@ public struct RegisterContent: View {
             glassTitle
             formFields
                 .padding(.top, AppSpacing.xxl)
+            helperSection
+                .padding(.top, AppSpacing.md)
             phaseSection
                 .padding(.top, AppSpacing.lg)
         }
@@ -44,32 +46,44 @@ public struct RegisterContent: View {
     // MARK: - 玻璃标题（T859）
 
     private var glassTitle: some View {
-        Text(RegisterCopy.submitTitle)
-            .appGlassType(.t40)
-            .foregroundStyle(AppGlassColor.ink)
-            .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            Text(RegisterCopy.submitTitle)
+                .appGlassType(.t40)
+                .foregroundStyle(AppGlassColor.ink)
+                .accessibilityAddTraits(.isHeader)
+
+            Text(RegisterCopy.subtitle)
+                .appGlassType(.t15)
+                .foregroundStyle(AppGlassColor.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     // MARK: - 玻璃表单（T859）
 
     private var formFields: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                AppTextField(
-                    label: RegisterCopy.emailLabel,
-                    text: text(for: \.email),
-                    placeholder: RegisterCopy.emailPlaceholder,
-                    glass: true,
-                    errorMessage: inlineError(
-                        field: AuthValidation.Field.email,
-                        local: form.emailError
-                    )
+            AppTextField(
+                label: RegisterCopy.displayNameLabel,
+                text: text(for: \.displayName),
+                placeholder: RegisterCopy.displayNamePlaceholder,
+                glass: true,
+                errorMessage: inlineError(
+                    field: AuthValidation.Field.displayName,
+                    local: form.displayNameError
                 )
+            )
 
-                if showsEmailImmutableNote {
-                    hint(RegisterCopy.emailImmutableNote)
-                }
-            }
+            AppTextField(
+                label: RegisterCopy.emailLabel,
+                text: text(for: \.email),
+                placeholder: RegisterCopy.emailPlaceholder,
+                glass: true,
+                errorMessage: inlineError(
+                    field: AuthValidation.Field.email,
+                    local: form.emailError
+                )
+            )
 
             AppTextField(
                 label: RegisterCopy.passwordLabel,
@@ -94,35 +108,23 @@ public struct RegisterContent: View {
                     local: form.confirmationError
                 )
             )
-
-            AppTextField(
-                label: RegisterCopy.displayNameLabel,
-                text: text(for: \.displayName),
-                placeholder: RegisterCopy.displayNamePlaceholder,
-                glass: true,
-                errorMessage: inlineError(
-                    field: AuthValidation.Field.displayName,
-                    local: form.displayNameError
-                )
-            )
         }
     }
 
-    private var showsEmailImmutableNote: Bool {
-        guard !form.email.isEmpty else { return false }
-        return AuthValidation.isValidEmail(form.email)
-    }
-
-    private func hint(_ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xs) {
-            AppGlyphView(.info, size: 13, weight: .regular)
+    /// 设计 02 的常驻 helper（T921）：邮箱不可更改 + 密码规则，两行 t13 ink2。
+    private var helperSection: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            Text(RegisterCopy.emailImmutableNote)
+                .appGlassType(.t13)
                 .foregroundStyle(AppGlassColor.ink2)
-                .accessibilityHidden(true)
-            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(RegisterCopy.passwordRuleHelper)
                 .appGlassType(.t13)
                 .foregroundStyle(AppGlassColor.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - 草稿绑定

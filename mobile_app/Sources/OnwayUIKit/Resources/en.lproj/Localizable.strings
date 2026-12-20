@@ -4,10 +4,26 @@
 <dict>
 	<key>a1.welcome.brand</key>
 	<string>Onway</string>
+	<key>a1.welcome.carrySubtitle</key>
+	<string>Post your route and capacity, then wait for a match</string>
+	<key>a1.welcome.carryTitle</key>
+	<string>Carry · Earn on your route</string>
+	<key>a1.welcome.getStarted</key>
+	<string>Get started</string>
+	<key>a1.welcome.headline</key>
+	<string>On your way,
+deliver the parcel</string>
+	<key>a1.welcome.intro</key>
+	<string>Onway hands what you send to someone already heading that way.
+Share a trip or go solo — you pick the route.</string>
 	<key>a1.welcome.privacyNote</key>
 	<string>No payment is processed in the app</string>
+	<key>a1.welcome.sendSubtitle</key>
+	<string>Enter pickup and drop-off, then submit in three steps</string>
+	<key>a1.welcome.sendTitle</key>
+	<string>Send · Share or go solo</string>
 	<key>a1.welcome.signIn</key>
-	<string>I already have one</string>
+	<string>I already have an account — sign in</string>
 	<key>a1.welcome.tagline</key>
 	<string>Shared delivery, on your way</string>
 	<key>a11y.button.loading</key>
@@ -42,16 +58,26 @@
 	<string>Email</string>
 	<key>auth.login.emailPlaceholder</key>
 	<string>you@example.com</string>
+	<key>auth.login.forgotPassword</key>
+	<string>Forgot password?</string>
+	<key>auth.login.forgotPasswordAlertCancel</key>
+	<string>Close</string>
+	<key>auth.login.forgotPasswordAlertMessage</key>
+	<string>Password recovery isn't available in this version. Check the email you used to register, or create a new account.</string>
+	<key>auth.login.forgotPasswordAlertOK</key>
+	<string>Got it</string>
+	<key>auth.login.forgotPasswordAlertTitle</key>
+	<string>Password recovery isn't available</string>
 	<key>auth.login.passwordLabel</key>
 	<string>Password</string>
 	<key>auth.login.passwordPlaceholder</key>
-	<string>Your password</string>
+	<string>••••••••</string>
 	<key>auth.login.passwordStepSubtitle</key>
 	<string>Enter your password to continue.</string>
 	<key>auth.login.submitTitle</key>
 	<string>Sign in</string>
 	<key>auth.login.subtitle</key>
-	<string>Sign in with the email you registered.</string>
+	<string>Sign in and continue your journey.</string>
 	<key>auth.login.title</key>
 	<string>Welcome back</string>
 	<key>auth.register.accountCreatedMessage</key>
@@ -77,13 +103,17 @@
 	<key>auth.register.passwordLabel</key>
 	<string>Password</string>
 	<key>auth.register.passwordPlaceholder</key>
-	<string>Create a password</string>
+	<string>8–64 characters</string>
+	<key>auth.register.passwordRuleHelper</key>
+	<string>Password 8–64 characters, max 72 bytes (UTF-8).</string>
 	<key>auth.register.signInAction</key>
 	<string>Sign in</string>
 	<key>auth.register.signInPrompt</key>
 	<string>Already have an account?</string>
 	<key>auth.register.submitTitle</key>
 	<string>Create account</string>
+	<key>auth.register.subtitle</key>
+	<string>Let's get to know you</string>
 	<key>carry.available.change</key>
 	<string>Change route</string>
 	<key>carry.available.detour</key>
