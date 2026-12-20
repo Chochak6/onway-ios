@@ -58,6 +58,10 @@ Share a trip or go solo — you pick the route.</string>
 	<string>Email</string>
 	<key>auth.login.emailPlaceholder</key>
 	<string>you@example.com</string>
+	<key>auth.login.footerAction</key>
+	<string>Sign up now</string>
+	<key>auth.login.footerPrompt</key>
+	<string>Don't have an account?</string>
 	<key>auth.login.forgotPassword</key>
 	<string>Forgot password?</string>
 	<key>auth.login.forgotPasswordAlertCancel</key>

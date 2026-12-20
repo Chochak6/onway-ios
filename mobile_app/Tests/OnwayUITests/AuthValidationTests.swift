@@ -582,8 +582,8 @@ final class AuthValidationTests: XCTestCase {
             "Got it",
             "Close",
             "Sign in",
-            "New to Onway?",
-            "Create an account",
+            "Don't have an account?",
+            "Sign up now",
         ]
 
         XCTAssertEqual(
@@ -761,7 +761,7 @@ private enum LoginCopyKeys {
         "auth.login.forgotPasswordAlertOK",
         "auth.login.forgotPasswordAlertCancel",
         "auth.login.submitTitle",
-        "auth.login.createAccountPrompt",
-        "auth.login.createAccountAction",
+        "auth.login.footerPrompt",
+        "auth.login.footerAction",
     ]
 }
