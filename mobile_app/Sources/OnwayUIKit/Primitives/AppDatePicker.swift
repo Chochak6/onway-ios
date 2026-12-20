@@ -1,6 +1,29 @@
 // OnwayUIKit · AppDatePicker：日期时间槽（原生 DatePicker 交互 + 自绘可见值，ImageRenderer 可渲染）。
 import SwiftUI
 
+/// 设计口径的日期时间文案（T959：08 Time / 09 Review 同源，避免两处格式漂移）。
+/// 格式模板在 L10n 资源 `common.dateTime.format`（zh-Hans → `2026 年 12 月 12 日，15:00`；
+/// en → `12 Dec 2026, 15:00`），时区固定 Asia/Kuala_Lumpur。
+public enum AppDateTimeText {
+    /// 按语言从资源包的对应 lproj 取格式模板（不把模板写死在代码里）。
+    private static func pattern(for language: String) -> String {
+        if let path = Bundle.module.path(forResource: language, ofType: "lproj"),
+           let bundle = Bundle(path: path) {
+            return NSLocalizedString("common.dateTime.format", bundle: bundle, comment: "")
+        }
+        return L10n.text("common.dateTime.format")
+    }
+
+    public static func string(from date: Date, locale: Locale = .current) -> String {
+        let isChinese = locale.identifier.lowercased().hasPrefix("zh")
+        let formatter = DateFormatter()
+        formatter.locale = isChinese ? Locale(identifier: "zh_Hans") : Locale(identifier: "en_MY")
+        formatter.dateFormat = pattern(for: isChinese ? "zh-Hans" : "en")
+        formatter.timeZone = TimeZone(identifier: "Asia/Kuala_Lumpur")
+        return formatter.string(from: date)
+    }
+}
+
 public struct AppDatePicker: View {
 
     /// 选择模式。
@@ -39,14 +62,9 @@ public struct AppDatePicker: View {
         self.glass = glass
     }
 
-    static let displayFormat = "dd MMM yyyy, HH:mm"
-
     private var formattedValue: String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_MY")
-        formatter.dateFormat = Self.displayFormat
-        formatter.timeZone = TimeZone(identifier: "Asia/Kuala_Lumpur")
-        return formatter.string(from: selection)
+        // T959：按当前 locale 输出设计格式（zh 年/月/日，en dd→“12 Dec 2026, 15:00”）。
+        AppDateTimeText.string(from: selection)
     }
 
     @ViewBuilder

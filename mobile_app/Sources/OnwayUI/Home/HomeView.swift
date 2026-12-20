@@ -1711,15 +1711,14 @@ public struct HomeView: View {
     }
 
     private func pickupTimeItem() -> SendReviewItem {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "dd MMM yyyy, HH:mm"
-        formatter.timeZone = TimeZone(identifier: "Asia/Kuala_Lumpur")
+        // T959：与 08 Time 的 AppDatePicker 同一 locale-aware formatter（AppDateTimeText），
+        // 修掉 zh 下「12 12月 2026, 15:00」混排；设计格式 `2026 年 12 月 12 日，15:00`。
         let value: String
         switch sendTime.mode {
         case .exact:
-            value = formatter.string(from: sendTime.exact)
+            value = AppDateTimeText.string(from: sendTime.exact)
         case .window:
-            value = "\(formatter.string(from: sendTime.earliest)) – \(formatter.string(from: sendTime.latest))"
+            value = "\(AppDateTimeText.string(from: sendTime.earliest)) – \(AppDateTimeText.string(from: sendTime.latest))"
         }
         return .init(
             id: "pickupTime",
