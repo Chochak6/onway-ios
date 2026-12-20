@@ -72,6 +72,8 @@ public struct AppSearchField: View {
     private let onRetry: () -> Void
     private let isFocused: Binding<Bool>?
     private let style: AppSearchFieldStyle
+    /// T1013：玻璃态建议列表的高度上限。默认 280（既有行为不变）；传 `nil` = 交给外层布局决定（可占满可用高度、内部滚动）。
+    private let maxListHeight: CGFloat?
 
     public init(
         text: Binding<String>,
@@ -83,10 +85,12 @@ public struct AppSearchField: View {
         onClear: @escaping () -> Void = {},
         onRetry: @escaping () -> Void = {},
         isFocused: Binding<Bool>? = nil,
-        style: AppSearchFieldStyle = .standard
+        style: AppSearchFieldStyle = .standard,
+        maxListHeight: CGFloat? = 280
     ) {
         self.isFocused = isFocused
         self.style = style
+        self.maxListHeight = maxListHeight
         self._text = text
         self.results = results
         self.details = details
@@ -141,7 +145,7 @@ public struct AppSearchField: View {
                     glassList
                 }
                 .scrollIndicators(.hidden)
-                .frame(maxHeight: 280)
+                .frame(maxHeight: maxListHeight)
                 .padding(.top, AppSpacing.sm)
                 .transition(.opacity)
             }

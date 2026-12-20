@@ -381,7 +381,7 @@ final class MapPickerSnapshotTests: XCTestCase {
     /// `AppSearchField(glassBody)` 原先把 `maxHeight: 280` 直接加在非滚动的
     /// `AppGlassSearchResultsCard` 上：候选多时卡片按 280 居中、内容上下溢出 →
     /// 第一行压住搜索框、最后一行画到「在地图上选点」行后面（用户实机深色截图）。
-    /// 修法：`ScrollView { glassList }.frame(maxHeight: 280)`。
+    /// 修法：`ScrollView { glassList }.frame(maxHeight: maxListHeight)`（默认 280）。
     func testGlassSearchListIsScrollableBeforeCappingHeight() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()   // Tests/OnwayUITests
@@ -401,7 +401,45 @@ final class MapPickerSnapshotTests: XCTestCase {
         }
         let block = String(code[range.lowerBound...].prefix(400))
         XCTAssertTrue(block.contains("ScrollView {"), "结果列表必须先包 ScrollView 再限高，否则内容会溢出卡片")
-        XCTAssertTrue(block.contains(".frame(maxHeight: 280)"), "限高仍保留在 ScrollView 上")
+        // T1013：限高改由可选参数控制（默认 280 保持其它调用方不变；地图搜索态传 nil = 占满可用高度）。
+        XCTAssertTrue(block.contains(".frame(maxHeight: maxListHeight)"), "限高仍保留在 ScrollView 上（参数化）")
+        XCTAssertTrue(source.contains("maxListHeight: CGFloat? = 280"), "默认值必须仍是 280（其它调用方零变化）")
+    }
+
+    // MARK: - T1013：搜索态底部操作区贴键盘上方（不悬空、不留大空白）
+
+    /// 搜索建议态：「＋ 在地图上选点」行与「使用此地点」卡放在底部操作区（`safeAreaInset(edge: .bottom)`，
+    /// sheet 内键盘会缩小 safe area → 贴键盘上方），候选区弹性占满其上方空间并可滚动。
+    func testSearchStateBottomActionsAreInsetAndListIsFlexible() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/OnwayUI/Map/MapPickerView.swift")
+        let source = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertTrue(source.contains(".safeAreaInset(edge: .bottom, spacing: AppSpacing.sm) {"),
+                      "底部操作区必须走 safeAreaInset(edge: .bottom) 才能贴键盘上方")
+        XCTAssertTrue(source.contains("private var searchBottomActions: some View"),
+                      "底部操作区应集中成一个 searchBottomActions")
+        guard let start = source.range(of: "private var searchBottomActions: some View {")?.lowerBound,
+              let end = source.range(of: "/// 输入非空且在展示候选/搜索状态卡", range: start..<source.endIndex)?.lowerBound else {
+            return XCTFail("找不到 searchBottomActions 切片")
+        }
+        let slice = source[start..<end]
+        XCTAssertTrue(slice.contains("pickOnMapRow"), "「＋在地图上选点」在底部操作区")
+        XCTAssertTrue(slice.contains("searchUsePlaceCard"), "「使用此地点」卡同在底部操作区（不再单独 bottom overlay）")
+        XCTAssertLessThanOrEqual(
+            slice.range(of: "pickOnMapRow")!.lowerBound, slice.range(of: "searchUsePlaceCard")!.lowerBound,
+            "两者纵向排列：选点行在卡上方（不重叠）"
+        )
+        // 候选区在搜索态占满可用高度（maxListHeight nil），非搜索态保持 280。
+        XCTAssertTrue(source.contains("maxListHeight: isSearchSuggesting ? nil : 280"),
+                      "搜索态候选列表不应再被 280 硬截断")
+        XCTAssertTrue(source.contains(".frame(maxHeight: isSearchSuggesting ? .infinity : nil, alignment: .top)"),
+                      "搜索建议态 searchEntry 必须弹性占满")
+        // 旧的独立 bottom overlay 已移除（避免与底部操作区重复/重叠）。
+        let searchUseCardUsages = source.components(separatedBy: "searchUsePlaceCard").count - 1
+        XCTAssertEqual(searchUseCardUsages, 2, "searchUsePlaceCard 只应有定义 + 底部操作区一处使用（原 bottom overlay 已删）")
     }
 
     private func strippedCode() throws -> String {

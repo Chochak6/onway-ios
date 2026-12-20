@@ -553,9 +553,16 @@ public struct MapPickerView: View {
                 searchEntry
                     .padding(.horizontal, AppSpacing.pageHorizontal)
                     .padding(.top, AppSpacing.sm)
-                if isSearchSuggesting, !searchModel.suggestions.isEmpty {
-                    searchUsePlaceCard
-                }
+                    // T1013：搜索建议态里，候选区弹性占满搜索框与底部操作区之间的高度（内部滚动），
+                    // 把「＋在地图上选点」和「使用此地点」一起推到底部操作区（safeAreaInset，贴键盘上方）。
+                    .frame(maxHeight: isSearchSuggesting ? .infinity : nil, alignment: .top)
+            }
+        }
+        // T1013：底部操作区固定在键盘上方（sheet 内键盘会缩小 safe area）：
+        //   「＋ 在地图上选点」行 + 「使用此地点」卡纵向排列，都完整可见可点、不重叠、不悬空。
+        .safeAreaInset(edge: .bottom, spacing: AppSpacing.sm) {
+            if isSearchSuggesting {
+                searchBottomActions
             }
         }
         .task { await startLocation() }
@@ -589,13 +596,22 @@ public struct MapPickerView: View {
                     searchModel.query = current
                 },
                 isFocused: Binding(get: { isSearchFocused }, set: { isSearchFocused = $0 }),
-                style: .glass
+                style: .glass,
+                maxListHeight: isSearchSuggesting ? nil : 280
             )
-            // T922（设计 12）：候选列表最后一行「＋ 在地图上选点」——收键盘、清候选，回到地图选点。
-            if showsSuggestions, !searchModel.suggestions.isEmpty {
-                pickOnMapRow
+        }
+    }
+
+    /// T1013：搜索建议态的底部操作区（键盘上方）：先「＋ 在地图上选点」行，再「使用此地点」卡。
+    @ViewBuilder
+    private var searchBottomActions: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            pickOnMapRow
+            if !searchModel.suggestions.isEmpty {
+                searchUsePlaceCard
             }
         }
+        .padding(.horizontal, AppSpacing.pageHorizontal)
     }
 
     /// T922（设计 12）：候选卡下方「＋ 在地图上选点」行。
@@ -642,9 +658,6 @@ public struct MapPickerView: View {
         }
         .padding(AppSpacing.md)
         .glassSurface(.floating, radius: AppGlassRadius.card)
-        .padding(.horizontal, AppSpacing.pageHorizontal)
-        .padding(.bottom, AppSpacing.md)
-        .frame(maxHeight: .infinity, alignment: .bottom)
     }
 
     /// 输入非空且在展示候选/搜索状态卡：此时隐藏底部选点卡（T922·设计 12）。
