@@ -445,7 +445,6 @@ public struct CandidateDetailView: View {
                         title: titleName,
                         subtitle: CandidateDetailCopy.profileSubtitle,
                         backLabel: L10n.text("map.picker.back"),
-                        onBack: { dismiss() }
                     )
                     CandidateDetailContent(
                         candidate: candidate,
@@ -475,7 +474,10 @@ public struct CandidateDetailView: View {
                 // 不再自让 94pt（T979 的旧自绘浮条避让已删除，避免原生栏上方多出一截空白）。
             }
         }
-        .modifier(GlassNavBarHiddenModifier())
+        // T1011（用户指令）：不再隐藏系统导航栏 —— 左上角用 iOS 原生返回按钮，不自绘圆钮。
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 
     private func select() {

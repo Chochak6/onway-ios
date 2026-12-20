@@ -61,7 +61,9 @@ final class T861SendGlassTests: XCTestCase {
         XCTAssertTrue(reviewLines.contains { $0.contains("SendGlassScreen(") }, "SendReviewView 走 SendGlassScreen")
         XCTAssertTrue(reviewLines.contains { $0.contains("showsHeader: false") }, "核对页不用 AppGlassPageHeader")
         XCTAssertTrue(reviewLines.contains { $0.contains("private var reviewInlineHeader: some View") }, "核对页自绘 inline 页头")
-        XCTAssertTrue(reviewLines.contains { $0.contains("AppGlassBackButton(") }, "inline 页头用毛玻璃返回圆钮")
+        // T1011（用户指令）：左上角返回改用 iOS 原生导航栏返回按钮，不再自绘玻璃圆钮。
+        XCTAssertFalse(reviewLines.contains { $0.contains("AppGlassBackButton(") },
+                       "inline 页头不得再自绘返回圆钮（改系统原生返回）")
 
         // 三页都不再走旧 AppScreen 系统 chrome。
         for (name, lines) in [("SendParcelView", parcelLines), ("SendTimeView", timeLines), ("SendReviewView", reviewLines)] {

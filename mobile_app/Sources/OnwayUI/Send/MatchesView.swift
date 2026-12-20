@@ -361,7 +361,6 @@ public struct MatchesView: View {
                         title: MatchesCopy.title,
                         subtitle: subtitle,
                         backLabel: L10n.text("map.picker.back"),
-                        onBack: { dismiss() }
                     )
                     content
                 }
@@ -374,7 +373,10 @@ public struct MatchesView: View {
             .scrollBounceBehavior(.basedOnSize)
             .modifier(RefreshModifier(onRefresh: onRefresh, showFailure: $showRefreshFailed))
         }
-        .modifier(GlassNavBarHiddenModifier())
+        // T1011（用户指令）：不再隐藏系统导航栏 —— 左上角用 iOS 原生返回按钮，不自绘圆钮。
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .appToast(
             isPresented: $showRefreshFailed,
             message: L10n.text("common.loadFailed"),

@@ -566,7 +566,8 @@ struct OrderProgressGlassScreen: View {
             }
         }
         #if os(iOS)
-        .toolbar(.hidden, for: .navigationBar)
+        // T1011（用户指令）：不再隐藏系统导航栏 —— 左上角用 iOS 原生返回按钮，不自绘圆钮。
+        .navigationBarTitleDisplayMode(.inline)
         .modifier(HidesTabBarOnPush())
         #endif
     }
@@ -577,7 +578,6 @@ struct OrderProgressGlassScreen: View {
                 title: OrderProgressCopy.title,
                 subtitle: job.orderNumber,
                 backLabel: L10n.text("map.picker.back"),
-                onBack: { dismiss() }
             )
             OrderProgressContent(
                 job: job,

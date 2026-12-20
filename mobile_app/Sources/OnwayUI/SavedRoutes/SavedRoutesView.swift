@@ -33,7 +33,6 @@ public struct SavedRoutesView: View {
                     AppGlassPageHeader(
                         title: SavedRoutesCopy.title,
                         backLabel: L10n.text("map.picker.back"),
-                        onBack: { dismiss() }
                     )
                     SavedRoutesContent(routes: routes)
                 }
@@ -44,7 +43,10 @@ public struct SavedRoutesView: View {
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize)
         }
-        .modifier(GlassNavBarHiddenModifier())
+        // T1011（用户指令）：不再隐藏系统导航栏 —— 左上角用 iOS 原生返回按钮，不自绘圆钮。
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         // T918：推入页收起 MainTabView 的悬浮玻璃 TabBar（T747 口径）；返回根页自动恢复。
         .modifier(HidesTabBarOnPush())
     }

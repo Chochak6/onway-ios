@@ -516,8 +516,7 @@ public struct CarryOrderStep1View: View {
                         title: CarryOrderCopy.step1Title,
                         subtitle: CarryOrderCopy.step1Subtitle,
                         step: AppGlassPageStep(current: 1, total: 4),
-                        backLabel: CarryOrderCopy.back,
-                        onBack: { dismiss() }
+                        backLabel: CarryOrderCopy.back
                     )
 
                     CarryOrderStep1Content(
@@ -546,7 +545,8 @@ public struct CarryOrderStep1View: View {
             }
         }
         #if os(iOS)
-        .toolbar(.hidden, for: .navigationBar)
+        // T1011（用户指令）：不再隐藏系统导航栏 —— 左上角用 iOS 原生返回按钮，不自绘圆钮。
+        .navigationBarTitleDisplayMode(.inline)
         #endif
         .appSheet(
             isPresented: $isNoteSheetPresented,
