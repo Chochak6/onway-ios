@@ -41,7 +41,7 @@ final class CandidateDetailSnapshotTests: XCTestCase {
     ///
     /// 高度按「头部卡 + 三张明细卡 + 按钮」实测撑开；刻意不拉满整屏：
     /// 画布过高时多出来的空白会把「少了一张卡」这类回归摊薄到看不出来。
-    private let canvasSize = CGSize(width: 393, height: 700)
+    private let canvasSize = CGSize(width: 393, height: 852)
 
     // MARK: - 像素基线
 
@@ -142,12 +142,9 @@ final class CandidateDetailSnapshotTests: XCTestCase {
         XCTAssertEqual(CandidateDetailContent.percent(score(0.884)), 88)
     }
 
-    /// 分项缺失时，渲染出的图必须与「有分项」那张明显不同。
-    ///
-    /// 挡的是「判定写对了但视图没用它」：`isBreakdownMissing` 返回 true，
-    /// 而视图仍在画百分比 —— 纯逻辑断言全绿、界面照样错。
+    /// T960：选中态与未选中态必须渲染出可见差异（按钮文案/勾选 + 确认提示）。
     @MainActor
-    func testMissingBreakdownRendersDifferentlyFromAvailable() throws {
+    func testSelectedStateRendersDifferentlyFromUnselected() throws {
         let available = try XCTUnwrap(
             SnapshotHarness.render(
                 stage(CandidateDetailContent(
@@ -156,57 +153,46 @@ final class CandidateDetailSnapshotTests: XCTestCase {
                 )),
                 size: canvasSize
             ),
-            "分项可用版本渲染失败"
+            "未选中版本渲染失败"
         )
-        let missing = try XCTUnwrap(
+        let selected = try XCTUnwrap(
             SnapshotHarness.render(
                 stage(CandidateDetailContent(
-                    candidate: CandidateDetailPreviewData.breakdownMissing,
-                    context: CandidateDetailPreviewData.context
+                    candidate: CandidateDetailPreviewData.withBreakdown,
+                    context: CandidateDetailPreviewData.context,
+                    isSelected: true
                 )),
                 size: canvasSize
             ),
-            "分项缺失版本渲染失败"
+            "选中版本渲染失败"
         )
         XCTAssertGreaterThan(
-            SnapshotHarness.pixelDifferenceRatio(available, missing),
+            SnapshotHarness.pixelDifferenceRatio(available, selected),
             0.001,
-            "两版渲染结果几乎相同，说明视图没有真正隐藏分项百分比"
+            "选中后按钮/提示必须真的变化，不能是死按钮"
         )
     }
 
-    // MARK: - 可选字段缺失时隐藏整行
-
-    /// 上下文全空时，Route 卡只剩「额外绕行」一行（它来自候选本身）。
-    ///
-    /// 这条钉的是硬要求「可选字段缺失时隐藏该行，不要显示占位或 0」：
-    /// 空上下文下不该冒出 `From: --` 或 `Your window: 0`。
+    /// T960：设计 11 的档案卡不再展示旧版分项/上下文行；候选真实字段（姓名/车型/报价）
+    /// 仍必须参与渲染 —— 换一个不同报价/名字的候选，像素必须不同。
     @MainActor
-    func testEmptyContextKeepsOnlyCandidateDerivedRows() throws {
-        let empty = try XCTUnwrap(
+    func testCandidateRealDataDrivesRenderedProfile() throws {
+        let a = try XCTUnwrap(
             SnapshotHarness.render(
-                stage(CandidateDetailContent(
-                    candidate: CandidateDetailPreviewData.withBreakdown,
-                    context: .empty
-                )),
+                stage(CandidateDetailContent(candidate: CandidateDetailPreviewData.withBreakdown)),
                 size: canvasSize
-            ),
-            "空上下文版本渲染失败"
+            )
         )
-        let full = try XCTUnwrap(
+        let b = try XCTUnwrap(
             SnapshotHarness.render(
-                stage(CandidateDetailContent(
-                    candidate: CandidateDetailPreviewData.withBreakdown,
-                    context: CandidateDetailPreviewData.context
-                )),
+                stage(CandidateDetailContent(candidate: CandidateDetailPreviewData.alternate)),
                 size: canvasSize
-            ),
-            "完整上下文版本渲染失败"
+            )
         )
         XCTAssertGreaterThan(
-            SnapshotHarness.pixelDifferenceRatio(empty, full),
+            SnapshotHarness.pixelDifferenceRatio(a, b),
             0.001,
-            "空上下文与完整上下文渲染结果相同，说明缺失的行没有被隐藏"
+            "换候选（姓名/车型/报价/绕行不同）渲染结果必须变化"
         )
     }
 
@@ -218,7 +204,7 @@ final class CandidateDetailSnapshotTests: XCTestCase {
     /// `matches.detail.title` 这种东西，而代码不报错。
     func testAllStringsAreResolved() {
         let strings = CandidateDetailCopy.allStrings
-        XCTAssertEqual(strings.count, 13, "文案条数变了：增删层都要同步更新这条断言")
+        XCTAssertEqual(strings.count, 21, "T960 设计 11 文案条数：增删层都要同步更新这条断言")
         for text in strings {
             XCTAssertFalse(text.isEmpty, "有一条文案解析成了空串")
             XCTAssertFalse(
@@ -228,16 +214,14 @@ final class CandidateDetailSnapshotTests: XCTestCase {
         }
     }
 
-    /// 徽章文案走 catalog 的格式串，不自拼百分号。
-    ///
-    /// `96% match` 与 `18 min away` 都是 `matches.label.*` 的产出。
-    /// 自己拼 `"\(pct)%"` 会让中文侧的「匹配度 96%」这种语序没法翻。
-    func testBadgesUseCatalogFormat() {
-        let match = CandidateDetailCopy.matchBadge(percent: 96)
-        XCTAssertTrue(match.contains("96"), "匹配徽章没带上百分比：\(match)")
-
-        let away = CandidateDetailCopy.awayBadge(minutes: 18)
-        XCTAssertTrue(away.contains("18"), "距离徽章没带上分钟数：\(away)")
+    /// 新设计的格式串（认证评分/完成单数/准时率/绕行/主按钮价格）走 catalog 参数替换。
+    func testProfileFormatStringsUseCatalogArguments() {
+        XCTAssertTrue(CandidateDetailCopy.verifiedRating("4.9").contains("4.9"))
+        XCTAssertTrue(CandidateDetailCopy.completedOrders("128").contains("128"))
+        XCTAssertTrue(CandidateDetailCopy.onTimeRate("98%").contains("98"))
+        XCTAssertTrue(CandidateDetailCopy.detourOnly("0.8 km").contains("0.8 km"))
+        XCTAssertTrue(CandidateDetailCopy.requestTitle(price: "RM 18.00").contains("RM 18.00"))
+        XCTAssertNotEqual(CandidateDetailCopy.selectedTitle(price: "RM 18.00"), CandidateDetailCopy.requestTitle(price: "RM 18.00"))
     }
 
     // MARK: - 收尾

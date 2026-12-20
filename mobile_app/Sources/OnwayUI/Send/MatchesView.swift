@@ -29,6 +29,9 @@ public enum MatchesCopy {
     /// 有候选页底等待状态（T661）：等承运方接单、列表自动刷新。
     public static var waiting: String { L10n.text("matches.waiting") }
 
+    /// T960：已选择某位承运人（本地选择态，回列表后该候选也跟着显示）。
+    public static var selectedBadge: String { L10n.text("matches.selectedBadge") }
+
     // MARK: 路线服务失败（故障，可重试）
 
     public static var failedTitle: String { L10n.text("matches.failed.title") }
@@ -41,7 +44,7 @@ public enum MatchesCopy {
             title,
             subtitle,
             count(2),
-            emptyTitle, emptyMessage, emptyHint, waiting,
+            emptyTitle, emptyMessage, emptyHint, waiting, selectedBadge,
             failedTitle, failedMessage, retry,
         ]
     }
@@ -86,6 +89,8 @@ extension MatchCandidate {
 public struct MatchesContent: View {
 
     // MARK: 依赖
+
+    @State private var selectionStore = CandidateSelectionStore.shared
 
     private let result: MatchResult
 
@@ -182,9 +187,11 @@ public struct MatchesContent: View {
     /// 候选列表。
     @ViewBuilder
     private func candidateList(_ pool: [MatchCandidate]) -> some View {
-        let summaries = pool.compactMap { $0.cardSummary() }
+        let entries = pool.compactMap { candidate in
+            candidate.cardSummary().map { (candidate: candidate, summary: $0) }
+        }
 
-        if summaries.isEmpty {
+        if entries.isEmpty {
             VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 EmptyStateView(
                     variant: .noMatch,
@@ -197,12 +204,26 @@ public struct MatchesContent: View {
         } else {
             routeSummary
             VStack(spacing: AppSpacing.md) {
-                ForEach(summaries, id: \.userId) { summary in
-                    CandidateCard(
-                        candidate: summary,
-                        glass: true,
-                        onRequest: { onRequest(summary.userId) }
-                    )
+                ForEach(entries, id: \.summary.userId) { entry in
+                    VStack(spacing: AppSpacing.xs) {
+                        CandidateCard(
+                            candidate: entry.summary,
+                            glass: true,
+                            onRequest: { onRequest(entry.summary.userId) }
+                        )
+                        if selectionStore.isSelected(entry.candidate) {
+                            HStack(spacing: AppSpacing.xs) {
+                                AppGlyphView(.checkCircle, size: 13, weight: .semibold)
+                                    .foregroundStyle(AppGlassColor.teal)
+                                    .accessibilityHidden(true)
+                                Text(MatchesCopy.selectedBadge)
+                                    .appGlassType(.t13)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(AppGlassColor.teal)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .center)
+                        }
+                    }
                 }
             }
             Text(MatchesCopy.waiting)

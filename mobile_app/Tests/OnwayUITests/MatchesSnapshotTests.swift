@@ -238,13 +238,15 @@ final class MatchesSnapshotTests: XCTestCase {
     /// B5 的语义是「发请求 ≠ 接单」（IA §5.2 / B6）。`Confirm` / `Select` / `Assign`
     /// 这类词会让用户以为点下去就定了，而分配权不在寄件方手里。
     func testCopyDoesNotImplyAssignment() {
-        let forbidden = ["confirm", "select", "assign", "accept order"]
+        // T960：列表页新增「已选择 · 等待确认」徽章（本地选择态，等待承运方确认），
+        // 仍不得出现「已分配/已接单/确认成交」类措辞。
+        let forbidden = ["assign", "confirmed", "accept order", "accepted"]
         for text in MatchesCopy.allStrings {
             let lower = text.lowercased()
             for word in forbidden {
                 XCTAssertFalse(
                     lower.contains(word),
-                    "文案「\(text)」出现「\(word)」—— 发请求不等于接单，不能出现「选了就定了」的措辞"
+                    "文案「\(text)」出现「\(word)」—— 选择不等于接单/分配，不能出现「选了就定了」的措辞"
                 )
             }
         }

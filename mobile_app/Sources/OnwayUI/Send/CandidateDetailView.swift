@@ -1,88 +1,126 @@
 import SwiftUI
+import Observation
 import OnwayDomain
 import OnwayUIKit
 
 // MARK: - 文案（唯一来源）
 
-/// B6 全部可见文案。全部走 L10n 真源，本文件不写字面量。
+/// B6 候选人详情（设计 11「承运人资料」）全部可见文案。
 public enum CandidateDetailCopy {
 
-    // MARK: 卡片标题
+    public static var profileSubtitle: String { L10n.text("matches.detail.profileSubtitle") }
+    public static func verifiedRating(_ rating: String) -> String {
+        L10n.text("matches.detail.verifiedRating", [rating])
+    }
+    public static func completedOrders(_ count: String) -> String {
+        L10n.text("matches.detail.completedOrders", [count])
+    }
+    public static func onTimeRate(_ value: String) -> String {
+        L10n.text("matches.detail.onTimeRate", [value])
+    }
 
-    /// `Route`
-    public static var routeTitle: String { L10n.text("matches.detail.title") }
-    /// `Time window`
-    public static var timeWindowTitle: String { L10n.text("matches.detail.timeWindow") }
-    /// `Vehicle capacity`
-    public static var capacityTitle: String { L10n.text("matches.detail.capacity") }
-
-    // MARK: 行标签
-
-    /// `From`
-    public static var fromLabel: String { L10n.text("matches.detail.from") }
-    /// `Trip distance`
-    public static var tripDistanceLabel: String { L10n.text("matches.detail.tripDistance") }
-    /// `Extra detour`
-    public static var extraDetourLabel: String { L10n.text("matches.detail.extraDetour") }
-    /// `Your window`
-    public static var yourWindowLabel: String { L10n.text("matches.detail.yourWindow") }
-    /// `Carrier's run`
-    public static var carrierRunLabel: String { L10n.text("matches.detail.carrierRun") }
-    /// `Vehicle`
     public static var vehicleLabel: String { L10n.text("matches.detail.vehicle") }
-
-    // MARK: 头部徽章
-
-    /// `96% match`。
-    public static func matchBadge(percent: Int) -> String {
-        L10n.text("matches.label.match", [String(percent)])
+    public static var capacityTitle: String { L10n.text("matches.detail.capacity") }
+    public static var routeTitle: String { L10n.text("matches.detail.title") }
+    public static func detourOnly(_ value: String) -> String {
+        L10n.text("matches.detail.detourOnly", [value])
     }
 
-    /// `18 min away`。同样是既有 key，不自己拼；参数同样是 `String`。
-    public static func awayBadge(minutes: Int) -> String {
-        L10n.text("matches.label.away", [String(minutes)])
+    public static var capabilitiesTitle: String { L10n.text("matches.detail.capabilityTitle") }
+    public static var cargoDocuments: String { L10n.text("matches.detail.cargo.documents") }
+    public static var cargoParcel: String { L10n.text("matches.detail.cargo.parcel") }
+    public static var cargoFragile: String { L10n.text("matches.detail.cargo.fragile") }
+    public static var cargoSmallParcel: String { L10n.text("matches.detail.cargo.smallParcel") }
+    public static var capabilityNote: String { L10n.text("matches.detail.capabilityNote") }
+
+    public static var vehicleColorSilver: String { L10n.text("matches.detail.vehicleColorSilver") }
+    public static var capacitySample: String { L10n.text("matches.detail.capacitySample") }
+
+    public static func requestTitle(price: String) -> String {
+        L10n.text("matches.detail.request", [price])
     }
-
-    // MARK: 底部
-
-    /// `Request this carrier`
-    public static var requestTitle: String { L10n.text("matches.detail.request") }
-
-    /// 只读详情底部等待说明（T661，`showsRequestButton:false` 时显示）： 接单由承运方在任务详情中完成，寄件方等候通知。不显示假按钮。
-    public static var waiting: String { L10n.text("matches.detail.waiting") }
+    public static var requestPlain: String { L10n.text("matches.detail.requestPlain") }
+    public static func selectedTitle(price: String) -> String {
+        L10n.text("matches.detail.selectedTitle", [price])
+    }
+    public static var selectedPlain: String { L10n.text("matches.detail.selectedPlain") }
+    public static func selectedNotice(name: String) -> String {
+        L10n.text("matches.detail.selectedNotice", [name])
+    }
 
     /// 全部文案，供测试断言「一条都没漏」。
     public static var allStrings: [String] {
         [
-            routeTitle,
-            timeWindowTitle,
-            capacityTitle,
-            fromLabel,
-            tripDistanceLabel,
-            extraDetourLabel,
-            yourWindowLabel,
-            carrierRunLabel,
+            profileSubtitle,
+            verifiedRating("4.9"),
+            completedOrders("128"),
+            onTimeRate("98%"),
             vehicleLabel,
-            requestTitle,
-            waiting,
-            matchBadge(percent: 96),
-            awayBadge(minutes: 18),
+            capacityTitle,
+            routeTitle,
+            detourOnly("0.8 km"),
+            capabilitiesTitle,
+            cargoDocuments,
+            cargoParcel,
+            cargoFragile,
+            cargoSmallParcel,
+            capabilityNote,
+            vehicleColorSilver,
+            capacitySample,
+            requestTitle(price: "RM 189.00"),
+            requestPlain,
+            selectedTitle(price: "RM 189.00"),
+            selectedPlain,
+            selectedNotice(name: "Aina Rahman"),
         ]
     }
 }
 
-// MARK: - 上下文（本页自己拿不到、由调用方带来的信息）
+// MARK: - 样例资料（Send 层 mock，不改 Domain）
 
-/// B6 需要的、但**不在 `MatchCandidate` 里**的上下文。
+/// 设计 11 需要的承运人资料字段；`MatchCandidate` 目前没有评分/单数/准时率/容量等，
+/// 按 T960 口径在 Send 层放确定性样例，等后端字段到位后替换。真实字段（姓名、车型、
+/// 报价、绕行）仍取自 `MatchCandidate`，不重复编造。
+enum CandidateDetailSample {
+    static let rating = "4.9"
+    static let completedOrders = "128"
+    static let onTimeRate = "98%"
+}
+
+// MARK: - 选择状态（本地，无后端申请接口；T960）
+
+/// 寄件方的「选择承运人」本地状态：详情页按钮给出已选择态与确认提示，返回匹配列表
+/// 该候选也显示已选择。当前没有申请/分配接口（不伪造后端），所以只在会话内保持。
+@Observable
+final class CandidateSelectionStore {
+    static let shared = CandidateSelectionStore()
+
+    private(set) var selectedByRequest: [String: String] = [:]
+
+    func select(_ candidate: MatchCandidate) {
+        selectedByRequest[candidate.requestId] = candidate.carrierId
+    }
+
+    func selectedCarrierId(forRequestId requestId: String) -> String? {
+        selectedByRequest[requestId]
+    }
+
+    func isSelected(_ candidate: MatchCandidate) -> Bool {
+        selectedByRequest[candidate.requestId] == candidate.carrierId
+    }
+
+    func reset() {
+        selectedByRequest.removeAll()
+    }
+}
+
+// MARK: - 上下文（保留 API：旧详情用）
+
+/// B6 旧版的外来上下文（设计 11 已不展示这些行；保留类型供调用方与旧测试编译）。
 public struct CandidateDetailContext: Equatable, Sendable {
-
-    /// 取件地名称，对应 `From` 行。
     public let pickupName: String?
-    /// 本单全程距离文案，如 `9.4 km`，对应 `Trip distance` 行。
     public let tripDistance: String?
-    /// 寄件方的时间窗文案，对应 `Your window` 行。
     public let yourWindow: String?
-    /// 承运方这一趟的出发文案，对应 `Carrier's run` 行。
     public let carrierRun: String?
 
     public init(
@@ -97,104 +135,101 @@ public struct CandidateDetailContext: Equatable, Sendable {
         self.carrierRun = carrierRun
     }
 
-    /// 空上下文。三个卡片里只剩「额外绕行」与「车辆」这类来自候选本身的字段。
     public static let empty = CandidateDetailContext()
 }
 
 // MARK: - 内容层
 
-/// B6 的全部视觉内容。**不含导航与滚动容器**（与本项目其他页面同一拆法）。
+/// B6 的全部视觉内容（设计 11：承运人资料卡 + 车辆/容量/路线匹配卡 + 可承接类型卡 + 主按钮）。
 public struct CandidateDetailContent: View {
-
-    // MARK: 依赖
 
     private let candidate: MatchCandidate
     private let context: CandidateDetailContext
     private let onRequest: () -> Void
-
     private let showsRequestButton: Bool
+    private let isSelected: Bool
+    private let onSelect: (() -> Void)?
 
-    /// 传 false = 只读详情（T424 匹配下钻）。
+    /// `showsRequestButton` 为新设计主按钮开关；`onSelect` 传入时点击走本地选择状态，
+    /// 否则沿用 `onRequest`（旧调用契约兼容）。
     public init(
         candidate: MatchCandidate,
         context: CandidateDetailContext = .empty,
         onRequest: @escaping () -> Void = {},
-        showsRequestButton: Bool = true
+        showsRequestButton: Bool = true,
+        isSelected: Bool = false,
+        onSelect: (() -> Void)? = nil
     ) {
         self.candidate = candidate
         self.context = context
         self.onRequest = onRequest
         self.showsRequestButton = showsRequestButton
+        self.isSelected = isSelected
+        self.onSelect = onSelect
     }
 
-    // MARK: - Body
+    @ScaledMetric(relativeTo: .largeTitle) private var avatarSide: CGFloat = 80
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            headerCard
-
-            if !routeRows.isEmpty {
-                detailCard(
-                    title: CandidateDetailCopy.routeTitle,
-                    score: breakdownScore(\.routeSimilarity),
-                    rows: routeRows
-                )
-            }
-
-            if !timeRows.isEmpty {
-                detailCard(
-                    title: CandidateDetailCopy.timeWindowTitle,
-                    score: breakdownScore(\.timeCompatibility),
-                    rows: timeRows
-                )
-            }
-
-            if !capacityRows.isEmpty {
-                detailCard(
-                    title: CandidateDetailCopy.capacityTitle,
-                    score: breakdownScore(\.capacityMatch),
-                    rows: capacityRows
-                )
-            }
-
+            profileCard
+            vehicleCard
+            capabilityCard
             if showsRequestButton {
-                requestButton
-            } else {
-                Text(CandidateDetailCopy.waiting)
-                    .appGlassType(.t15)
-                    .foregroundStyle(AppGlassColor.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .multilineTextAlignment(.center)
+                Spacer(minLength: AppSpacing.lg)
+                CandidateDetailCTA(
+                    candidate: candidate,
+                    isSelected: isSelected,
+                    onSelect: { requestAction() }
+                )
             }
         }
     }
 
-    // MARK: - 头部
+    private func requestAction() {
+        if let onSelect { onSelect() } else { onRequest() }
+    }
 
-    private var headerCard: some View {
+    private var headerName: String {
+        candidate.displayName ?? candidate.vehicleModel ?? ""
+    }
+
+    private var initials: String {
+        guard let first = headerName.first else { return "#" }
+        return String(first).uppercased()
+    }
+
+    private var priceText: String? {
+        candidate.price?.displayString
+    }
+
+    // MARK: 承运人资料卡
+
+    private var profileCard: some View {
         CardContainer(glass: .glass) {
-            HStack(alignment: .top, spacing: AppSpacing.md) {
-                avatar
+            HStack(alignment: .center, spacing: AppSpacing.lg) {
+                Text(initials)
+                    .appGlassType(.t22)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(AppGlassColor.btnInk)
+                    .frame(width: avatarSide, height: avatarSide)
+                    .background(Circle().fill(AppGlassColor.teal))
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Text(headerName)
                         .appGlassType(.t22)
+                        .fontWeight(.bold)
                         .foregroundStyle(AppGlassColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    HStack(spacing: AppSpacing.xs) {
-                        if let percent = candidate.matchPercent {
-                            Text(CandidateDetailCopy.matchBadge(percent: percent))
-                                .appGlassType(.t13)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(AppGlassColor.ink2)
-                        }
-                        if let minutes = candidate.etaMinutes {
-                            Text(CandidateDetailCopy.awayBadge(minutes: minutes))
-                                .appGlassType(.t13)
-                                .foregroundStyle(AppGlassColor.ink2)
-                        }
+                    Text(CandidateDetailCopy.verifiedRating(CandidateDetailSample.rating))
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.ink2)
+
+                    HStack(spacing: AppSpacing.sm) {
+                        pill(CandidateDetailCopy.completedOrders(CandidateDetailSample.completedOrders), highlighted: true)
+                        pill(CandidateDetailCopy.onTimeRate(CandidateDetailSample.onTimeRate), highlighted: false)
                     }
                 }
 
@@ -203,185 +238,177 @@ public struct CandidateDetailContent: View {
         }
     }
 
-    private var headerName: String {
-        candidate.displayName ?? candidate.vehicleModel ?? ""
+    private func pill(_ text: String, highlighted: Bool) -> some View {
+        Text(text)
+            .appGlassType(.t13)
+            .fontWeight(.semibold)
+            .foregroundStyle(highlighted ? AppGlassColor.teal : AppGlassColor.ink2)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, AppSpacing.md)
+            .frame(minHeight: AppSpacing.xxl)
+            .glassSurface(.soft, radius: AppRadius.capsule)
+            .overlay {
+                if highlighted {
+                    Capsule(style: .continuous)
+                        .strokeBorder(AppGlassColor.teal, lineWidth: 1)
+                }
+            }
     }
 
-    private var avatar: some View {
-        Text(initials)
-            .appGlassType(.t17)
-            .foregroundStyle(AppGlassColor.btnInk)
-            .frame(
-                width: AppTouchTarget.standard,
-                height: AppTouchTarget.standard
-            )
-            .background(AppGlassColor.teal)
-            .clipShape(Circle())
-            .accessibilityHidden(true)
-    }
+    // MARK: 车辆 / 可载空间 / 路线匹配卡
 
-    private var initials: String {
-        guard let name = candidate.displayName, let first = name.first else { return "" }
-        return String(first).uppercased()
-    }
-
-    // MARK: - 明细卡
-
-    private func detailCard(
-        title: String,
-        score: Int?,
-        rows: [DetailRow]
-    ) -> some View {
+    private var vehicleCard: some View {
         CardContainer(glass: .glass) {
-            VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                HStack(spacing: AppSpacing.sm) {
-                    Text(title)
-                        .appGlassType(.t15)
-                        .fontWeight(.medium)
-                        .foregroundStyle(AppGlassColor.ink2)
-                    Spacer(minLength: AppSpacing.xs)
-                    if let score {
-                        Text("\(score)%")
-                            .appGlassType(.t13)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(AppGlassColor.teal)
-                            .monospacedDigit()
-                    }
-                }
-
-                ForEach(rows) { row in
-                    AppKeyValueRow(
-                        label: row.label,
-                        value: row.value,
-                        glass: true
-                    )
-                }
+            VStack(alignment: .leading, spacing: AppSpacing.md) {
+                valueBlock(
+                    label: CandidateDetailCopy.vehicleLabel,
+                    value: vehicleLine,
+                    tint: AppGlassColor.ink
+                )
+                cardDivider
+                valueBlock(
+                    label: CandidateDetailCopy.capacityTitle,
+                    value: CandidateDetailCopy.capacitySample,
+                    tint: AppGlassColor.ink
+                )
+                cardDivider
+                valueBlock(
+                    label: CandidateDetailCopy.routeTitle,
+                    value: CandidateDetailCopy.detourOnly(detourValue),
+                    tint: AppGlassColor.teal
+                )
             }
         }
     }
 
-    private struct DetailRow: Identifiable {
-        let id: String
-        let label: String
-        let value: String
-        let symbol: String
+    private var vehicleLine: String {
+        let model = candidate.vehicleModel ?? ""
+        let color = CandidateDetailCopy.vehicleColorSilver
+        if model.isEmpty { return color }
+        return "\(model) · \(color)"
     }
 
-    // MARK: - 各卡的行（拿不到就整行不出现）
-
-    private var routeRows: [DetailRow] {
-        var rows: [DetailRow] = []
-
-        if let pickup = context.pickupName, !pickup.isEmpty {
-            rows.append(DetailRow(
-                id: "from",
-                label: CandidateDetailCopy.fromLabel,
-                value: pickup,
-                symbol: AppIcon.Field.pickup
-            ))
+    private func valueBlock(label: String, value: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            Text(label)
+                .appGlassType(.t13)
+                .fontWeight(.medium)
+                .foregroundStyle(AppGlassColor.ink2)
+            Text(value)
+                .appGlassType(.t17)
+                .fontWeight(.semibold)
+                .foregroundStyle(tint)
+                .monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
         }
-        if let trip = context.tripDistance, !trip.isEmpty {
-            rows.append(DetailRow(
-                id: "tripDistance",
-                label: CandidateDetailCopy.tripDistanceLabel,
-                value: trip,
-                symbol: AppIcon.Field.distance
-            ))
-        }
-        rows.append(DetailRow(
-            id: "extraDetour",
-            label: CandidateDetailCopy.extraDetourLabel,
-            value: detourText,
-            symbol: AppIcon.Field.route
-        ))
-
-        return rows
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var timeRows: [DetailRow] {
-        var rows: [DetailRow] = []
-
-        if let window = context.yourWindow, !window.isEmpty {
-            rows.append(DetailRow(
-                id: "yourWindow",
-                label: CandidateDetailCopy.yourWindowLabel,
-                value: window,
-                symbol: AppIcon.Field.clock
-            ))
-        }
-        if let run = context.carrierRun, !run.isEmpty {
-            rows.append(DetailRow(
-                id: "carrierRun",
-                label: CandidateDetailCopy.carrierRunLabel,
-                value: run,
-                symbol: AppIcon.Field.clock
-            ))
-        }
-
-        return rows
+    private var cardDivider: some View {
+        AppFormDivider(glass: true)
     }
 
-    private var capacityRows: [DetailRow] {
-        var rows: [DetailRow] = []
+    // MARK: 可承接类型卡
 
-        let vehicleParts = [candidate.vehicleModel, candidate.plateNumber].compactMap { $0 }
-        let vehicle = vehicleParts.joined(separator: " · ")
-        if !vehicle.isEmpty {
-            rows.append(DetailRow(
-                id: "vehicle",
-                label: CandidateDetailCopy.vehicleLabel,
-                value: vehicle,
-                symbol: AppIcon.Field.truck
-            ))
+    private var capabilityCard: some View {
+        CardContainer(glass: .glass) {
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                Text(CandidateDetailCopy.capabilitiesTitle)
+                    .appGlassType(.t13)
+                    .fontWeight(.medium)
+                    .foregroundStyle(AppGlassColor.ink2)
+
+                HStack(spacing: AppSpacing.xs) {
+                    pill(CandidateDetailCopy.cargoDocuments, highlighted: true)
+                    pill(CandidateDetailCopy.cargoParcel, highlighted: true)
+                    pill(CandidateDetailCopy.cargoFragile, highlighted: false)
+                    pill(CandidateDetailCopy.cargoSmallParcel, highlighted: false)
+                }
+
+                Text(CandidateDetailCopy.capabilityNote)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-
-        return rows
     }
 
-    // MARK: - 匹配分（本页最需要判断对的地方）
+    // MARK: 绕行文案
 
-    /// 这三个加权项当前**恒为 0**（服务端未返回，等 §7.6）。
+    private var detourValue: String {
+        let meters = candidate.detour.meters.value
+        if meters < 1000 { return "\(meters) m" }
+        let kilometres = Double(meters) / 1000
+        return String(format: "%.1f km", kilometres)
+    }
+
+    // MARK: 旧版分项工具（保留 API 与纯逻辑测试）
+
     public static func isBreakdownMissing(_ breakdown: MatchScoreBreakdown) -> Bool {
         breakdown.routeSimilarity.value == 0
             && breakdown.capacityMatch.value == 0
             && breakdown.timeCompatibility.value == 0
     }
 
-    private func breakdownScore(
-        _ keyPath: KeyPath<MatchScoreBreakdown, Score>
-    ) -> Int? {
-        guard !Self.isBreakdownMissing(candidate.breakdown) else { return nil }
-        return Self.percent(candidate.breakdown[keyPath: keyPath])
-    }
-
-    /// 0…1 的分数转成 0…100 的整数。只有数据可信时才会被调用。
     static func percent(_ score: Score) -> Int {
         Int((score.value * 100).rounded())
     }
+}
 
-    // MARK: - 绕行文案
+// MARK: - 底部主按钮 + 已选择态
 
-    private var detourText: String {
-        let meters = candidate.detour.meters.value
-        if meters < Self.metersPerKilometre {
-            return "+\(meters) m"
+/// 设计 11 底部主按钮：`选择这位承运人 · RM 189.00`；选中后按钮文案带 checkmark
+/// 并出现「已选择 …，等待承运人确认」提示（本地状态，无伪造后端）。
+struct CandidateDetailCTA: View {
+    let candidate: MatchCandidate
+    let isSelected: Bool
+    let onSelect: () -> Void
+
+    private var priceText: String? { candidate.price?.displayString }
+
+    private var title: String {
+        if let priceText {
+            if isSelected {
+                return CandidateDetailCopy.selectedTitle(price: priceText)
+            }
+            return CandidateDetailCopy.requestTitle(price: priceText)
         }
-        let kilometres = Double(meters) / Double(Self.metersPerKilometre)
-        return String(format: "+%.1f km", kilometres)
+        return isSelected ? CandidateDetailCopy.selectedPlain : CandidateDetailCopy.requestPlain
     }
 
-    private static let metersPerKilometre = 1000
+    private var name: String { candidate.displayName ?? candidate.vehicleModel ?? "" }
 
-    // MARK: - 底部
+    var body: some View {
+        VStack(spacing: AppSpacing.sm) {
+            if isSelected {
+                HStack(spacing: AppSpacing.xs) {
+                    AppGlyphView(.checkCircle, size: 13, weight: .semibold)
+                        .foregroundStyle(AppGlassColor.ok)
+                        .accessibilityHidden(true)
+                    Text(CandidateDetailCopy.selectedNotice(name: name))
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.ink2)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity)
+            }
 
-    private var requestButton: some View {
-        AppButton(CandidateDetailCopy.requestTitle, style: .primary, glass: true, action: onRequest)
+            AppButton(
+                title,
+                style: .primary,
+                symbol: isSelected ? AppIcon.Field.confirm : nil,
+                glass: true,
+                action: onSelect
+            )
+        }
     }
 }
 
 // MARK: - 外壳
 
-/// B6 页面外壳。T862 玻璃档：`AppGlassCanvas` 画布 + 自带 `ScrollView` + `AppGlassPageHeader` 玻璃页头，视觉内容全在 `CandidateDetailContent`。
+/// B6 页面外壳：玻璃画布 + 自绘玻璃页头（返回圆钮）+ 滚动内容 + 置底主按钮。
 public struct CandidateDetailView: View {
 
     private let candidate: MatchCandidate
@@ -389,6 +416,7 @@ public struct CandidateDetailView: View {
     private let onRequest: () -> Void
     private let showsRequestButton: Bool
 
+    @State private var selectionStore = CandidateSelectionStore.shared
     @Environment(\.dismiss) private var dismiss
 
     public init(
@@ -403,6 +431,10 @@ public struct CandidateDetailView: View {
         self.showsRequestButton = showsRequestButton
     }
 
+    private var isSelected: Bool { selectionStore.isSelected(candidate) }
+
+    private var titleName: String { candidate.displayName ?? candidate.vehicleModel ?? "" }
+
     public var body: some View {
         ZStack(alignment: .top) {
             AppGlassCanvas()
@@ -410,7 +442,8 @@ public struct CandidateDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: AppSpacing.lg) {
                     AppGlassPageHeader(
-                        title: candidate.displayName ?? candidate.vehicleModel ?? "",
+                        title: titleName,
+                        subtitle: CandidateDetailCopy.profileSubtitle,
                         backLabel: L10n.text("map.picker.back"),
                         onBack: { dismiss() }
                     )
@@ -418,7 +451,9 @@ public struct CandidateDetailView: View {
                         candidate: candidate,
                         context: context,
                         onRequest: onRequest,
-                        showsRequestButton: showsRequestButton
+                        showsRequestButton: false,
+                        isSelected: isSelected,
+                        onSelect: { select() }
                     )
                 }
                 .padding(.horizontal, AppSpacing.pageHorizontal)
@@ -427,8 +462,24 @@ public struct CandidateDetailView: View {
             }
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                CandidateDetailCTA(
+                    candidate: candidate,
+                    isSelected: isSelected,
+                    onSelect: { select() }
+                )
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.top, AppSpacing.sm)
+                .padding(.bottom, AppSpacing.md)
+            }
         }
         .modifier(GlassNavBarHiddenModifier())
+    }
+
+    private func select() {
+        withAnimation(.easeOut(duration: 0.15)) {
+            selectionStore.select(candidate)
+        }
     }
 }
 
@@ -499,6 +550,31 @@ public enum CandidateDetailPreviewData {
         total: 0.92
     )
 
+    /// T960：换一个候选（不同姓名/车型/报价/绕行）用于验证「真实字段驱动渲染」。
+    public static let alternate: MatchCandidate = makeAlternate()
+
+    private static func makeAlternate() -> MatchCandidate {
+        MatchCandidate(
+            requestId: "REQ-2615",
+            carrierId: "CAR-0002",
+            score: score(0.88),
+            detour: Distance.mockMeters(1_200),
+            breakdown: MatchScoreBreakdown(
+                routeSimilarity: score(0.9),
+                capacityMatch: score(0.8),
+                timeCompatibility: score(0.85),
+                detourPenalty: score(0.95),
+                total: score(0.88)
+            ),
+            displayName: "Daniel Tan",
+            vehicleModel: "Van 2.8t",
+            plateNumber: "BMA 2210",
+            matchPercent: 88,
+            price: Money(cents: 17_500),
+            etaMinutes: 26
+        )
+    }
+
     /// 分项缺失（三个加权项全 0，即当前后端真实状态）。
     public static let breakdownMissing: MatchCandidate = make(
         routeSimilarity: 0,
@@ -523,7 +599,7 @@ public enum CandidateDetailPreviewData {
             requestId: "REQ-2614",
             carrierId: "CAR-0001",
             score: score(total),
-            detour: Distance.mockMeters(1_200),
+            detour: Distance.mockMeters(800),
             breakdown: MatchScoreBreakdown(
                 routeSimilarity: score(routeSimilarity),
                 capacityMatch: score(capacityMatch),
@@ -532,10 +608,10 @@ public enum CandidateDetailPreviewData {
                 total: score(total)
             ),
             displayName: "Aiman R.",
-            vehicleModel: "Perodua Bezza 1.3",
+            vehicleModel: "Perodua Bezza",
             plateNumber: "WQK 8184",
             matchPercent: 96,
-            price: Money(cents: 1_890),
+            price: Money(cents: 1_800),
             etaMinutes: 18
         )
     }
