@@ -87,13 +87,15 @@ final class T918MyPushedPagesFixTests: XCTestCase {
 
     func testHistoryOrderCardNavigatesToDetail() throws {
         let lines = try codeLines(history)
+        // T938：状态 + navigationDestination(item:) 提到 HistoryView 根（ScrollView 外）。
+        // T931 实测：挂在 HistoryContent（ScrollView 内部）时，Home 栈推入的这条路径不触发。
         XCTAssertTrue(
-            lines.contains { $0.contains("onSelectOrder: { selectedOrderId = $0 }") },
-            "HistoryContent 必须把 onSelectOrder 接到 selectedOrderId（不能走默认空闭包）"
+            lines.contains { $0.contains("HistoryContent(orders: orders, onSelectOrder: { selectedOrderId = $0 })") },
+            "HistoryView 必须把 onSelectOrder 接到自己的 selectedOrderId"
         )
         XCTAssertTrue(
             lines.contains { $0.contains(".navigationDestination(item: $selectedOrderId)") },
-            "HistoryContent 必须用 navigationDestination(item:) 接住选中的订单"
+            "HistoryView 根（ScrollView 外）必须用 navigationDestination(item:) 接住选中的订单"
         )
         XCTAssertTrue(
             lines.contains { $0.contains("OrderDetailView(detail: OrderDetailSampleData.detail(for: orderId))") },
@@ -101,5 +103,40 @@ final class T918MyPushedPagesFixTests: XCTestCase {
         )
         // 进详情后退回仍在「已完成」分段：section 仍钉 .completed。
         XCTAssertTrue(lines.contains { $0.contains("section: .completed") })
+
+        // 守住 T938：navigationDestination 不得再挂回 HistoryContent（位于 ScrollView 内部）。
+        guard let contentStart = lines.firstIndex(where: { $0.contains("struct HistoryContent: View") }) else {
+            XCTFail("HistoryView.swift 缺少 HistoryContent"); return
+        }
+        let contentLines = Array(lines[contentStart...])
+        XCTAssertFalse(
+            contentLines.contains { $0.contains(".navigationDestination(") },
+            "HistoryContent 内不得再挂 navigationDestination（T931：Home 栈下不触发，须在 HistoryView 根上）"
+        )
+        XCTAssertTrue(
+            contentLines.contains { $0.contains("onSelectOrder: onSelectOrder") },
+            "HistoryContent 必须把 onSelectOrder 透传给 OrdersListContent（不能走默认空闭包）"
+        )
+    }
+
+    /// T938：Home 栈的 `.savedRoutes` / `.history` destination 必须在 destination 层显式挂
+    /// `HidesTabBarOnPush`（T931 实测：只挂在子页内部时偏好没传到 MainTabView，浮条仍在）。
+    func testHomeStackDestinationsHideFloatingTabBar() throws {
+        let lines = try codeLines("Sources/OnwayUI/Home/HomeView.swift")
+        for anchor in ["case .savedRoutes:", "case .history:"] {
+            guard let caseIdx = lines.firstIndex(where: { $0 == anchor || $0.hasPrefix(anchor) }) else {
+                XCTFail("HomeView 缺少 \(anchor)"); continue
+            }
+            var block: [String] = []
+            for line in lines[(caseIdx + 1)...] {
+                if line.hasPrefix("case ") || line.hasPrefix("default:") { break }
+                block.append(line)
+                if block.count > 12 { break }
+            }
+            XCTAssertTrue(
+                block.contains { $0.contains(".modifier(HidesTabBarOnPush())") },
+                "HomeView 的 \(anchor) destination 必须显式挂 .modifier(HidesTabBarOnPush())"
+            )
+        }
     }
 }

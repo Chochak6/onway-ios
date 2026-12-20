@@ -26,6 +26,12 @@ public struct HistoryView: View {
 
     @Environment(\.dismiss) private var dismiss
 
+    /// T938：点已完成订单卡 → 进该单详情。状态与 `navigationDestination(item:)` 放在本页根上
+    /// （`ScrollView` 外）——T931 实测：挂在 `HistoryContent` 里（ScrollView 内部）时，
+    /// 经 Home 栈 `navigationDestination(for:)` 推入的这条路径不触发（「我的→订单历史」
+    /// 同名卡能进，是因为那边的 destination 挂在 `AccountGlassScreen` 根外层）。
+    @State private var selectedOrderId: String?
+
     public init(orders: [OrdersListOrder]) {
         self.orders = orders
     }
@@ -40,7 +46,7 @@ public struct HistoryView: View {
                         backLabel: L10n.text("map.picker.back"),
                         onBack: { dismiss() }
                     )
-                    HistoryContent(orders: orders)
+                    HistoryContent(orders: orders, onSelectOrder: { selectedOrderId = $0 })
                 }
                 .padding(.horizontal, AppSpacing.pageHorizontal)
                 .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
@@ -52,6 +58,11 @@ public struct HistoryView: View {
         .modifier(GlassNavBarHiddenModifier())
         // T918：推入页收起 MainTabView 的悬浮玻璃 TabBar（T747 口径）；返回根页自动恢复。
         .modifier(HidesTabBarOnPush())
+        .navigationDestination(item: $selectedOrderId) { orderId in
+            // 复用订单详情页（玻璃页头/返回圆钮 → dismiss 回历史页）；详情页同样收起浮条。
+            OrderDetailView(detail: OrderDetailSampleData.detail(for: orderId))
+                .modifier(HidesTabBarOnPush())
+        }
     }
 }
 
@@ -59,12 +70,15 @@ public struct HistoryView: View {
 public struct HistoryContent: View {
 
     let orders: [OrdersListOrder]
+    /// T918/T938：点已完成订单卡的回调（由 `HistoryView` 接到它根上的 `navigationDestination(item:)`）。
+    let onSelectOrder: (String) -> Void
 
-    /// T918：点已完成订单卡 → 进该单详情（push 到宿主栈；返回后仍在「已完成」分段）。
-    @State private var selectedOrderId: String?
-
-    public init(orders: [OrdersListOrder]) {
+    public init(
+        orders: [OrdersListOrder],
+        onSelectOrder: @escaping (String) -> Void = { _ in }
+    ) {
         self.orders = orders
+        self.onSelectOrder = onSelectOrder
     }
 
     public var body: some View {
@@ -75,11 +89,6 @@ public struct HistoryContent: View {
                 listContent
             }
         }
-        .navigationDestination(item: $selectedOrderId) { orderId in
-            // 复用订单详情页（玻璃页头/返回圆钮 → dismiss 回历史页）；详情页同样收起浮条。
-            OrderDetailView(detail: OrderDetailSampleData.detail(for: orderId))
-                .modifier(HidesTabBarOnPush())
-        }
     }
 
     // MARK: 有数据态（复用订单页内容层）
@@ -89,8 +98,8 @@ public struct HistoryContent: View {
             section: .completed,
             orders: orders,
             onSelectSection: { _ in },
-            // T918：原走默认空闭包 → 已完成订单卡是死按钮；现在 push 该订单详情。
-            onSelectOrder: { selectedOrderId = $0 }
+            // T918/T938：原走默认空闭包 → 已完成订单卡是死按钮；现在由页面根 push 该订单详情。
+            onSelectOrder: onSelectOrder
         )
     }
 
