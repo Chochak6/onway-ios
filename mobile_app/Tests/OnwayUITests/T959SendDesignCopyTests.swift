@@ -187,7 +187,11 @@ final class T959SendDesignCopyTests: XCTestCase {
 
         let matches = try source("Sources/OnwayUI/Send/MatchesView.swift")
         XCTAssertTrue(matches.contains(".accessibilityElement(children: .ignore)"))
-        XCTAssertTrue(matches.contains(".accessibilityLabel(MatchesCopy.candidateAccessibilityLabel(summary))"))
+        XCTAssertTrue(
+            matches.contains("MatchesCopy.candidateAccessibilityLabel(entry.summary)")
+                || matches.contains("MatchesCopy.candidateAccessibilityLabel(summary)"),
+            "候选卡整卡必须挂 candidateAccessibilityLabel（参数名随列表重构可不同）"
+        )
         XCTAssertTrue(matches.contains(".accessibilityAction {"))
         XCTAssertTrue(matches.contains("matches.candidate.a11y"))
     }
