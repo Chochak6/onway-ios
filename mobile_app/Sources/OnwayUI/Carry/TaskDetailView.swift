@@ -7,6 +7,8 @@ import OnwayUIKit
 /// C5 全部可见文案。key 由 Lead 2026-12-12 预置进 catalog（25 条）。
 public enum TaskDetailCopy {
 
+    /// 页头大标题（设计 28）；任务号作为副标保留。
+    public static var title: String { L10n.text("carry.task.title") }
     public static var accept: String { L10n.text("carry.task.accept") }
     public static var acceptNote: String { L10n.text("carry.task.accept.note") }
 
@@ -44,6 +46,17 @@ public enum TaskDetailCopy {
 
     /// 接单中的读屏文案。按钮没有文字变化时，读屏用户听不出正在提交。
     public static var acceptingA11y: String { L10n.text("a11y.task.accepting") }
+
+    /// T968：顺路距离展示（设计 28「是，0.8 公里」）：去掉「+」前缀，单位走 L10n
+    /// （zh `公里` / en `km`）；数字与单位之间保留一个空格。
+    static func distanceText(_ raw: String) -> String {
+        var number = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if number.hasPrefix("+") { number.removeFirst() }
+        number = number
+            .replacingOccurrences(of: "km", with: "")
+            .trimmingCharacters(in: .whitespaces)
+        return "\(number) \(L10n.text("carry.unit.km"))"
+    }
 
     /// 本页所有可见文案。供测试断言「不含身份名词」「全部已解析」。
     public static var allStrings: [String] {
@@ -129,16 +142,9 @@ public struct TaskDetailContent: View {
     private var priceCard: some View {
         AppGlassCard(.glass) {
             VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
-                    Text(TaskDetailCopy.senderBid)
-                        .appGlassType(.t13)
-                        .foregroundStyle(AppGlassColor.ink2)
-                    Spacer(minLength: AppSpacing.sm)
-                    Text(task.serviceType)
-                        .appGlassType(.t13)
-                        .foregroundStyle(AppGlassColor.ink3)
-                        .lineLimit(1)
-                }
+                Text(TaskDetailCopy.senderBid)
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
 
                 HStack(alignment: .center, spacing: AppSpacing.sm) {
                     Text(bidText)
@@ -283,7 +289,7 @@ public struct TaskDetailContent: View {
 
     private var fitsRouteValue: String {
         guard let detour = task.detourText else { return TaskDetailCopy.fitsRoute }
-        return L10n.text("carry.task.fitsRoute.yes", [detour])
+        return L10n.text("carry.task.fitsRoute.yes", [TaskDetailCopy.distanceText(detour)])
     }
 
     private var senderText: String {
@@ -506,7 +512,8 @@ struct TaskDetailGlassScreen: View {
     private var pageContent: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             AppGlassPageHeader(
-                title: task.requestId,
+                title: TaskDetailCopy.title,
+                subtitle: task.requestId,
                 backLabel: L10n.text("map.picker.back"),
                 onBack: { dismiss() }
             )
@@ -560,7 +567,7 @@ public enum TaskDetailSampleData {
             pickupDistanceText: "12.4 km away",
             windowText: "Today 14:00–18:00",
             fitsRoute: true,
-            detourText: "+1.2 km",
+            detourText: "0.8 km",
             offeredPrice: Money(cents: 1_800),
             senderName: "Siti Aminah",
             senderPhone: nil,

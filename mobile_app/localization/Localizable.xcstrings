@@ -954,13 +954,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New requests appear here when senders publish them."
+            "value": "Requests will appear here once someone publishes one."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "寄件方发布请求后，相关请求将显示在此处。"
+            "value": "有人发布请求时会出现在这里。"
           }
         }
       }
@@ -971,13 +971,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No requests along this route yet"
+            "value": "No jobs along this route for now"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该路线暂无可接请求"
+            "value": "这条路线暂时没有顺路的活"
           }
         }
       }
@@ -1073,13 +1073,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Available along this route today"
+            "value": "Jobs along your route today"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今日顺路可接请求"
+            "value": "今天顺路的活"
           }
         }
       }
@@ -4876,13 +4876,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accept job"
+            "value": "Take this job"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "接受任务"
+            "value": "接这一单"
           }
         }
       }
@@ -4899,7 +4899,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "接受后，该订单即归你所有，接受后不可取消。"
+            "value": "接单后此订单将分配给你，接单后无法取消。"
           }
         }
       }
@@ -5063,13 +5063,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Matches this route"
+            "value": "On your route"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "与该路线匹配"
+            "value": "顺路"
           }
         }
       }
@@ -5148,13 +5148,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Commission borne by sender · no additional fees"
+            "value": "Sender commission · no extra fees"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "佣金由寄件方承担，无附加费用"
+            "value": "寄件方佣金 · 无额外费用"
           }
         }
       }
@@ -5295,6 +5295,23 @@
         }
       }
     },
+    "carry.task.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Job details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务详情"
+          }
+        }
+      }
+    },
     "carry.task.window": {
       "extractionState": "manual",
       "localizations": {
@@ -5359,6 +5376,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "第 4 步，共 5 步"
+          }
+        }
+      }
+    },
+    "carry.unit.km": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "km"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公里"
           }
         }
       }

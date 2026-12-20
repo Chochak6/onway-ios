@@ -56,7 +56,7 @@ final class TaskDetailSnapshotTests: XCTestCase {
             pickupDistanceText: "12.4 km away",
             windowText: "Today 14:00–18:00",
             fitsRoute: true,
-            detourText: "+1.2 km",
+            detourText: "0.8 km",
             offeredPrice: Money(cents: 1_800),
             senderName: "Siti Aminah",
             senderPhone: nil,
