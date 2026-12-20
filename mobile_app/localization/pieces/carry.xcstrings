@@ -692,13 +692,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mark as delivered"
+            "value": "I have delivered it"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认送达"
+            "value": "我已送达"
           }
         }
       }
@@ -709,13 +709,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On the way"
+            "value": "I am on the way"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "前往取件"
+            "value": "我正在路上"
           }
         }
       }
@@ -726,13 +726,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm pickup"
+            "value": "I have picked up the parcel"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认取件"
+            "value": "我已取到包裹"
+          }
+        }
+      }
+    },
+    "carry.progress.milestone.published": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Published"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已发布"
           }
         }
       }

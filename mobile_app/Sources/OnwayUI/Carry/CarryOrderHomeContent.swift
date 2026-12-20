@@ -14,6 +14,11 @@ public struct CarryOrderHomeContent: View {
     private let onSavedRoutes: (() -> Void)?
     private let onHistory: (() -> Void)?
 
+    /// T967：首页承运段发布后底部出现「正在匹配订单」浮卡（`HomeView` 的 bottom `safeAreaInset`）时，
+    /// 内容收紧纵向节奏，让快捷区三行仍完整落在浮卡上方（不被浮卡盖住、可点）。
+    /// 默认 `false` = 现状（既有快照/预览不受影响）。
+    private let compactForMatchingCard: Bool
+
     // MARK: - 设计稿度量（集中声明，不散落裸数）
 
     private enum Metrics {
@@ -51,7 +56,8 @@ public struct CarryOrderHomeContent: View {
         onNext: @escaping () -> Void = {},
         onSwitchToSend: (() -> Void)? = nil,
         onSavedRoutes: (() -> Void)? = nil,
-        onHistory: (() -> Void)? = nil
+        onHistory: (() -> Void)? = nil,
+        compactForMatchingCard: Bool = false
     ) {
         self.draft = draft
         self.onSwap = onSwap
@@ -62,10 +68,13 @@ public struct CarryOrderHomeContent: View {
         self.onSwitchToSend = onSwitchToSend
         self.onSavedRoutes = onSavedRoutes
         self.onHistory = onHistory
+        self.compactForMatchingCard = compactForMatchingCard
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.xl) {
+        // T967：浮卡在场（compactForMatchingCard）时，段间 / 地址区内的纵向间距收紧到 sm（8）——
+        // 省出 40pt，让快捷区第三行「历史」的底边落到浮卡上沿之上（实测浮卡顶 y≈653，三行底 y≈637）。
+        VStack(alignment: .leading, spacing: compactForMatchingCard ? AppSpacing.sm : AppSpacing.xl) {
             addressSection
             nextSection
             shortcutsSection
@@ -76,7 +85,7 @@ public struct CarryOrderHomeContent: View {
     // MARK: - 地址卡 + 互换 + 发车方式
 
     private var addressSection: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+        VStack(alignment: .leading, spacing: compactForMatchingCard ? AppSpacing.sm : AppSpacing.lg) {
             addressTileGroup
             dispatchRow
         }

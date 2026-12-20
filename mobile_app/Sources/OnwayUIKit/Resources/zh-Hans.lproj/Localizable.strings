@@ -441,13 +441,13 @@
 	<key>carry.order.vehicleType.walking</key>
 	<string>步行</string>
 	<key>carry.progress.advance.delivered</key>
-	<string>确认送达</string>
+	<string>我已送达</string>
 	<key>carry.progress.advance.failed</key>
 	<string>状态更新失败，请检查网络后重试。</string>
 	<key>carry.progress.advance.onTheWay</key>
-	<string>前往取件</string>
+	<string>我正在路上</string>
 	<key>carry.progress.advance.pickup</key>
-	<string>确认取件</string>
+	<string>我已取到包裹</string>
 	<key>carry.progress.advance.unavailable</key>
 	<string>状态更新功能即将上线。</string>
 	<key>carry.progress.call</key>
@@ -470,6 +470,8 @@
 	<string>已送达</string>
 	<key>carry.progress.hint.pickup</key>
 	<string>前往 %@ 取件</string>
+	<key>carry.progress.milestone.published</key>
+	<string>已发布</string>
 	<key>carry.progress.nextStep</key>
 	<string>下一步</string>
 	<key>carry.progress.parcel</key>
