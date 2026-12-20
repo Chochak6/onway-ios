@@ -1,0 +1,105 @@
+import XCTest
+
+/// T918 · 「我的」推入页浮条修复的结构断言。
+///
+/// 守住 T908 实测的两条 P1 的根因不再回来：
+/// 1) Account 六子页共用的 `AccountGlassScreen`、`SavedRoutesView`、`HistoryView` 必须发
+///    `HidesTabBarOnPush`（→ `AppTabBarHiddenKey` 偏好），推入期间收起 MainTabView 的悬浮玻璃 TabBar；
+///    而 Tab 根页 `ProfileView` **不得**挂它（根页浮条必须保留）。
+/// 2) `OrderHistoryPage` 与 `HistoryContent` 给 `OrdersListContent` 的 `onSelectOrder` 必须是有动作的
+///    （不再是 `{ _ in }` / 默认空闭包），并通过 `navigationDestination(item:)` push `OrderDetailView`。
+final class T918MyPushedPagesFixTests: XCTestCase {
+
+    private func packageRoot() -> URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()   // Tests/OnwayUITests
+            .deletingLastPathComponent()   // Tests
+            .deletingLastPathComponent()   // mobile_app
+    }
+
+    private func codeLines(_ relativePath: String) throws -> [String] {
+        let url = packageRoot().appendingPathComponent(relativePath)
+        let text = try String(contentsOf: url, encoding: .utf8)
+        return text
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.hasPrefix("//") && !$0.hasPrefix("///") }
+    }
+
+    private let account = "Sources/OnwayUI/Profile/AccountSubpages.swift"
+    private let saved = "Sources/OnwayUI/SavedRoutes/SavedRoutesView.swift"
+    private let history = "Sources/OnwayUI/History/HistoryView.swift"
+    private let profile = "Sources/OnwayUI/Profile/ProfileView.swift"
+
+    func testPushedPagesHideFloatingTabBar() throws {
+        for (name, path) in [
+            ("AccountSubpages (AccountGlassScreen / 6 子页)", account),
+            ("SavedRoutesView", saved),
+            ("HistoryView", history),
+        ] {
+            let lines = try codeLines(path)
+            XCTAssertTrue(
+                lines.contains { $0.contains(".modifier(HidesTabBarOnPush())") },
+                "\(name)：推入页必须挂 HidesTabBarOnPush（收起悬浮玻璃 TabBar）"
+            )
+            XCTAssertFalse(
+                lines.contains { $0.contains("AppTabBarHiddenKey") && $0.contains("false") },
+                "\(name)：推入页不得把 TabBar 隐藏偏好设回 false"
+            )
+        }
+    }
+
+    func testProfileRootKeepsFloatingTabBar() throws {
+        let lines = try codeLines(profile)
+        XCTAssertFalse(
+            lines.contains { $0.contains("HidesTabBarOnPush") || $0.contains("AppTabBarHiddenKey") },
+            "ProfileView 是 Tab 根页：不得发隐藏浮条的偏好（根页浮条必须保留）"
+        )
+    }
+
+    func testAccountGlassScreenHidesTabBar() throws {
+        let lines = try codeLines(account)
+        // 六个子页共用同一个壳：壳里有一处 HidesTabBarOnPush 即覆盖全部六页。
+        XCTAssertTrue(lines.contains { $0.contains("struct AccountGlassScreen<Content: View>: View") })
+        XCTAssertTrue(lines.contains { $0.contains(".modifier(HidesTabBarOnPush())") })
+        XCTAssertTrue(lines.contains { $0.contains(".modifier(GlassNavBarHiddenModifier())") })
+    }
+
+    func testOrderHistoryOrderCardNavigatesToDetail() throws {
+        let lines = try codeLines(account)
+        XCTAssertTrue(
+            lines.contains { $0.contains("onSelectOrder: { selectedOrderId = $0 }") },
+            "OrderHistoryPage 的订单卡 onSelectOrder 必须写回 selectedOrderId（不能是空闭包）"
+        )
+        XCTAssertFalse(
+            lines.contains { $0.contains("onSelectOrder: { _ in }") },
+            "OrderHistoryPage 不得再有 onSelectOrder 空实现（T908 P1-2 死按钮）"
+        )
+        XCTAssertTrue(
+            lines.contains { $0.contains(".navigationDestination(item: $selectedOrderId)") },
+            "OrderHistoryPage 必须用 navigationDestination(item:) 接住选中的订单"
+        )
+        XCTAssertTrue(
+            lines.contains { $0.contains("OrderDetailView(detail: OrderDetailSampleData.detail(for: orderId))") },
+            "订单历史点卡必须进 OrderDetailView 详情页（复用既有详情）"
+        )
+    }
+
+    func testHistoryOrderCardNavigatesToDetail() throws {
+        let lines = try codeLines(history)
+        XCTAssertTrue(
+            lines.contains { $0.contains("onSelectOrder: { selectedOrderId = $0 }") },
+            "HistoryContent 必须把 onSelectOrder 接到 selectedOrderId（不能走默认空闭包）"
+        )
+        XCTAssertTrue(
+            lines.contains { $0.contains(".navigationDestination(item: $selectedOrderId)") },
+            "HistoryContent 必须用 navigationDestination(item:) 接住选中的订单"
+        )
+        XCTAssertTrue(
+            lines.contains { $0.contains("OrderDetailView(detail: OrderDetailSampleData.detail(for: orderId))") },
+            "历史页点卡必须进 OrderDetailView 详情页"
+        )
+        // 进详情后退回仍在「已完成」分段：section 仍钉 .completed。
+        XCTAssertTrue(lines.contains { $0.contains("section: .completed") })
+    }
+}

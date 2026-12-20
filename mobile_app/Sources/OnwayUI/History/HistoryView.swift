@@ -50,6 +50,8 @@ public struct HistoryView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .modifier(GlassNavBarHiddenModifier())
+        // T918：推入页收起 MainTabView 的悬浮玻璃 TabBar（T747 口径）；返回根页自动恢复。
+        .modifier(HidesTabBarOnPush())
     }
 }
 
@@ -57,6 +59,9 @@ public struct HistoryView: View {
 public struct HistoryContent: View {
 
     let orders: [OrdersListOrder]
+
+    /// T918：点已完成订单卡 → 进该单详情（push 到宿主栈；返回后仍在「已完成」分段）。
+    @State private var selectedOrderId: String?
 
     public init(orders: [OrdersListOrder]) {
         self.orders = orders
@@ -70,6 +75,11 @@ public struct HistoryContent: View {
                 listContent
             }
         }
+        .navigationDestination(item: $selectedOrderId) { orderId in
+            // 复用订单详情页（玻璃页头/返回圆钮 → dismiss 回历史页）；详情页同样收起浮条。
+            OrderDetailView(detail: OrderDetailSampleData.detail(for: orderId))
+                .modifier(HidesTabBarOnPush())
+        }
     }
 
     // MARK: 有数据态（复用订单页内容层）
@@ -78,7 +88,9 @@ public struct HistoryContent: View {
         OrdersListContent(
             section: .completed,
             orders: orders,
-            onSelectSection: { _ in }
+            onSelectSection: { _ in },
+            // T918：原走默认空闭包 → 已完成订单卡是死按钮；现在 push 该订单详情。
+            onSelectOrder: { selectedOrderId = $0 }
         )
     }
 

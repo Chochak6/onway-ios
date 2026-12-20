@@ -45,6 +45,8 @@ public struct SavedRoutesView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .modifier(GlassNavBarHiddenModifier())
+        // T918：推入页收起 MainTabView 的悬浮玻璃 TabBar（T747 口径）；返回根页自动恢复。
+        .modifier(HidesTabBarOnPush())
     }
 }
 
