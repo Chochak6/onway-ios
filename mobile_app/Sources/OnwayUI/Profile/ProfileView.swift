@@ -30,6 +30,12 @@ public enum MeCopy {
     public static var noteCashOnly: String { L10n.text("me.note.cashOnly") }
     public static var version: String { L10n.text("me.version") }
 
+    // T919：退出登录的原生确认弹窗文案（title / message / 确认 / 取消）。
+    public static var signOutConfirmTitle: String { L10n.text("me.signOut.title") }
+    public static var signOutConfirmMessage: String { L10n.text("me.signOut.message") }
+    public static var signOutConfirm: String { L10n.text("me.signOut.confirm") }
+    public static var signOutCancel: String { L10n.text("me.signOut.cancel") }
+
     /// 本页依赖的全部 key。顺序即渲染顺序。
     public static let allKeys: [String] = [
         "me.title",
@@ -40,6 +46,9 @@ public enum MeCopy {
         "me.row.help", "me.row.privacy", "me.row.about",
         "me.settings.comingSoon",
         "me.action.signOut",
+        // T919：退出登录确认弹窗（标题 / 说明 / 确认 / 取消）四条。
+        "me.signOut.title", "me.signOut.message",
+        "me.signOut.confirm", "me.signOut.cancel",
         "me.note.cashOnly", "me.version",
     ]
 }
@@ -227,6 +236,8 @@ public struct ProfileContent: View {
     // MARK: 退出
 
     private var signOutButton: some View {
+        // T919：`onSignOut` 只是「请求登出」——`MainTabView` 收到后弹原生确认弹窗，
+        // 确认后才真正清 token / 回认证流程。内容层不直接登出（保持纯内容、可离屏快照）。
         AppButton(MeCopy.actionSignOut, style: .secondary, glass: true) {
             onSignOut()
         }
@@ -251,6 +262,17 @@ public struct ProfileContent: View {
 // MARK: - 外壳
 
 /// Me Tab 的外壳。
+///
+/// T919（缺陷修复）：「退出登录」不再是死按钮。外壳把 `onSignOut` 一路传给内容层
+/// （`ProfileContent` → 玻璃按钮 action）。**确认弹窗与真正的登出在 `MainTabView` /
+/// `RootView`**（`OnwayApp.swift`）：那里持有 `isShowingSignOutConfirmation` 状态，
+/// 点按钮 → 只开居中系统原义 `.alert`（T939：原 `.confirmationDialog` 在 iOS 26/27 为锚定 popover，
+/// 无可见取消按钮且确认命中区与悬浮 TabBar 重叠）；取消留原页；确认才调 `onSignOut()`（清 token + 回认证流程）。
+///
+/// 为什么弹窗不写在 `ProfileView`：`ProfileView` 是玻璃外壳（G-16 结构判定靠 body 里
+/// 无视觉构造器）；原生 `alert`/`confirmationDialog` 的 `Button`/`Text` action 构造会把它从
+/// 外壳判成有视觉页面（且触发 G-14 页面层裸 Button）。弹窗挂在 `MainTabView` 的 Me 页
+/// 同一实例上，呈现位置/交互不变。
 public struct ProfileView: View {
 
     private let onSignOut: () -> Void
@@ -269,6 +291,7 @@ public struct ProfileView: View {
                             title: L10n.text("me.title"),
                             backLabel: L10n.text("map.picker.back")
                         )
+                        // T919：点击只是请求登出（`MainTabView` 收到后弹确认弹窗），不直接登出。
                         ProfileContent(onSignOut: onSignOut)
                     }
                     .padding(.horizontal, AppSpacing.pageHorizontal)
