@@ -570,10 +570,15 @@ struct SendParcelOptions: View {
         }
     }
 
+    /// 是否为「有效的自定义重量」。T971（P2-2）：非预设之外还必须是合法重量（>0、≤500、十进制字面量）——
+    /// 输入 0/abc/500.01 时不把原文当有效值回显（badge「自定义 X kg」/ help 行/「自定义」选中态都随之收起），
+    /// 行内错误由 `weightError` 单独显示。
     private var isCustomWeight: Bool {
         let presetValues = Set(ParcelWeightPreset.allCases.map(\.kilogramsText))
-        return !weightText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !presetValues.contains(weightText)
+        let trimmed = weightText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty
+            && !presetValues.contains(trimmed)
+            && ParcelValidation.positiveKilograms(trimmed) != nil
     }
 
     @State private var weightCustomExpanded = false

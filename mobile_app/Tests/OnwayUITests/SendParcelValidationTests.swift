@@ -131,7 +131,8 @@ final class SendParcelValidationTests: XCTestCase {
         XCTAssertEqual(ParcelValidation.weightError("  ")?.code, .required)
         XCTAssertEqual(ParcelValidation.weightError("abc")?.code, .invalidFormat)
         XCTAssertEqual(ParcelValidation.weightError("0")?.code, .tooShort)
-        XCTAssertEqual(ParcelValidation.weightError("-2")?.code, .tooShort)
+        // T971：parseDecimal 收紧为十进制字面量 → 负号属格式非法（invalidFormat），而不是 tooShort。
+        XCTAssertEqual(ParcelValidation.weightError("-2")?.code, .invalidFormat)
         XCTAssertEqual(
             ParcelValidation.weightError("\(ParcelValidation.weightMaxKilograms + 1)")?.code,
             .tooLong

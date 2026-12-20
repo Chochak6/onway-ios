@@ -1517,8 +1517,14 @@ public struct HomeView: View {
             otherNote = nil
         }
 
-        guard let weight = Int(parcel.weightText.trimmingCharacters(in: .whitespaces)),
-              let weightKg = PositiveInt(weight) else {
+        // T971：重量与 Step1 同口径（`ParcelValidation.positiveKilograms`：trim → 十进制字面量 → Double → isFinite → >0 且 ≤500 kg）。
+        // 域契约 `RequestDraft.weightKg: PositiveInt` 只收整数 kg → 跟随 Carrier 先例（`carryOrderCapacityLiters`）向上取整：
+        // 1.0→1、0.5→1、1.5→2、2.5→3、3.0→3；非法（0/负/非数字/超上限）仍 failure 原提示，不动 Domain/Data。
+        guard let kilograms = ParcelValidation.positiveKilograms(parcel.weightText) else {
+            return .failure(SendRequestValidationError(message: L10n.text("send.review.submitIncomplete")))
+        }
+        let roundedUpKilograms = Int(kilograms.rounded(.up))
+        guard let weightKg = PositiveInt(max(1, roundedUpKilograms)) else {
             return .failure(SendRequestValidationError(message: L10n.text("send.review.submitIncomplete")))
         }
 

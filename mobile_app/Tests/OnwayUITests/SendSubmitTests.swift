@@ -307,17 +307,15 @@ final class SendSubmitTests: XCTestCase {
         }
     }
 
-    /// 重量/尺寸缺失或不合法 → 本地拦（不四舍五入、不发请求）。
+    /// 重量/尺寸缺失或不合法 → 本地拦（不发请求）。
+    /// T971：小数重量（如 1.5）不再算非法——`makeRequestDraft` 与 Step1 同口径解析并向上取整成 `PositiveInt`
+    /// （见 `T971MakeRequestDraftWeightTests`）；这里只留真正非法的取值。
     func testMakeRequestDraftRejectsInvalidParcelFields() {
         let cases: [SendParcelDraft] = [
             // 重量空
             SendParcelDraft(kind: .parcel,
                             dimensions: ParcelDimensions(length: "40", width: "30", height: "20"),
                             weightText: ""),
-            // 重量非整数（spec 要求 integer kg，不四舍五入）
-            SendParcelDraft(kind: .parcel,
-                            dimensions: ParcelDimensions(length: "40", width: "30", height: "20"),
-                            weightText: "1.5"),
             // 尺寸未填齐
             SendParcelDraft(kind: .parcel,
                             dimensions: ParcelDimensions(length: "40", width: "", height: "20"),

@@ -1376,6 +1376,8 @@
 	<string>自定义重量将覆盖已选档位。</string>
 	<key>send.parcel.weight.custom.placeholder</key>
 	<string>填写重量</string>
+	<key>send.parcel.weight.error.mustBePositive</key>
+	<string>重量必须大于 0 kg。</string>
 	<key>send.parcel.weight.label</key>
 	<string>重量</string>
 	<key>send.parcel.weight.lessThanOne</key>

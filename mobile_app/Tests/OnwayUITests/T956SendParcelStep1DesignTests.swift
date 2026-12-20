@@ -101,7 +101,8 @@ final class T956SendParcelStep1DesignTests: XCTestCase {
             XCTAssertNil(ParcelValidation.weightError(raw), "T956：小数重量不应报错：\(raw)")
         }
         XCTAssertEqual(ParcelValidation.weightError("0")?.code, .tooShort)
-        XCTAssertEqual(ParcelValidation.weightError("-1.5")?.code, .tooShort)
+        // T971：负数不是十进制字面量 → invalidFormat（tooShort 只给 0）。
+        XCTAssertEqual(ParcelValidation.weightError("-1.5")?.code, .invalidFormat)
         XCTAssertEqual(ParcelValidation.weightError("500.01")?.code, .tooLong)
         XCTAssertEqual(ParcelValidation.weightError("abc")?.code, .invalidFormat)
         // 尺寸仍只接受整数（不被本次重量改动带偏）。

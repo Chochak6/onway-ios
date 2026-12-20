@@ -280,9 +280,18 @@ public enum ParcelValidation {
     }
 
     /// 正小数解析（重量专用；尺寸仍是整数 `parseInt`，不混用）。
+    /// T971：只接受十进制字面量——ASCII 数字 + 至多一个小数点，且小数点两侧都要有数字：
+    /// `1.5` / `3.0` / `0.5` / `5` / ` 1.5 ` 合法；`1e2` / `+3` / `3.` / `.5` / `1,5` / 全角数字 / 非数字 → nil。
     private static func parseDecimal(_ raw: String) -> Double? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let value = Double(trimmed), value.isFinite else { return nil }
+        guard !trimmed.isEmpty else { return nil }
+        let parts = trimmed.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count <= 2 else { return nil }
+        let digits = CharacterSet(charactersIn: "0123456789")
+        for part in parts {
+            guard !part.isEmpty, part.unicodeScalars.allSatisfy({ digits.contains($0) }) else { return nil }
+        }
+        guard let value = Double(trimmed), value.isFinite else { return nil }
         return value
     }
 
@@ -423,6 +432,9 @@ public enum SendParcelCopy {
     /// T956（设计 07）：数量步进右侧说明「最少 1 件」。
     public static var quantityMinimum: String { L10n.text("send.parcel.quantity.minimum") }
 
+    /// T971：重量 ≤0 的行内错误（0.5 kg 合法 → 不再复用通用的字符长度 `.tooShort` 文案或「至少 1 kg」）。
+    public static var weightMustBePositive: String { L10n.text("send.parcel.weight.error.mustBePositive") }
+
     public static var lengthLabel: String { L10n.text("send.parcel.dimension.length") }
     public static var widthLabel: String { L10n.text("send.parcel.dimension.width") }
     public static var heightLabel: String { L10n.text("send.parcel.dimension.height") }
@@ -554,6 +566,11 @@ public struct SendParcelContent: View {
             return nil
         }
         guard let error = ParcelValidation.weightError(weight) else { return nil }
+        if error.code == .tooShort {
+            // T971：`FieldErrorText` 的通用 `.tooShort` 是字符长度语义（「长度至少需要 %@ 个字符」），对重量（≤0）误导；
+            // 且 T956 起 0.5 kg 合法，不能再提示「至少 1 kg」。重量专用：必须大于 0 kg。
+            return SendParcelCopy.weightMustBePositive
+        }
         return FieldErrorText.text(for: error)
     }
 

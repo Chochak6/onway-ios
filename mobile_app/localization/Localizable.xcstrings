@@ -11269,6 +11269,23 @@
         }
       }
     },
+    "send.parcel.weight.error.mustBePositive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weight must be greater than 0 kg."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重量必须大于 0 kg。"
+          }
+        }
+      }
+    },
     "send.parcel.weight.label": {
       "localizations": {
         "en": {
