@@ -134,10 +134,16 @@ public struct AppSearchField: View {
             glassField
 
             if showsList {
-                glassList
-                    .padding(.top, AppSpacing.sm)
-                    .frame(maxHeight: 280)
-                    .transition(.opacity)
+                // T999：只给列表限高并让它自己滚动。原写法把 `maxHeight: 280` 直接加在
+                // `AppGlassSearchResultsCard`（非滚动 VStack）上 → 卡片按 280 布局、内容溢出
+                // 卡片外，画到下面「在地图上选点」行与搜索框上（深色 + 多候选时最明显）。
+                ScrollView {
+                    glassList
+                }
+                .scrollIndicators(.hidden)
+                .frame(maxHeight: 280)
+                .padding(.top, AppSpacing.sm)
+                .transition(.opacity)
             }
         }
     }
