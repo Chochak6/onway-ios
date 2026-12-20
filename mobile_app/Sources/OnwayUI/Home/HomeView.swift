@@ -629,7 +629,8 @@ public struct HomeView: View {
             ?? CarryOrderDisplay.dash
         return CarryAvailableJob(
             id: summary.requestId,
-            cargo: "\(detail.cargoName) · \(detail.serviceType)",
+            // T989：设计 27 卡上是「Small parcel · Express」（首字母大写），字段本身仍是样例原文。
+            cargo: "\(detail.cargoName) · \(detail.serviceType.capitalized)",
             spec: detail.specText,
             payout: payout,
             detour: detail.detourText ?? CarryOrderDisplay.dash,
