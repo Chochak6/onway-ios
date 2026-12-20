@@ -330,26 +330,33 @@ struct MainTabView: View {
                 // T919：必须把 onSignOut 传下去 —— 原来写 `ProfileView()` 用默认空闭包，
                 // 「退出登录」点了没反应（T908 全量验收 P1-3）。
                 //
-                // 点按钮 → `ProfileView` 的 onSignOut 回调只把 `isShowingSignOutConfirmation`
-                // 置真 → 这里挂的**原生** `.confirmationDialog`（不手绘 chrome）：
+                // 点按钮 → `ProfileView` 的 onSignOut 回调只把 `isShowingSignOutConfirmation` 置真
+                // → 这里挂的**居中系统原义 `.alert`**（不手绘 chrome）：
                 //   · 标题「退出登录？」+ 说明「退出后需重新登录。」（文案走 L10n → MeCopy）
+                //   · 「取消」（role .cancel，可见可点）→ 留在我的页，不改状态
                 //   · 「退出登录」（role .destructive）→ 才调 `onSignOut()`（RootView 清 token + 回认证）
-                //   · 「取消」（role .cancel）→ 留在我的页，不改状态
+                //
+                // T939（T930 iOS 27 实机复测 P2-01/P2-02）：原 `.confirmationDialog` 在 iOS 26/27
+                // 呈**锚定 popover** —— `role: .cancel` 被系统吸收成「点外部」，画面/AX 树里都没有
+                // 可见的「取消」按钮；且红色确认按钮的命中区（y776..824）与底部悬浮玻璃 TabBar 的
+                // 「订单」（y760..816）重叠：点按钮中心弹窗消失、却把 Tab 切到订单仍登录。改成
+                // **居中 `.alert`**：两个按钮都在系统模态里可见、居中模态不与底部浮条命中区重叠。
                 ProfileView(onSignOut: { isShowingSignOutConfirmation = true })
-                    .confirmationDialog(
+                    .alert(
                         MeCopy.signOutConfirmTitle,
                         isPresented: $isShowingSignOutConfirmation,
-                        titleVisibility: .visible
-                    ) {
-                        Button(MeCopy.signOutConfirm, role: .destructive) {
-                            onSignOut()
+                        actions: {
+                            Button(MeCopy.signOutCancel, role: .cancel) {
+                                // 取消：什么都不做 —— 留在我的页，不改状态。
+                            }
+                            Button(MeCopy.signOutConfirm, role: .destructive) {
+                                onSignOut()
+                            }
+                        },
+                        message: {
+                            Text(MeCopy.signOutConfirmMessage)
                         }
-                        Button(MeCopy.signOutCancel, role: .cancel) {
-                            // 取消：什么都不做 —— 留在我的页，不改状态。
-                        }
-                    } message: {
-                        Text(MeCopy.signOutConfirmMessage)
-                    }
+                    )
             }
         }
         .opacity(selection == tab ? 1 : 0)

@@ -5,9 +5,10 @@ import OnwayUIKit
 /// T919（缺陷修复 · P1-3）：「退出登录」不再是死按钮。
 ///
 /// 源码结构 + 文案两层断言：
-///  1. `ProfileView` 有 `onSignOut` 回调；点按钮先弹**原生**确认（`.confirmationDialog`，
-///     不手绘 chrome）；`取消`（role .cancel）不改状态、`退出登录`（role .destructive）才调
-///     `onSignOut()`；标题/说明/按钮文案走 L10n（MeCopy）。
+///  1. `ProfileView` 有 `onSignOut` 回调；点按钮先弹**居中系统原生**确认（`.alert`，T939 从
+///     `.confirmationDialog` 改来：iOS 26/27 的 confirmationDialog 是锚定 popover，没有可见的
+///     「取消」按钮，确认命中区还与底部悬浮 TabBar 重叠）；不手绘 chrome；`取消`（role .cancel）
+///     不改状态、`退出登录`（role .destructive）才调 `onSignOut()`；标题/说明/按钮文案走 L10n（MeCopy）。
 ///  2. `RootView` 把 `onSignOut` 传进 `MainTabView` → Me 页 `ProfileView(onSignOut:)` 不再漏传；
 ///     登出动作 = 清 token（同一份 tokenStore）+ 撤 UI 测试自动登录态 + `isAuthenticated = false`。
 ///  3. 4 条新 L10n key 在中英文里都真的有译文（不是生 key）。
@@ -30,26 +31,32 @@ final class T919SignOutTests: XCTestCase {
         XCTAssertTrue(profile.contains("ProfileContent(onSignOut: onSignOut)"), "ProfileView 把 onSignOut 传给内容层的退出按钮")
         XCTAssertTrue(profile.contains("AppButton(MeCopy.actionSignOut, style: .secondary, glass: true)"), "退出登录按钮仍是既有玻璃按钮（外观不动）")
 
-        // 原生 confirmationDialog（不是手绘 sheet / overlay）挂在 Me 页的 ProfileView 上。
+        // 居中原生 .alert（T939；不是手绘 sheet / overlay）挂在 Me 页的 ProfileView 上。
         let app = try source("OnwayApp/OnwayApp.swift")
         let meStart = try XCTUnwrap(app.range(of: "case .me:", options: .backwards)?.lowerBound)
-        let meTail = app[meStart...].prefix(1800)
+        let meTail = app[meStart...].prefix(2400)
         XCTAssertTrue(meTail.contains("ProfileView(onSignOut: { isShowingSignOutConfirmation = true })"),
                       "Me 页：点按钮只能请求确认（置 state），不能直接登出")
-        XCTAssertTrue(meTail.contains(".confirmationDialog("), "退出登录必须先弹原生 confirmationDialog")
+        XCTAssertTrue(meTail.contains(".alert("), "T939：退出登录必须弹居中原生 .alert（两个按钮都在系统模态内可见）")
+        XCTAssertFalse(meTail.contains(".confirmationDialog("),
+                       "T939：不得退回 .confirmationDialog（iOS 26/27 为锚定 popover：无可见「取消」按钮，确认命中区与底部悬浮 TabBar 重叠）")
         XCTAssertTrue(meTail.contains("isPresented: $isShowingSignOutConfirmation"), "确认弹窗由状态驱动")
-        XCTAssertTrue(meTail.contains("titleVisibility: .visible"), "标题要显示")
+        XCTAssertTrue(meTail.contains("actions: {"), "alert 显式带 actions（两个按钮）")
+        XCTAssertTrue(meTail.contains("Button(MeCopy.signOutCancel, role: .cancel)"), "取消按钮：可见可点的 role .cancel")
         XCTAssertTrue(meTail.contains("Button(MeCopy.signOutConfirm, role: .destructive)"), "确认按钮：红色「退出登录」")
-        XCTAssertTrue(meTail.contains("Button(MeCopy.signOutCancel, role: .cancel)"), "取消按钮：role .cancel")
         XCTAssertTrue(meTail.contains("Text(MeCopy.signOutConfirmMessage)"), "说明句「退出后需重新登录。」")
 
-        // 确认按钮的 action 才调 onSignOut()；取消的 action 是空的（不改状态）。
-        let confirmRange = try XCTUnwrap(meTail.range(of: "Button(MeCopy.signOutConfirm, role: .destructive)"))
-        let afterConfirm = meTail[confirmRange.upperBound...].prefix(200)
-        XCTAssertTrue(afterConfirm.contains("onSignOut()"), "确认按钮必须调 onSignOut()（真正登出）")
+        // 取消在前、确认在后（T939 指定顺序）；各自只在自己的 block 里生效。
         let cancelRange = try XCTUnwrap(meTail.range(of: "Button(MeCopy.signOutCancel, role: .cancel)"))
-        let afterCancel = meTail[cancelRange.upperBound...].prefix(200)
-        XCTAssertFalse(afterCancel.contains("onSignOut()"), "取消按钮不得触发 onSignOut（只留在原页）")
+        let confirmRange = try XCTUnwrap(meTail.range(of: "Button(MeCopy.signOutConfirm, role: .destructive)"))
+        XCTAssertTrue(cancelRange.lowerBound < confirmRange.lowerBound, "alert actions：先「取消」再「退出登录」")
+        // 确认按钮的 action 才调 onSignOut()（取到下一个 Button( 之前的本 block）；取消的 block 是空的。
+        let afterConfirmStart = meTail[confirmRange.upperBound...]
+        let confirmEnd = afterConfirmStart.range(of: "Button(")?.lowerBound ?? afterConfirmStart.endIndex
+        XCTAssertTrue(afterConfirmStart[..<confirmEnd].prefix(300).contains("onSignOut()"), "确认按钮必须调 onSignOut()（真正登出）")
+        let afterCancelStart = meTail[cancelRange.upperBound...]
+        let cancelEnd = afterCancelStart.range(of: "Button(")?.lowerBound ?? afterCancelStart.endIndex
+        XCTAssertFalse(afterCancelStart[..<cancelEnd].contains("onSignOut()"), "取消按钮不得触发 onSignOut（只留在原页）")
 
         // 不是手绘：不得出现自定义底部弹层实现。
         for forbidden in ["ZStack(alignment: .bottom)", "overlay(alignment: .bottom)", "presentationDetents"] {

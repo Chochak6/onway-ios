@@ -266,10 +266,11 @@ public struct ProfileContent: View {
 /// T919（缺陷修复）：「退出登录」不再是死按钮。外壳把 `onSignOut` 一路传给内容层
 /// （`ProfileContent` → 玻璃按钮 action）。**确认弹窗与真正的登出在 `MainTabView` /
 /// `RootView`**（`OnwayApp.swift`）：那里持有 `isShowingSignOutConfirmation` 状态，
-/// 点按钮 → 只开原生 `.confirmationDialog`；取消留原页；确认才调 `onSignOut()`（清 token + 回认证流程）。
+/// 点按钮 → 只开居中系统原义 `.alert`（T939：原 `.confirmationDialog` 在 iOS 26/27 为锚定 popover，
+/// 无可见取消按钮且确认命中区与悬浮 TabBar 重叠）；取消留原页；确认才调 `onSignOut()`（清 token + 回认证流程）。
 ///
 /// 为什么弹窗不写在 `ProfileView`：`ProfileView` 是玻璃外壳（G-16 结构判定靠 body 里
-/// 无视觉构造器）；原生 `confirmationDialog` 的 `Button`/`Text` action 构造会把它从
+/// 无视觉构造器）；原生 `alert`/`confirmationDialog` 的 `Button`/`Text` action 构造会把它从
 /// 外壳判成有视觉页面（且触发 G-14 页面层裸 Button）。弹窗挂在 `MainTabView` 的 Me 页
 /// 同一实例上，呈现位置/交互不变。
 public struct ProfileView: View {
