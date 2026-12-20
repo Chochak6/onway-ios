@@ -102,7 +102,15 @@ public struct CarryMatchingCard: View {
     private var detailLine: String {
         var parts: [String] = []
 
-        if let moment = CarryOrderDisplay.departureMoment(draft) {
+        if draft.timeMode == .window {
+            // T958：时间段模式显示「最早 – 最晚」窗口（不只显示最早时刻）。
+            let range = CarryOrderDisplay.departureText(draft)
+            if range != CarryOrderDisplay.dash {
+                parts.append(
+                    String(format: L10n.text("carry.order.matching.departingAt"), range)
+                )
+            }
+        } else if let moment = CarryOrderDisplay.departureMoment(draft) {
             if Calendar.current.isDate(moment, inSameDayAs: referenceDate) {
                 parts.append(
                     String(format: L10n.text("carry.order.matching.departingToday"), CarryOrderDisplay.timeText(moment))
