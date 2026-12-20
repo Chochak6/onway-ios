@@ -148,15 +148,19 @@ final class OrdersListSnapshotTests: XCTestCase {
     /// 这条挡的是「把 delivered 塞进 Active」这类错误 ——
     /// 类型上抓不到（delivered 是合法状态），只有归属判断能抓。
     func testSectionMembershipFollowsTerminality() {
+        // T920：新增 `.all`（全部订单）＝ 任何状态都属于它；`.active`/`.completed` 仍按终态互斥。
         for status in OrderStatus.allCases {
-            let sections = OrdersListSection.allCases.filter { $0.contains(status) }
+            XCTAssertTrue(OrdersListSection.all.contains(status), "\(status.rawValue) 必须属于「全部」段")
+            let binary = OrdersListSection.allCases.filter { $0 != .all && $0.contains(status) }
             XCTAssertEqual(
-                sections.count, 1,
-                "\(status.rawValue) 应该恰好属于一段，实际属于 \(sections.count) 段"
+                binary.count, 1,
+                "\(status.rawValue) 在「进行中/已完成」中应恰好属于一段，实际属于 \(binary.count) 段"
             )
             let expected: OrdersListSection = status.isTerminal ? .completed : .active
-            XCTAssertEqual(sections.first, expected, "\(status.rawValue) 的归属与 isTerminal 不一致")
+            XCTAssertEqual(binary.first, expected, "\(status.rawValue) 的归属与 isTerminal 不一致")
         }
+        XCTAssertEqual(OrdersListSection.allCases, [.all, .active, .completed],
+                       "分段顺序按设计 13：全部 / 进行中 / 已完成")
     }
 
     /// 副标题在两段下必须给出不同文案（外壳传给 AppScreen 的就是它）。
@@ -258,7 +262,7 @@ final class OrdersListSnapshotTests: XCTestCase {
     /// 但代码不报错。这条把「拿到的是一句真文案」钉住。
     func testAllStringsAreResolved() {
         let strings = OrdersListCopy.allStrings
-        XCTAssertEqual(strings.count, 9, "文案条数变了：增删层都要同步更新这条断言")
+        XCTAssertEqual(strings.count, 17, "T920 文案条数 9→17（新增 listSubtitle、全部段、6 个中文状态胶囊标题）：增删层都要同步更新这条断言")
         for text in strings {
             XCTAssertFalse(text.isEmpty, "有一条文案解析成了空串")
             XCTAssertFalse(

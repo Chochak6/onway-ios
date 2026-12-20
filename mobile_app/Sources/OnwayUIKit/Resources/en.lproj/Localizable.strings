@@ -1068,6 +1068,8 @@
 	<string>Cash on delivery</string>
 	<key>order.detail.price.note</key>
 	<string>Onway does not process payment</string>
+	<key>order.detail.remark</key>
+	<string>Remark</string>
 	<key>order.detail.route.deliver</key>
 	<string>Deliver</string>
 	<key>order.detail.route.distance</key>
@@ -1076,6 +1078,14 @@
 	<string>Pick up</string>
 	<key>order.detail.route.window</key>
 	<string>Window</string>
+	<key>order.detail.sample.remark</key>
+	<string>Handle with care — glass inside</string>
+	<key>order.detail.sample.sender</key>
+	<string>蒙祖泽 · +60 12-345 6789</string>
+	<key>order.detail.sender</key>
+	<string>Sender</string>
+	<key>order.detail.subtitle</key>
+	<string>%1$@ · %2$@</string>
 	<key>order.status.accepted</key>
 	<string>Accepted</string>
 	<key>order.status.cancelled</key>
@@ -1088,6 +1098,8 @@
 	<string>Pending</string>
 	<key>order.status.pickedUp</key>
 	<string>Picked up</string>
+	<key>orders.chip.pending</key>
+	<string>Pending</string>
 	<key>orders.count.one</key>
 	<string>1 order</string>
 	<key>orders.count.other</key>
@@ -1096,6 +1108,8 @@
 	<string>Sent and carried orders will appear here.</string>
 	<key>orders.empty.title</key>
 	<string>No orders yet</string>
+	<key>orders.list.subtitle</key>
+	<string>All orders you send and carry</string>
 	<key>orders.note.arrivingToday</key>
 	<string>Arriving today, %@</string>
 	<key>orders.note.cancelled</key>
@@ -1112,6 +1126,8 @@
 	<string>Search orders</string>
 	<key>orders.segment.active</key>
 	<string>Active</string>
+	<key>orders.segment.all</key>
+	<string>All</string>
 	<key>orders.segment.completed</key>
 	<string>Completed</string>
 	<key>orders.timeline.actor.carrier</key>
@@ -1122,6 +1138,28 @@
 	<string>No records yet</string>
 	<key>orders.timeline.empty.message</key>
 	<string>Status changes will appear here.</string>
+	<key>orders.timeline.estimated.note</key>
+	<string>Please keep your phone reachable</string>
+	<key>orders.timeline.estimated.title</key>
+	<string>Estimated delivery</string>
+	<key>orders.timeline.note.accepted</key>
+	<string>%@ accepted this order</string>
+	<key>orders.timeline.note.acceptedFallback</key>
+	<string>Carrier accepted the order</string>
+	<key>orders.timeline.note.cancelledFallback</key>
+	<string>Order cancelled</string>
+	<key>orders.timeline.note.delivered</key>
+	<string>Parcel delivered</string>
+	<key>orders.timeline.note.inTransit</key>
+	<string>On the way to %@</string>
+	<key>orders.timeline.note.inTransitFallback</key>
+	<string>On the way to drop-off</string>
+	<key>orders.timeline.note.pickedUp</key>
+	<string>Parcel picked up at %@</string>
+	<key>orders.timeline.note.pickedUpFallback</key>
+	<string>Parcel picked up</string>
+	<key>orders.timeline.note.published</key>
+	<string>Request published</string>
 	<key>orders.timeline.noteFrom</key>
 	<string>Note from %@</string>
 	<key>orders.timeline.title</key>

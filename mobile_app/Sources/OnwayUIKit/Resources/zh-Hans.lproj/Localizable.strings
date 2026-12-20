@@ -1068,6 +1068,8 @@
 	<string>货到付款</string>
 	<key>order.detail.price.note</key>
 	<string>Onway 不经手支付</string>
+	<key>order.detail.remark</key>
+	<string>备注</string>
 	<key>order.detail.route.deliver</key>
 	<string>送达</string>
 	<key>order.detail.route.distance</key>
@@ -1076,6 +1078,14 @@
 	<string>取件</string>
 	<key>order.detail.route.window</key>
 	<string>时间窗</string>
+	<key>order.detail.sample.remark</key>
+	<string>小心轻放 — 内有玻璃</string>
+	<key>order.detail.sample.sender</key>
+	<string>蒙祖泽 · +60 12-345 6789</string>
+	<key>order.detail.sender</key>
+	<string>寄件人</string>
+	<key>order.detail.subtitle</key>
+	<string>%1$@ · %2$@</string>
 	<key>order.status.accepted</key>
 	<string>已接单</string>
 	<key>order.status.cancelled</key>
@@ -1088,6 +1098,8 @@
 	<string>待接单</string>
 	<key>order.status.pickedUp</key>
 	<string>已取件</string>
+	<key>orders.chip.pending</key>
+	<string>待处理</string>
 	<key>orders.count.one</key>
 	<string>1 个订单</string>
 	<key>orders.count.other</key>
@@ -1096,6 +1108,8 @@
 	<string>寄出及承运的订单将显示在此处。</string>
 	<key>orders.empty.title</key>
 	<string>暂无订单</string>
+	<key>orders.list.subtitle</key>
+	<string>你寄出与承运的全部订单</string>
 	<key>orders.note.arrivingToday</key>
 	<string>今日 %@ 送达</string>
 	<key>orders.note.cancelled</key>
@@ -1112,6 +1126,8 @@
 	<string>搜索订单</string>
 	<key>orders.segment.active</key>
 	<string>进行中</string>
+	<key>orders.segment.all</key>
+	<string>全部</string>
 	<key>orders.segment.completed</key>
 	<string>已完成</string>
 	<key>orders.timeline.actor.carrier</key>
@@ -1122,6 +1138,28 @@
 	<string>暂无记录</string>
 	<key>orders.timeline.empty.message</key>
 	<string>状态变更将显示在此处。</string>
+	<key>orders.timeline.estimated.note</key>
+	<string>请保持手机畅通</string>
+	<key>orders.timeline.estimated.title</key>
+	<string>预计送达</string>
+	<key>orders.timeline.note.accepted</key>
+	<string>%@ 接了这一单</string>
+	<key>orders.timeline.note.acceptedFallback</key>
+	<string>承运方已接单</string>
+	<key>orders.timeline.note.cancelledFallback</key>
+	<string>订单已取消</string>
+	<key>orders.timeline.note.delivered</key>
+	<string>包裹已送达</string>
+	<key>orders.timeline.note.inTransit</key>
+	<string>正在前往 %@</string>
+	<key>orders.timeline.note.inTransitFallback</key>
+	<string>正在前往送达地点</string>
+	<key>orders.timeline.note.pickedUp</key>
+	<string>%@ 已取到包裹</string>
+	<key>orders.timeline.note.pickedUpFallback</key>
+	<string>已取到包裹</string>
+	<key>orders.timeline.note.published</key>
+	<string>寄件请求已发布</string>
 	<key>orders.timeline.noteFrom</key>
 	<string>%@ 的备注</string>
 	<key>orders.timeline.title</key>

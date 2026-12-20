@@ -38,9 +38,24 @@ public enum TimelineCopy {
     }
 
     /// 本页所有可见文案（六态标题都算上）。
+    public static var estimatedTitle: String { L10n.text("orders.timeline.estimated.title") }
+    public static var estimatedNote: String { L10n.text("orders.timeline.estimated.note") }
+
+    public static func defaultNote(for status: OrderStatus) -> String {
+        switch status {
+        case .pending:   return L10n.text("orders.timeline.note.published")
+        case .accepted:  return L10n.text("orders.timeline.note.acceptedFallback")
+        case .pickedUp:  return L10n.text("orders.timeline.note.pickedUpFallback")
+        case .inTransit: return L10n.text("orders.timeline.note.inTransitFallback")
+        case .delivered: return L10n.text("orders.timeline.note.delivered")
+        case .cancelled: return L10n.text("orders.timeline.note.cancelledFallback")
+        }
+    }
+
     public static var allStrings: [String] {
-        var strings = [title, emptyTitle, emptyMessage, noteFrom("Sample")]
+        var strings = [title, emptyTitle, emptyMessage, noteFrom("Sample"), estimatedTitle, estimatedNote]
         strings += OrderStatus.allCases.map { eventTitle(for: $0) }
+        strings += OrderStatus.allCases.map(defaultNote(for:))
         return strings
     }
 }
@@ -56,23 +71,32 @@ public struct TimelineContent: View {
 
     private let actorName: (String) -> String?
 
+    private let estimatedArrival: String?
+
     // MARK: 初始化
 
     public init(
         events: [StatusHistoryEvent],
-        actorName: @escaping (String) -> String? = { _ in nil }
+        actorName: @escaping (String) -> String? = { _ in nil },
+        estimatedArrival: String? = nil
     ) {
         self.events = events
         self.actorName = actorName
+        self.estimatedArrival = estimatedArrival
     }
 
     // MARK: - 派生
 
     private var orderedEvents: [StatusHistoryEvent] {
         events.sorted { lhs, rhs in
-            if lhs.at != rhs.at { return lhs.at > rhs.at }
-            return lhs.toStatus.rawValue > rhs.toStatus.rawValue
+            if lhs.at != rhs.at { return lhs.at < rhs.at }
+            return lhs.toStatus.rawValue < rhs.toStatus.rawValue
         }
+    }
+
+    private var showsEstimated: Bool {
+        guard let estimatedArrival, !estimatedArrival.isEmpty else { return false }
+        return orderedEvents.last?.toStatus == .inTransit
     }
 
     // MARK: - Body
@@ -97,8 +121,11 @@ public struct TimelineContent: View {
                     row(
                         items[index],
                         index: index,
-                        isLast: index == items.count - 1
+                        isLast: index == items.count - 1 && !showsEstimated
                     )
+                }
+                if showsEstimated, let estimatedArrival {
+                    estimatedRow(time: estimatedArrival)
                 }
             }
         }
@@ -107,30 +134,30 @@ public struct TimelineContent: View {
     // MARK: - 单行
 
     private func row(_ event: StatusHistoryEvent, index: Int, isLast: Bool) -> some View {
-        let isLatest = index == 0
-
-        return HStack(alignment: .top, spacing: AppSpacing.sm) {
-            rail(for: event, isLatest: isLatest, isLast: isLast)
+        HStack(alignment: .top, spacing: AppSpacing.sm) {
+            rail(isLast: isLast)
 
             VStack(alignment: .leading, spacing: AppSpacing.xs) {
                 HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
                     Text(TimelineCopy.eventTitle(for: event.toStatus))
-                        .font(isLatest ? AppFont.headline : AppFont.body)
+                        .appGlassType(.t15)
+                        .fontWeight(.semibold)
                         .foregroundStyle(AppGlassColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
 
                     Spacer(minLength: AppSpacing.sm)
 
                     Text(Self.timeText(event.at))
-                        .font(AppFont.caption)
+                        .appGlassType(.t13)
                         .foregroundStyle(AppGlassColor.ink2)
                         .monospacedDigit()
                         .lineLimit(1)
                 }
 
-                if let note = event.note, !note.isEmpty {
-                    noteBlock(note, actorId: event.actorId)
-                }
+                Text(subtitleText(for: event))
+                    .appGlassType(.t13)
+                    .foregroundStyle(AppGlassColor.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.bottom, isLast ? 0 : AppSpacing.lg)
         }
@@ -138,22 +165,24 @@ public struct TimelineContent: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func rail(
-        for event: StatusHistoryEvent,
-        isLatest: Bool,
-        isLast: Bool
-    ) -> some View {
+    private func subtitleText(for event: StatusHistoryEvent) -> String {
+        if let note = event.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
+            return note
+        }
+        return TimelineCopy.defaultNote(for: event.toStatus)
+    }
+
+    private func rail(isLast: Bool) -> some View {
         VStack(spacing: 0) {
-            AppGlyphView(Self.glyph(for: event.toStatus), size: 13, weight: .semibold)
-                .font(AppFont.caption.weight(AppIcon.weightSmall))
-                .foregroundStyle(isLatest ? AppGlassColor.teal : AppGlassColor.ink2)
+            Circle()
+                .fill(AppGlassColor.teal)
+                .frame(width: 8, height: 8)
                 .frame(width: Self.dotSize, height: Self.dotSize)
-                .background(AppGlassColor.soft, in: Circle())
                 .accessibilityHidden(true)
 
             if !isLast {
                 Rectangle()
-                    .fill(AppGlassColor.strip)
+                    .fill(AppGlassColor.teal)
                     .frame(width: AppStroke.hairline)
                     .frame(maxHeight: .infinity)
                     .accessibilityHidden(true)
@@ -162,20 +191,35 @@ public struct TimelineContent: View {
         .frame(width: Self.dotSize)
     }
 
-    /// 备注块：署名（可选）+ 正文。
-    @ViewBuilder
-    private func noteBlock(_ note: String, actorId: String) -> some View {
-        VStack(alignment: .leading, spacing: AppSpacing.xs) {
-            if let name = actorName(actorId), !name.isEmpty {
-                Text(TimelineCopy.noteFrom(name))
-                    .font(AppFont.captionSmall)
+    private func estimatedRow(time: String) -> some View {
+        HStack(alignment: .top, spacing: AppSpacing.sm) {
+            Circle()
+                .fill(AppGlassColor.strip)
+                .frame(width: 8, height: 8)
+                .frame(width: Self.dotSize, height: Self.dotSize)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+                    Text(TimelineCopy.estimatedTitle)
+                        .appGlassType(.t15)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(AppGlassColor.ink2)
+                    Spacer(minLength: AppSpacing.sm)
+                    Text(time)
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.ink3)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+                Text(TimelineCopy.estimatedNote)
+                    .appGlassType(.t13)
                     .foregroundStyle(AppGlassColor.ink3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text(note)
-                .font(AppFont.caption)
-                .foregroundStyle(AppGlassColor.ink2)
-                .fixedSize(horizontal: false, vertical: true)
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - 时间格式
@@ -224,17 +268,20 @@ public struct TimelineView: View {
     private let cargoSummary: String?
     private let events: [StatusHistoryEvent]
     private let actorName: (String) -> String?
+    private let estimatedArrival: String?
 
     public init(
         orderId: String,
         cargoSummary: String? = nil,
         events: [StatusHistoryEvent],
-        actorName: @escaping (String) -> String? = { _ in nil }
+        actorName: @escaping (String) -> String? = { _ in nil },
+        estimatedArrival: String? = nil
     ) {
         self.orderId = orderId
         self.cargoSummary = cargoSummary
         self.events = events
         self.actorName = actorName
+        self.estimatedArrival = estimatedArrival
     }
 
     public var body: some View {
@@ -243,7 +290,7 @@ public struct TimelineView: View {
             subtitle: subtitle,
             showsBack: true,
             content: {
-                TimelineContent(events: events, actorName: actorName)
+                TimelineContent(events: events, actorName: actorName, estimatedArrival: estimatedArrival)
             }
         )
     }
@@ -324,7 +371,9 @@ public enum TimelineDemoHistory {
         for status: OrderStatus,
         orderId: String,
         cancelledFrom: OrderStatus = .pending,
-        cancelReason: CancelOrderReason = .planChanged
+        cancelReason: CancelOrderReason = .planChanged,
+        pickup: String? = nil,
+        dropoff: String? = nil
     ) -> [StatusHistoryEvent] {
         let reference = TimelineSample.reference
         return specs(for: status, cancelledFrom: cancelledFrom, cancelReason: cancelReason).map { spec in
@@ -334,8 +383,33 @@ public enum TimelineDemoHistory {
                 toStatus: spec.to,
                 actorId: actorId(for: spec.to),
                 at: reference.addingTimeInterval(TimeInterval(-spec.minutesAgo * 60)),
-                note: spec.noteKey.map { L10n.text($0) }
+                note: noteText(for: spec, pickup: pickup, dropoff: dropoff)
             )
+        }
+    }
+
+    private static func noteText(for spec: Spec, pickup: String?, dropoff: String?) -> String {
+        if let key = spec.noteKey { return L10n.text(key) }
+        switch spec.to {
+        case .pending:
+            return L10n.text("orders.timeline.note.published")
+        case .accepted:
+            let actor = TimelineSample.actorName("carrier-1") ?? "Amir Rahman"
+            return String(format: L10n.text("orders.timeline.note.accepted"), actor)
+        case .pickedUp:
+            if let pickup, !pickup.isEmpty {
+                return String(format: L10n.text("orders.timeline.note.pickedUp"), pickup)
+            }
+            return L10n.text("orders.timeline.note.pickedUpFallback")
+        case .inTransit:
+            if let dropoff, !dropoff.isEmpty {
+                return String(format: L10n.text("orders.timeline.note.inTransit"), dropoff)
+            }
+            return L10n.text("orders.timeline.note.inTransitFallback")
+        case .delivered:
+            return L10n.text("orders.timeline.note.delivered")
+        case .cancelled:
+            return L10n.text("orders.timeline.note.cancelledFallback")
         }
     }
 

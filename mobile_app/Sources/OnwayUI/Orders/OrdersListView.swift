@@ -47,7 +47,7 @@ struct OrdersGlassScreen<Trailing: View, Content: View>: View {
                 }
                 .padding(.horizontal, AppSpacing.pageHorizontal)
                 .padding(.top, AppSpacing.xs)
-                .padding(.bottom, AppSpacing.xxl * 2)
+                .padding(.bottom, AppSpacing.xxl * 3)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.hidden)
@@ -62,19 +62,22 @@ import OnwayData
 import OnwayDomain
 import OnwayUIKit
 
-// MARK: - 分段（Active / Completed）
+// MARK: - 分段（All / Active / Completed）
 
-/// 订单列表的两段。
+/// 订单列表的三段（T920：新增 `.all` = 全部订单，设计 13；默认仍是 `.active` 进行中）。
 public enum OrdersListSection: String, CaseIterable, Hashable, Sendable {
 
+    /// 全部：进行中 + 已完成/已取消。
+    case all
     /// 进行中：`pending` / `accepted` / `pickedUp` / `inTransit`
     case active
     /// 已完成：`delivered` / `cancelled`
     case completed
 
-    /// 段标签走 L10n，不写英文字面量。
+    /// 段标签走 L10n，不写英文字面量。声明顺序即分段顺序：全部 / 进行中 / 已完成。
     public var titleKey: String {
         switch self {
+        case .all:       return "orders.segment.all"
         case .active:    return "orders.segment.active"
         case .completed: return "orders.segment.completed"
         }
@@ -84,15 +87,17 @@ public enum OrdersListSection: String, CaseIterable, Hashable, Sendable {
 
     /// 某个状态属于本段吗。
     public func contains(_ status: OrderStatus) -> Bool {
-        switch status.listSection {
-        case .active:    return self == .active
-        case .completed: return self == .completed
+        switch self {
+        case .all:       return true
+        case .active:    return status.listSection == .active
+        case .completed: return status.listSection == .completed
         }
     }
 
     /// 本段对应需要查询哪几个 `OrderGroup`。
     public var queryGroups: [OrderGroup] {
         switch self {
+        case .all:       return [.pending, .active, .completed]
         case .active:    return [.pending, .active]
         case .completed: return [.completed]
         }
@@ -293,10 +298,19 @@ public enum OrdersListSampleData {
         let base = allOrders.filter { section.contains($0.status) }
         guard !cancelledIds.isEmpty else { return base }
         if section == .active {
+            // Active 只剔除（已取消单改在 Completed / All 出现）。
             return base.filter { !cancelledIds.contains($0.id) }
         }
-        // Completed：静态样本中已含的 id 不重复追加（如 GP-2540 本来就是 cancelled 样本）。
-        let existing = Set(base.map(\.id))
+        // `.all`：先把已取消单的旧状态行（如 GP-2609 accepted）拿掉，再由下面统一补 `.cancelled` 行；
+        // `.completed`：base 是静态 Completed 两单（GP-2571 delivered / GP-2540 cancelled），原样保留。
+        let keptBase: [OrdersListOrder]
+        if section == .all {
+            keptBase = base.filter { !(cancelledIds.contains($0.id) && $0.status != .cancelled) }
+        } else {
+            keptBase = base
+        }
+        // 静态样本中已含的 id 不重复追加（如 GP-2540 本来就是 cancelled 样本）。
+        let existing = Set(keptBase.map(\.id))
         let cancelledRows = allOrders
             .filter { cancelledIds.contains($0.id) && !existing.contains($0.id) }
             .map { row in
@@ -314,7 +328,7 @@ public enum OrdersListSampleData {
                     amount: row.amount
                 )
             }
-        return base + cancelledRows
+        return keptBase + cancelledRows
     }
 }
 
@@ -335,6 +349,21 @@ public enum OrdersListCopy {
             : L10n.text("orders.count.other", [count])
     }
 
+    /// 副标题：设计 13 的固定句「你寄出与承运的全部订单」（不再用计数代替）。
+    public static var listSubtitle: String { L10n.text("orders.list.subtitle") }
+
+    /// 订单卡状态胶囊文案：中文（设计 13）。终态沿用 order.status.*；待处理用 T920 新增 key。
+    public static func statusChipTitle(_ status: OrderStatus) -> String {
+        switch status {
+        case .pending:   return L10n.text("orders.chip.pending")
+        case .accepted:  return L10n.text("order.status.accepted")
+        case .pickedUp:  return L10n.text("order.status.pickedUp")
+        case .inTransit: return L10n.text("order.status.inTransit")
+        case .delivered: return L10n.text("order.status.delivered")
+        case .cancelled: return L10n.text("order.status.cancelled")
+        }
+    }
+
     /// 空态标题。
     public static var emptyTitle: String { L10n.text("orders.empty.title") }
 
@@ -349,11 +378,13 @@ public enum OrdersListCopy {
             countSubtitle(0),
             countSubtitle(1),
             countSubtitle(2),
+            listSubtitle,
+            OrdersListSection.all.title,
             OrdersListSection.active.title,
             OrdersListSection.completed.title,
             emptyTitle,
             emptyMessage,
-        ]
+        ] + OrderStatus.allCases.map(statusChipTitle)
     }
 }
 
@@ -416,14 +447,15 @@ public struct OrdersListContent: View {
         .padding(.top, AppSpacing.xl)
     }
 
-    // MARK: 订单卡（设计图的四行）
+    // MARK: 订单卡（设计 13：中文描边胶囊 + 单号 → 货名·重量 + 金额 → 路线）
 
     private func orderCard(_ order: OrdersListOrder) -> some View {
         AppPlainButton(action: { onSelectOrder(order.id) }) {
             CardContainer(glass: .glass) {
                 VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                    HStack(spacing: AppSpacing.sm) {
-                        StatusChip(status: order.status, hasCandidates: order.hasCandidates)
+                    // 1. 中文状态胶囊（teal 描边） + 单号（等宽、右）
+                    HStack(alignment: .center, spacing: AppSpacing.sm) {
+                        OrdersStatusChip(status: order.status)
                         Spacer(minLength: AppSpacing.sm)
                         Text(order.id)
                             .font(AppFont.caption)
@@ -431,63 +463,28 @@ public struct OrdersListContent: View {
                             .monospacedDigit()
                     }
 
-                    HStack(spacing: AppSpacing.xs) {
-                        Text(order.cargo)
-                            .font(AppFont.body.weight(.medium))
+                    // 2. 货物 · 重量（左，粗） —— 金额（右，粗；设计 13：金额在卡片右上）
+                    HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+                        Text("\(order.cargo) · \(order.weight)")
+                            .appGlassType(.t17)
                             .foregroundStyle(AppGlassColor.ink)
-                            .lineLimit(1)
-                        Text("·")
-                            .font(AppFont.subheadline)
-                            .foregroundStyle(AppGlassColor.ink3)
-                            .accessibilityHidden(true)
-                        Text(order.weight)
-                            .font(AppFont.subheadline)
-                            .foregroundStyle(AppGlassColor.ink2)
-                            .lineLimit(1)
-                        Spacer(minLength: AppSpacing.sm)
-                        ServiceTypeBadge(order.serviceType)
-                    }
-
-                    routeRow(pickup: order.pickup, dropoff: order.dropoff)
-
-                    Divider().overlay(AppGlassColor.strip)
-
-                    HStack(spacing: AppSpacing.sm) {
-                        Text(order.note.text)
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppGlassColor.ink2)
                             .lineLimit(1)
                         Spacer(minLength: AppSpacing.sm)
                         Text(order.amountText)
-                            .font(AppFont.subheadline.weight(.semibold))
+                            .appGlassType(.t17)
                             .foregroundStyle(AppGlassColor.ink)
                             .monospacedDigit()
+                            .lineLimit(1)
                     }
+
+                    // 3. 路线（小字、灰；设计 13 无服务类型/时间副行）
+                    Text("\(order.pickup) → \(order.dropoff)")
+                        .appGlassType(.t13)
+                        .foregroundStyle(AppGlassColor.ink2)
+                        .lineLimit(1)
                 }
             }
             .contentShape(Rectangle())
-        }
-    }
-
-    private func routeRow(pickup: String, dropoff: String) -> some View {
-        HStack(spacing: AppSpacing.xs) {
-            AppGlyphView(.pickup, size: 12, weight: .regular)
-                .font(AppFont.captionSmall)
-                .foregroundStyle(AppGlassColor.ink3)
-                .accessibilityHidden(true)
-            Text(pickup)
-                .font(AppFont.caption)
-                .foregroundStyle(AppGlassColor.ink2)
-                .lineLimit(1)
-            AppGlyphView(.chevronRight, size: 12, weight: .regular)
-                .font(AppFont.captionSmall)
-                .foregroundStyle(AppGlassColor.ink3)
-                .accessibilityHidden(true)
-            Text(dropoff)
-                .font(AppFont.caption)
-                .foregroundStyle(AppGlassColor.ink2)
-                .lineLimit(1)
-            Spacer(minLength: 0)
         }
     }
 }
@@ -557,10 +554,23 @@ struct OrdersListGlassScreen: View {
                 for: status,
                 orderId: orderId,
                 cancelledFrom: from,
-                cancelReason: reason
+                cancelReason: reason,
+                pickup: order.pickup,
+                dropoff: order.dropoff
             )
         }
-        return TimelineDemoHistory.events(for: status, orderId: orderId)
+        return TimelineDemoHistory.events(
+            for: status,
+            orderId: orderId,
+            pickup: order.pickup,
+            dropoff: order.dropoff
+        )
+    }
+
+    private func estimatedArrivalText(for orderId: String) -> String? {
+        guard let order = OrdersListSampleData.allOrders.first(where: { $0.id == orderId }),
+              case .arrivingToday(let at) = order.note else { return nil }
+        return at
     }
 
     private var searchAction: AppScreen<OrdersListContent, EmptyView>.BarAction {
@@ -676,7 +686,12 @@ struct OrdersListGlassScreen: View {
                 EmptyView()
             }
         case .orderTimeline(let id):
-            TimelineView(orderId: id, events: timelineEvents(for: id))
+            TimelineView(
+                orderId: id,
+                cargoSummary: OrdersListSampleData.allOrders.first(where: { $0.id == id })?.cargo,
+                events: timelineEvents(for: id),
+                estimatedArrival: estimatedArrivalText(for: id)
+            )
         case .editParcel(let orderId):
             SendParcelView(
                 initial: SendParcelDraft(
@@ -803,7 +818,7 @@ struct OrdersListGlassScreen: View {
         NavigationStack(path: $path) {
             OrdersGlassScreen(
                 title: OrdersListCopy.title,
-                subtitle: OrdersListCopy.countSubtitle(orders.count),
+                subtitle: OrdersListCopy.listSubtitle,
                 trailing: {
                     // T863：右上搜索仍保留原回调 onSearch，换玻璃圆钮。
                     AppIconButton(
@@ -1048,5 +1063,36 @@ private struct OrdersListPreviewStage<Content: View>: View {
             section: .active,
             orders: OrdersListSampleData.orders(in: .active)
         )
+    }
+}
+
+// MARK: - T920：订单状态胶囊（设计 13，中文 + teal 描边 / 终态中性）
+
+/// 订单列表状态胶囊：进行中（pending/accepted/pickedUp/inTransit）= teal 字 + teal 描边 + soft 底；
+/// 终态（delivered/cancelled）= ink2 字 + strip 灰底。纯视觉，文案来自 `OrdersListCopy.statusChipTitle`。
+private struct OrdersStatusChip: View {
+
+    let status: OrderStatus
+
+    private var isInProgress: Bool { status.listSection == .active }
+
+    var body: some View {
+        Text(OrdersListCopy.statusChipTitle(status))
+            .appGlassType(.t13)
+            .fontWeight(.medium)
+            .foregroundStyle(isInProgress ? AppGlassColor.teal : AppGlassColor.ink2)
+            .padding(.horizontal, AppSpacing.sm + 2)
+            .padding(.vertical, AppSpacing.xs)
+            .background {
+                Capsule(style: .continuous)
+                    .fill(isInProgress ? AppGlassColor.soft : AppGlassColor.strip)
+            }
+            .overlay {
+                if isInProgress {
+                    Capsule(style: .continuous)
+                        .strokeBorder(AppGlassColor.teal, lineWidth: 1)
+                }
+            }
+            .fixedSize(horizontal: true, vertical: false)
     }
 }
