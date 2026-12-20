@@ -718,10 +718,20 @@ public struct HomeView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             AppFooterBar { homeFooter }
+                // T940：外层 MainTabView 的悬浮玻璃 TabBar 占位没传进 HomeView 的 safeAreaInset
+                // （T936 实测 Next/提示与浮条同一 y 带被压住）→ footer 自让出浮条占用。
+                .padding(.bottom, Self.glassTabBarClearance)
         }
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
+    }
+
+    /// T940：首页底栏要让给悬浮玻璃 TabBar 的底部空间 =
+    /// `AppGlassTabBar.height`（68）+ `bottomInset`（18）+ 与浮条的间距 `AppSpacing.sm`（8）。
+    /// 复用 `AppGlassTabBar` 既有常量（泛型类型用 `Int` 占位只为取静态常量）。
+    static var glassTabBarClearance: CGFloat {
+        AppGlassTabBar<Int>.height + AppGlassTabBar<Int>.bottomInset + AppSpacing.sm
     }
 
     /// T860：首页底部悬浮条（进行中小卡 / 承运匹配卡）。
@@ -729,6 +739,17 @@ public struct HomeView: View {
     private var homeFooter: some View {
         if submittedOrderId != nil {
             inProgressCard
+        }
+        // T922（设计 04/05）：寄件段「下一步」+ 空态提示固定贴底（TabBar 上方），不再紧跟寄送方式。
+        if segmentState == .send, submittedOrderId == nil {
+            HomeSendFooter(
+                pickup: pickupAddress,
+                dropoff: dropoffAddress,
+                onNext: {
+                    onSendEntry()
+                    path.append(.sendParcel)
+                }
+            )
         }
         if carryMatchingCardVisible, segmentState == .carry {
             CarryMatchingCard(draft: carryOrderDraft, onTap: { path.append(.carryAvailable) })

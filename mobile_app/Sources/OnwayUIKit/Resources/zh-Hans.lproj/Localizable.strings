@@ -856,6 +856,8 @@
 	<string>订单</string>
 	<key>home.title.send</key>
 	<string>寄件</string>
+	<key>home.title.send.subtitle</key>
+	<string>把包裹托给顺路的人</string>
 	<key>map.picker.back</key>
 	<string>返回</string>
 	<key>map.picker.confirm</key>
@@ -898,6 +900,8 @@
 	<string>交换取件点与送达点</string>
 	<key>map.picker.useCurrentLocation</key>
 	<string>使用当前位置</string>
+	<key>map.picker.usePlace</key>
+	<string>使用此地点</string>
 	<key>matches.action.request</key>
 	<string>请求</string>
 	<key>matches.action.requesting</key>

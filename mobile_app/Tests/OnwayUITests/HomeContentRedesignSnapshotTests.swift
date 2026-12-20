@@ -358,6 +358,71 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         )
     }
 
+    // MARK: - T940：底栏让位悬浮玻璃 TabBar
+
+    /// footer 自让的底部空间 = `AppGlassTabBar.height`(68) + `bottomInset`(18) + 间距 8 = 94，
+    /// 必须 ≥ 浮条自身占用（86），否则 Next/空态提示又会被压到浮条下面（T936 P1）。
+    func testHomeFooterClearsGlassTabBar() {
+        XCTAssertEqual(HomeView.glassTabBarClearance, AppGlassTabBar<Int>.height + AppGlassTabBar<Int>.bottomInset + AppSpacing.sm)
+        XCTAssertGreaterThanOrEqual(HomeView.glassTabBarClearance, AppGlassTabBar<Int>.height + AppGlassTabBar<Int>.bottomInset)
+        XCTAssertGreaterThan(HomeView.glassTabBarClearance, 0)
+    }
+
+    @MainActor
+    func testHomeViewFooterAppliesTabBarClearance() throws {
+        let body = try codeLines(of: "Sources/OnwayUI/Home/HomeView.swift").joined(separator: "\n")
+        XCTAssertTrue(body.contains("AppFooterBar { homeFooter }"))
+        XCTAssertTrue(body.contains(".padding(.bottom, Self.glassTabBarClearance)"))
+        XCTAssertTrue(body.contains("AppGlassTabBar<Int>.height + AppGlassTabBar<Int>.bottomInset + AppSpacing.sm"))
+        // 不得用散落魔法数撑开底栏（只用语义常量组合）
+        XCTAssertFalse(body.contains(".padding(.bottom, 86)"))
+        XCTAssertFalse(body.contains(".padding(.bottom, 94)"))
+    }
+
+    // MARK: - T922：Send 段底部固定条（HomeSendFooter）基线
+
+    private func footerStage(
+        pickup: HomeSendAddress = .samplePickup,
+        dropoff: HomeSendAddress = .sampleDropoff
+    ) -> some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            HomeSendFooter(pickup: pickup, dropoff: dropoff, onNext: {})
+                .padding(.horizontal, AppSpacing.pageHorizontal)
+                .padding(.bottom, AppSpacing.lg)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(AppGlassCanvas())
+    }
+
+    @MainActor
+    func testHomeSendFooterDefault() throws {
+        try SnapshotHarness.assert(
+            footerStage(),
+            name: "HomeSendFooter_default",
+            size: canvasSize
+        )
+    }
+
+    @MainActor
+    func testHomeSendFooterDefaultDark() throws {
+        try SnapshotHarness.assert(
+            footerStage(),
+            name: "HomeSendFooter_default_dark",
+            size: canvasSize,
+            scheme: .dark
+        )
+    }
+
+    @MainActor
+    func testHomeSendFooterEmptyShowsHint() throws {
+        try SnapshotHarness.assert(
+            footerStage(pickup: HomeSendAddress(name: ""), dropoff: HomeSendAddress(name: "")),
+            name: "HomeSendFooter_empty",
+            size: canvasSize
+        )
+    }
+
     // MARK: - HomeContent 源码结构（只留地址卡 + Next，无旧 Send 段内容）
 
     @MainActor
@@ -380,8 +445,11 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             "private func contactRow(",
             "private func mapButton(",
             "private var sendAsRow: some View",
-            "private var nextButton: some View",
+            // T922（设计 04/05）：Next 移到固定底栏 HomeSendFooter（HomeView 的 safeAreaInset）；
+            // 标题下加副标；分段改纯文字（设计无图标）。
+            "public struct HomeSendFooter: View",
             "AppButton(HomeCopy.nextTitle, style: .primary, glass: true)",
+            "Text(HomeCopy.pageSubtitle)",
             "AppSegmentedControl(",
             // T860 玻璃化：页面大标题 + 分段玻璃档 + 图标走 AppGlyphView
             "private var titleBlock: some View",
@@ -413,16 +481,17 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         // 分段控件仍在：Send/Carry（沿用 T731 之前的 HomeSegment）+ Send as 走 SendServiceMode
         XCTAssertTrue(body.contains("options: HomeSegment.allCases.map"))
         XCTAssertTrue(body.contains("options: SendServiceMode.allCases.map"))
-        // T733 复审：两处分段都带图标（定稿 01 帧：包裹 / 货车），走 AppIcon 既有登记名
-        XCTAssertTrue(body.contains("icon: $0 == .send ? AppIcon.Cargo.box : AppIcon.Vehicle.van"))
-        XCTAssertTrue(body.contains("icon: $0 == .pooled ? AppIcon.Cargo.box : AppIcon.Vehicle.van"))
+        // T922（设计 04/05 对照）：设计的分段是纯文字 → 段选项不再带 icon（无箱/卡车图标）。
+        XCTAssertFalse(body.contains("icon: $0 == .send ? AppIcon.Cargo.box : AppIcon.Vehicle.van"))
+        XCTAssertFalse(body.contains("icon: $0 == .pooled ? AppIcon.Cargo.box : AppIcon.Vehicle.van"))
         // 幂等：sendContent 只有地址卡 + Next 两个子视图（无第三个块）
         // T760：Send 段从「addressCard + nextButton」改成「addressSection + nextButton」，
         // addressSection 内部是 inset-grouped 分组（P/互换/D/Send as 四行）。
         let sendSlice = try slice(lines, from: "private var sendContent: some View", to: "private var addressSection: some View")
         let sendText = sendSlice.joined(separator: "\n")
         XCTAssertTrue(sendText.contains("addressSection"))
-        XCTAssertTrue(sendText.contains("nextButton"))
+        // T922：Next 已移出 sendContent（固定底栏 HomeSendFooter），不再紧跟寄送方式。
+        XCTAssertFalse(sendText.contains("nextButton"))
         XCTAssertFalse(sendText.contains("carousel"))
         XCTAssertFalse(sendText.contains("Spacer()"))
     }
@@ -452,7 +521,7 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         // 地名/区域 fixedSize 至少出现 3 处（pickup name/region 与 dropoff name/region 共用同一函数两次出现）
         XCTAssertGreaterThanOrEqual(body.components(separatedBy: ".fixedSize(horizontal: false, vertical: true)").count - 1, 3)
         // 主按钮不做压缩/截断
-        let nextSlice = try slice(lines, from: "private var nextButton: some View", to: "private func trimmed(")
+        let nextSlice = try slice(lines, from: "public struct HomeSendFooter: View", to: "extension HomeContent where CarryContent == EmptyView")
         XCTAssertFalse(nextSlice.joined(separator: "\n").contains(".lineLimit("), "Next 按钮文案不截断")
         XCTAssertFalse(nextSlice.joined(separator: "\n").contains(".minimumScaleFactor("), "Next 按钮不缩字")
     }
@@ -498,6 +567,9 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             "scrollBounceBehavior(.basedOnSize)",
             "if submittedOrderId != nil",
             "inProgressCard",
+            // T922（设计 04/05）：寄件段「下一步」固定底栏（TabBar 上方）。
+            "HomeSendFooter(",
+            "if segmentState == .send, submittedOrderId == nil",
         ] {
             XCTAssertTrue(body.contains(expected), "HomeView.swift 缺 \(expected)")
         }

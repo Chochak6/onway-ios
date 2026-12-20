@@ -6960,6 +6960,22 @@
         }
       }
     },
+    "home.title.send.subtitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hand your parcel to someone headed the same way."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把包裹托给顺路的人"
+          }
+        }
+      }
+    },
     "map.picker.back": {
       "extractionState": "manual",
       "localizations": {
@@ -7308,6 +7324,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用当前位置"
+          }
+        }
+      }
+    },
+    "map.picker.usePlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this place"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用此地点"
           }
         }
       }
