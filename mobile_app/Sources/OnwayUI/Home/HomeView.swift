@@ -1225,8 +1225,13 @@ public struct HomeView: View {
             allOrdersView
         case .savedRoutes:
             SavedRoutesLoader(repository: routes)
+                // T938：Home 栈 destination 层显式发浮条隐藏偏好（T931 实测：只挂在
+                // SavedRoutesView 内部时该路径偏好未传到 MainTabView）。子页内仍保留同名 modifier。
+                .modifier(HidesTabBarOnPush())
         case .history:
             HistoryView(orders: OrdersListSampleData.orders(in: .completed))
+                // T938：同上 —— Home 栈推入的历史页也要收起悬浮玻璃浮条。
+                .modifier(HidesTabBarOnPush())
         }
     }
 

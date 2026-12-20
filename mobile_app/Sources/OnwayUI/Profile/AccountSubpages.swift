@@ -124,6 +124,9 @@ struct AccountGlassScreen<Content: View>: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .modifier(GlassNavBarHiddenModifier())
+        // T918：推入页收起 MainTabView 的悬浮玻璃 TabBar（AppTabBarHiddenKey 偏好；T747 口径）。
+        // 返回根页后本页出栈 → 偏好消失，根页浮条自动恢复（根页 ProfileView 不挂这个）。
+        .modifier(HidesTabBarOnPush())
     }
 }
 
@@ -133,6 +136,8 @@ struct AccountGlassScreen<Content: View>: View {
 public struct OrderHistoryPage: View {
 
     @State private var section: OrdersListSection = .active
+    /// T918：点订单卡 → 进该单详情（push 到「我的」栈；返回后 `section` 状态仍在 → 留在原分段）。
+    @State private var selectedOrderId: String?
 
     public init() {}
 
@@ -147,10 +152,17 @@ public struct OrderHistoryPage: View {
                     section: section,
                     orders: OrdersListSampleData.orders(in: section),
                     onSelectSection: { section = $0 },
-                    onSelectOrder: { _ in }
+                    // T918：原为空实现导致订单卡是死按钮 → 现在 push 该订单详情。
+                    onSelectOrder: { selectedOrderId = $0 }
                 )
             }
         )
+        .navigationDestination(item: $selectedOrderId) { orderId in
+            // 复用订单详情页（自带玻璃页头/返回圆钮 → dismiss 回到本子页）。
+            // HidesTabBarOnPush：详情页也继续收起浮条；返回本子页仍收起（本子页自己也有偏好）。
+            OrderDetailView(detail: OrderDetailSampleData.detail(for: orderId))
+                .modifier(HidesTabBarOnPush())
+        }
     }
 }
 
