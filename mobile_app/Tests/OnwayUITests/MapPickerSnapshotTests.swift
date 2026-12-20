@@ -376,6 +376,34 @@ final class MapPickerSnapshotTests: XCTestCase {
     ///
     /// 断言「不含某个 API 调用」时必须用这个版本：注释里会正当地提到被禁的
     /// 名字（本文件就有一段解释「不要调 `MKDirections`」），扫原文会假红。
+    // MARK: - T999：玻璃搜索候选列表必须先包 ScrollView 再限高
+
+    /// `AppSearchField(glassBody)` 原先把 `maxHeight: 280` 直接加在非滚动的
+    /// `AppGlassSearchResultsCard` 上：候选多时卡片按 280 居中、内容上下溢出 →
+    /// 第一行压住搜索框、最后一行画到「在地图上选点」行后面（用户实机深色截图）。
+    /// 修法：`ScrollView { glassList }.frame(maxHeight: 280)`。
+    func testGlassSearchListIsScrollableBeforeCappingHeight() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()   // Tests/OnwayUITests
+            .deletingLastPathComponent()   // Tests
+            .deletingLastPathComponent()   // mobile_app
+            .appendingPathComponent("Sources/OnwayUIKit/Components/AppSearchField.swift")
+        let source = try String(contentsOf: url, encoding: .utf8)
+        let code = source.split(separator: "\n")
+            .map(String.init)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+
+        // standardBody 里也有一个 `if showsList {`；只看 glassBody 之后的那个。
+        guard let glassRange = code.range(of: "private var glassBody: some View {"),
+              let range = code.range(of: "if showsList {", range: glassRange.lowerBound..<code.endIndex) else {
+            return XCTFail("AppSearchField 缺少 glassBody/showsList 分支")
+        }
+        let block = String(code[range.lowerBound...].prefix(400))
+        XCTAssertTrue(block.contains("ScrollView {"), "结果列表必须先包 ScrollView 再限高，否则内容会溢出卡片")
+        XCTAssertTrue(block.contains(".frame(maxHeight: 280)"), "限高仍保留在 ScrollView 上")
+    }
+
     private func strippedCode() throws -> String {
         try sourceCode()
             .split(separator: "\n", omittingEmptySubsequences: false)

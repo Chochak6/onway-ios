@@ -224,35 +224,6 @@ final class T870GlassFeedbackSearchSnapshotTests: XCTestCase {
         )
     }
 
-    /// T999：多候选时结果列表必须装在 ScrollView 里再限高。
-    /// 原写法把 `maxHeight: 280` 直接加在非滚动的 `AppGlassSearchResultsCard` 上：卡片理想高度
-    /// 大于 280 时 `.frame(maxHeight:)` 会把内容居中并在**上下两侧**溢出 → 第一行压住搜索框、
-    /// 最后一行画到「在地图上选点」行后面（用户实机深色截图）。
-    /// （像素基线拍不到 ScrollView 内容：`ImageRenderer` 不布局滚动内容，故这里做源码结构断言。）
-    func testSearchFieldGlassListIsScrollableBeforeCappingHeight() throws {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()   // Tests/OnwayUIKitTests
-            .deletingLastPathComponent()   // Tests
-            .deletingLastPathComponent()   // mobile_app
-            .appendingPathComponent("Sources/OnwayUIKit/Components/AppSearchField.swift")
-        let source = try String(contentsOf: url, encoding: .utf8)
-        let code = source.split(separator: "\n")
-            .map(String.init)
-            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
-            .joined(separator: "\n")
-
-        // standardBody 里也有一个 `if showsList {`；只看 glassBody 之后的那个。
-        guard let glassRange = code.range(of: "private var glassBody: some View {"),
-              let range = code.range(of: "if showsList {", range: glassRange.lowerBound..<code.endIndex) else {
-            return XCTFail("AppSearchField 缺少 glassBody/showsList 分支")
-        }
-        let block = String(code[range.lowerBound...].prefix(400))
-        XCTAssertTrue(block.contains("ScrollView {"), "结果列表必须先包 ScrollView 再限高，否则内容会溢出卡片")
-        XCTAssertTrue(block.contains(".frame(maxHeight: 280)"), "限高仍保留在 ScrollView 上")
-        XCTAssertFalse(block.contains("glassList\n                    .padding(.top, AppSpacing.sm)\n                    .frame(maxHeight: 280)"),
-                       "不得把 maxHeight 直接加在非滚动的结果卡上")
-    }
-
     // MARK: - AppGlassSearchMessageCard（15-search「空结果」）
 
     @MainActor
