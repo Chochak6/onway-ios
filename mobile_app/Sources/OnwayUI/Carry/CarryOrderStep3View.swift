@@ -42,6 +42,19 @@ enum CarryOrderDisplay {
         }
     }
 
+    /// 出发时间展示（T958 · 设计 25 时间窗）：`.exact` → 单时刻；`.window` → 「最早 – 最晚」区间
+    /// （两端都有值时）。时间段模式下只显示最早时刻会丢掉用户设的「最晚」，窗口就看不全了。
+    static func departureText(_ draft: CarryOrderDraft) -> String {
+        switch draft.timeMode {
+        case .exact:
+            return dateTimeText(draft.exact)
+        case .window:
+            let lower = dateTimeText(draft.earliest)
+            guard draft.earliest != nil, draft.latest != nil else { return lower }
+            return "\(lower) – \(dateTimeText(draft.latest))"
+        }
+    }
+
     /// 日期+时间（本地化模板，如 zh `12月12日 15:00` / en `Dec 12, 3:00 PM`）。
     static func dateTimeText(_ date: Date?) -> String {
         guard let date else { return dash }
@@ -253,7 +266,8 @@ public struct CarryOrderStep3Content: View {
                 )
                 detailRow(
                     label: CarryOrderCopy.departureTimeLabel,
-                    value: CarryOrderDisplay.dateTimeText(CarryOrderDisplay.departureMoment(draft))
+                    // T958：时间段模式显示「最早 – 最晚」窗口；预约模式仍单时刻。
+                    value: CarryOrderDisplay.departureText(draft)
                 )
 
                 AppFormDivider(glass: true)
