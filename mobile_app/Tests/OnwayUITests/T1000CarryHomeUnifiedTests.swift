@@ -110,7 +110,9 @@ final class T1000CarryHomeUnifiedTests: XCTestCase {
         // 徽章 / 两行式 / 地图钮 / 玻璃卡，与寄件同款度量。
         XCTAssertTrue(carry.contains("Circle().fill(isOrigin ? AppGlassColor.soft : AppGlassColor.teal)"), "P/D 圆徽章")
         XCTAssertTrue(carry.contains("static let badgeSize: CGFloat = 28"), "徽章 28（与寄件 markSize 同款）")
-        XCTAssertTrue(carry.contains("static let tileMinHeight: CGFloat = 92"), "地址卡最小高 92（与寄件同款）")
+        // T1005：与寄件同尺寸 —— 不设最小高度（内容撑高）；寄件 addressTile 也没有 minHeight。
+        XCTAssertFalse(carry.contains("tileMinHeight"), "承运地址卡不得再有 minHeight 92（比寄件大 26pt）")
+        XCTAssertFalse(carry.contains("minHeight:"), "承运地址卡外层与寄件逐字同款：只撑满宽度")
         XCTAssertTrue(carry.contains(".glassSurface(.glass, radius: AppGlassRadius.card)"), "地址卡玻璃底")
         XCTAssertTrue(carry.contains("AppGlyphView(.map, size: Metrics.mapIconSize"), "地图钮")
         XCTAssertTrue(carry.contains("static let swapSize: CGFloat = 36"), "互换圆钮 36（与寄件同款）")
