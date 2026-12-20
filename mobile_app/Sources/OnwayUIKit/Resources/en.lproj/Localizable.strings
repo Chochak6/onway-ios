@@ -1006,6 +1006,14 @@
 	<string>Support</string>
 	<key>me.settings.comingSoon</key>
 	<string>Coming soon</string>
+	<key>me.signOut.cancel</key>
+	<string>Cancel</string>
+	<key>me.signOut.confirm</key>
+	<string>Sign out</string>
+	<key>me.signOut.message</key>
+	<string>You will need to sign in again.</string>
+	<key>me.signOut.title</key>
+	<string>Sign out?</string>
 	<key>me.stat.completed</key>
 	<string>Completed</string>
 	<key>me.stat.rating</key>

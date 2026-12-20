@@ -1006,6 +1006,14 @@
 	<string>支持</string>
 	<key>me.settings.comingSoon</key>
 	<string>即将上线</string>
+	<key>me.signOut.cancel</key>
+	<string>取消</string>
+	<key>me.signOut.confirm</key>
+	<string>退出登录</string>
+	<key>me.signOut.message</key>
+	<string>退出后需重新登录。</string>
+	<key>me.signOut.title</key>
+	<string>退出登录？</string>
 	<key>me.stat.completed</key>
 	<string>已完成</string>
 	<key>me.stat.rating</key>

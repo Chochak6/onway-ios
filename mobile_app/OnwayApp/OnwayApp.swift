@@ -93,7 +93,7 @@ struct RootView: View {
             //
             // 外面不再套 NavigationStack——每个 Tab 自己的页面（HomeView 等）
             // 内部已经有 AppScreen 提供的导航骨架；再套一层会让标题出现两次。
-            MainTabView(dependencies: dependencies)
+            MainTabView(dependencies: dependencies, onSignOut: { signOut() })
                 // 定位从根注入，Tab 根页面保持零参构造（G-23 依赖这个形状）。
                 .environment(\.locationProvider, dependencies.location)
             } else {
@@ -133,6 +133,22 @@ struct RootView: View {
             }
             #endif
         }
+    }
+
+    /// T919：真正的登出动作（「退出登录」确认后才走到这里）。
+    ///
+    /// 三件事：
+    ///  1. **清 token**：`dependencies.tokenStore.clear()`（与 `AuthFlowRoot` 注入的同一份 store；
+    ///     `AuthRepository` 没有服务端 logout 接口，现有会话就靠 tokenStore 这一份）；
+    ///  2. 撤掉 UI 测试自动登录态 `didBootstrapUITestSession`（否则 tab 壳的入口条件仍为真）；
+    ///  3. `isAuthenticated = false` → 回到认证流程的初始态（A1 欢迎页）。
+    ///
+    /// 登出后 `MainTabView` 整体移出层级，`selection` / 各页 `@State` 随之销毁；
+    /// 重新登录会新建一份 Tab 壳（默认回到首页 Tab，状态干净）。
+    private func signOut() {
+        try? dependencies.tokenStore.clear()
+        didBootstrapUITestSession = false
+        isAuthenticated = false
     }
 }
 
@@ -246,13 +262,20 @@ struct MainTabView: View {
     /// 本卡只把接单链路接到根仓储，不顺手改取消链。
     let dependencies: AppDependencies
 
-    init(dependencies: AppDependencies) {
+    /// T919：登出回调由根（`RootView`）注入；Me 页 `ProfileView(onSignOut:)` 用。
+    /// 默认空闭包只为 `#Preview` 保持 `MainTabView(dependencies:)` 可零改动构造。
+    private let onSignOut: () -> Void
+
+    init(dependencies: AppDependencies, onSignOut: @escaping () -> Void = {}) {
         self.dependencies = dependencies
+        self.onSignOut = onSignOut
     }
 
     @State private var selection: MainTab = .home
     /// T868：推入页（`HidesTabBarOnPush` 置 `AppTabBarHiddenKey`）时隐藏底部悬浮玻璃栏。
     @State private var hidesGlassTabBar = false
+    /// T919：「退出登录」原生确认弹窗的开关。点按钮只置真；确认才调 `onSignOut()`。
+    @State private var isShowingSignOutConfirmation = false
 
     /// 玻璃 TabBar 的三项：语义 glyph 走 `AppGlyph`（当前 SF Symbols），文案走 L10n。
     private var glassTabs: [AppGlassTab<MainTab>] {
@@ -304,7 +327,29 @@ struct MainTabView: View {
             case .orders:
                 OrdersListView(routes: dependencies.routes)
             case .me:
-                ProfileView()
+                // T919：必须把 onSignOut 传下去 —— 原来写 `ProfileView()` 用默认空闭包，
+                // 「退出登录」点了没反应（T908 全量验收 P1-3）。
+                //
+                // 点按钮 → `ProfileView` 的 onSignOut 回调只把 `isShowingSignOutConfirmation`
+                // 置真 → 这里挂的**原生** `.confirmationDialog`（不手绘 chrome）：
+                //   · 标题「退出登录？」+ 说明「退出后需重新登录。」（文案走 L10n → MeCopy）
+                //   · 「退出登录」（role .destructive）→ 才调 `onSignOut()`（RootView 清 token + 回认证）
+                //   · 「取消」（role .cancel）→ 留在我的页，不改状态
+                ProfileView(onSignOut: { isShowingSignOutConfirmation = true })
+                    .confirmationDialog(
+                        MeCopy.signOutConfirmTitle,
+                        isPresented: $isShowingSignOutConfirmation,
+                        titleVisibility: .visible
+                    ) {
+                        Button(MeCopy.signOutConfirm, role: .destructive) {
+                            onSignOut()
+                        }
+                        Button(MeCopy.signOutCancel, role: .cancel) {
+                            // 取消：什么都不做 —— 留在我的页，不改状态。
+                        }
+                    } message: {
+                        Text(MeCopy.signOutConfirmMessage)
+                    }
             }
         }
         .opacity(selection == tab ? 1 : 0)

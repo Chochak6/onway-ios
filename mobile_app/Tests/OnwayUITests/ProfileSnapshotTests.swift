@@ -111,7 +111,7 @@ final class ProfileSnapshotTests: XCTestCase {
         }
     }
 
-    /// 清单本身要覆盖 16 条 key，且不重复。
+    /// 清单本身要覆盖 20 条 key（原 16 + T919 退出确认 4 条），且不重复。
     ///
     /// 这条防的是「加了 key 却没进 allKeys」：那种情况下
     /// `testMeCopyKeysResolveToTranslations` 会静默地少测一条，
@@ -129,10 +129,13 @@ final class ProfileSnapshotTests: XCTestCase {
             // Sign out 之前 —— 所以插在这里而不是追加到末尾。
             "me.settings.comingSoon",
             "me.action.signOut",
+            // T919：退出登录原生确认弹窗四条（标题 / 说明 / 确认 / 取消）。
+            "me.signOut.title", "me.signOut.message",
+            "me.signOut.confirm", "me.signOut.cancel",
             "me.note.cashOnly", "me.version",
         ]
 
-        XCTAssertEqual(MeCopy.allKeys, expected, "MeCopy.allKeys 与工单登记的 16 条 key 不一致")
+        XCTAssertEqual(MeCopy.allKeys, expected, "MeCopy.allKeys 与工单登记的 20 条 key 不一致")
         XCTAssertEqual(
             Set(MeCopy.allKeys).count,
             MeCopy.allKeys.count,
