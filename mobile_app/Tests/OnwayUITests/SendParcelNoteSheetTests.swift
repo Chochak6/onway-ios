@@ -130,17 +130,22 @@ final class SendParcelNoteSheetTests: XCTestCase {
         ] {
             XCTAssertTrue(body.contains(expected), "SendParcelView 缺 \(expected)")
         }
-        // T802：弹层内部（输入框 / roundedBorder / 超限提示 / Save·Cancel 按钮）住在原语里。
+        // T802：弹层内部（输入框 / 超限提示 / Save·Cancel 按钮）住在原语里。
+        // T1018：备注框改用玻璃输入槽（glass 档），旧的原生 roundedBorder 描边必须移除。
         let noteSheet = try codeLines(of: "Sources/OnwayUIKit/Primitives/AppNoteSheet.swift").joined(separator: "\n")
         for expected in [
             "AppTextField(",
-            ".textFieldStyle(.roundedBorder)",
-            "AppButton(copy.saveTitle, style: .primary, isEnabled: canSave)",
-            "AppButton(copy.cancelTitle, style: .secondary)",
-            "copy.tooLongText",
+            "glass: glass,",
+            "errorMessage: isTooLong ? copy.tooLongText : nil",
+            "AppButton(copy.saveTitle, style: .primary, isEnabled: canSave, glass: glass)",
+            "AppButton(copy.cancelTitle, style: .secondary, glass: glass)",
         ] {
             XCTAssertTrue(noteSheet.contains(expected), "AppNoteSheet 缺 \(expected)")
         }
+        XCTAssertFalse(noteSheet.contains(".textFieldStyle(.roundedBorder)"),
+                       "T1018：备注框不得再用旧的原生 roundedBorder 描边")
+        XCTAssertEqual(noteSheet.components(separatedBy: "copy.tooLongText").count - 1, 1,
+                       "T1018：超长错误只渲染一次（由 AppTextField errorMessage 统一画）")
         XCTAssertFalse(body.contains("SendParcelNoteSheet("), "T802：页面不得再留自造的备注弹层组件")
         // 旧内嵌输入路径仍在组件里（其它调用保旧行为）
         let options = try codeLines(of: "Sources/OnwayUIKit/Primitives/AppParcelOptions.swift")

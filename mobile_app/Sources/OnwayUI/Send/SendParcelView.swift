@@ -697,7 +697,9 @@ public struct SendParcelView: View {
                 },
                 onCancel: {
                     isNoteSheetPresented = false
-                }
+                },
+                // T1018：与承运 Step1 的调用一致 —— 玻璃弹层里的备注输入框/按钮走玻璃档。
+                glass: true
             )
         }
         .modifier(HidesTabBarOnPush())

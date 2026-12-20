@@ -67,26 +67,26 @@ public struct AppNoteSheet: View {
                 .foregroundStyle(glass ? AppGlassColor.ink2 : AppColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
+            // T1018（用户指令）：备注框改用与其它页面（23 联系信息、自定义容量、地址编辑…）
+            // 完全一样的玻璃输入槽 —— `glass: true` 走 `glassBody`（t13 标签 + ObservableField +
+            // `AppGlassFieldBackground`：聚焦时外框发亮），并去掉旧的 `.roundedBorder` 原生描边。
+            // 超长错误由 `errorMessage` 统一渲染（AppTextField 的玻璃错误行带警告图标），
+            // 不再另写一份 `Text(copy.tooLongText)`，避免双错误行。
             AppTextField(
                 label: copy.fieldLabel,
                 text: $note,
                 kind: .plain,
-                placeholder: copy.placeholder
+                placeholder: copy.placeholder,
+                glass: glass,
+                errorMessage: isTooLong ? copy.tooLongText : nil
             )
-            .textFieldStyle(.roundedBorder)
 
-            if isTooLong {
-                Text(copy.tooLongText)
-                    .font(glass ? AppGlassType.t13.font : AppFont.caption)
-                    .foregroundStyle(glass ? AppGlassColor.danger : AppColor.danger)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            AppButton(copy.saveTitle, style: .primary, isEnabled: canSave) {
+            // 按钮与页内其它玻璃按钮同档：玻璃弹层里传 `glass: true`（非玻璃调用保持旧外观）。
+            AppButton(copy.saveTitle, style: .primary, isEnabled: canSave, glass: glass) {
                 onSave()
             }
 
-            AppButton(copy.cancelTitle, style: .secondary) {
+            AppButton(copy.cancelTitle, style: .secondary, glass: glass) {
                 onCancel()
             }
         }
