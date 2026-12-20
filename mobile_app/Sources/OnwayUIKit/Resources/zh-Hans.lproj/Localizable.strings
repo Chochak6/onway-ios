@@ -58,6 +58,10 @@
 	<string>邮箱</string>
 	<key>auth.login.emailPlaceholder</key>
 	<string>you@example.com</string>
+	<key>auth.login.footerAction</key>
+	<string>立即注册</string>
+	<key>auth.login.footerPrompt</key>
+	<string>还没有账号？</string>
 	<key>auth.login.forgotPassword</key>
 	<string>忘记密码？</string>
 	<key>auth.login.forgotPasswordAlertCancel</key>

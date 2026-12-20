@@ -18,8 +18,8 @@ public enum LoginCopy {
     public static var passwordPlaceholder: String { L10n.text("auth.login.passwordPlaceholder") }
     public static var submitTitle: String { L10n.text("auth.login.submitTitle") }
 
-    public static var createAccountPrompt: String { L10n.text("auth.login.createAccountPrompt") }
-    public static var createAccountAction: String { L10n.text("auth.login.createAccountAction") }
+    public static var createAccountPrompt: String { L10n.text("auth.login.footerPrompt") }
+    public static var createAccountAction: String { L10n.text("auth.login.footerAction") }
 
     public static var forgotPassword: String { L10n.text("auth.login.forgotPassword") }
     public static var forgotPasswordAlertTitle: String { L10n.text("auth.login.forgotPasswordAlertTitle") }
@@ -95,9 +95,11 @@ public struct LoginView: View {
                     }
 
                     HStack(spacing: AppSpacing.xs) {
+                        // 设计 03：整行 teal 15/600（「还没有账号？立即注册」两部分同色同字阶）。
                         Text(LoginCopy.createAccountPrompt)
-                            .appGlassType(.t13)
-                            .foregroundStyle(AppGlassColor.ink2)
+                            .appGlassType(.t15)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppGlassColor.teal)
 
                         AppPlainButton(action: onCreateAccount) {
                             Text(LoginCopy.createAccountAction)
