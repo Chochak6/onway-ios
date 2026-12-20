@@ -1146,7 +1146,13 @@ check_g23() {
   # 从 TabView( 起按花括号配平求块区间，再取块内独占一行的零参构造。
   span=$(awk '
     /struct MainTabView/ { inmain = 1 }
-    inmain && !intab && /(^|[^A-Za-z0-9_])TabView\(/ { intab = 1; start = NR; depth = 0 }
+    {
+      # T995：先剥注释再探测 —— 本仓注释里会写 `TabView(selection:)`（解释为什么改回原生），
+      # 不剥会把注释行当成真 TabView 起点（span 变成单行、块内一个 Tab 都认不出）。
+      probe = $0
+      sub(/\/\/.*/, "", probe)
+    }
+    inmain && !intab && probe ~ /(^|[^A-Za-z0-9_])TabView\(/ { intab = 1; start = NR; depth = 0 }
     intab {
       line = $0
       sub(/\/\/.*/, "", line)
@@ -1157,46 +1163,22 @@ check_g23() {
     }
   ' "$app")
 
-  if [ -n "$span" ]; then
-    container_kind="TabView"
-    start=${span%%:*}
-    end=${span##*:}
-    rows=$(awk -v s="$start" -v e="$end" '
-      NR >= s && NR <= e {
-        line = $0
-        sub(/\/\/.*/, "", line)
-        sub(/[[:space:]]+$/, "", line)
-        if (line ~ /^[[:space:]]*[A-Z][A-Za-z0-9_]*\(\)$/) {
-          sub(/^[[:space:]]*/, "", line)
-          sub(/\(\)$/, "", line)
-          print NR ":" line
-        }
-      }
-    ' "$app")
-  else
-    # ── 形态二：完全自绘容器（T503/T519）──
-    # 本意不变：从 MainTabView 的 page(_:) 里读 switch 的每个 case 对应哪个根视图，
-    # 再对每个根视图判「body 内有 NavigationStack」。找不到 page/switch/case 里的
-    # 视图名都必须 fail，不能因为解析不到就放行（那会把新 Tab 漏查）。
-    container_kind="自绘 page(_:) switch"
-    rows=$(awk '
+  # 从 MainTabView 的 `page(_:)` switch 里读「每个 case 对应哪个根视图」。
+  # 形态二（完全自绘容器）一直用这段；T995 起原生 TabView 的三种写法 `page(.home)` /
+  # `page(.orders)` / `page(.me)` 也是间接挂载 —— TabView 分支认不出直接构造时回退到这里，
+  # 保证「挂了谁就查谁」的本意不丢（见下方 TabView 分支）。
+  g23_switch_rows() {
+    awk '
       /struct MainTabView/ { inmain = 1 }
       inmain && /func page\(/ { inpage = 1 }
       inmain && inpage && /switch[[:space:]]+tab/ {
-        # 只从 switch 行往后取 case；case 行取第一个大写视图构造名。
         inswitch = 1
         next
       }
       inmain && inswitch {
-        # switch 块按花括号配平结束；其后 page() 的 opacity 等修饰链不取。
-        # 先剥注释，避免注释里的示例视图名被误取。
         line = $0
         sub(/\/\/.*/, "", line)
-        if (line ~ /^[[:space:]]*case[[:space:]]+\./) {
-          # case 行到下一个 case 或块结束之间找第一个 UppercaseView( 构造。
-          pending = NR
-          next
-        }
+        if (line ~ /^[[:space:]]*case[[:space:]]+\./) { pending = NR; next }
         if (pending && line ~ /[[:space:]]*[A-Z][A-Za-z0-9_]*\(/) {
           match(line, /[[:space:]]*[A-Z][A-Za-z0-9_]*\(/)
           token = substr(line, RSTART, RLENGTH)
@@ -1212,7 +1194,66 @@ check_g23() {
         depth += o - c
         if (opened && depth <= 0) { exit }
       }
+    ' "$app"
+  }
+
+  if [ -n "$span" ]; then
+    container_kind="TabView"
+    start=${span%%:*}
+    end=${span##*:}
+    rows=$(awk -v s="$start" -v e="$end" '
+      NR >= s && NR <= e {
+        line = $0
+        sub(/\/\/.*/, "", line)
+        sub(/[[:space:]]+$/, "", line)
+        # T995：原判据只认「独占一行的零参大写构造」（HomeView()）。
+        # 原生 TabView 里挂的是带参构造 / 小写函数（page(.home)、HomeView(requests: ...)）
+        # → 允许「大写构造带任意参数」与「page(.x) 这类小写挂载函数」。
+        # 只放宽识别，不放宽后面「每个 Tab 根页面 body 里要有 NavigationStack」的判据；
+        # 空 TabView 仍然一个都认不出 → 照样 fail（不因放宽而假绿）。
+        # 排除 TabView 自己的括号（`TabView(selection:) {` 也是「大写构造带参」）。
+        if (line ~ /^[[:space:]]*TabView[[:space:]]*\(/) { next }
+        if (line ~ /^[[:space:]]*([A-Z][A-Za-z0-9_]*\(|page[[:space:]]*\([[:space:]]*\.)/) {
+          sub(/^[[:space:]]*/, "", line)
+          if (line ~ /^page[[:space:]]*\(/) {
+            # page(.home) → 记成 page 占位，稍后由 page(_:) 的 switch 解析成真实根视图
+            print NR ":page"
+          } else {
+            sub(/\(.*$/, "", line)
+            print NR ":" line
+          }
+        }
+      }
     ' "$app")
+    # page(.x) 是间接挂载：用 page(_:) switch 的真实根视图名替换占位（按出现顺序一一对应）。
+    if printf '%s\n' "$rows" | grep -q ':page$'; then
+      # 不用 mapfile：macOS 自带 bash 3.2 没有它（会静默得到空数组 → 全部 Tab 认不出）。
+      local resolved n_idx=0 rebuilt="" r
+      resolved=$(g23_switch_rows | cut -d: -f2 | tr '\n' ' ')
+      local -a resolved_arr
+      resolved_arr=($resolved)
+      while IFS= read -r r; do
+        [ -n "$r" ] || continue
+        if [ "${r##*:}" = "page" ]; then
+          if [ "$n_idx" -lt "${#resolved_arr[@]}" ]; then
+            rebuilt="${rebuilt}${r%%:*}:${resolved_arr[$n_idx]}
+"
+            n_idx=$((n_idx + 1))
+          fi
+        else
+          rebuilt="${rebuilt}${r}
+"
+        fi
+      done <<< "$rows"
+      rows="${rebuilt%$'\n'}"
+    fi
+  else
+    # ── 形态二：完全自绘容器（T503/T519）──
+    # 本意不变：从 MainTabView 的 page(_:) 里读 switch 的每个 case 对应哪个根视图，
+    # 再对每个根视图判「body 内有 NavigationStack」。找不到 page/switch/case 里的
+    # 视图名都必须 fail，不能因为解析不到就放行（那会把新 Tab 漏查）。
+    container_kind="自绘 page(_:) switch"
+    rows=$(g23_switch_rows)
     # 自绘窗口起止只用于窗口判据②：取 MainTabView struct 首行到其闭合花括号。
     span=$(awk '
       /struct MainTabView/ { inmain = 1; start = NR; depth = 0 }
