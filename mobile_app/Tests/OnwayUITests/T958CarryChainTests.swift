@@ -140,7 +140,13 @@ final class T958CarryChainTests: XCTestCase {
         XCTAssertTrue(block.contains("CarryOrderDisplay.routeLine(\n            origin: carryOrderDraft.origin,\n            destination: carryOrderDraft.destination\n        )"),
                       "summary = 起点 → 终点（取刚发布草稿）")
         XCTAssertTrue(block.contains("CarryOrderDisplay.departureText(carryOrderDraft)"), "detail 出发时间取草稿（时间段含范围）")
-        XCTAssertTrue(block.contains("CarryOrderDisplay.vehicleTypeText(carryOrderDraft.vehicleType)"), "detail 车型取草稿")
+        // T968：车型改为「类型 · 档位」（设计 27），断言随之更新但强度不降：必须仍取草稿。
+        XCTAssertTrue(
+            block.contains("CarryOrderDisplay.vehicleSummaryText(")
+                && block.contains("type: carryOrderDraft.vehicleType")
+                && block.contains("size: carryOrderDraft.vehicleSize"),
+            "detail 车型取草稿（类型 · 档位）"
+        )
         XCTAssertTrue(block.contains("CarryCurrentRoute(summary: summary, detail: detail)"))
 
         let homeCase = try XCTUnwrap(home.range(of: "case .carryAvailable:")?.lowerBound)

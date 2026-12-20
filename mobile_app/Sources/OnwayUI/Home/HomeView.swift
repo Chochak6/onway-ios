@@ -611,7 +611,11 @@ public struct HomeView: View {
         )
         let detail = [
             CarryOrderDisplay.departureText(carryOrderDraft),
-            CarryOrderDisplay.vehicleTypeText(carryOrderDraft.vehicleType),
+            // T968：车型展示与设计 25/27 一致（类型 · 档位，如「四轮 · 中型」）。
+            CarryOrderDisplay.vehicleSummaryText(
+                type: carryOrderDraft.vehicleType,
+                size: carryOrderDraft.vehicleSize
+            ),
         ].joined(separator: " · ")
         return CarryCurrentRoute(summary: summary, detail: detail)
     }
@@ -625,7 +629,8 @@ public struct HomeView: View {
             ?? CarryOrderDisplay.dash
         return CarryAvailableJob(
             id: summary.requestId,
-            cargo: "\(detail.cargoName) · \(detail.serviceType)",
+            // T989：设计 27 卡上是「Small parcel · Express」（首字母大写），字段本身仍是样例原文。
+            cargo: "\(detail.cargoName) · \(detail.serviceType.capitalized)",
             spec: detail.specText,
             payout: payout,
             detour: detail.detourText ?? CarryOrderDisplay.dash,
