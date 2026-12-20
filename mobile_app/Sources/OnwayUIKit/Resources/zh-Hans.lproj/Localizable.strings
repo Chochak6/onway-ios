@@ -1342,6 +1342,8 @@
 	<string>增加数量</string>
 	<key>send.parcel.quantity.label</key>
 	<string>数量</string>
+	<key>send.parcel.quantity.minimum</key>
+	<string>最少 1 件</string>
 	<key>send.parcel.size.extraLarge.caption</key>
 	<string>&gt;80cm</string>
 	<key>send.parcel.size.extraLarge.echo</key>

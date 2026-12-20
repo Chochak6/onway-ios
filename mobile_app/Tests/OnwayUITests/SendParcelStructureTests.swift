@@ -143,8 +143,8 @@ final class SendParcelStructureTests: XCTestCase {
             )
         }
         XCTAssertTrue(
-            lines.contains { $0.contains("AppParcelOptions(") },
-            "缺少 AppParcelOptions(：B1 三段必须走共用组件（T645）"
+            lines.contains { $0.contains("SendParcelOptions(") },
+            "缺少 SendParcelOptions(：T956 起 B1 三段走 Send 专用组件（AppParcelOptions 的 Send 本地变体：纯文字物品胶囊 + 最少 1 件说明）"
         )
 
         let forbidden: [(String, String)] = [
@@ -264,9 +264,10 @@ final class SendParcelStructureTests: XCTestCase {
     /// 顶部说明句走 `send.parcel.caption`（定稿 02/11），且页面不再有选车型痕迹。
     func testCaptionAndNoVehicleSelectionRemain() throws {
         let lines = try codeLines(of: pagePath)
-        XCTAssertTrue(
-            lines.contains { $0.contains("send.parcel.caption") },
-            "顶部说明句必须用 T731 落库的 send.parcel.caption"
+        // T956（设计 07）：进度条后直接「尺寸 *」，不再渲染顶部说明句（旧 key/常量保留供兼容，但页面不得再使用）。
+        XCTAssertFalse(
+            lines.contains { $0.contains("Text(SendParcelCopy.caption)") },
+            "T956：设计 07 进度条后直接尺寸 *，不得再渲染 caption 行"
         )
         for token in ["vehicleClass", "specificModel", "vehicleSection", "vehicleReferenceHint", "send.parcel.vehicle"] {
             XCTAssertFalse(

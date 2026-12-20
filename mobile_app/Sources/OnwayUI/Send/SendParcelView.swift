@@ -409,8 +409,11 @@ public enum SendParcelCopy {
     /// 副标题「Step 1 of 3」（T732：三步流程，T731 已改文案键）。
     public static var subtitle: String { L10n.text("send.parcel.subtitle") }
 
-    /// 顶部说明句（T732，定稿 02/11 帧）：`These details help us match the right vehicle for your parcel.` 无 carrier / sender 字样。
+    /// 顶部说明句（T732 旧 07 帧）。T956：设计 07 进度条后直接「尺寸 *」→ 页面不再渲染此句；key 保留不删。
     public static var caption: String { L10n.text("send.parcel.caption") }
+
+    /// T956（设计 07）：数量步进右侧说明「最少 1 件」。
+    public static var quantityMinimum: String { L10n.text("send.parcel.quantity.minimum") }
 
     public static var lengthLabel: String { L10n.text("send.parcel.dimension.length") }
     public static var widthLabel: String { L10n.text("send.parcel.dimension.width") }
@@ -477,22 +480,16 @@ public struct SendParcelContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            Text(SendParcelCopy.caption)
-                .appGlassType(.t15)
-                .foregroundStyle(AppGlassColor.ink2)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
             parcelOptions
 
             blockerHint
         }
     }
 
-    // MARK: - 包裹选项三段（T645 共用组件）
+    // MARK: - 包裹选项三段（T956：Send 专用 SendParcelOptions —— 设计 07 纯文字物品胶囊 + 最少 1 件说明）
 
     private var parcelOptions: some View {
-        AppParcelOptions(
+        SendParcelOptions(
             preset: $sizePreset,
             lengthText: $dimensions.length,
             widthText: $dimensions.width,
