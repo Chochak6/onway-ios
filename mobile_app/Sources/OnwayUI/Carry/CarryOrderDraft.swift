@@ -561,6 +561,10 @@ public enum CarryOrderCopy {
     public static var homeHint: String { L10n.text("carry.order.home.hint") }
     public static var next: String { L10n.text("carry.order.next") }
 
+    // T1000：承运主页主题块（与寄件 titleBlock 同款：t40 大标题 + t15 副标）。
+    public static var pageTitle: String { L10n.text("home.title.carry") }
+    public static var pageSubtitle: String { L10n.text("home.title.carry.subtitle") }
+
     // MARK: Step 1 运力
 
     public static var step1Caption: String { L10n.text("carry.order.step1.caption") }

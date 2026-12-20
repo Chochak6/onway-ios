@@ -293,9 +293,13 @@ final class CarryOrderFlowTests: XCTestCase {
         XCTAssertTrue(home.contains("path.append(.carryOrderContact)"), "T865：4 步链路 时间 → 联系")
         XCTAssertTrue(home.contains("path.append(.carryOrderReview)"))
         XCTAssertTrue(home.contains("CarryOrderContactView(initial: carryOrderDraft)"), "T865：联系信息页接线并写回共享草稿")
-        XCTAssertTrue(home.contains("onSwitchToSend: { segmentState = .send }"), "T865：快捷区「改为发件」切寄件段")
-        XCTAssertTrue(home.contains("onSavedRoutes: { path.append(.savedRoutes) }"), "T865：快捷区「已保存路线」push")
-        XCTAssertTrue(home.contains("onHistory: { path.append(.history) }"), "T865：快捷区「历史」push")
+        // T1000（用户指令）：承运主页不再有底部快捷区（改为发件 / 已保存路线 / 历史），
+        // 与寄件主页同一套版式；Saved routes / History 页面与路由保留（只是没有入口）。
+        XCTAssertFalse(home.contains("onSwitchToSend:"), "承运主页不得再传快捷区回调")
+        XCTAssertFalse(home.contains("onSavedRoutes:"), "承运主页不得再传已保存路线回调")
+        XCTAssertFalse(home.contains("onHistory:"), "承运主页不得再传历史回调")
+        XCTAssertTrue(home.contains("HomeCarryFooter(draft: carryOrderDraft, onNext: advanceToCarryOrderCapacity)"),
+                      "「下一步」+ 提示固定贴底（与寄件 HomeSendFooter 同款位置）")
         XCTAssertFalse(home.contains("total: 3"), "T865：不再有 3 步步骤条")
         XCTAssertTrue(home.contains("CarryOrderStep1View(initial: carryOrderDraft)"))
         XCTAssertTrue(home.contains("CarryOrderStep2View(initial: carryOrderDraft)"))

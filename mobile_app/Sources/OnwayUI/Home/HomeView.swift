@@ -774,12 +774,7 @@ public struct HomeView: View {
                         onSelectDispatchMode: { mode in
                             carryOrderDraft.dispatchMode = mode
                         },
-                        onNext: advanceToCarryOrderCapacity,
-                        onSwitchToSend: { segmentState = .send },
-                        onSavedRoutes: { path.append(.savedRoutes) },
-                        onHistory: { path.append(.history) },
-                        // T967：发布后「正在匹配订单」浮卡在场时收紧内容节奏，三行快捷区不被浮卡压住。
-                        compactForMatchingCard: showsCarryMatchingCard
+                        onNext: advanceToCarryOrderCapacity
                     )
                 },
                 pickup: pickupAddress,
@@ -804,8 +799,7 @@ public struct HomeView: View {
             )
                 }
                 .padding(.horizontal, AppSpacing.pageHorizontal)
-                // T967：匹配浮卡在场时顶部间距 lg(16)→xs(4)，与内容收紧一起把快捷区三行抬到浮卡上方。
-                .padding(.top, showsCarryMatchingCard ? AppSpacing.xs : AppSpacing.lg)
+                .padding(.top, AppSpacing.lg)
                 .padding(.bottom, AppSpacing.xxl + AppSpacing.xxl)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -848,6 +842,11 @@ public struct HomeView: View {
         }
         if carryMatchingCardVisible, segmentState == .carry {
             CarryMatchingCard(draft: carryOrderDraft, onTap: { path.append(.carryAvailable) })
+        }
+        // T1000：承运段「下一步」+ 提示固定贴底（与寄件 HomeSendFooter 同款位置）；
+        // 发布后匹配浮卡在场时让位给浮卡，不叠加。
+        if segmentState == .carry, !showsCarryMatchingCard, submittedOrderId == nil {
+            HomeCarryFooter(draft: carryOrderDraft, onNext: advanceToCarryOrderCapacity)
         }
     }
 

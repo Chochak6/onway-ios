@@ -10,40 +10,30 @@ public struct CarryOrderHomeContent: View {
     private let onTapDestination: () -> Void
     private let onSelectDispatchMode: (CarryOrderDispatchMode) -> Void
     private let onNext: () -> Void
-    private let onSwitchToSend: (() -> Void)?
-    private let onSavedRoutes: (() -> Void)?
-    private let onHistory: (() -> Void)?
-
-    /// T967：首页承运段发布后底部出现「正在匹配订单」浮卡（`HomeView` 的 bottom `safeAreaInset`）时，
-    /// 内容收紧纵向节奏，让快捷区三行仍完整落在浮卡上方（不被浮卡盖住、可点）。
-    /// 默认 `false` = 现状（既有快照/预览不受影响）。
-    private let compactForMatchingCard: Bool
 
     // MARK: - 设计稿度量（集中声明，不散落裸数）
 
     private enum Metrics {
-        /// 玻璃地址 tile：设计 `.addr{padding:16px; min-height:92px; gap:12px}`。
-        static let tilePaddingV: CGFloat = 16
-        static let tilePaddingH: CGFloat = 16
+        /// 玻璃地址 tile：与寄件 `HomeContent` 同款（padding 13×12、内容 gap 11、minHeight 92）。
+        static let tilePaddingV: CGFloat = 12
+        static let tilePaddingH: CGFloat = 13
         static let tileMinHeight: CGFloat = 92
-        static let contentGap: CGFloat = 12
-        /// 圆徽章 30pt（设计 `.badge{width:30px;height:30px}`；P 柔底青字 / D 实底）。
-        static let badgeSize: CGFloat = 30
-        /// 中间 thread 槽 44，竖线落在徽章圆心连线上：16 + 30/2 = 31（设计 `.connector{left:31px}`）。
-        static let threadHeight: CGFloat = 44
+        static let contentGap: CGFloat = 11
+        /// 圆徽章 28pt（与寄件 P/D 同款；P 柔底青字 / D 实底）。
+        static let badgeSize: CGFloat = 28
+        static let badgeTopInset: CGFloat = 1
+        /// 中间 thread 槽 30，竖线落在徽章圆心连线上（13 + 28/2 = 27）。
+        static let threadHeight: CGFloat = 30
         static let threadWidth: CGFloat = 2
-        static let threadInset: CGFloat = 31
-        /// 互换圆钮 44pt（设计 `.swap{width:44px;height:44px}`）。
-        static let swapSize: CGFloat = 44
-        static let swapIconSize: CGFloat = 20
-        /// 地图钮 46×46 圆角 16（设计 `.mapbtn{width:46px;height:46px;border-radius:16px}`）。
-        static let mapSize: CGFloat = 46
-        static let mapRadius: CGFloat = 16
-        static let mapIconSize: CGFloat = 24
-        /// 快捷区每行最小高度 44（HIG 触控底线）；图标槽 24。
-        static let shortcutRowHeight: CGFloat = 44
-        static let shortcutGlyphSize: CGFloat = 20
-        /// `.hintline{margin-top:10px}`
+        static let threadInset: CGFloat = 27
+        /// 互换圆钮 36（与寄件同款）。
+        static let swapSize: CGFloat = 36
+        static let swapIconSize: CGFloat = 18
+        /// 地图钮 40×40、圆角 13、图标 22（与寄件同款）。
+        static let mapSize: CGFloat = 40
+        static let mapRadius: CGFloat = 13
+        static let mapIconSize: CGFloat = 22
+        /// `.hintline{margin-top:10px}`（发车方式行下方）
         static let hintTopGap: CGFloat = 10
     }
 
@@ -53,11 +43,7 @@ public struct CarryOrderHomeContent: View {
         onTapOrigin: @escaping () -> Void = {},
         onTapDestination: @escaping () -> Void = {},
         onSelectDispatchMode: @escaping (CarryOrderDispatchMode) -> Void = { _ in },
-        onNext: @escaping () -> Void = {},
-        onSwitchToSend: (() -> Void)? = nil,
-        onSavedRoutes: (() -> Void)? = nil,
-        onHistory: (() -> Void)? = nil,
-        compactForMatchingCard: Bool = false
+        onNext: @escaping () -> Void = {}
     ) {
         self.draft = draft
         self.onSwap = onSwap
@@ -65,19 +51,32 @@ public struct CarryOrderHomeContent: View {
         self.onTapDestination = onTapDestination
         self.onSelectDispatchMode = onSelectDispatchMode
         self.onNext = onNext
-        self.onSwitchToSend = onSwitchToSend
-        self.onSavedRoutes = onSavedRoutes
-        self.onHistory = onHistory
-        self.compactForMatchingCard = compactForMatchingCard
     }
 
     public var body: some View {
-        // T967：浮卡在场（compactForMatchingCard）时，段间 / 地址区内的纵向间距收紧到 sm（8）——
-        // 省出 40pt，让快捷区第三行「历史」的底边落到浮卡上沿之上（实测浮卡顶 y≈653，三行底 y≈637）。
-        VStack(alignment: .leading, spacing: compactForMatchingCard ? AppSpacing.sm : AppSpacing.xl) {
+        // T1000（用户指令）：与寄件主页同一套版式 —— 主题块 → 地址卡（含发车方式）。
+        // 「下一步 + 提示」不再在内容流里，已移到页面底部固定 footer（`HomeCarryFooter`）。
+        // 底部快捷区（改为发件 / 已保存路线 / 历史）整块删除。
+        VStack(alignment: .leading, spacing: AppSpacing.xl) {
+            titleBlock
             addressSection
-            nextSection
-            shortcutsSection
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - 主题块（与寄件 titleBlock 同款：t40 大标题 + t15 副标）
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(CarryOrderCopy.pageTitle)
+                .appGlassType(.t40)
+                .foregroundStyle(AppGlassColor.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(CarryOrderCopy.pageSubtitle)
+                .appGlassType(.t15)
+                .foregroundStyle(AppGlassColor.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -85,7 +84,7 @@ public struct CarryOrderHomeContent: View {
     // MARK: - 地址卡 + 互换 + 发车方式
 
     private var addressSection: some View {
-        VStack(alignment: .leading, spacing: compactForMatchingCard ? AppSpacing.sm : AppSpacing.lg) {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
             addressTileGroup
             dispatchRow
         }
@@ -97,6 +96,7 @@ public struct CarryOrderHomeContent: View {
                 badge: CarryOrderCopy.originMark,
                 name: draft.origin,
                 placeholder: L10n.text("carry.order.home.originPlaceholder"),
+                hint: L10n.text("carry.order.home.originHint"),
                 isOrigin: true,
                 onTap: onTapOrigin
             )
@@ -105,40 +105,65 @@ public struct CarryOrderHomeContent: View {
                 badge: CarryOrderCopy.destinationMark,
                 name: draft.destination,
                 placeholder: L10n.text("carry.order.home.destinationPlaceholder"),
+                hint: L10n.text("carry.order.home.destinationHint"),
                 isOrigin: false,
                 onTap: onTapDestination
             )
         }
     }
 
+    /// 与寄件 `HomeContent.addressTile` 同款：徽章 + 两行文案（t17 标题 / t15 提示）+ 地图钮，
+    /// 外层玻璃卡 + 统一 padding / 最小高度。
+    ///
+    /// 承运没有收件人，所以**不画寄件的联系人/收件人行**：空态是「标题 + 提示」，已填态是
+    /// 「地点名（t17 semibold）+ 区域小字（有则）」。
     private func addressTile(
         badge: String,
         name: String,
         placeholder: String,
+        hint: String,
         isOrigin: Bool,
         onTap: @escaping () -> Void
     ) -> some View {
-        HStack(alignment: .center, spacing: Metrics.contentGap) {
+        HStack(alignment: .top, spacing: Metrics.contentGap) {
             AppPlainButton(action: onTap) {
-                HStack(alignment: .center, spacing: Metrics.contentGap) {
+                HStack(alignment: .top, spacing: Metrics.contentGap) {
                     addressBadge(badge, isOrigin: isOrigin)
                         .fixedSize()
                         .layoutPriority(0)
 
-                    Text(trimmed(name) ?? placeholder)
-                        .appGlassType(.t22)
-                        .fontWeight(isEmpty(name) ? .medium : .semibold)
-                        .foregroundStyle(isEmpty(name) ? AppGlassColor.ink3 : AppGlassColor.ink)
-                        .lineLimit(2)
-                        .truncationMode(.tail)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .layoutPriority(1)
+                    VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                        if isEmpty(name) {
+                            Text(placeholder)
+                                .appGlassType(.t17)
+                                .fontWeight(.medium)
+                                .foregroundStyle(AppGlassColor.ink3)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.leading)
+
+                            Text(hint)
+                                .appGlassType(.t15)
+                                .foregroundStyle(AppGlassColor.ink2)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.leading)
+                        } else {
+                            Text(trimmed(name) ?? name)
+                                .appGlassType(.t17)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(AppGlassColor.ink)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.leading)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
                 }
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel(isEmpty(name) ? placeholder : name)
 
             mapButton(action: onTap)
         }
@@ -148,15 +173,15 @@ public struct CarryOrderHomeContent: View {
         .glassSurface(.glass, radius: AppGlassRadius.card)
     }
 
-    private func addressBadge(_ text: String, isOrigin: Bool) -> some View {
-        Text(text)
-            .appGlassType(.t13)
-            .fontWeight(.bold)
+    private func addressBadge(_ letter: String, isOrigin: Bool) -> some View {
+        Text(letter)
+            .font(AppGlassType.t13.font.weight(.bold))
             .foregroundStyle(isOrigin ? AppGlassColor.teal : AppGlassColor.btnInk)
             .frame(width: Metrics.badgeSize, height: Metrics.badgeSize)
             .background {
-                Circle().fill(isOrigin ? AppGlassColor.soft2 : AppGlassColor.teal)
+                Circle().fill(isOrigin ? AppGlassColor.soft : AppGlassColor.teal)
             }
+            .padding(.top, Metrics.badgeTopInset)
             .accessibilityHidden(true)
     }
 
@@ -175,17 +200,17 @@ public struct CarryOrderHomeContent: View {
     }
 
     private var verticalThread: some View {
-        let isReady = draft.isHomeValid
+        let isBlank = isEmpty(draft.origin) || isEmpty(draft.destination)
         return Path { path in
             path.move(to: CGPoint(x: Metrics.threadWidth / 2, y: 0))
             path.addLine(to: CGPoint(x: Metrics.threadWidth / 2, y: Metrics.threadHeight))
         }
         .stroke(
-            isReady ? AppGlassColor.teal : AppGlassColor.teal.opacity(0.35),
+            isBlank ? AppGlassColor.ink3.opacity(0.45) : AppGlassColor.teal,
             style: StrokeStyle(
                 lineWidth: Metrics.threadWidth,
                 lineCap: .round,
-                dash: isReady ? [0.01, 4] : [4, 4]
+                dash: isBlank ? [4, 4] : [0.01, 4]
             )
         )
         .frame(width: Metrics.threadWidth, height: Metrics.threadHeight)
@@ -197,7 +222,7 @@ public struct CarryOrderHomeContent: View {
             AppGlyphView(.swap, size: Metrics.swapIconSize, weight: .semibold)
                 .foregroundStyle(AppGlassColor.teal)
                 .frame(width: Metrics.swapSize, height: Metrics.swapSize)
-                .glassSurface(.glassStrong, radius: Metrics.swapSize / 2)
+                .glassSurface(.glassStrong, radius: AppRadius.capsule)
                 .contentShape(Circle())
         }
         .accessibilityLabel(L10n.text("carry.order.home.swap"))
@@ -236,11 +261,38 @@ public struct CarryOrderHomeContent: View {
             )
             .frame(maxWidth: .infinity)
         }
+        .padding(.top, AppSpacing.md)
+        .padding(.bottom, AppSpacing.xs)
     }
 
-    // MARK: - 下一步（内容流内）
+    private func isEmpty(_ raw: String) -> Bool {
+        trimmed(raw) == nil
+    }
 
-    private var nextSection: some View {
+    private func trimmed(_ raw: String) -> String? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
+    }
+}
+
+// MARK: - 承运段底部固定条（T1000 · 与寄件 `HomeSendFooter` 同款位置/外观）
+
+/// 首页 Carry 段的底部悬浮条：主按钮「下一步」+ 路线未填时的提示。
+/// 由 `HomeView.homeFooter` 放进 `AppFooterBar`（原生 TabBar 上方），不再跟在内容流里。
+///
+/// · `disabled` 与内容层同源：`!draft.isHomeValid`；
+/// · 提示文案读 `draft.homeBlocker`（与 Step1 起点的守卫同一份），不另写文案。
+public struct HomeCarryFooter: View {
+
+    private let draft: CarryOrderDraft
+    private let onNext: () -> Void
+
+    public init(draft: CarryOrderDraft, onNext: @escaping () -> Void) {
+        self.draft = draft
+        self.onNext = onNext
+    }
+
+    public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             AppButton(CarryOrderCopy.next, style: .primary, glass: true) {
                 onNext()
@@ -254,99 +306,8 @@ public struct CarryOrderHomeContent: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, Metrics.hintTopGap)
+                    .padding(.top, AppSpacing.xs + 2)
             }
         }
-    }
-
-    // MARK: - T864 玻璃快捷区（optional 回调；默认 nil → 整块不渲染）
-
-    private var hasAnyShortcut: Bool {
-        onSwitchToSend != nil || onSavedRoutes != nil || onHistory != nil
-    }
-
-    @ViewBuilder
-    private var shortcutsSection: some View {
-        if hasAnyShortcut {
-            AppInsetGroupedSection(glass: true) {
-                VStack(spacing: 0) {
-                    if let onSwitchToSend {
-                        shortcutRow(
-                            glyph: .box,
-                            title: CarryOrderCopy.shortcutSwitchToSend,
-                            value: CarryOrderCopy.shortcutNoHistory,
-                            glyphTint: AppGlassColor.teal,
-                            action: onSwitchToSend
-                        )
-                    }
-                    if let onSavedRoutes {
-                        if onSwitchToSend != nil { AppFormDivider(glass: true) }
-                        shortcutRow(
-                            glyph: .route,
-                            title: CarryOrderCopy.shortcutSavedRoutes,
-                            action: onSavedRoutes
-                        )
-                    }
-                    if let onHistory {
-                        if onSwitchToSend != nil || onSavedRoutes != nil {
-                            AppFormDivider(glass: true)
-                        }
-                        shortcutRow(
-                            glyph: .clock,
-                            title: CarryOrderCopy.shortcutHistory,
-                            action: onHistory
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    private func shortcutRow(
-        glyph: AppGlyph,
-        title: String,
-        value: String? = nil,
-        glyphTint: Color = AppGlassColor.ink,
-        action: @escaping () -> Void
-    ) -> some View {
-        AppPlainButton(action: action) {
-            HStack(spacing: AppSpacing.sm) {
-                AppGlyphView(glyph, size: Metrics.shortcutGlyphSize, weight: .medium)
-                    .foregroundStyle(glyphTint)
-                    .frame(width: 24, alignment: .center)
-                    .accessibilityHidden(true)
-
-                Text(title)
-                    .appGlassType(.t15)
-                    .foregroundStyle(AppGlassColor.ink)
-
-                Spacer(minLength: AppSpacing.xs)
-
-                if let value {
-                    Text(value)
-                        .appGlassType(.t13)
-                        .foregroundStyle(AppGlassColor.ink3)
-                        .lineLimit(1)
-                } else {
-                    AppGlyphView(.chevronRight, size: 14, weight: .semibold)
-                        .foregroundStyle(AppGlassColor.ink3)
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(minHeight: Metrics.shortcutRowHeight)
-            .contentShape(Rectangle())
-        }
-        .accessibilityLabel(value.map { "\(title), \($0)" } ?? title)
-    }
-
-    // MARK: - 小工具
-
-    private func trimmed(_ raw: String) -> String? {
-        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        return value.isEmpty ? nil : value
-    }
-
-    private func isEmpty(_ raw: String) -> Bool {
-        trimmed(raw) == nil
     }
 }

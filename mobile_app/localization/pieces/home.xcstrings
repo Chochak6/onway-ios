@@ -964,6 +964,40 @@
         }
       }
     },
+    "home.title.carry.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earn on trips you're already making."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顺路接单，把空位变成收入"
+          }
+        }
+      }
+    },
+    "home.title.carry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carry"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承运"
+          }
+        }
+      }
+    },
     "home.title.send": {
       "localizations": {
         "en": {
