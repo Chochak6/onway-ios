@@ -1334,13 +1334,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pickup appointment"
+            "value": "Departure appointment"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取货预约时间"
+            "value": "出发预约时间"
           }
         }
       }
@@ -1350,13 +1350,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pickup window"
+            "value": "Departure window"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取货时间段"
+            "value": "出发时间段"
           }
         }
       }
@@ -1388,7 +1388,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "第 2 步 / 共 3 步"
+            "value": "第 2 步，共 3 步"
           }
         }
       }
@@ -2830,6 +2830,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "重量必须大于 0 kg。"
+          }
+        }
+      }
+    },
+    "matches.candidate.a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@%% match, %3$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@，匹配度 %2$@%%，%3$@"
+          }
+        }
+      }
+    },
+    "common.dateTime.format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "d MMM yyyy, HH:mm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yyyy 年 M 月 d 日，HH:mm"
           }
         }
       }

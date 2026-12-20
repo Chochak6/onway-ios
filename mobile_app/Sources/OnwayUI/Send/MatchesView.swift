@@ -32,6 +32,16 @@ public enum MatchesCopy {
     /// T960：已选择某位承运人（本地选择态，回列表后该候选也跟着显示）。
     public static var selectedBadge: String { L10n.text("matches.selectedBadge") }
 
+    /// T959：候选卡整卡读屏标签（设计 10 / T955 P2-7）：
+    /// `Aina Rahman，匹配度 96%，RM 189`。此前 `CandidateCard` 的整卡 Button 无 label（空串）。
+    public static func candidateAccessibilityLabel(_ candidate: CandidateSummary) -> String {
+        L10n.text("matches.candidate.a11y", [
+            candidate.displayName,
+            String(candidate.matchPercent),
+            candidate.priceText,
+        ])
+    }
+
     // MARK: 路线服务失败（故障，可重试）
 
     public static var failedTitle: String { L10n.text("matches.failed.title") }
@@ -182,6 +192,11 @@ public struct MatchesContent: View {
 
     private static let skeletonTextOpacity: Double = 0.35
 
+    /// 与 `CandidateCard` 的整卡点击守卫同一口径（requesting / disabled / error 时不当作可点）。
+    private static func isCandidateTappable(_ candidate: CandidateSummary) -> Bool {
+        !candidate.isRequesting && !candidate.isDisabled && candidate.requestErrorMessage == nil
+    }
+
     // MARK: - 有候选
 
     /// 候选列表。
@@ -211,6 +226,14 @@ public struct MatchesContent: View {
                             glass: true,
                             onRequest: { onRequest(entry.summary.userId) }
                         )
+                        // T959：整卡是一个带名字的读屏元素（此前 Button label 为空串，信息只在子 StaticText）。
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(MatchesCopy.candidateAccessibilityLabel(entry.summary))
+                        .accessibilityAddTraits(Self.isCandidateTappable(entry.summary) ? .isButton : [])
+                        .accessibilityAction {
+                            guard Self.isCandidateTappable(entry.summary) else { return }
+                            onRequest(entry.summary.userId)
+                        }
                         if selectionStore.isSelected(entry.candidate) {
                             HStack(spacing: AppSpacing.xs) {
                                 AppGlyphView(.checkCircle, size: 13, weight: .semibold)

@@ -1,6 +1,39 @@
 // OnwayUIKit · AppDatePicker：日期时间槽（原生 DatePicker 交互 + 自绘可见值，ImageRenderer 可渲染）。
 import SwiftUI
 
+/// 设计口径的日期时间文案（T959/T982：08 Time / 09 Review / Carry 同源，避免格式漂移）。
+/// 模板从 `Sources/OnwayUIKit/Resources/DateTimeFormats.json` 按**请求语言**确定性读取
+/// （zh-Hans → `2026 年 12 月 12 日，15:00`；en → `12 Dec 2026, 15:00`），时区固定 Asia/Kuala_Lumpur。
+/// 不看宿主进程语言：T982 复盘 CI 英文宿主机 `Bundle.module.path(forResource:"zh-Hans", ofType:"lproj")`
+/// 取不到 → 旧实现回退到随宿主语言的 `L10n.text` → 英文模板 + 中文月名「12 12月 2026」。
+public enum AppDateTimeText {
+    /// 按语言取模板。资源缺失时：中文用资源里任一中文模板兜底（绝不给中文语言配英文模板），
+    /// 其它语言回退到英文默认模板 —— 都不看宿主进程语言。
+    public static func pattern(for language: String) -> String {
+        let templates = resourceTemplates() ?? [:]
+        if let pattern = templates[language] { return pattern }
+        if language.hasPrefix("zh") {
+            return templates["zh-Hans"] ?? templates.values.first(where: { $0.contains("%") == false }) ?? ""
+        }
+        return templates["en"] ?? "d MMM yyyy, HH:mm"
+    }
+
+    private static func resourceTemplates() -> [String: String]? {
+        guard let url = Bundle.module.url(forResource: "DateTimeFormats", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode([String: String].self, from: data)
+    }
+
+    public static func string(from date: Date, locale: Locale = .current) -> String {
+        let isChinese = locale.identifier.lowercased().hasPrefix("zh")
+        let formatter = DateFormatter()
+        formatter.locale = isChinese ? Locale(identifier: "zh_Hans") : Locale(identifier: "en_MY")
+        formatter.dateFormat = pattern(for: isChinese ? "zh-Hans" : "en")
+        formatter.timeZone = TimeZone(identifier: "Asia/Kuala_Lumpur")
+        return formatter.string(from: date)
+    }
+}
+
 public struct AppDatePicker: View {
 
     /// 选择模式。
@@ -39,14 +72,9 @@ public struct AppDatePicker: View {
         self.glass = glass
     }
 
-    static let displayFormat = "dd MMM yyyy, HH:mm"
-
     private var formattedValue: String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_MY")
-        formatter.dateFormat = Self.displayFormat
-        formatter.timeZone = TimeZone(identifier: "Asia/Kuala_Lumpur")
-        return formatter.string(from: selection)
+        // T959：按当前 locale 输出设计格式（zh 年/月/日，en dd→“12 Dec 2026, 15:00”）。
+        AppDateTimeText.string(from: selection)
     }
 
     @ViewBuilder

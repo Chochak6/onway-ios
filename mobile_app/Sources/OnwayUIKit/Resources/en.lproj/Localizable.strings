@@ -662,6 +662,8 @@ Share a trip or go solo — you pick the route.</string>
 	<string>Step 4 of 5</string>
 	<key>common.actionUnavailable</key>
 	<string>This action is currently unavailable.</string>
+	<key>common.dateTime.format</key>
+	<string>d MMM yyyy, HH:mm</string>
 	<key>common.loadFailed</key>
 	<string>Failed to load</string>
 	<key>common.loading</key>
@@ -725,13 +727,13 @@ Share a trip or go solo — you pick the route.</string>
 	<key>history.title</key>
 	<string>History</string>
 	<key>home.active.candidates</key>
-	<string>%@ people can take it</string>
+	<string>Matching orders</string>
 	<key>home.active.meta</key>
 	<string>%@ · %@</string>
 	<key>home.active.submitted</key>
 	<string>Request submitted · waiting to be accepted</string>
 	<key>home.active.waiting</key>
-	<string>Waiting to be accepted</string>
+	<string>Matching orders</string>
 	<key>home.address.detail.addressLabel</key>
 	<string>Address</string>
 	<key>home.address.detail.addressPlaceholder</key>
@@ -912,6 +914,8 @@ Share a trip or go solo — you pick the route.</string>
 	<string>Retry</string>
 	<key>matches.best</key>
 	<string>Best match</string>
+	<key>matches.candidate.a11y</key>
+	<string>%1$@, %2$@%% match, %3$@</string>
 	<key>matches.card.waitingHint</key>
 	<string>Tap to view details · acceptance is completed by the carrier</string>
 	<key>matches.cheapest</key>
@@ -1479,9 +1483,9 @@ Share a trip or go solo — you pick the route.</string>
 	<key>send.time.latest</key>
 	<string>Latest</string>
 	<key>send.time.mode.exact</key>
-	<string>Pickup appointment</string>
+	<string>Departure appointment</string>
 	<key>send.time.mode.window</key>
-	<string>Pickup window</string>
+	<string>Departure window</string>
 	<key>send.time.next</key>
 	<string>Continue</string>
 	<key>send.time.subtitle</key>

@@ -662,6 +662,8 @@
 	<string>第 4 步，共 5 步</string>
 	<key>common.actionUnavailable</key>
 	<string>该操作暂不可用。</string>
+	<key>common.dateTime.format</key>
+	<string>yyyy 年 M 月 d 日，HH:mm</string>
 	<key>common.loadFailed</key>
 	<string>加载失败</string>
 	<key>common.loading</key>
@@ -725,13 +727,13 @@
 	<key>history.title</key>
 	<string>历史</string>
 	<key>home.active.candidates</key>
-	<string>%@ 人可以接这单</string>
+	<string>正在匹配订单</string>
 	<key>home.active.meta</key>
 	<string>%@ · %@</string>
 	<key>home.active.submitted</key>
 	<string>已提交 · 等待接单</string>
 	<key>home.active.waiting</key>
-	<string>等待被接单</string>
+	<string>正在匹配订单</string>
 	<key>home.address.detail.addressLabel</key>
 	<string>地址</string>
 	<key>home.address.detail.addressPlaceholder</key>
@@ -912,6 +914,8 @@
 	<string>重试</string>
 	<key>matches.best</key>
 	<string>最佳匹配</string>
+	<key>matches.candidate.a11y</key>
+	<string>%1$@，匹配度 %2$@%%，%3$@</string>
 	<key>matches.card.waitingHint</key>
 	<string>点卡看详情 · 接单由承运方完成</string>
 	<key>matches.cheapest</key>
@@ -1479,13 +1483,13 @@
 	<key>send.time.latest</key>
 	<string>最晚</string>
 	<key>send.time.mode.exact</key>
-	<string>取货预约时间</string>
+	<string>出发预约时间</string>
 	<key>send.time.mode.window</key>
-	<string>取货时间段</string>
+	<string>出发时间段</string>
 	<key>send.time.next</key>
 	<string>继续</string>
 	<key>send.time.subtitle</key>
-	<string>第 2 步 / 共 3 步</string>
+	<string>第 2 步，共 3 步</string>
 	<key>send.time.title</key>
 	<string>时间</string>
 	<key>vehicle.label.access</key>
