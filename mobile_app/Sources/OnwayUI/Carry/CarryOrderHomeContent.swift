@@ -14,10 +14,10 @@ public struct CarryOrderHomeContent: View {
     // MARK: - 设计稿度量（集中声明，不散落裸数）
 
     private enum Metrics {
-        /// 玻璃地址 tile：与寄件 `HomeContent` 同款（padding 13×12、内容 gap 11、minHeight 92）。
+        /// 玻璃地址 tile：与寄件 `HomeContent` 同款（padding 13×12、内容 gap 11）。
+        /// **不设 minHeight** —— 寄件 `addressTile` 也没有，高度由内容撑开（T1005：用户实机反馈承运卡比寄件大 26pt）。
         static let tilePaddingV: CGFloat = 12
         static let tilePaddingH: CGFloat = 13
-        static let tileMinHeight: CGFloat = 92
         static let contentGap: CGFloat = 11
         /// 圆徽章 28pt（与寄件 P/D 同款；P 柔底青字 / D 实底）。
         static let badgeSize: CGFloat = 28
@@ -169,7 +169,8 @@ public struct CarryOrderHomeContent: View {
         }
         .padding(.vertical, Metrics.tilePaddingV)
         .padding(.horizontal, Metrics.tilePaddingH)
-        .frame(maxWidth: .infinity, minHeight: Metrics.tileMinHeight, alignment: .leading)
+        // 与寄件 `HomeContent.addressTile` 逐字同款：只撑满宽度，不给最小高度。
+        .frame(maxWidth: .infinity, alignment: .leading)
         .glassSurface(.glass, radius: AppGlassRadius.card)
     }
 
