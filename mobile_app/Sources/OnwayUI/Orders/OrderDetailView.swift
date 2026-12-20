@@ -30,6 +30,15 @@ public enum OrderDetailCopy {
 
     public static var actionEdit: String { L10n.text("order.detail.action.edit") }
 
+    /// T920：设计 14 标题下副标「GP-2614 · Small parcel」。
+    public static func subtitle(_ orderId: String, _ cargoName: String) -> String {
+        L10n.text("order.detail.subtitle", [orderId, cargoName])
+    }
+
+    /// T920：设计 14 第三卡「寄件人」/「备注」行标签。
+    public static var sender: String { L10n.text("order.detail.sender") }
+    public static var remark: String { L10n.text("order.detail.remark") }
+
     /// 金额缺失时的占位。与 `OrdersListOrder.missingValue` 同一口径。
     public static let missingAmount = "--"
 
@@ -62,6 +71,7 @@ public enum OrderDetailCopy {
             carrierCall,
             priceCash, priceNote,
             actionTimeline, actionCancel, actionMatches, actionEdit,
+            sender, remark, subtitle("GP-2614", "Small parcel"),
         ] + milestones + OrderStatus.allCases.map(statusTitle)
     }
 }
@@ -95,31 +105,75 @@ public struct OrderDetailContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            infoCard
+            statusCard
+            detailCard
+            senderNoteCard
             actionSection
         }
     }
 
-    // MARK: 1. 状态头 + 里程碑
+    // MARK: 1. 状态卡（设计 14：圆角方块托底车辆图标 + 状态 + 下步说明 + 四节点）
 
-    private var infoCard: some View {
+    private var statusCard: some View {
         CardContainer(glass: .glass) {
             VStack(alignment: .leading, spacing: AppSpacing.md) {
                 statusBlock
+            }
+        }
+    }
 
-                sectionDivider
+    // MARK: 2. 详情卡（路线 / 货名重量 / 承运人 / 货到付款；设计 14 第二块玻璃卡）
+
+    private var detailCard: some View {
+        CardContainer(glass: .glass) {
+            VStack(alignment: .leading, spacing: AppSpacing.md) {
                 routeBlock
-
                 sectionDivider
                 cargoBlock
-
                 if detail.carrier != nil {
                     sectionDivider
                     carrierBlock
                 }
-
                 sectionDivider
                 priceBlock
+            }
+        }
+    }
+
+    // MARK: 2b. 寄件人 / 备注卡（设计 14 第三块玻璃卡）
+
+    /// 寄件人为 Orders 层 mock 样例（`OrderSenderSampleData`，Domain 无 sender 字段）；备注读
+    /// `detail.itemNote`（GP-2614 样例值由 `OrderDetailSampleData` 提供）。两者都无内容时整卡不出现。
+    @ViewBuilder
+    private var senderNoteCard: some View {
+        let sender = OrderSenderSampleData.senderLine(for: detail.orderId)
+        let remark = detail.itemNote?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if sender != nil || !remark.isEmpty {
+            CardContainer(glass: .glass) {
+                VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                    if let sender {
+                        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
+                            Text(OrderDetailCopy.sender)
+                                .appGlassType(.t13)
+                                .foregroundStyle(AppGlassColor.ink2)
+                            Spacer(minLength: AppSpacing.sm)
+                            Text(sender)
+                                .appGlassType(.t13)
+                                .foregroundStyle(AppGlassColor.ink)
+                                .multilineTextAlignment(.trailing)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    if sender != nil, !remark.isEmpty { sectionDivider }
+                    if !remark.isEmpty {
+                        AppKeyValueRow(
+                            label: OrderDetailCopy.remark,
+                            value: remark,
+                            glass: true
+                        )
+                    }
+                }
             }
         }
     }
@@ -132,20 +186,24 @@ public struct OrderDetailContent: View {
 
     private var statusBlock: some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
-                HStack(alignment: .top, spacing: AppSpacing.sm) {
-                    AppGlyphView(statusGlyph, size: 20, weight: .semibold)
-                        .font(AppFont.title)
-                        .foregroundStyle(statusTint)
-                        .accessibilityHidden(true)
+                HStack(alignment: .center, spacing: AppSpacing.md) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: AppGlassRadius.iconTile, style: .continuous)
+                            .fill(AppGlassColor.soft)
+                        AppGlyphView(statusGlyph, size: 22, weight: .semibold)
+                            .foregroundStyle(statusTint)
+                    }
+                    .frame(width: 44, height: 44)
+                    .accessibilityHidden(true)
 
                     VStack(alignment: .leading, spacing: AppSpacing.xs) {
                         Text(OrderDetailCopy.statusTitle(detail.status))
-                            .font(AppFont.title)
+                            .appGlassType(.t22)
                             .foregroundStyle(AppGlassColor.ink)
 
                         if let statusText = detail.statusText, !statusText.isEmpty {
                             Text(statusText)
-                                .font(AppFont.subheadline)
+                                .appGlassType(.t13)
                                 .foregroundStyle(AppGlassColor.ink2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -237,64 +295,39 @@ public struct OrderDetailContent: View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
                 AppKeyValueRow(
                     label: OrderDetailCopy.routePickup,
-                    value: detail.pickupLabel,
-                )
+                    value: detail.pickupLabel, glass: true)
                 AppKeyValueRow(
                     label: OrderDetailCopy.routeDeliver,
-                    value: detail.dropoffLabel,
-                )
+                    value: detail.dropoffLabel, glass: true)
 
                 if let distanceText = detail.distanceText, !distanceText.isEmpty {
                     AppKeyValueRow(
                         label: OrderDetailCopy.routeDistance,
-                        value: distanceText,
-                    )
+                        value: distanceText, glass: true)
                 }
 
                 if let windowText = detail.windowText, !windowText.isEmpty {
                     AppKeyValueRow(
                         label: OrderDetailCopy.routeWindow,
-                        value: windowText,
-                    )
+                        value: windowText, glass: true)
                 }
         }
     }
 
-    // MARK: 3. 货物
+    // MARK: 3. 货物（货名 + 重量；服务类型/备注行按设计 14 从本卡移出，备注去第三卡）
 
     private var cargoBlock: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.sm) {
-                    Text(detail.cargoName)
-                        .font(AppFont.body.weight(.medium))
-                        .foregroundStyle(AppGlassColor.ink)
+            Text(detail.cargoName)
+                .appGlassType(.t17)
+                .foregroundStyle(AppGlassColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
 
-                    Spacer(minLength: AppSpacing.xs)
-
-                    if !detail.serviceType.isEmpty {
-                        Text(detail.serviceType)
-                            .font(AppFont.caption)
-                            .foregroundStyle(AppGlassColor.teal)
-                            .padding(.horizontal, AppSpacing.sm)
-                            .padding(.vertical, AppSpacing.xs)
-                            .background {
-                                RoundedRectangle(cornerRadius: AppRadius.capsule, style: .continuous)
-                                    .fill(AppGlassColor.soft)
-                            }
-                    }
-                }
-
-                AppKeyValueRow(
-                    label: OrderDetailCopy.cargoWeight,
-                    value: detail.weightText,
-                )
-
-                if let itemNote = detail.itemNote, !itemNote.isEmpty {
-                    AppKeyValueRow(
-                        label: OrderDetailCopy.cargoItem,
-                        value: itemNote,
-                    )
-                }
+            AppKeyValueRow(
+                label: OrderDetailCopy.cargoWeight,
+                value: detail.weightText,
+                glass: true
+            )
         }
     }
 
@@ -344,10 +377,10 @@ public struct OrderDetailContent: View {
         HStack(alignment: .center, spacing: AppSpacing.sm) {
                 VStack(alignment: .leading, spacing: AppSpacing.xs) {
                     Text(OrderDetailCopy.priceCash)
-                        .font(AppFont.subheadline.weight(.medium))
+                        .appGlassType(.t15)
                         .foregroundStyle(AppGlassColor.ink)
                     Text(OrderDetailCopy.priceNote)
-                        .font(AppFont.caption)
+                        .appGlassType(.t13)
                         .foregroundStyle(AppGlassColor.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -355,8 +388,9 @@ public struct OrderDetailContent: View {
                 Spacer(minLength: AppSpacing.xs)
 
                 Text(detail.totalAmount?.displayString ?? OrderDetailCopy.missingAmount)
-                    .font(AppFont.monoDigits)
+                    .appGlassType(.t22)
                     .foregroundStyle(AppGlassColor.ink)
+                    .monospacedDigit()
             }
         }
 
@@ -463,6 +497,7 @@ public struct OrderDetailView: View {
     public var body: some View {
         OrdersGlassScreen(
             title: detail.orderId,
+            subtitle: OrderDetailCopy.subtitle(detail.orderId, detail.cargoName),
             showsBack: true,
             content: {
             OrderDetailContent(
@@ -576,6 +611,7 @@ public enum OrderDetailSampleData {
             cargoName: order.cargo,
             serviceType: serviceTypeText(order.serviceType),
             weightText: order.weight,
+            itemNote: order.id == "GP-2614" ? L10n.text("order.detail.sample.remark") : nil,
             totalAmount: order.amount
         )
     }
@@ -636,4 +672,17 @@ public enum OrderDetailSampleData {
 struct CancelTarget: Identifiable, Equatable {
     let orderId: String
     var id: String { orderId }
+}
+
+// MARK: - T920：设计 14 第三卡「寄件人」样例数据（mock，不改 OnwayDomain 模型）
+
+/// `OrderDetail` 无寄件人字段；设计 14 的「寄件人 · 电话」按 lead 裁决在 Orders 层以 **mock 样例** 展示
+///（GP-2614 → 设计帧寄件人；其它订单无样例 → 不显示，避免编造）。仅演示用，不进入任何生产数据链路。
+public enum OrderSenderSampleData {
+    public static func senderLine(for orderId: String) -> String? {
+        switch orderId {
+        case "GP-2614": return L10n.text("order.detail.sample.sender")
+        default: return nil
+        }
+    }
 }

@@ -127,16 +127,22 @@ final class TimelineSnapshotTests: XCTestCase {
     /// 这条断言防止有人「顺手」把它拿到时间线上来用 —— 那会让用户以为
     /// 时间线上有「即将发生」的事，而这一页只记录已经发生的。
     func testCopyHasNoPredictionWording() {
-        let forbidden = ["estimated", "expected", "arriving", "预计", "预计送达", "将要", "即将"]
+        // T920：设计 15 明确新增末尾「预计送达 16:20 / 请保持手机畅通」一行（未来时刻）。
+        // 仍只允许 `estimatedTitle` 含「预计/estimated」；其余文案一律不得出现预测词。
+        let forbidden = ["expected", "arriving", "将要", "即将"]
         for text in TimelineCopy.allStrings {
             let lower = text.lowercased()
             for word in forbidden {
-                XCTAssertFalse(
-                    lower.contains(word.lowercased()),
-                    "文案「\(text)」含预测词「\(word)」—— 时间线只记录已发生的事实，不写预测"
-                )
+                XCTAssertFalse(lower.contains(word.lowercased()),
+                               "文案「\(text)」含预测词「\(word)」—— 时间线只记录事实与设计允许的预计送达行")
+            }
+            if text != TimelineCopy.estimatedTitle {
+                XCTAssertFalse(lower.contains("estimated") || text.contains("预计"),
+                               "文案「\(text)」含预测词，但只有 estimatedTitle（预计送达）允许")
             }
         }
+        XCTAssertFalse(TimelineCopy.estimatedTitle.isEmpty, "设计 15：预计送达标题必须存在")
+        XCTAssertFalse(TimelineCopy.estimatedNote.isEmpty, "设计 15：预计送达说明副行必须存在")
     }
 
     // MARK: - 按状态生成的事件集（T463）
@@ -350,25 +356,24 @@ final class TimelineSnapshotTests: XCTestCase {
     /// 那是内部标识，不是人名。
     @MainActor
     func testUnknownActorHidesAttributionInsteadOfShowingId() throws {
-        let withName = try XCTUnwrap(
-            SnapshotHarness.render(
-                stage(TimelineContent(events: TimelineSample.events, actorName: TimelineSample.actorName)),
-                size: canvasSize
-            ),
-            "带署名渲染失败"
-        )
+        // T920：设计 15 每行说明副行直接取 event.note（如「Amir Rahman 接了这一单」），
+        // 不再用 `actorName(actorId)` 拼第二行署名。判据：note/兜底副行绝不泄露内部 actorId，
+        // 且不提供 actorName 解析闭包时仍能渲染出说明副行（不显示 "Note from carrier-1"）。
+        for event in TimelineSample.events {
+            let subtitle = event.note ?? TimelineCopy.defaultNote(for: event.toStatus)
+            XCTAssertFalse(subtitle.isEmpty, "事件说明副行不得为空")
+            XCTAssertFalse(subtitle.contains(event.actorId),
+                           "说明副行泄露内部 actorId「\(event.actorId)」")
+            XCTAssertFalse(subtitle.contains("Note from"), "不得回退显示内部署名格式")
+        }
         let withoutName = try XCTUnwrap(
             SnapshotHarness.render(
                 stage(TimelineContent(events: TimelineSample.events)),
                 size: canvasSize
             ),
-            "无署名渲染失败"
+            "无 actorName 闭包时仍应渲染"
         )
-        XCTAssertGreaterThan(
-            SnapshotHarness.pixelDifferenceRatio(withName, withoutName),
-            0.001,
-            "署名解析成功与解析失败渲染相同 —— 说明署名那一行根本没画出来"
-        )
+        XCTAssertNotNil(withoutName)
     }
 
     // MARK: - 时间格式

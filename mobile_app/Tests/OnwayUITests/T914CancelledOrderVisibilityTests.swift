@@ -100,8 +100,8 @@ final class T914CancelledOrderVisibilityTests: XCTestCase {
                       "OrdersListView.orders 必须把 cancelledIds 传入 OrdersListSampleData.orders(in:cancelledIds:)")
         XCTAssertTrue(source.contains("cancelledIds.insert(orderId)"),
                       "confirmCancel 成功后仍把订单号记入 cancelledIds（已取消状态/时间线来源）")
-        XCTAssertTrue(source.contains("return base + cancelledRows"),
-                      "Completed 段必须把取消单追加到静态两单之后（而非只剔除）")
+        XCTAssertTrue(source.contains("return keptBase + cancelledRows"),
+                      "Completed/All 段必须把取消单追加到静态两单之后（而非只剔除）")
         XCTAssertTrue(source.contains("return base.filter { !cancelledIds.contains($0.id) }"),
                       "Active 段只剔除取消单（它们在 Completed 追加出现）")
     }
