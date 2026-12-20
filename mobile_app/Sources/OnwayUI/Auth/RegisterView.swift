@@ -8,6 +8,8 @@ import OnwayData
 /// 注册页全部可见文案。
 public enum RegisterCopy {
 
+    public static var subtitle: String { L10n.text("auth.register.subtitle") }
+
     public static var displayNameLabel: String { L10n.text("auth.register.displayNameLabel") }
     public static var displayNamePlaceholder: String { L10n.text("auth.register.displayNamePlaceholder") }
     public static var emailLabel: String { L10n.text("auth.register.emailLabel") }
@@ -15,6 +17,8 @@ public enum RegisterCopy {
 
     /// 决策 4 的免责文案。**验收会 grep `cannot be changed`**（英文源语言里）
     public static var emailImmutableNote: String { L10n.text("auth.register.emailImmutableNote") }
+    /// 设计 02 的常驻密码规则 helper（T921）。
+    public static var passwordRuleHelper: String { L10n.text("auth.register.passwordRuleHelper") }
 
     public static var passwordLabel: String { L10n.text("auth.register.passwordLabel") }
     /// 密码框的占位提示。
@@ -34,10 +38,12 @@ public enum RegisterCopy {
     /// 渲染顺序即清单顺序。快照/文案测试按此顺序比对，顺序变化等同于文案变化。
     public static var allStrings: [String] {
         [
-            emailLabel, emailPlaceholder, emailImmutableNote,
+            subtitle,
+            displayNameLabel, displayNamePlaceholder,
+            emailLabel, emailPlaceholder,
             passwordLabel, passwordPlaceholder,
             confirmPasswordLabel, confirmPasswordPlaceholder,
-            displayNameLabel, displayNamePlaceholder,
+            emailImmutableNote, passwordRuleHelper,
             submitTitle,
             signInPrompt, signInAction,
             accountCreatedTitle, accountCreatedMessage, emailReminderStrong,
