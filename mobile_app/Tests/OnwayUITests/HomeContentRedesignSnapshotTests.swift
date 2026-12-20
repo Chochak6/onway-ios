@@ -358,23 +358,16 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         )
     }
 
-    // MARK: - T940：底栏让位悬浮玻璃 TabBar
+    // MARK: - T995：底栏改回系统原生 TabView → 不再自绘浮条、不再自让 94pt
 
-    /// footer 自让的底部空间 = `AppGlassTabBar.height`(68) + `bottomInset`(18) + 间距 8 = 94，
-    /// 必须 ≥ 浮条自身占用（86），否则 Next/空态提示又会被压到浮条下面（T936 P1）。
-    func testHomeFooterClearsGlassTabBar() {
-        XCTAssertEqual(HomeView.glassTabBarClearance, AppGlassTabBar<Int>.height + AppGlassTabBar<Int>.bottomInset + AppSpacing.sm)
-        XCTAssertGreaterThanOrEqual(HomeView.glassTabBarClearance, AppGlassTabBar<Int>.height + AppGlassTabBar<Int>.bottomInset)
-        XCTAssertGreaterThan(HomeView.glassTabBarClearance, 0)
-    }
-
+    /// 原生 TabView 的底栏高度由系统计入 safe area；页面里若还留着旧自绘浮条的 94pt
+    /// 避让，就会在原生栏上方多出一大截空白（T940 的 `glassTabBarClearance` 已删）。
     @MainActor
-    func testHomeViewFooterAppliesTabBarClearance() throws {
+    func testHomeViewFooterDoesNotSelfPadForGlassTabBar() throws {
         let body = try codeLines(of: "Sources/OnwayUI/Home/HomeView.swift").joined(separator: "\n")
-        XCTAssertTrue(body.contains("AppFooterBar { homeFooter }"))
-        XCTAssertTrue(body.contains(".padding(.bottom, Self.glassTabBarClearance)"))
-        XCTAssertTrue(body.contains("AppGlassTabBar<Int>.height + AppGlassTabBar<Int>.bottomInset + AppSpacing.sm"))
-        // 不得用散落魔法数撑开底栏（只用语义常量组合）
+        XCTAssertTrue(body.contains("AppFooterBar { homeFooter }"), "底部悬浮内容仍是 AppFooterBar 承载")
+        XCTAssertFalse(body.contains("glassTabBarClearance"), "旧自绘浮条的避让常量必须删掉（T995）")
+        XCTAssertFalse(body.contains("AppGlassTabBar<Int>"), "页面不应再引用自绘浮条常量")
         XCTAssertFalse(body.contains(".padding(.bottom, 86)"))
         XCTAssertFalse(body.contains(".padding(.bottom, 94)"))
     }

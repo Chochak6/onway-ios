@@ -272,96 +272,69 @@ struct MainTabView: View {
     }
 
     @State private var selection: MainTab = .home
-    /// T868：推入页（`HidesTabBarOnPush` 置 `AppTabBarHiddenKey`）时隐藏底部悬浮玻璃栏。
-    @State private var hidesGlassTabBar = false
     /// T919：「退出登录」原生确认弹窗的开关。点按钮只置真；确认才调 `onSignOut()`。
     @State private var isShowingSignOutConfirmation = false
 
-    /// 玻璃 TabBar 的三项：语义 glyph 走 `AppGlyph`（当前 SF Symbols），文案走 L10n。
-    private var glassTabs: [AppGlassTab<MainTab>] {
-        MainTab.allCases.map { tab in
-            AppGlassTab(id: tab, glyph: tab.glyph, title: L10n.text(tab.titleKey))
-        }
-    }
-
     var body: some View {
-        // T868（玻璃重设计 ⑫ 全局收口）：底部栏换成设计稿的悬浮玻璃胶囊 `AppGlassTabBar`
-        // （选中胶囊 soft2 + teal 图标/文案，画布透视浮层 `glassSurface(.floating)`，距底 18 / 左右 20 / 高 68）。
+        // T995（用户直接指令 · 实体机体验后）：「帮我底部菜单换成原生玻璃的，不要用自绘的」。
         //
-        // 为什么不用系统 `TabView` 的自带底栏：
-        //   · iOS 26 的 Liquid Glass 胶囊底是系统自画的样式（T503 实测 `.toolbarBackground` /
-        //     `.toolbar(.hidden)` / `.toolbarVisibility` 均被忽略，藏不掉，见 T503/T572 记录）；
-        //   · 设计稿 04/05/20/13 的底栏 = 高 68 的悬浮胶囊 + 选中 soft2 片 + teal；
-        //     系统栏无法调成这个样式 → 只能「收起系统 TabView，等价方案自建三页容器」。
+        // 由 T868 的「三页常驻 ZStack + safeAreaInset(AppGlassTabBar) 自绘悬浮胶囊」改回
+        // **系统原生 `TabView(selection:)` + `.tabItem`**：底栏完全由系统渲染
+        // （iOS 26/27 = Liquid Glass 原生玻璃胶囊；iOS 17–25 = 标准系统栏），
+        // 本项目不再自绘任何 tab bar 背景/胶囊/图标条。
         //
-        // 保活：三页常驻 ZStack，选中态切 `opacity` / `allowsHitTesting` / `accessibilityHidden`
-        // —— 各页内部的 NavigationStack 路径与 `@State` 不销毁，与系统 TabView 的保活语义一致
-        // （这是 T503 自绘容器用过、T572 之前实测过的同一套做法）。
-        //
-        // 推入页隐藏：仍然认 T747「推入页无底栏」——推入的页面挂着 `HidesTabBarOnPush`
-        // （在 `NavigationStack` 目的地里），它除了保留原 `.toolbar(.hidden, for: .tabBar)`，
-        // 还发 `AppTabBarHiddenKey` 偏好；这里 `onPreferenceChange` 收到 true 就把悬浮栏收起，
-        // 回根页时偏好回落 false 自动恢复。
-        ZStack {
+        // · `.tint(AppGlassColor.teal)` 让选中项用 App 主色（现有 token，不写死色值）；
+        //   不写 `.toolbarBackground`/`toolbarVisibility` 去改系统材质，保留系统玻璃原样。
+        // · 部署目标 iOS 17：`.tabItem { Label(...) }` 是 17 起通用的原生写法
+        //   （iOS 18 起标 deprecated 但仍原生渲染）；不用只在 18+ 存在的 `Tab {}` 以免分叉两套。
+        // · 保活：系统 TabView 默认保留各页视图与状态（各页 NavigationStack path / @State 不销毁）。
+        // · 推入页隐藏底栏：仍靠 `HidesTabBarOnPush` 的 `.toolbar(.hidden, for: .tabBar)`
+        //   （T747 口径），不再需要 AppTabBarHiddenKey 偏好消费端。
+        TabView(selection: $selection) {
             page(.home)
+                .tabItem { Label(L10n.text(MainTab.home.titleKey), systemImage: MainTab.home.systemImage) }
+                .tag(MainTab.home)
+
             page(.orders)
+                .tabItem { Label(L10n.text(MainTab.orders.titleKey), systemImage: MainTab.orders.systemImage) }
+                .tag(MainTab.orders)
+
             page(.me)
+                .tabItem { Label(L10n.text(MainTab.me.titleKey), systemImage: MainTab.me.systemImage) }
+                .tag(MainTab.me)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !hidesGlassTabBar {
-                AppGlassTabBar(items: glassTabs, selection: $selection)
-            }
-        }
-        .onPreferenceChange(AppTabBarHiddenKey.self) { hidden in
-            hidesGlassTabBar = hidden
-        }
+        .tint(AppGlassColor.teal)
     }
 
-    /// 一个 Tab 的根页面。三页同时存在于层级里（保活）；非选中页透明且不接收点击/读屏。
+    /// 一个 Tab 的根页面。字典/状态都由各页自己持有；这里只负责注入依赖与业务回调。
     @ViewBuilder
     private func page(_ tab: MainTab) -> some View {
-        Group {
-            switch tab {
-            case .home:
-                HomeView(requests: dependencies.requests, routes: dependencies.routes)
-            case .orders:
-                OrdersListView(routes: dependencies.routes)
-            case .me:
-                // T919：必须把 onSignOut 传下去 —— 原来写 `ProfileView()` 用默认空闭包，
-                // 「退出登录」点了没反应（T908 全量验收 P1-3）。
-                //
-                // 点按钮 → `ProfileView` 的 onSignOut 回调只把 `isShowingSignOutConfirmation` 置真
-                // → 这里挂的**居中系统原义 `.alert`**（不手绘 chrome）：
-                //   · 标题「退出登录？」+ 说明「退出后需重新登录。」（文案走 L10n → MeCopy）
-                //   · 「取消」（role .cancel，可见可点）→ 留在我的页，不改状态
-                //   · 「退出登录」（role .destructive）→ 才调 `onSignOut()`（RootView 清 token + 回认证）
-                //
-                // T939（T930 iOS 27 实机复测 P2-01/P2-02）：原 `.confirmationDialog` 在 iOS 26/27
-                // 呈**锚定 popover** —— `role: .cancel` 被系统吸收成「点外部」，画面/AX 树里都没有
-                // 可见的「取消」按钮；且红色确认按钮的命中区（y776..824）与底部悬浮玻璃 TabBar 的
-                // 「订单」（y760..816）重叠：点按钮中心弹窗消失、却把 Tab 切到订单仍登录。改成
-                // **居中 `.alert`**：两个按钮都在系统模态里可见、居中模态不与底部浮条命中区重叠。
-                ProfileView(onSignOut: { isShowingSignOutConfirmation = true })
-                    .alert(
-                        MeCopy.signOutConfirmTitle,
-                        isPresented: $isShowingSignOutConfirmation,
-                        actions: {
-                            Button(MeCopy.signOutCancel, role: .cancel) {
-                                // 取消：什么都不做 —— 留在我的页，不改状态。
-                            }
-                            Button(MeCopy.signOutConfirm, role: .destructive) {
-                                onSignOut()
-                            }
-                        },
-                        message: {
-                            Text(MeCopy.signOutConfirmMessage)
+        switch tab {
+        case .home:
+            HomeView(requests: dependencies.requests, routes: dependencies.routes)
+        case .orders:
+            OrdersListView(routes: dependencies.routes)
+        case .me:
+            // T919：必须把 onSignOut 传下去（原来写 `ProfileView()` 用默认空闭包，
+            // 「退出登录」点了没反应）。点按钮 → 只开居中系统原义 `.alert`：
+            // 「取消」留原页，「退出登录」（destructive）才真正登出。
+            ProfileView(onSignOut: { isShowingSignOutConfirmation = true })
+                .alert(
+                    MeCopy.signOutConfirmTitle,
+                    isPresented: $isShowingSignOutConfirmation,
+                    actions: {
+                        Button(MeCopy.signOutCancel, role: .cancel) {
+                            // 取消：什么都不做 —— 留在我的页，不改状态。
                         }
-                    )
-            }
+                        Button(MeCopy.signOutConfirm, role: .destructive) {
+                            onSignOut()
+                        }
+                    },
+                    message: {
+                        Text(MeCopy.signOutConfirmMessage)
+                    }
+                )
         }
-        .opacity(selection == tab ? 1 : 0)
-        .allowsHitTesting(selection == tab)
-        .accessibilityHidden(selection != tab)
     }
 }
 
