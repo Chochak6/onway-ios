@@ -90,11 +90,46 @@ final class T959SendDesignCopyTests: XCTestCase {
         )
     }
 
+    /// T982：模板必须按**请求语言**确定性取，不看宿主进程语言（CI 英文宿主机曾红）。
+    func testPatternIsDeterministicPerRequestedLanguage() throws {
+        XCTAssertEqual(AppDateTimeText.pattern(for: "zh-Hans"), "yyyy 年 M 月 d 日，HH:mm")
+        XCTAssertEqual(AppDateTimeText.pattern(for: "en"), "d MMM yyyy, HH:mm")
+
+        // 资源文件必须存在且与两份 Localizable.strings 的 common.dateTime.format 一致。
+        let jsonURL = packageRoot().appendingPathComponent("Sources/OnwayUIKit/Resources/DateTimeFormats.json")
+        let data = try Data(contentsOf: jsonURL)
+        let templates = try JSONDecoder().decode([String: String].self, from: data)
+        XCTAssertEqual(templates["zh-Hans"], "yyyy 年 M 月 d 日，HH:mm")
+        XCTAssertEqual(templates["en"], "d MMM yyyy, HH:mm")
+        for (lang, lproj) in [("zh-Hans", "zh-Hans"), ("en", "en")] {
+            let strings = try String(
+                contentsOf: packageRoot()
+                    .appendingPathComponent("Sources/OnwayUIKit/Resources/\(lproj).lproj/Localizable.strings"),
+                encoding: .utf8
+            )
+            XCTAssertTrue(strings.contains("<key>common.dateTime.format</key>"), "\(lang) 缺 key")
+            XCTAssertTrue(strings.contains(templates[lang] ?? "<nil>"), "\(lang) 模板与 JSON 不一致")
+        }
+
+        // 英文宿主守卫：同一请求语言在「宿主 L10n 为英文」时输出不变（zh 绝不落到 en 模板）。
+        // 断言的是「输出只由入参 locale 决定」，与运行期宿主语言无关。
+        let date = sampleDate()
+        let zhFromExplicit = AppDateTimeText.string(from: date, locale: Locale(identifier: "zh-Hans-CN"))
+        XCTAssertEqual(zhFromExplicit, "2026 年 12 月 12 日，15:00")
+        XCTAssertFalse(zhFromExplicit.contains("Dec"), "英文宿主下 zh 请求不得拿到英文月份：\(zhFromExplicit)")
+        XCTAssertEqual(AppDateTimeText.string(from: date, locale: Locale(identifier: "en_US")), "12 Dec 2026, 15:00")
+    }
+
     func testDatePickerAndHomePickupTimeShareTheSameFormatter() throws {
         let picker = try source("Sources/OnwayUIKit/Primitives/AppDatePicker.swift")
         XCTAssertTrue(picker.contains("public enum AppDateTimeText"))
         XCTAssertTrue(picker.contains("AppDateTimeText.string(from: selection)"))
         XCTAssertFalse(picker.contains("dd MMM yyyy, HH:mm"), "AppDatePicker 不得再硬编码旧格式")
+        // T982：不得回退到随宿主语言的 L10n 取模板。
+        XCTAssertFalse(
+            picker.contains("return L10n.text(\"common.dateTime.format\")"),
+            "模板不得回退到随宿主进程语言的 L10n.text（CI 英文宿主红）"
+        )
 
         let home = try source("Sources/OnwayUI/Home/HomeView.swift")
         XCTAssertTrue(home.contains("AppDateTimeText.string(from: sendTime.exact)"))
@@ -138,8 +173,11 @@ final class T959SendDesignCopyTests: XCTestCase {
             vehicleModel: "Cold Van 4.2m", plateNumber: "WQK 8184",
             matchPercent: 96, priceRM: Money(cents: 18900)!, etaMinutes: 18
         )
-        let zhLabel = MatchesCopy.candidateAccessibilityLabel(summary)
-        let enLabel = MatchesCopy.candidateAccessibilityLabel(summary)
+        // T982（P2-1）：zh/en 模板分别核对 xcstrings 两值，不再用同一运行期 locale 调两次。
+        let zhLabel = String(format: zh, "Aina Rahman", "96", "RM 189")
+        let enLabel = String(format: en, "Aina Rahman", "96", "RM 189")
+        XCTAssertEqual(zhLabel, "Aina Rahman，匹配度 96%，RM 189")
+        XCTAssertEqual(enLabel, "Aina Rahman, 96% match, RM 189")
         XCTAssertTrue(zhLabel.contains("Aina Rahman"), zhLabel)
         XCTAssertTrue(zhLabel.contains("%"), "必须含匹配度百分比：\(zhLabel)")
         XCTAssertTrue(zhLabel.contains("96"), "必须含匹配度数字：\(zhLabel)")
