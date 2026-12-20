@@ -471,9 +471,18 @@ public struct CandidateDetailView: View {
                 .padding(.horizontal, AppSpacing.pageHorizontal)
                 .padding(.top, AppSpacing.sm)
                 .padding(.bottom, AppSpacing.md)
+                // T979（T970 复测 P1）：本页不隐藏悬浮玻璃 TabBar，而内层 safeAreaInset 拿不到
+                // 外层 MainTabView 的浮条占位 → 主按钮/已选择提示行与浮条重叠。按 T940 先例
+                // 自让出浮条占用（height 68 + bottomInset 18 + 间距 8 = 94）。
+                .padding(.bottom, Self.glassTabBarClearance)
             }
         }
         .modifier(GlassNavBarHiddenModifier())
+    }
+
+    /// T979：与 `HomeView.glassTabBarClearance` 同口径的底部让位（复用浮条语义常量，无魔法数）。
+    static var glassTabBarClearance: CGFloat {
+        AppGlassTabBar<Int>.height + AppGlassTabBar<Int>.bottomInset + AppSpacing.sm
     }
 
     private func select() {

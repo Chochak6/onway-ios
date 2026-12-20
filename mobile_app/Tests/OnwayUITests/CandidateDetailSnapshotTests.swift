@@ -224,6 +224,36 @@ final class CandidateDetailSnapshotTests: XCTestCase {
         XCTAssertNotEqual(CandidateDetailCopy.selectedTitle(price: "RM 18.00"), CandidateDetailCopy.requestTitle(price: "RM 18.00"))
     }
 
+    // MARK: - T979：底部主按钮避让悬浮玻璃 TabBar
+
+    /// 底部 CTA 的让位 = 浮条高 68 + 底距 18 + 间距 8 = 94pt（与 T940 `HomeView` 同口径），
+    /// 必须 ≥ 浮条自身占用（86），否则主按钮/已选择提示行又会被浮条压住（T970 复测 P1）。
+    func testCandidateDetailCTAClearsGlassTabBar() {
+        XCTAssertEqual(
+            CandidateDetailView.glassTabBarClearance,
+            AppGlassTabBar<Int>.height + AppGlassTabBar<Int>.bottomInset + AppSpacing.sm
+        )
+        XCTAssertGreaterThanOrEqual(
+            CandidateDetailView.glassTabBarClearance,
+            AppGlassTabBar<Int>.height + AppGlassTabBar<Int>.bottomInset
+        )
+    }
+
+    /// 源码接线：CTA 容器真的用了这个让位（防止常量写了但没用）。
+    func testCandidateDetailViewAppliesTabBarClearance() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/OnwayUI/Send/CandidateDetailView.swift")
+        let source = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertTrue(source.contains(".padding(.bottom, Self.glassTabBarClearance)"))
+        XCTAssertTrue(source.contains("AppGlassTabBar<Int>.height + AppGlassTabBar<Int>.bottomInset + AppSpacing.sm"))
+        // 不得用散落魔法数撑开底栏。
+        XCTAssertFalse(source.contains(".padding(.bottom, 86)"))
+        XCTAssertFalse(source.contains(".padding(.bottom, 94)"))
+    }
+
     // MARK: - 收尾
 
     /// 「因环境指纹不同而跳过」必须看得见。
