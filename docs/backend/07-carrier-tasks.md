@@ -100,6 +100,11 @@ GET /orders/mine?relationship=carried&group=completed&page=1&pageSize=20
 | `period` | object | 是 | `{from, to}` 回显（规范化成 UTC 带 `Z`） |
 | `cashCollected` | Money | 否（新增，客户端待接） | 到付现金合计，用于对账 |
 
+> **本期客户端只消费 `total`**：客户端 `CarryRepository.monthlyEarnings(in:) -> Money`
+> 只取 `total` 一个字段，`deliveryCount` / `period` / `cashCollected` 可正常返回但会被忽略。
+> 服务端**不要因此省略**它们（是稳定契约，后续客户端会接），也不要改变 `total` 的含义。
+> 客户端协议将来换成 `EarningsSummary` 时直接读全部字段，接口形状不必再改。
+
 ```json
 {
   "total": { "cents": 18900, "currencyCode": "MYR" },
@@ -126,8 +131,9 @@ GET /orders/mine?relationship=carried&group=completed&page=1&pageSize=20
 **SQL 口径参考**（实现者可直接对照）：
 
 ```sql
-SELECT SUM(o.suggested_price_cents) AS total_cents,
-       COUNT(*)                     AS delivery_count
+SELECT SUM(o.suggested_price_cents)           AS total_cents,     -- = totalAmount，同源，见下
+       COUNT(*)                             AS delivery_count,   -- 全部已送达（含金额未知）
+       SUM(o.suggested_price_cents IS NULL)  AS unpriced_count   -- 金额未知单数，别当 0
   FROM orders o
  WHERE o.carrier_user_id = :sub
    AND o.status         = 'DELIVERED'
@@ -135,7 +141,9 @@ SELECT SUM(o.suggested_price_cents) AS total_cents,
    AND o.delivered_at  <  :to;
 ```
 
-（`totalAmount` 与 `suggested_price_cents` 同源，见 `10-data-dictionary.md` §15；`totalAmount` 为 `null` 的行要单独 `COUNT` 出来，不要被 `SUM` 的 `NULL` 语义悄悄吞掉。）
+**关于 `suggested_price_cents` 与 `totalAmount`**：两者**同源**（`totalAmount` 非空时恒等于 `suggestedPrice`，见 `10-data-dictionary.md` §15），所以用 `suggested_price_cents` 求和与正文「金额用 `totalAmount`」**不矛盾** —— 同一个数的两种叫法，不是两套口径。
+
+但 `SUM` 的 `NULL` 语义要当心：`totalAmount` 为 `null` 的行会被静默跳过。这**正是** §5.3 规则 5 要的行为（不计金额），但必须**单独 `COUNT` 出来**（上面的 `unpriced_count`），否则「3 单里有 1 单金额未知」会显示成看起来完整的合计。
 
 ### 5.4 错误
 

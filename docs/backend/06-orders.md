@@ -90,7 +90,11 @@ PENDING ──accept──> ACCEPTED ──PATCH──> PICKED_UP ──PATCH─
 
 **`relationship=all` 是客户端枚举值**：语义为「我参与的全部」（`sender_user_id = me OR carrier_user_id = me`）。服务端**必须**支持它；不支持而返回 400 会让客户端默认查询直接失败。
 
-> **`group` 大小写**：客户端协议 rawValue 是小写（`pending`），发请求时 `uppercased()` 成 `PENDING`。**服务端必须大小写不敏感**（两种写法都接受），否则两侧任一方改动就会断。文档以此为准，客户端不必改。
+> **`group` 大小写（写死）**：
+> - **入参**：服务端**大小写不敏感**，`pending` 与 `PENDING` 等价（同理 `active`/`ACTIVE`、`completed`/`COMPLETED`）。客户端协议 rawValue 是小写、发请求时 `uppercased()`，两侧任一改动都不该断。
+> - **出参与日志**：需要回显或记录 `group` 时**统一大写**（`PENDING` / `ACTIVE` / `COMPLETED`），不要一半小写一半大写。
+> - **`relationship` 不同**：它是小写 `sent` / `carried` / `all`，服务端按小写接受（大小写不敏感也不应拒绝）。
+> - **状态值本身永远大写**（`PENDING`…`CANCELLED`），`group` 只是查询维度，两者不要混。
 
 身份参数（`userId` / `senderId` / `carrierId`）**不接受**：传了静默忽略，「我是谁」只从 token 推导。
 
@@ -126,6 +130,22 @@ PENDING ──accept──> ACCEPTED ──PATCH──> PICKED_UP ──PATCH─
 - 「键缺失」被客户端判为**服务端违约**。所以不要用「省略字段」表达空。
 
 **`suggestedPrice` 同理**：键必须在，值可为 `null`。
+
+#### 必填性总则（`requestId` / `senderId` / `hasCandidates` / `updatedAt` / `request`）
+
+上表「必返 = 是」的字段，**服务端必须每次都发**。客户端把它们解成可选（`String?` / `Bool?`）**只是容错**，不是许可：
+
+| 字段 | 规格 | 客户端解码 | 缺失时客户端行为 |
+|---|---|---|---|
+| `requestId` | 必返 | `String?` | `RequiredOrderFields` 校验抛错 |
+| `senderId` | 必返 | `String?` | 同上 |
+| `hasCandidates` | 必返 | `Bool?` | 同上 |
+| `updatedAt`（详情） | 必返 | `String?` | 同上 |
+| `request`（列表） | 必返 | `RequestSnapshotDTO?` | 同上 |
+
+**「缺失 = 服务端违约」**。可选解码存在的理由是「不要把一次解码失败放大成整页崩溃」，不是「可以不发」。后端不要因为看到 `String?` 就省字段。
+
+> 注：`carrierId` 与 `suggestedPrice` 是**另一种**情况 —— 键必在、值可为 `null`（见上），不要和本节混为一谈。
 
 ### 4.4 `request` 快照
 
@@ -298,7 +318,7 @@ PENDING ──accept──> ACCEPTED ──PATCH──> PICKED_UP ──PATCH─
 | 字段 | 类型 | 必返 | 可空 | 说明 |
 |---|---|---|---|---|
 | `orderId` | string | 是 | 否 | |
-| `fromStatus` | string | 是 | 否 | 变更前状态；首条为 `null` 时写 `null`（创建事件） |
+| `fromStatus` | string | 是 | 否 | 变更前状态。**首条（创建事件）也必须给非空值，用 `PENDING` 兜底，不要写 `null`** |
 | `toStatus` | string | 是 | 否 | 变更后状态 |
 | `at` | string | 是 | 否 | ISO 8601 UTC 带 `Z`，精确到秒 |
 | `actorId` | string | 是 | 是 | 操作者用户 ID；系统动作为 `null` |
@@ -306,7 +326,13 @@ PENDING ──accept──> ACCEPTED ──PATCH──> PICKED_UP ──PATCH─
 
 **排序写死：按 `at` 正序（早的在前）**。理由：客户端 `updateStatus` 取 `history.last` 当「刚追加的那条」，倒序会让它取到最旧的一条。同秒冲突时按插入顺序（`history_id ASC`）兜底。
 
-**至少一条**：订单创建即写一条创建事件（`fromStatus: null`、`toStatus: "PENDING"`）。空数组只允许出现在「历史表被清了」这种故障态，不得作为正常返回。
+**至少一条**：订单创建即写一条创建事件。空数组只允许出现在「历史表被清了」这种故障态，不得作为正常返回。
+
+> **首条的 `fromStatus` 用 `PENDING` 兜底（写死）**：客户端 `HistoryItemDTO.fromStatus` 是**非可选** `String`，
+> 给 `null` 会解码失败、整条时间线都读不出来。创建事件的语义是「从无到 `PENDING`」，
+> 用 `fromStatus = PENDING`、`toStatus = PENDING`（`note` 可写 `"order created"`）表达，
+> 语义上略糙但可读、且不会崩。**不要写 `null`，也不要省略这个键。**
+> 客户端若将来改可选，可再放开；在此之前服务端按本节执行。
 
 ### 6.4 错误
 
@@ -323,7 +349,7 @@ PENDING ──accept──> ACCEPTED ──PATCH──> PICKED_UP ──PATCH─
   "items": [
     {
       "orderId": "GP-20261221-0001",
-      "fromStatus": null,
+      "fromStatus": "PENDING",
       "toStatus": "PENDING",
       "at": "2026-12-21T02:15:00Z",
       "actorId": "U-a1b2c3d4",
@@ -361,14 +387,37 @@ PENDING ──accept──> ACCEPTED ──PATCH──> PICKED_UP ──PATCH─
 
 ### 7.2 响应
 
-`{ order, historyEvent }`（客户端 `StatusUpdateResult`）：
+**定稿：`{ order, historyEvent }` 包装对象**（客户端 `StatusUpdateResult` 的声明形状）。
 
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `order` | object | 最新订单详情，字段同 §5.2（**必须是更新后的状态**） |
-| `historyEvent` | object | 本次追加的事件，字段同 §6.3 |
+| 字段 | 类型 | 必返 | 说明 |
+|---|---|---|---|
+| `order` | object | 是 | 最新订单详情，字段同 §5.2（**必须是更新后的状态**），**且必须内嵌完整 `history` 数组** |
+| `historyEvent` | object | 是 | 本次追加的事件，字段同 §6.3 |
 
 **`order` 必须是完整的详情形状**：客户端推进成功后用它回写详情、列表与首页进度卡。只回 `{orderId, status}` 会让客户端无法更新界面。
+
+> **客户端行为注（实现方必读，不是可选项）**
+>
+> 客户端 `OrderRepositoryLive.updateStatus`（`mobile_app/Sources/OnwayData/OrderRepositoryLive.swift:166-190`）
+> 的声明返回类型是 `StatusUpdateResult`，但**它从响应体里解的是订单详情本体** `OrderDetailDTO`，
+> 然后自己取 `history.last` 造出 `historyEvent`：
+>
+> ```swift
+> let updated: OrderDetailDTO = try await client.patch(..., as: OrderDetailDTO.self)
+> let event = Self.lastHistoryEvent(from: updated) ?? StatusHistoryEvent(...)
+> return StatusUpdateResult(order: summary, historyEvent: event)
+> ```
+>
+> 也就是说：**`historyEvent` 这个键客户端并不读，它读的是 `order` 里的 `history`**。
+> 因此后端必须做到：
+>
+> 1. 返回 `{ order, historyEvent }` 包装（本规格的形状）；
+> 2. `order` 内嵌**完整且正序**的 `history`（含本次新增那条，且它在**最后**）；
+> 3. `historyEvent` 照常给（将来客户端会直接读它，现在忽略）。
+>
+> 若只返回 `historyEvent` 而 `order.history` 为空或缺失，客户端会用自己拼的兜底事件
+> （`actorId` 为空串、`at` 取 `updatedAt`），**审计信息就是错的**。
+> **不要**改成「只返回详情本体」：包装对象是契约，客户端解包逻辑不应因后端形状而改。
 
 ### 7.3 业务规则
 
