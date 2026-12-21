@@ -821,6 +821,10 @@ public struct HomeView: View {
         }
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
+        // T1056（用户录屏实证）：推入页仍隐藏底栏（现状不变），但**根页显式声明底栏可见**。
+        // 不声明时系统要等 pop 转场结束（实测 ~0.43s）才恢复 TabBar，期间悬浮卡按无底栏贴底、
+        // 之后被顶起；显式 `.visible` 让根页布局一开始就包含底栏 safe area，首帧即见。
+        .toolbar(.visible, for: .tabBar)
         #endif
     }
 
