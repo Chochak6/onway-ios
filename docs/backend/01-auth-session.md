@@ -191,6 +191,13 @@
 | 429 | `RATE_LIMITED` | 可选：同一 IP/邮箱短时间多次失败（若不做，不要返回这个码） |
 | 500 | `INTERNAL_ERROR` | 未预期异常 |
 
+> **客户端当前行为差异（待办，不是后端问题）**：客户端把所有 401 统一映射成 `.unauthenticated`
+> （`AppError.shouldForceLogout == true`），所以**登录失败也会被当成会话失效、清掉本地会话**。
+> 期望行为是「表单顶部提示、不清 token」（见上表）。
+> **后端仍必须用不同的 `code` 区分**：登录失败 = `INVALID_CREDENTIALS`，token 失效 = `UNAUTHENTICATED`
+> —— 这是客户端将来能分开处理的唯一依据，不要为了迁就现状把两者合并。
+> **客户端待办**：登录接口的 401 按 `INVALID_CREDENTIALS` 走表单提示，不清会话。
+
 ---
 
 ## 会话与 token

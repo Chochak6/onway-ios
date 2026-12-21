@@ -44,8 +44,8 @@
 | `destination` | object | 是 | 同上 | — | 不得与 `origin` 完全相同 |
 | `departureTime` | string | 是 | ISO 8601 UTC 带 `Z` | — | **不得早于当前时刻** |
 | `arrivalWindow` | object | 是 | `{start,end}` | — | `start >= departureTime`；`end > start` |
-| `vehicleCategory` | string | 是 | 10 值，见 `10-data-dictionary.md` | — | 权威字段 |
-| `transportMode` | string | 否 | `car` / `motorcycle` / `van`（**仅这 3 值**） | — | **兼容旧字段**：过渡期可传，服务端折算成 `vehicleCategory`：`car`→`CAR`、`motorcycle`→`MOTORCYCLE`、`van`→`VAN`。**`bicycle` / `walking` → `400 VALIDATION_FAILED`**（`fieldErrors: [{field:"transportMode", message:…}]`，无对应大级）。两者同时传时**以 `vehicleCategory` 为准** |
+| `vehicleCategory` | string | 条件 | 10 值，见 `10-data-dictionary.md` | — | **权威字段**。与 `transportMode` **二者至少给一个**：只给 `transportMode` 时服务端按映射折算（见下行）；两个都给以本字段为准。**客户端当前尚未发送本字段**（`RoutePublishBody` 只有旧的 `transportMode`），所以服务端不得把它当无条件必填 |
+| `transportMode` | string | 条件 | `car` / `motorcycle` / `van`（**仅这 3 值**；客户端现发的是 5 值枚举，多出的 `bicycle`/`walking` 见右） | — | **兼容旧字段**：过渡期可传，服务端折算成 `vehicleCategory`：`car`→`CAR`、`motorcycle`→`MOTORCYCLE`、`van`→`VAN`。**`bicycle` / `walking` → `400 VALIDATION_FAILED`**（`fieldErrors: [{field:"transportMode", message:…}]`，无对应大级）。两者同时传时**以 `vehicleCategory` 为准** |
 | `capacityLiters` | integer | 是 | 1–5000 | — | 单位**升** |
 | `capacityKg` | integer | 否 | 1–5000 | 由 `capacityLiters` 派生 | 单位 kg |
 | `restrictions` | string[] | 否 | `fragile` / `food` / `liquid` / `chilled` / `oversized` | `[]` | 可承接限制 |
@@ -87,7 +87,7 @@
 | `departureTime` | string | 否 | ISO 8601 UTC 带 `Z` |
 | `arrivalWindow` | object | 否 | `{start,end}` |
 | `vehicleCategory` | string | 否 | 回显 |
-| `transportMode` | string | 否 | 由 `vehicleCategory` 映射出的兼容值 |
+| `transportMode` | string | 是 | 兼容旧客户端的粗略值。**反查是多对一且不完整**：只有 `CAR`→`car`、`MOTORCYCLE`→`motorcycle`、`VAN`→`van` 三条；其余 7 个大类没有对应旧值时为 `null`（旧客户端显示「货车」兜底，**不得强塞 `van`**） |
 | `capacityLiters` | integer | 否 | |
 | `capacityKg` | integer | 否 | |
 | `restrictions` | string[] | 否 | 无则 `[]` |
@@ -122,7 +122,7 @@
 | 2 | 必填字段齐全 | `400 VALIDATION_FAILED` + `fieldErrors` |
 | 3 | 坐标范围；`origin != destination` | 400 |
 | 4 | `departureTime` 不早于当前；`arrivalWindow.start >= departureTime`；`end > start` | 400 |
-| 5 | `vehicleCategory` 合法（或 `transportMode` ∈ {`car`,`motorcycle`,`van`} 可映射）；`bicycle`/`walking` 直接 400 | 400 |
+| 5 | 车型：`vehicleCategory` 与 `transportMode` **至少给一个**；`vehicleCategory` 须在 10 值内，或 `transportMode` ∈ {`car`,`motorcycle`,`van`} 可映射；`bicycle`/`walking` 直接 400 | 400 |
 | 6 | `capacityLiters` 1–5000 | 400 |
 | 7 | 同一承运方已有 `ACTIVE` 路线是否允许并存 | **允许**（多路线），但同一时间窗高度重叠时给出提示字段（不拒绝） |
 | 8 | 插入路线，`status = ACTIVE` | 500 |
@@ -161,7 +161,7 @@
 | `departureTime` | string | 否 | ISO 8601 UTC 带 `Z` |
 | `arrivalWindow` | object | 是 | `{start,end}` |
 | `vehicleCategory` | string | 否 | |
-| `transportMode` | string | 否 | 兼容值 |
+| `transportMode` | string | 是 | 兼容值，反查口径同 `POST /routes` 响应（多对一、无对应旧值时为 `null`） |
 | `capacityLiters` | integer | 否 | |
 | `capacityKg` | integer | 是 | |
 | `restrictions` | string[] | 否 | |

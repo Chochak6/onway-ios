@@ -52,9 +52,9 @@
 | `otherNote` | string | 否 | ≤500 | 不出现 | **仅 `parcelType == GENERAL` 且有值时出现**；其余情况整个键省略（不传 `null`、不传空串） |
 | `weightKg` | integer | 是 | 1–500 | — | 单位 kg |
 | `dimensionsCm` | object | 是 | `{length,width,height}` 每维 1–300 | — | 单位 cm |
-| `specialHandling` | string[] | 否 | 元素来自 `NO_FRAGILE` / `NO_HEAT` / `NO_LIQUID` / `KEEP_UPRIGHT` | `[]` | 无则不传或传 `[]` |
-| `pickup` | object | 是 | `{latitude,longitude,label?}` | — | 纬度 −90…90，经度 −180…180 |
-| `destination` | object | 是 | 同上 | — | 不得与 `pickup` 完全相同 |
+| `specialHandling` | string[] | 否 | 元素来自 `NO_FRAGILE` / `NO_HEAT` / `NO_LIQUID` / `KEEP_UPRIGHT` | `[]` | 无则不传或传 `[]`。**客户端当前恒发 `[]`**（尚未接这个选项），服务端须接受空数组并支持四个值 |
+| `pickup` | object | 是 | `{latitude,longitude,label?}` | — | 纬度 −90…90，经度 −180…180。**客户端当前只发 `latitude`/`longitude`，不发 `label`** → 服务端必须把 `label` 当可选 |
+| `destination` | object | 是 | 同上 | — | 不得与 `pickup` 完全相同。**同样当前不发 `label`** |
 | `expectedPickupWindow` | object | 是 | `{start,end}` ISO 8601 UTC | — | `end > start`（相等也拒）；`start` 必须**晚于当前时间** |
 | `userOfferedPrice` | object | 否 | `{cents,currencyCode}`，`cents ≥ 0` | 不出现 | 寄件人自报价；**只落库记录，不参与建议价计算** |
 
@@ -87,11 +87,15 @@
 
 **201 Created**
 
-| 字段 | 类型 | 可空 | 说明 |
-|---|---|---|---|
-| `request` | object | 否 | 请求实体，见下表 |
-| `order` | object | 否 | 订单摘要，见 `06-orders.md` |
-| `routeStatus` | object | 否 | 路线服务状态 `{result, reason?, retryable?}` |
+| 字段 | 类型 | 可空 | 客户端 | 说明 |
+|---|---|---|---|---|
+| `order` | object | 否 | **必需** | 订单摘要，见 `06-orders.md`。**必须返回且字段完整** —— 客户端 `CreateResponseBody` 只解这一个键 |
+| `request` | object | 否 | 忽略（可选） | 请求实体，见下表。服务端应返回；客户端不解码 |
+| `routeStatus` | object | 否 | 忽略（可选） | 路线服务状态 `{result, reason?, retryable?}`。服务端应返回；客户端不解码 |
+
+> **客户端实际只解 `order`**（`RequestRepositoryLive.swift:270-272`：`struct CreateResponseBody { let order: OrderBody }`）。
+> 所以 `order` 是**契约必需项**；`request` / `routeStatus` 是**服务端诊断与回显用途**，客户端忽略。
+> 后端仍应三块都返回（便于排障与后续客户端使用），但**不得省掉 `order`**，也不得把 `order` 改成嵌套或改名。
 
 `request` 字段：
 
@@ -218,8 +222,8 @@
 |---|---|---|---|
 | `items` | array | 否 | 可为空数组（**空不是错误**） |
 | `page` | integer | 否 | 回显 |
-| `pageSize` | integer | 否 | 实际生效值（被截断时回显 20） |
-| `total` | integer | 否 | 过滤后总条数 |
+| `pageSize` | integer | 否 | 实际生效值（被截断时回显 20）。**服务端必返**；客户端当前不读它（`AvailableResponseBody` 只有 `items`/`page`/`total`），但不得因此省略 |
+| `total` | integer | 否 | 过滤后总条数。**服务端必填**；客户端解码为 `Int?`，缺失时按 `0` 处理（容错），但服务端不应省略 |
 
 `items[]` 元素：
 
@@ -303,27 +307,29 @@
 
 **200 OK**（字段全集；按角色裁剪后某些字段可能省略）
 
-| 字段 | 类型 | 可空 | 说明 |
-|---|---|---|---|
-| `requestId` | string | 否 | |
-| `orderId` | string | 否 | 对应订单号 |
-| `status` | string | 否 | 订单状态（`PENDING` / `ACCEPTED` / …） |
-| `cargoName` | string | 否 | = `parcelName` |
-| `specText` | string | 否 | 展示用规格摘要，如 `1 kg · 30×22×3 cm`（服务端拼好，客户端不拼） |
-| `serviceType` | string | 否 | `EXPRESS` / `SAME_DAY` / `SCHEDULED` / `OPEN_BID` / `PRIORITY` |
-| `pickup` | object | 否 | `{label, addressLine, latitude, longitude, contactName?, note?}` |
-| `dropoff` | object | 否 | 同上 |
-| `pickupDistanceMeters` | integer | 是 | 承运方到取件点的距离；寄件方调用时为 `null` |
-| `window` | object | 否 | `{start, end}` ISO 8601 UTC 带 `Z` |
-| `fitsRoute` | boolean | 是 | 是否顺路（承运方有已发布路线时）；否则 `null` |
-| `detourMeters` | integer | 是 | 绕行距离 |
-| `offeredPrice` | object | 是 | `{cents,currencyCode}` |
-| `totalAmount` | object | 是 | 订单金额；`PENDING` 为 `null` |
-| `sender` | object | 否 | `{displayName}` —— **不含电话**。对方电话只从 `counterpartyPhone` 取（下方），避免两处电话字段一真一假 |
-| `carrier` | object \| null | 是 | 承运方展示信息；**未接单时为 `null`**。见下表 |
-| `counterpartyPhone` | string | 是 | **唯一**的对方电话字段：**掩码**，如 `+60 12-*** 6789`；**接单前省略**（Q6）。寄件方看到的是承运方电话，承运方看到的是寄件方电话 |
-| `matchResult` | object | 是 | 匹配结果，四态；见下 |
-| `createdAt` | string | 否 | ISO 8601 UTC 带 `Z` |
+> **「客户端」列的含义**：`已接` = 客户端当前真的解码并使用它；`待接` = 契约已定义、客户端尚未接入（28 任务详情 / 29 进行中任务页仍用 Sample 数据）。**后端应按本表全部实现**，标注只是避免误以为「没标已接的可以不做」。
+
+| 字段 | 类型 | 可空 | 客户端 | 说明 |
+|---|---|---|---|---|
+| `requestId` | string | 否 | 待接 | |
+| `orderId` | string | 否 | 待接 | 对应订单号 |
+| `status` | string | 否 | 待接 | 订单状态（`PENDING` / `ACCEPTED` / …） |
+| `cargoName` | string | 否 | 待接 | = `parcelName` |
+| `specText` | string | 否 | 待接 | 展示用规格摘要，如 `1 kg · 30×22×3 cm`（服务端拼好，客户端不拼） |
+| `serviceType` | string | 否 | 待接 | `EXPRESS` / `SAME_DAY` / `SCHEDULED` / `OPEN_BID` / `PRIORITY` |
+| `pickup` | object | 否 | 待接 | `{label, addressLine, latitude, longitude, contactName?, note?}` |
+| `dropoff` | object | 否 | 待接 | 同上 |
+| `pickupDistanceMeters` | integer | 是 | 待接 | 承运方到取件点的距离；寄件方调用时为 `null` |
+| `window` | object | 否 | 待接 | `{start, end}` ISO 8601 UTC 带 `Z` |
+| `fitsRoute` | boolean | 是 | 待接 | 是否顺路（承运方有已发布路线时）；否则 `null` |
+| `detourMeters` | integer | 是 | 待接 | 绕行距离 |
+| `offeredPrice` | object | 是 | 待接 | `{cents,currencyCode}` |
+| `totalAmount` | object | 是 | 待接 | 订单金额；`PENDING` 为 `null` |
+| `sender` | object | 否 | 待接 | `{displayName}` —— **不含电话**。对方电话只从 `counterpartyPhone` 取（下方），避免两处电话字段一真一假 |
+| `carrier` | object \| null | 待接 | 是 | 承运方展示信息；**未接单时为 `null`**。见下表 |
+| `counterpartyPhone` | string | 是 | 待接 | **唯一**的对方电话字段：**掩码**，如 `+60 12-*** 6789`；**接单前省略**（Q6）。寄件方看到的是承运方电话，承运方看到的是寄件方电话 |
+| `matchResult` | object | 是 | **已接** | 匹配结果，四态；见下 |
+| `createdAt` | string | 否 | 待接 | ISO 8601 UTC 带 `Z` |
 
 `carrier`（`object | null`，未接单为 `null`）：
 
