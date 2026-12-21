@@ -331,7 +331,9 @@ public struct HomeView: View {
                 addressMapSide = nil
             }
         )
-        .ignoresSafeArea(edges: .bottom)
+        // T1027：只忽略容器（地图铺到底），不忽略 keyboard 区域 —— 否则搜索态
+            // `.safeAreaInset(edge: .bottom)` 的底部动作区会被键盘盖住（T1023 实测低 217pt）。
+            .ignoresSafeArea(.container, edges: .bottom)
     }
 
     /// 地图选点（复用既有 `MapPickerView` 单字段入口：`lockedRole` + `onConfirmSingle`）： 确认后把 `point.displayText`（有反查地址用地址，否则坐标串）回填地名…
@@ -363,7 +365,9 @@ public struct HomeView: View {
                     mapPickerTarget = nil
                 }
             )
-            .ignoresSafeArea(edges: .bottom)
+            // T1027：只忽略容器（地图铺到底），不忽略 keyboard 区域 —— 否则搜索态
+            // `.safeAreaInset(edge: .bottom)` 的底部动作区会被键盘盖住（T1023 实测低 217pt）。
+            .ignoresSafeArea(.container, edges: .bottom)
 
         case .carryOrigin, .carryDestination:
             let isOrigin = target == .carryOrigin
@@ -390,7 +394,9 @@ public struct HomeView: View {
                     mapPickerTarget = nil
                 }
             )
-            .ignoresSafeArea(edges: .bottom)
+            // T1027：只忽略容器（地图铺到底），不忽略 keyboard 区域 —— 否则搜索态
+            // `.safeAreaInset(edge: .bottom)` 的底部动作区会被键盘盖住（T1023 实测低 217pt）。
+            .ignoresSafeArea(.container, edges: .bottom)
         }
     }
 

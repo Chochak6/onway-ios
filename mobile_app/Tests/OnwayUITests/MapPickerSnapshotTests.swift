@@ -442,6 +442,26 @@ final class MapPickerSnapshotTests: XCTestCase {
         XCTAssertEqual(searchUseCardUsages, 2, "searchUsePlaceCard 只应有定义 + 底部操作区一处使用（原 bottom overlay 已删）")
     }
 
+    /// T1027（P1 回归守卫）：MapPicker 的承载页只能忽略**容器**安全区，不能连**键盘**一起忽略。
+    ///
+    /// `ignoresSafeArea(edges:)` 的 `regions` 默认是 `.all`（含 keyboard）→ sheet 内键盘弹起时
+    /// safe area 不缩小，`.safeAreaInset(edge: .bottom)` 的底部动作区留在屏幕底、被键盘盖住
+    /// （T1023 在 F39 iOS 26 实测「在地图上选点」底边比键盘顶低 217pt）。
+    /// 写成 `.ignoresSafeArea(.container, edges: .bottom)` 后键盘区域仍生效，动作区贴键盘上方。
+    func testMapPickerHostsIgnoreContainerOnlyNotKeyboard() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        for path in ["Sources/OnwayUI/Home/HomeView.swift", "Sources/OnwayUI/Send/SendPlaceView.swift"] {
+            let source = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+            XCTAssertFalse(source.contains(".ignoresSafeArea(edges: .bottom)"),
+                           "\(path)：裸 ignoresSafeArea(edges:) 默认连键盘一起忽略 → 底部动作区会被键盘盖住")
+            XCTAssertTrue(source.contains(".ignoresSafeArea(.container, edges: .bottom)"),
+                          "\(path)：MapPicker 承载处必须限定 .container（保留 keyboard 安全区）")
+        }
+    }
+
     private func strippedCode() throws -> String {
         try sourceCode()
             .split(separator: "\n", omittingEmptySubsequences: false)
