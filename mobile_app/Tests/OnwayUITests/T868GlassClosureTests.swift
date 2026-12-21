@@ -104,6 +104,15 @@ final class T868GlassClosureTests: XCTestCase {
                          "tabBar.isHidden = hidden"] {
             XCTAssertTrue(tabbar.contains(expected), "AppTabBarController 缺 \(expected)")
         }
+        // T1082：底栏必须在 pop **开始前**（willShow）就恢复，而不是等偏好回调。
+        for expected in ["func installNavigationObservers()", "UINavigationController",
+                         "willShow viewController: UIViewController",
+                         "viewController === navigationController.viewControllers.first"] {
+            XCTAssertTrue(tabbar.contains(expected), "willShow 时序实现缺 \(expected)")
+        }
+        let appSource = try source("OnwayApp/OnwayApp.swift")
+        XCTAssertTrue(appSource.contains("AppTabBarController.installNavigationObservers()"),
+                      "MainTabView 必须安装导航观察者")
 
         // Carry 两处页壳仍走 HidesTabBarOnPush（隐藏系统栏）。
         for path in ["Sources/OnwayUI/Carry/OrderProgressView.swift", "Sources/OnwayUI/Carry/TaskDetailView.swift"] {
