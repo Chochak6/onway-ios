@@ -38,7 +38,7 @@
 
 | 情况 | 返回 |
 |---|---|
-| 无 token / token 无效 / 过期 / 用户已不存在 | **401** `UNAUTHORIZED` |
+| 无 token / token 无效 / 过期 / 用户已不存在 | **401** `UNAUTHENTICATED` |
 | 已登录，但对该资源做**写操作**而关系不对 | **403** `FORBIDDEN`（或域内码，如 `NOT_ASSIGNED_CARRIER`） |
 | 已登录，但**查看**与自己无关的资源 | **404**（与「不存在」同码同文案，防止枚举） |
 
@@ -164,7 +164,7 @@ GET /orders/mine?relationship=sent&group=active&page=1&pageSize=20
 | HTTP | code | 触发条件 | 客户端动作 |
 |---|---|---|---|
 | 400 | `VALIDATION_FAILED` | 字段缺失、类型错、越界、枚举非法、区间倒置 | 按 `fieldErrors[].field` 逐字段提示 |
-| 401 | `UNAUTHORIZED` | 无 token / 无效 / 过期 / 用户不存在 | 清会话，回登录页 |
+| 401 | `UNAUTHENTICATED` | 无 token / 无效 / 过期 / 用户不存在 | 清会话，回登录页 |
 | 401 | `INVALID_CREDENTIALS` | 邮箱不存在或密码错（**合并，不区分**） | 表单顶部提示，不清 token |
 | 403 | `FORBIDDEN` | 已登录但对资源无权限（通用） | 提示无权，留在原页，不清会话 |
 | 403 | `NOT_ASSIGNED_CARRIER` | 非该订单被指派的承运方 | 同上 |

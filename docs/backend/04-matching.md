@@ -192,7 +192,7 @@ score = 0.40 × routeSimilarity + 0.30 × capacityMatch + 0.30 × timeCompatibil
 
 ### 业务规则
 
-1. 鉴权：无 token → 401 `UNAUTHORIZED`。
+1. 鉴权：无 token → 401 `UNAUTHENTICATED`。
 2. 取承运方：不存在 → 404 `CARRIER_NOT_FOUND`。
 3. 只读：不返回任何可写字段；不改变匹配或订单状态。
 
@@ -200,7 +200,7 @@ score = 0.40 × routeSimilarity + 0.30 × capacityMatch + 0.30 × timeCompatibil
 
 | HTTP | code | 触发条件 | 处理建议 |
 |---|---|---|---|
-| 401 | `UNAUTHORIZED` | 无/无效 token | 清会话回登录 |
+| 401 | `UNAUTHENTICATED` | 无/无效 token | 清会话回登录 |
 | 404 | `CARRIER_NOT_FOUND` | 承运方不存在 | 回匹配列表刷新 |
 | 500 | `INTERNAL_ERROR` | 未预期异常 | 通用提示 + 重试 |
 

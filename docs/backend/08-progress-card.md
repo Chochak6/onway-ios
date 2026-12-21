@@ -72,7 +72,7 @@ step(status):
 
 | HTTP | code | 触发条件 | 卡片表现 |
 |---|---|---|---|
-| 401 | `UNAUTHORIZED` | token 失效 | 隐藏卡片并跳登录 |
+| 401 | `UNAUTHENTICATED` | token 失效 | 隐藏卡片并跳登录 |
 | 403 | `FORBIDDEN` | 无权限查看该单 | 隐藏卡片（不显示错误） |
 | 404 | `ORDER_NOT_FOUND` / `REQUEST_NOT_FOUND` | 单已不存在 | 隐藏卡片，静默移除 |
 | 409 | `CONFLICT` | 仅点击后的详情页写操作 | 卡片不受影响；详情页用 `currentState` 刷新 |
