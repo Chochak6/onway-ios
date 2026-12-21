@@ -246,9 +246,11 @@ final class TabBarNavigationDelegate: NSObject, UINavigationControllerDelegate {
         case .began:
             AppTabBarController.setHiddenForInteractiveTransition(false)
         case .ended:
-            // 转场结束后系统会把根页真正显示出来；这里按是否完成收尾。
-            let finished = gesture.transitionCoordinator?.isCancelled != true
-            if !finished {
+            // 手势结束时转场可能完成、也可能被取消：读转场协调器的 isCancelled 收尾
+            // （`UIGestureRecognizer` 本身没有 transitionCoordinator，要从视图/导航控制器取）。
+            let cancelled = gesture.view?.window?.rootViewController?
+                .transitionCoordinator?.isCancelled ?? false
+            if cancelled {
                 AppTabBarController.setHiddenForInteractiveTransition(true)
             }
         case .cancelled, .failed:
