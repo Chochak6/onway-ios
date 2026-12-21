@@ -1,3 +1,4 @@
+// 首页寄件/承运段内容层：品牌画布上的标题、P/D 玻璃地址卡、寄送方式、（T1028）原生分段 Picker。
 import SwiftUI
 import OnwayDomain
 import OnwayUIKit
