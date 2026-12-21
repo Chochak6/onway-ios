@@ -443,7 +443,7 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             "public struct HomeSendFooter: View",
             "AppButton(HomeCopy.nextTitle, style: .primary, glass: true)",
             "Text(HomeCopy.pageSubtitle)",
-            "AppSegmentedControl(",
+            ".pickerStyle(.segmented)",
             // T860 玻璃化：页面大标题 + 分段玻璃档 + 图标走 AppGlyphView
             "private var titleBlock: some View",
             "glass: true",
@@ -471,9 +471,13 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         ] {
             XCTAssertFalse(body.contains(removed), "T733 已删除的旧 Send 段成员仍在 HomeContent.swift：\(removed)")
         }
-        // 分段控件仍在：Send/Carry（沿用 T731 之前的 HomeSegment）+ Send as 走 SendServiceMode
-        XCTAssertTrue(body.contains("options: HomeSegment.allCases.map"))
-        XCTAssertTrue(body.contains("options: SendServiceMode.allCases.map"))
+        // 分段控件仍在：Send/Carry（沿用 T731 之前的 HomeSegment）+ Send as 走 SendServiceMode。
+        // T1028（Hybrid 预览 A）：两处都改成**原生** `Picker(.segmented)`（不再用 AppSegmentedControl）。
+        XCTAssertTrue(body.contains("ForEach(HomeSegment.allCases"))
+        XCTAssertTrue(body.contains("ForEach(SendServiceMode.allCases"))
+        XCTAssertEqual(body.components(separatedBy: ".pickerStyle(.segmented)").count - 1, 2,
+                       "寄件/承运 与 拼单/独享 都应是原生分段 Picker")
+        XCTAssertFalse(body.contains("AppSegmentedControl("), "T1028：首页分段改原生，不再用自绘分段")
         // T922（设计 04/05 对照）：设计的分段是纯文字 → 段选项不再带 icon（无箱/卡车图标）。
         XCTAssertFalse(body.contains("icon: $0 == .send ? AppIcon.Cargo.box : AppIcon.Vehicle.van"))
         XCTAssertFalse(body.contains("icon: $0 == .pooled ? AppIcon.Cargo.box : AppIcon.Vehicle.van"))

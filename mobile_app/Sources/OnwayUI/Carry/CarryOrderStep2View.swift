@@ -63,17 +63,14 @@ public struct CarryOrderStep2Content: View {
     // MARK: - 模式分段（玻璃档）
 
     private var modeControl: some View {
-        AppSegmentedControl(
-            options: SendTimeMode.allCases.map {
-                AppSegmentedControl<SendTimeMode>.Option(
-                    id: $0,
-                    label: $0 == .exact ? CarryOrderCopy.exactMode : CarryOrderCopy.windowMode
-                )
-            },
-            selection: draft.timeMode,
-            glass: true,
-            onSelect: selectMode
-        )
+        // T1028（Hybrid 预览 C）：模式分段改原生 `Picker(.segmented)`。
+        Picker("", selection: Binding(get: { draft.timeMode }, set: { selectMode($0) })) {
+            ForEach(SendTimeMode.allCases, id: \.self) { option in
+                Text(option == .exact ? CarryOrderCopy.exactMode : CarryOrderCopy.windowMode).tag(option)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
     }
 
     private func selectMode(_ mode: SendTimeMode) {

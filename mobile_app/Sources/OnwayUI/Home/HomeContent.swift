@@ -1,3 +1,4 @@
+// 首页寄件/承运段内容层：品牌画布上的标题、P/D 玻璃地址卡、寄送方式、（T1028）原生分段 Picker。
 import SwiftUI
 import OnwayDomain
 import OnwayUIKit
@@ -263,18 +264,16 @@ public struct HomeContent<CarryContent: View>: View {
 
     // MARK: - 分段 / 段内容
 
+    // T1028（Hybrid 预览 A）：顶部「寄件 / 承运」与「拼单 / 独享」改用**原生** `Picker(.segmented)`，
+    // 其余品牌元素（画布/标题/地址卡/互换/地图钮/主按钮/提示）保持不变。
     private var segmentControl: some View {
-        AppSegmentedControl(
-            options: HomeSegment.allCases.map {
-                AppSegmentedControl<HomeSegment>.Option(
-                    id: $0,
-                    label: L10n.text($0.labelKey)
-                )
-            },
-            selection: segment,
-            glass: true,
-            onSelect: onSelectSegment
-        )
+        Picker("", selection: Binding(get: { segment }, set: { onSelectSegment($0) })) {
+            ForEach(HomeSegment.allCases, id: \.self) { option in
+                Text(L10n.text(option.labelKey)).tag(option)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
     }
 
     @ViewBuilder
@@ -531,17 +530,13 @@ public struct HomeContent<CarryContent: View>: View {
                 .foregroundStyle(AppGlassColor.ink)
                 .fixedSize(horizontal: true, vertical: false)
 
-            AppSegmentedControl(
-                options: SendServiceMode.allCases.map {
-                    AppSegmentedControl<SendServiceMode>.Option(
-                        id: $0,
-                        label: $0.title
-                    )
-                },
-                selection: serviceMode,
-                glass: true,
-                onSelect: onSelectServiceMode
-            )
+            Picker("", selection: Binding(get: { serviceMode }, set: { onSelectServiceMode($0) })) {
+                ForEach(SendServiceMode.allCases, id: \.self) { option in
+                    Text(option.title).tag(option)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
             .frame(maxWidth: .infinity)
         }
         .padding(.top, AppSpacing.md)

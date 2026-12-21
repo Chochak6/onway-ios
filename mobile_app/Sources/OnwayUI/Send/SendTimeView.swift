@@ -171,14 +171,14 @@ public struct TimeModeContent: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            AppSegmentedControl(
-                options: SendTimeMode.allCases.map {
-                    .init(id: $0, label: L10n.text($0.titleKey(for: role)))
-                },
-                selection: draft.mode,
-                glass: true,
-                onSelect: { draft.mode = $0 }
-            )
+            // T1028（Hybrid 预览 C）：模式分段改原生 `Picker(.segmented)`。
+            Picker("", selection: $draft.mode) {
+                ForEach(SendTimeMode.allCases, id: \.self) { option in
+                    Text(L10n.text(option.titleKey(for: role))).tag(option)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
 
             CardContainer(glass: .glass) {
                 VStack(alignment: .leading, spacing: 0) {
