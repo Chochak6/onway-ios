@@ -164,6 +164,7 @@ GET /orders/mine?relationship=sent&group=active&page=1&pageSize=20
 | HTTP | code | 触发条件 | 客户端动作 |
 |---|---|---|---|
 | 400 | `VALIDATION_FAILED` | 字段缺失、类型错、越界、枚举非法、区间倒置 | 按 `fieldErrors[].field` 逐字段提示 |
+| 400 | `ADDRESS_LIMIT_REACHED` | 单用户常用地址已达上限 50（域 09） | 提示「地址数量已达上限」，先删再加 |
 | 401 | `UNAUTHENTICATED` | 无 token / 无效 / 过期 / 用户不存在 | 清会话，回登录页 |
 | 401 | `INVALID_CREDENTIALS` | 邮箱不存在或密码错（**合并，不区分**） | 表单顶部提示，不清 token |
 | 403 | `FORBIDDEN` | 已登录但对资源无权限（通用） | 提示无权，留在原页，不清会话 |
@@ -171,20 +172,39 @@ GET /orders/mine?relationship=sent&group=active&page=1&pageSize=20
 | 403 | `NOT_ORDER_SENDER` | 非该订单寄件方 | 同上 |
 | 403 | `CANNOT_ACCEPT_OWN_REQUEST` | 试图接自己发的单 | 提示「不能接自己的单」 |
 | 403 | `ADMIN_ONLY` | 非管理员访问 admin 接口 | 提示无权 |
+| 403 | `NOT_ROUTE_OWNER` | 已登录但对这条路线做写操作而非本人（域 03） | 提示无权，留在原页，不清会话 |
 | 404 | `NOT_FOUND` | 资源不存在**或无权查看**（两者不可区分） | 提示「内容已不存在」+ 回列表 |
 | 404 | `REQUEST_NOT_FOUND` | 请求不存在或无权 | 同上 |
 | 404 | `ORDER_NOT_FOUND` | 订单不存在或无权 | 同上 |
 | 404 | `CARRIER_NOT_FOUND` | 承运方不存在 | 回列表 |
+| 404 | `ROUTE_NOT_FOUND` | 路线不存在**或无权查看**（域 03） | 回路线列表 |
+| 404 | `ADDRESS_NOT_FOUND` | 常用地址不存在**或无权**（域 09） | 回地址列表 |
+| 404 | `NOTIFICATION_NOT_FOUND` | 通知不存在**或无权**（域 09） | 回通知列表 |
 | 409 | `CONFLICT` | 通用状态冲突（带 `currentState`） | 先重拉再算按钮，不重发 |
 | 409 | `ALREADY_ACCEPTED` | 订单已被他人接走 | 刷新页面 |
 | 409 | `INVALID_TRANSITION` | 非法状态流转（跳步/回退/终态/同状态） | 用 `currentState` 刷新 |
+| 409 | `ILLEGAL_STATUS_TRANSITION` | 同上，旧名（与 `INVALID_TRANSITION` 同义，见「码名别名」） | 用 `currentState` 刷新 |
 | 409 | `CANCELLATION_NOT_ALLOWED` | 取件后取消 | 刷新，提示不可取消 |
 | 409 | `EMAIL_ALREADY_REGISTERED` | 注册邮箱已存在 | 邮箱字段行内提示 |
+| 409 | `ORDER_ALREADY_ACCEPTED` | 订单已被他人接走（域接单） | 留页提示已被接单，先重拉再算按钮 |
 | 429 | `RATE_LIMITED` | 触发限流（预留，本期未实现） | 退避后重试 |
 | 500 | `INTERNAL_ERROR` | 未预期异常 | 通用提示 + 可重试 |
 | 503 | `ROUTE_SERVICE_UNAVAILABLE` | 路线服务不可用 | 「路线服务暂不可用」+ 重试 |
 
 **码是稳定契约**：一经发布不可改名，只能新增；文案可优化，机器判断只依赖 `code`。
+
+### 码名别名（同一事实只有一个正式名）
+
+| 正式名 | 别名 | 处理 |
+|---|---|---|
+| `INVALID_TRANSITION` | `ILLEGAL_STATUS_TRANSITION` | 同一个 409 语义。服务端返回**正式名** `INVALID_TRANSITION`；客户端两种都要能识别（过渡期）。域文档若用旧名，review 时统一。
+
+### 两个请求体的兼容约定
+
+| 接口 | 服务端必须接受 | 说明 |
+|---|---|---|
+| `PATCH /orders/{id}/status` | `{ "status": "PICKED_UP", "remark": "…" }`（正式），并兼容 `{ "to": "PICKED_UP" }` | 客户端 `StatusBody` 实际编码的是 `status`（不是 `to`）。只接 `to` 会让全部请求 400。`remark` 可缺省 |
+| `POST /orders/{id}/cancel` | 无 body、`{}`、`{ "reason": "…" }` 三种 | `reason` 可缺省；缺省时 `note = null`。**`{"reason": ""}` 不算「没填」**——空串是用户明确清空，按有值处理 |
 
 ## 11. 服务端不信任客户端的事实
 

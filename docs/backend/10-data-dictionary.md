@@ -67,31 +67,49 @@
 
 ### 4.1 `vehicleCategory`（10 值，两级目录的第一级）
 
-| 值 | 中文 | 典型载重 | 对应旧 `transportMode` |
+| # | 值 | 中文 | 典型载重 |
 |---|---|---|---|
-| `MOTORCYCLE` | 摩托车 | 0.05–0.1 t | `motorcycle` |
-| `CAR` | 轿车 | 0.1–0.3 t | `car` |
-| `SMALL` | 小型货车 | 0.5–1.0 t | `van` |
-| `FOUR_WHEEL` | 四轮车 | 0.8–1.5 t | `van` |
-| `MINI_VAN` | 小型面包车 | 1.0–1.5 t | `van` |
-| `VAN` | 面包车 | 1.5–2.0 t | `van` |
-| `MEDIUM` | 中型货车 | 2.0–5.0 t | `van` |
-| `LARGE` | 大型货车 | 5.0–10.0 t | `van` |
-| `IVECO` | 依维柯 | 1.5–3.0 t | `van` |
-| `MICRO_CARGO` | 微型货车 | 0.5–1.0 t | `van` |
+| 1 | `MOTORCYCLE` | 摩托车 | 0.05–0.1 t |
+| 2 | `CAR` | 轿车 | 0.1–0.3 t |
+| 3 | `SMALL` | 小型货车 | 0.5–1.0 t |
+| 4 | `FOUR_WHEEL` | 四轮车 | 0.8–1.5 t |
+| 5 | `MINI_VAN` | 小型面包车 | 1.0–1.5 t |
+| 6 | `VAN` | 面包车 | 1.5–2.0 t |
+| 7 | `MEDIUM` | 中型货车 | 2.0–5.0 t |
+| 8 | `LARGE` | 大型货车 | 5.0–10.0 t |
+| 9 | `IVECO` | 依维柯 | 1.5–3.0 t |
+| 10 | `MICRO_CARGO` | 微型货车 | 0.5–1.0 t |
+
+共 **10 个值**，封闭枚举，全大写。`vehicleCategory` 是**权威字段**。
 
 **第二级** `vehicleModel` 是具体型号（如 `Cold Van 4.2m`），由第一级带出三维容量，客户端只读跟随、不可手改。
 
-### 4.2 兼容映射（过渡期）
+### 4.2 兼容映射（过渡期，定稿）
 
-| 方向 | 规则 |
+**只有 3 个旧值有等价映射**，其余旧值服务端一律 400：
+
+| 旧 `transportMode` | → `vehicleCategory` | 说明 |
+|---|---|---|
+| `car` | `CAR` | 等价 |
+| `motorcycle` | `MOTORCYCLE` | 等价 |
+| `van` | `VAN` | 等价 |
+| `bicycle` | **不接受** | 不属于 10 值。服务端返回 400 `VALIDATION_FAILED`，`fieldErrors: [{field:"transportMode", message:"…"}]`，**不保存** |
+| `walking` | **不接受** | 同上 |
+
+**三个方向分开看，别混**：
+
+| 方向 | 事实 |
 |---|---|
-| 旧 → 新（服务端收到 `transportMode`） | `motorcycle`→`MOTORCYCLE`；`car`→`CAR`；`van`→`VAN`；`bicycle`/`walking`→ **400**（已废弃，无对应大类） |
-| 新 → 旧（服务端返回给旧客户端） | 按上表反查；**多对一**（5 个值都映射到 `van`），旧客户端只能得到粗略类别 |
-| 请求优先级 | 同时出现 `vehicleCategory` 与 `transportMode` 时，**以 `vehicleCategory` 为准**；只出现旧字段则按映射转换并记录一次兼容日志 |
-| 废弃 | `bicycle` / `walking` 已删（产品定稿无方式层）。**不得**为它们保留兼容分支 |
+| **正查**（旧 → 新） | 只有 3 条：`car`、`motorcycle`、`van` |
+| **反查**（新 → 旧） | **多对一**：`CAR`→`car`、`MOTORCYCLE`→`motorcycle`、`VAN`→`van`；其余 7 个大类（`SMALL`/`FOUR_WHEEL`/`MINI_VAN`/`MEDIUM`/`LARGE`/`IVECO`/`MICRO_CARGO`）**没有对应旧值**，旧客户端只能显示为笼统的「货车」兜底，不得强塞进 `van` |
+| **计数** | 10 大类 = 3 个有旧值 + 7 个无旧值；正查 3 条、反查 3 条。**不存在「8 行 van」或「5 个值都映射到 van」** —— 那是把「旧客户端只认 5 个值」误当成「新值都归到 van」 |
 
-**客户端现状**：`mobile_app/Sources/OnwayDomain/Repositories.swift:400-402` 仍是五值 `TransportMode`。切到十值是客户端改动，属「新增」字段，后端先按十值实现。
+| 规则 | 说明 |
+|---|---|
+| 请求优先级 | 同时出现 `vehicleCategory` 与 `transportMode` 时，**以 `vehicleCategory` 为准**；只出现旧字段则按上表转换并记录一次兼容日志 |
+| 废弃 | `bicycle` / `walking` 不属于 10 值。**不得**为它们保留兼容分支，也不得静默丢弃（必须 400 并指明字段） |
+
+**客户端现状**：`mobile_app/Sources/OnwayDomain/Repositories.swift:400-402` 仍是五值 `TransportMode`（含 `bicycle`/`walking`）。切到十值是客户端改动，属「新增」字段，后端先按十值实现；客户端需移除/禁用 步行/骑行 选项（见 README「跨端待办 / 已知差异」）。
 
 ## 5. 包裹品类 `parcelType`（5 值）
 

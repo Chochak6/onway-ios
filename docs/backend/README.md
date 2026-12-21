@@ -78,6 +78,8 @@
 
 **合计 30 条**（去重路径 30）。P0 = 15 条，P1 = 13 条，P2 = 2 条。
 
+> **两个容易混的详情接口**：`GET /delivery-requests/{id}`（第 7 条）返回**请求实体 + 匹配结果**，是「这一单的包裹信息与候选承运方」，寄件方用来看候选、承运方用来做接单前的任务判断；`GET /orders/{id}`（第 10 条）返回**订单实体 + 状态时间线**，是「这一单成交后的状态、承运方、金额与历史」，接单之后才有承运方信息。前者按 `requestId` 查，后者按 `orderId` 查；两者一一对应但不是同一个资源，不要互相替代。
+
 ## v1 → 当前映射（`docs/api/BACKEND-SPEC.md`，12 接口）
 
 | v1 接口 | 现状 | 说明 |
@@ -85,7 +87,7 @@
 | `POST /auth/register` | 保留 | 字段不变 |
 | `POST /auth/login` | 保留 | 字段不变 |
 | `POST /delivery-requests` | 保留 + 扩展 | 增 `otherNote` 等字段 |
-| `POST /routes` | 保留 + 扩展 | 车型改 `vehicleCategory` 十值（兼容五值） |
+| `POST /routes` | 保留 + 扩展 | 车型改 `vehicleCategory` 十值；旧 `transportMode` 只兼容 `car`/`motorcycle`/`van`，`bicycle`/`walking` 返回 400 |
 | `GET /delivery-requests/available` | 保留 | — |
 | `GET /delivery-requests/{id}` | **扩展** | 原只回请求摘要 + 匹配结果；现在含完整任务详情，`matchResult` 归 04 |
 | `POST /delivery-requests/{id}/accept` | 保留 | 并发 409 |
@@ -101,7 +103,7 @@
 
 | # | 口径 | 落点 |
 |---|---|---|
-| Q1 | 车型 **10 值 `vehicleCategory` 为权威**，保留旧 5 值 `transportMode` 兼容映射 | `10-data-dictionary.md` §4 |
+| Q1 | 车型 **10 值 `vehicleCategory` 为权威**；旧 `transportMode` 仅 3 个有等价映射（`car`/`motorcycle`/`van`），`bicycle`/`walking` → **400** 不保存 | `10-data-dictionary.md` §4 |
 | Q2 | **不做**寄件方指定承运人/邀请；寄件方只读等待 | `04-matching.md`、`08-progress-card.md` |
 | Q3 | 本期**不提供**寄件请求编辑接口（客户端走取消 + 重发） | `02-sender-requests.md` |
 | Q4 | 建议价/预算为**单值 `Money`**（非区间） | `10-data-dictionary.md` §15、`02` |
@@ -123,6 +125,14 @@
 | 状态 | 六值，见 `10-data-dictionary.md` §1 |
 
 细节见 `00-conventions.md`。
+
+## 跨端待办 / 已知差异
+
+| # | 项 | 后端口径 | 客户端现状 | 待办 |
+|---|---|---|---|---|
+| 1 | 车型枚举 | 10 值 `vehicleCategory` 权威；`transportMode` 仅 `car`/`motorcycle`/`van` 可映射，`bicycle`/`walking` 返回 400 `VALIDATION_FAILED`（`fieldErrors` 指向 `transportMode`） | `mobile_app/Sources/OnwayDomain/Repositories.swift:400-402` 仍是五值 `TransportMode`（含 `bicycle`/`walking`） | **客户端本期需移除/禁用 步行、骑行 两个选项**（这是客户端迁移，不是后端兼容项） |
+| 2 | 匹配候选分量 | 只回 `score` + `detour` + `timeWindowFit`，不下发 `breakdown`（Q5） | `MatchResult.swift:525-532` 仍有 `MatchScoreBreakdown` 展开区 | 客户端删除展开区 |
+| 3 | 订单摘要字段 | 列表项必有 `totalAmount` / `deliveredAt`（值可空） | `OrderSummary` 未含这两字段 | 客户端补字段 |
 
 ## 待确认（不阻塞本期开发）
 
