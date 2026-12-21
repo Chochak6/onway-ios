@@ -164,6 +164,7 @@ public struct TimeModeContent: View {
 
     /// T1038：时间段模式下「最晚 ≤ 最早」是**即时**行内错误（不等点继续），
     /// 与承运 22（`CarryOrderStep2Content` 的 `timeErrorMessage`）对齐：同一条校验、同一位置。
+    /// 注：`AppDatePicker` 会把非空 `errorMessage` 画成字段下方的红色玻璃错误行。
     private var latestBeforeEarliest: String? {
         guard draft.mode == .window, draft.latest <= draft.earliest else { return nil }
         return SendTimeCopy.errorLatestBeforeEarliest
