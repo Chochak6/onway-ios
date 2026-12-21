@@ -157,8 +157,8 @@ public struct AppDatePicker: View {
         .accessibilityValue(formattedValue)
         .accessibilityAddTraits(.isButton)
         .disabled(!isEnabled)
-        .popover(isPresented: $showPicker) {
-            nativePickerPopover
+        .sheet(isPresented: $showPicker) {
+            nativePickerSheet
         }
     }
 
@@ -228,8 +228,8 @@ public struct AppDatePicker: View {
         .accessibilityLabel(label)
         .accessibilityValue(formattedValue)
         .disabled(!isEnabled)
-        .popover(isPresented: $showPicker) {
-            nativePickerPopover
+        .sheet(isPresented: $showPicker) {
+            nativePickerSheet
         }
     }
 
@@ -247,23 +247,30 @@ public struct AppDatePicker: View {
         showPicker = true
     }
 
-    @ViewBuilder
-    private var nativePickerPanel: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.md) {
-            Text(label)
-                .appGlassType(.t17)
-                .foregroundStyle(AppGlassColor.ink)
-                .lineLimit(2)
-            nativePickerControl
+    /// T1012：弹层改系统模态 `.sheet`（不透明画布 + 原生 toolbar 标题/关闭 + 系统 DatePicker），
+    /// 底层页面的「最早/最晚」标签与按钮不再从上沿/两侧透出（原 `.popover` 是气泡，周围会露出底层内容）。
+    private var nativePickerSheet: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: AppSpacing.md) {
+                nativePickerControl
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, AppSpacing.pageHorizontal)
+            .padding(.top, AppSpacing.lg)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .navigationTitle(label)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.text("common.done")) { showPicker = false }
+                }
+            }
+            .background(AppGlassColor.canvas)
         }
-        .padding(AppSpacing.lg)
-        .background(AppGlassColor.canvas)
-        .frame(width: 356)
-    }
-
-    private var nativePickerPopover: some View {
-        nativePickerPanel
-            .presentationCompactAdaptation(.popover)
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
     }
 
     @ViewBuilder
