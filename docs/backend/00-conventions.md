@@ -112,7 +112,17 @@ GET /orders/mine?relationship=sent&group=active&page=1&pageSize=20
 | `message` | 是 | 给人看的安全文案，可本地化 |
 | `fieldErrors` | 否 | 仅 400；每项**只有** `field` + `message` |
 | `currentState` | 否 | 仅 409（状态类冲突）；订单当前真实状态 |
-| `traceId` | 是 | 排查用，进响应体；**不带堆栈/SQL/内部路径** |
+| `traceId` | 否 | 排查用。**4xx 可带便于排障；500 不得带**（见下）。不带堆栈/SQL/内部路径 |
+
+> **客户端现状（`6c0dcb0`）**：服务端**必须**返回 `currentState`，但客户端目前**不解析**它（`HTTPErrorMapper` 的 409 分支只给 `.conflict(currentState: nil)`）。规格不变，客户端后续补齐；后端不要因此省略该字段。
+>
+> **500 是例外，响应体必须逐字节等于三字段样例**：
+>
+> ```json
+> { "status": 500, "code": "INTERNAL_ERROR", "message": "Something went wrong. Please retry." }
+> ```
+>
+> 即 **500 不得带 `traceId` / `fieldErrors` / `currentState`**（依据 `docs/api/BACKEND-SPEC.md` §5.8.1 的快照要求，`09-errors.md` 已按此写）。`traceId` 只进**服务端日志**，客户端拿不到也不该依赖它。
 
 **绝对不返回**：`stackTrace`、`exception`、`className`、`sql`、`serverPath`、内部主机名、数据库连接串、文件路径。
 
@@ -181,9 +191,8 @@ GET /orders/mine?relationship=sent&group=active&page=1&pageSize=20
 | 404 | `ADDRESS_NOT_FOUND` | 常用地址不存在**或无权**（域 09） | 回地址列表 |
 | 404 | `NOTIFICATION_NOT_FOUND` | 通知不存在**或无权**（域 09） | 回通知列表 |
 | 409 | `CONFLICT` | 通用状态冲突（带 `currentState`） | 先重拉再算按钮，不重发 |
-| 409 | `ALREADY_ACCEPTED` | 订单已被他人接走 | 刷新页面 |
-| 409 | `INVALID_TRANSITION` | 非法状态流转（跳步/回退/终态/同状态） | 用 `currentState` 刷新 |
-| 409 | `ILLEGAL_STATUS_TRANSITION` | 同上，旧名（与 `INVALID_TRANSITION` 同义，见「码名别名」） | 用 `currentState` 刷新 |
+| 409 | `ILLEGAL_STATUS_TRANSITION` | 非法状态流转（跳步/回退/终态/同状态） | 用 `currentState` 刷新 |
+| 409 | `INVALID_TRANSITION` | 同上，速记别名（非正式名，见「码名别名」） | 用 `currentState` 刷新 |
 | 409 | `CANCELLATION_NOT_ALLOWED` | 取件后取消 | 刷新，提示不可取消 |
 | 409 | `EMAIL_ALREADY_REGISTERED` | 注册邮箱已存在 | 邮箱字段行内提示 |
 | 409 | `ORDER_ALREADY_ACCEPTED` | 订单已被他人接走（域接单） | 留页提示已被接单，先重拉再算按钮 |
@@ -197,7 +206,8 @@ GET /orders/mine?relationship=sent&group=active&page=1&pageSize=20
 
 | 正式名 | 别名 | 处理 |
 |---|---|---|
-| `INVALID_TRANSITION` | `ILLEGAL_STATUS_TRANSITION` | 同一个 409 语义。服务端返回**正式名** `INVALID_TRANSITION`；客户端两种都要能识别（过渡期）。域文档若用旧名，review 时统一。
+| `ILLEGAL_STATUS_TRANSITION` | `INVALID_TRANSITION` | 同一个 409 语义。服务端返回**正式名** `ILLEGAL_STATUS_TRANSITION`（v1 SPEC / 06 附录 A 的口径）；`INVALID_TRANSITION` 是速记别名。客户端只按 HTTP 409 处理、两种都要能识别。
+| `ORDER_ALREADY_ACCEPTED` | `ALREADY_ACCEPTED` | 同一个 409 语义，正式名是带 `ORDER_` 前缀的那个。服务端返回**正式名**；客户端两种都要能识别。
 
 ### 两个请求体的兼容约定
 

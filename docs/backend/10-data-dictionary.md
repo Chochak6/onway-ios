@@ -109,7 +109,16 @@
 | 请求优先级 | 同时出现 `vehicleCategory` 与 `transportMode` 时，**以 `vehicleCategory` 为准**；只出现旧字段则按上表转换并记录一次兼容日志 |
 | 废弃 | `bicycle` / `walking` 不属于 10 值。**不得**为它们保留兼容分支，也不得静默丢弃（必须 400 并指明字段） |
 
-**客户端现状**：`mobile_app/Sources/OnwayDomain/Repositories.swift:400-402` 仍是五值 `TransportMode`（含 `bicycle`/`walking`）。切到十值是客户端改动，属「新增」字段，后端先按十值实现；客户端需移除/禁用 步行/骑行 选项（见 README「跨端待办 / 已知差异」）。
+**客户端现状（`6c0dcb0`，这是后端必须按它实现的现实）**：`mobile_app/Sources/OnwayDomain/Repositories.swift:400-402` 是五值 `TransportMode`，`RouteRepositoryLive.swift:152-161` 发的是 `transportMode` 字符串，**客户端不会发 `vehicleCategory`**。所以：
+
+| 规则 | 定稿 |
+|---|---|
+| 服务端本期必须接受 | `transportMode` 五值里的 `car` / `motorcycle` / `van`，并映射 `car→CAR`、`motorcycle→MOTORCYCLE`、`van→VAN` |
+| `bicycle` / `walking` | **本期 400 `VALIDATION_FAILED`**，`fieldErrors: [{field:"transportMode", message:"…"}]`，**不保存**。客户端后续移除这两个选项 |
+| `vehicleCategory` | **新增推荐字段**，客户端尚未发送。服务端可接受，但**不能假设客户端会发** |
+| 两者同时传 | **以 `vehicleCategory` 为准** |
+
+不要因为「十值是权威」就只实现 `vehicleCategory` 而拒收 `transportMode` —— 那样客户端当前所有发布都会失败。
 
 ## 5. 包裹品类 `parcelType`（5 值）
 
@@ -145,9 +154,18 @@
 | `CANDIDATES` | 有合格候选 | 200 |
 | `NO_ELIGIBLE_CANDIDATE` | 算过、硬过滤全淘汰 | 200（**正常业务结果，不是错误**） |
 | `ROUTE_SERVICE_FAILED` + `reason` | 外部路线服务失败 | 200（带 `retryable: true`） |
-| 输入非法 | wire 上是 **400** + `fieldErrors`，**不是** `type` | 400 |
 
-`reason` 枚举：`TIMEOUT` / `MALFORMED_RESPONSE` / `PROVIDER_UNAVAILABLE` / `QUOTA_EXCEEDED`。
+**输入非法不设 `type`（P1-1 定稿）**：wire 上就是 **400 `VALIDATION_FAILED` + `fieldErrors`**，响应里**没有** `matchResult.type`。客户端 `MatchResult.invalidInput([FieldError])` 由 400 分支构造，不是读 `type` 得来的。这样定是因为「四态」里前三态都是 200，混进一个 400 的 `type` 会让实现方在 200 分支里找它。
+
+`reason` 枚举（P0-6 对齐）：wire 只有这三个值 —— `TIMEOUT` / `MALFORMED_RESPONSE` / `PROVIDER_UNAVAILABLE`。
+
+| wire 值 | 客户端 `FailureReason`（`MatchResult.swift:13-18`） | 说明 |
+|---|---|---|
+| `TIMEOUT` | `timeout` | 一致 |
+| `MALFORMED_RESPONSE` | `malformedResponse` | 一致 |
+| `PROVIDER_UNAVAILABLE` | `providerUnavailable` | 一致 |
+| `QUOTA_EXCEEDED` | 无对应值 → 客户端落到默认分支（按 `providerUnavailable` / `unknown` 处理） | **保留在规格里**：配额耗尽确实是路线服务失败的一种，后端要能表达；但客户端暂未区分，后续补。 |
+| （wire 不出现） | `network` | **客户端内部值，wire 上不出现**：真正的网络失败在客户端就变成 `AppError`，不会走到 `matchResult.reason`。后端不得返回 `NETWORK`。 |
 
 ## 12. 取消原因 `cancelReason`（可选枚举，P1）
 
@@ -157,16 +175,6 @@
 ## 13. 错误码
 
 见 `00-conventions.md` §10 总表。本字典不重复。
-
-## 15. 跨文档引用约定
-
-| 规则 | 说明 |
-|---|---|
-| 枚举只在本文定义 | 其它文档写「见 `10-data-dictionary.md` §N」，不复制值表；复制就会有两份真源 |
-| 字段名以本文 §14 为准 | `camelCase`、时刻 `…At`、区间 `{start,end}`、金额 `Money` |
-| 状态只引用 §1 | 任何文档都不得自造第七个状态或使用 `MATCHED`/`COMPLETED` |
-| 车型只引用 §4 | 十值为权威、五值为兼容；别处不要重列十值 |
-| 错误码只引用 `00-conventions.md` §10 | 本文不重复错误码表 |
 
 ## 14. 字段命名与形状约定
 
@@ -180,3 +188,25 @@
 | 可空 | 「字段必有、值可空」优先于「键可缺省」 | `totalAmount: null` |
 | 布尔 | `is…` / `has…` 前缀，只用于真布尔 | `hasCandidates` |
 | 数组 | 复数名，空数组 `[]` 不用 `null` | `specialHandling: []` |
+
+## 15. 金额口径 `Money`
+
+| 项 | 约定 |
+|---|---|
+| 形状 | `{ "cents": <int>, "currencyCode": "MYR" }`，整数分 |
+| 禁止 | 浮点、字符串金额、无币种的裸数字 |
+| 字段语义 | `suggestedPrice` = 系统建议价（可空）；`totalAmount` = 这单已确定的金额（`PENDING`/`CANCELLED` 为 `null`，非空时等于 `suggestedPrice`）；`price`/`priceRM` = 候选报价；`collectCash` = 应收现金 |
+| `null` 的含义 | **未知 / 未定价**，不是 0。客户端不得当 0，也不得用 `suggestedPrice` 顶替 `totalAmount` |
+| 归期 | 收益按 `deliveredAt` 归月（不是 `createdAt`），只累计 `DELIVERED` |
+| 求和 | 各单 `totalAmount` 相加；遇到 `DELIVERED` 但 `totalAmount = null` 必须报错或跳过并提示，**不得当 0 静默相加** |
+
+## 16. 跨文档引用约定
+
+| 规则 | 说明 |
+|---|---|
+| 枚举只在本文定义 | 其它文档写「见 `10-data-dictionary.md` §N」，不复制值表；复制就会有两份真源 |
+| 字段名以本文 §14 为准 | `camelCase`、时刻 `…At`、区间 `{start,end}`、金额 `Money` |
+| 状态只引用 §1 | 任何文档都不得自造第七个状态或使用 `MATCHED`/`COMPLETED` |
+| 车型只引用 §4 | 十值为权威、五值为兼容；别处不要重列十值 |
+| 错误码只引用 `00-conventions.md` §10 | 本文不重复错误码表 |
+

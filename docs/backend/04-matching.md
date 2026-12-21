@@ -104,7 +104,7 @@ wire 上是 **400** + `fieldErrors`（如 `pickup.latitude` 越界），响应�
 | `candidates[].etaMinutes` | integer | 是 | 到取件点分钟数（**新增**） |
 | `evaluatedCandidateCount` | integer | 是 | 仅形状二 |
 | `rejectedByHardFilter` | object | 是 | 仅形状二；键为闭集，值为条数，可为 0 |
-| `reason` | string | 是 | 仅形状三：`TIMEOUT` / `MALFORMED_RESPONSE` / `PROVIDER_UNAVAILABLE` / `QUOTA_EXCEEDED` |
+| `reason` | string | 是 | 仅形状三：`TIMEOUT` / `MALFORMED_RESPONSE` / `PROVIDER_UNAVAILABLE` / `QUOTA_EXCEEDED`。客户端 `FailureReason` 只认前三值，`QUOTA_EXCEEDED` 会走默认分支；客户端内部值 `network` **wire 不出现**。详见 `10-data-dictionary.md` §11 |
 | `retryable` | boolean | 是 | 仅形状三，恒 `true` |
 | `failedAt` | string | 是 | 仅形状三 |
 | `attemptCount` | integer | 是 | 仅形状三 |
