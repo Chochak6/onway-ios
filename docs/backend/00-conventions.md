@@ -142,6 +142,21 @@ GET /orders/mine?relationship=sent&group=active&page=1&pageSize=20
 
 超时后正确做法：重新 `GET` 拉最新状态，不重发原请求。服务端对写接口也不做自动重试（死锁最多重试 2 次，仍失败 → 500）。
 
+### 9.1 各接口能否安全重试
+
+| 接口 | 可自动重试 | 理由 |
+|---|---|---|
+| `GET /orders/mine`、`/orders/{id}`、`/orders/{id}/history`、`/delivery-requests/available`、`/delivery-requests/{id}`、`/carriers/{id}`、`/carriers/me/earnings`、`/routes/mine`、`/routes/{id}`、`/notifications`、`/payment-methods`、`/addresses`、`/users/me`、`/admin/*` | **是** | 只读，重发不改变状态 |
+| `POST /auth/register`、`/auth/login` | 否 | 可能重复建号；重试先做幂等判断 |
+| `POST /delivery-requests` | 否 | 非幂等，重复会建两单 |
+| `POST /routes` | 否 | 同上 |
+| `POST /delivery-requests/{id}/accept` | **绝不** | 抢占类：超时后重发会拿到 409 假冲突 |
+| `PATCH /orders/{id}/status` | 否 | 状态机写操作 |
+| `POST /orders/{id}/cancel` | 否 | 第二次必然 409 |
+| `POST /routes/{id}/close`、`POST/DELETE /routes/{id}/save` | 否 | 写操作 |
+| `POST /notifications/{id}/read` | **是** | 标记已读天然幂等（已读再标仍成功） |
+| `PATCH /users/me`、`POST/PATCH/DELETE /addresses` | 否 | 写操作，重试前先 GET 对账 |
+
 ## 10. 错误码总表
 
 > 其它域文档出现的码必须在这里登记；若域文档用了未登记的码，README 的映射表会标出待对齐。
