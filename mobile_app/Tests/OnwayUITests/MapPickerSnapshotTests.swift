@@ -432,11 +432,14 @@ final class MapPickerSnapshotTests: XCTestCase {
             slice.range(of: "pickOnMapRow")!.lowerBound, slice.range(of: "searchUsePlaceCard")!.lowerBound,
             "两者纵向排列：选点行在卡上方（不重叠）"
         )
-        // 候选区在搜索态占满可用高度（maxListHeight nil），非搜索态保持 280。
-        XCTAssertTrue(source.contains("maxListHeight: isSearchSuggesting ? nil : 280"),
-                      "搜索态候选列表不应再被 280 硬截断")
-        XCTAssertTrue(source.contains(".frame(maxHeight: isSearchSuggesting ? .infinity : nil, alignment: .top)"),
-                      "搜索建议态 searchEntry 必须弹性占满")
+        // T1031：候选区高度由 GeometryReader 实测的可用高度决定（不再被 280 硬截断，
+        // 也不再只写 .frame(maxHeight:.infinity) 让无界列表溢出到操作区后面）。
+        XCTAssertTrue(source.contains("maxListHeight: isSearchSuggesting ? max(0, proxy.size.height - AppSpacing.sm * 2) : 280"),
+                      "搜索态候选列表高度必须来自实测可用高度（非搜索态仍 280）")
+        XCTAssertTrue(source.contains("GeometryReader { proxy in"),
+                      "搜索建议态需要量可用高度")
+        XCTAssertTrue(source.contains(".frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)"),
+                      "搜索建议态 searchEntry 必须在可用高度内顶部对齐")
         // 旧的独立 bottom overlay 已移除（避免与底部操作区重复/重叠）。
         let searchUseCardUsages = source.components(separatedBy: "searchUsePlaceCard").count - 1
         XCTAssertEqual(searchUseCardUsages, 2, "searchUsePlaceCard 只应有定义 + 底部操作区一处使用（原 bottom overlay 已删）")

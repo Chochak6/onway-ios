@@ -550,12 +550,17 @@ public struct MapPickerView: View {
                 if !isSearchSuggesting {
                     overlayContent
                 }
-                searchEntry
-                    .padding(.horizontal, AppSpacing.pageHorizontal)
-                    .padding(.top, AppSpacing.sm)
-                    // T1013：搜索建议态里，候选区弹性占满搜索框与底部操作区之间的高度（内部滚动），
-                    // 把「＋在地图上选点」和「使用此地点」一起推到底部操作区（safeAreaInset，贴键盘上方）。
-                    .frame(maxHeight: isSearchSuggesting ? .infinity : nil, alignment: .top)
+                // T1031：搜索建议态用 GeometryReader 量出「搜索框下方 → 底部操作区上方」的真实可用高度，
+                // 传给 AppSearchField 的 maxListHeight，让候选 ScrollView 在这个高度内收缩并裁剪。
+                // 之前只写 `.frame(maxHeight: .infinity)`：AppSearchField 的 ScrollView 仍按内容理想高度
+                // （10 行 ≈580pt）撑开、溢出容器，画到底部操作区/「使用此地点」卡后面。
+                GeometryReader { proxy in
+                    // 减去页头留白（top sm 8）与 VStack 间距（sm 8），给列表留出搜索框自身高度之后的空间。
+                    searchEntry(maxListHeight: isSearchSuggesting ? max(0, proxy.size.height - AppSpacing.sm * 2) : 280)
+                        .padding(.horizontal, AppSpacing.pageHorizontal)
+                        .padding(.top, AppSpacing.sm)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
             }
         }
         // T1013：底部操作区固定在键盘上方（sheet 内键盘会缩小 safe area）：
@@ -578,7 +583,7 @@ public struct MapPickerView: View {
 
     // MARK: - 搜索（T338 建立 / T389 改成原地输入）
 
-    private var searchEntry: some View {
+    private func searchEntry(maxListHeight: CGFloat?) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             AppSearchField(
                 text: $searchModel.query,
@@ -597,7 +602,7 @@ public struct MapPickerView: View {
                 },
                 isFocused: Binding(get: { isSearchFocused }, set: { isSearchFocused = $0 }),
                 style: .glass,
-                maxListHeight: isSearchSuggesting ? nil : 280
+                maxListHeight: maxListHeight
             )
         }
     }
