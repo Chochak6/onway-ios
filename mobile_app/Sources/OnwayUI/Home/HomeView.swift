@@ -402,15 +402,11 @@ public struct HomeView: View {
     public var body: some View {
         NavigationStack(path: $path) {
             homeScreen
-                // T1056/T1069：**只在根页**声明底栏可见（推入时整条声明不存在，推入页自己的
-                // `.toolbar(.hidden, for: .tabBar)` 才生效）。
-                //
-                // 为什么必须是「不挂」而不是 `.hidden`：`.toolbar(_:for:)` 会沿整棵子树/导航栈
-                // 生效，根上写 `.hidden` 同样会盖住推入页；写 `.visible` 则会盖住推入页的 hidden
-                // （T1062 实测寄件 07 出现底栏，T1069 实测订单详情也出现）。
-                .modifier(RootTabBarVisible(isRoot: path.isEmpty))
                 .navigationDestination(for: HomeRoute.self) { route in
+                    // T1072：底栏只在 Tab 根页显示 —— 在**唯一的推入出口**统一挂隐藏，
+                    // 不依赖每个推入页自己记得挂（订单 Tab / 我的子页等处就是漏挂的）。
                     destination(for: route)
+                        .modifier(HidesTabBarOnPush())
                 }
                 .sheet(item: $cancellingOrderId) { target in
                     cancelSheet(for: target.orderId)
@@ -1718,28 +1714,6 @@ enum UITestProgressStatus {
 // MARK: - 推入页隐藏 TabBar（T747）
 
 /// 推入页隐藏底部 TabBar（定稿「推入页无底栏」）。
-/// T1069：仅根页声明原生底栏可见。
-///
-/// 推入时不挂任何声明 —— 让推入页自己的 `.toolbar(.hidden, for: .tabBar)` 正常生效；
-/// pop 回根（`isRoot == true`）时声明 `.visible`，首页布局一开始就含底栏 safe area，
-/// 首帧即见底栏，悬浮卡不再先贴底再被顶起。
-struct RootTabBarVisible: ViewModifier {
-    let isRoot: Bool
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        #if os(iOS)
-        if isRoot {
-            content.toolbar(.visible, for: .tabBar)
-        } else {
-            content
-        }
-        #else
-        content
-        #endif
-    }
-}
-
 struct HidesTabBarOnPush: ViewModifier {
     func body(content: Content) -> some View {
         #if os(iOS)
