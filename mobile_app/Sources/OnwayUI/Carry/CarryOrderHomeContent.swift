@@ -252,14 +252,17 @@ public struct CarryOrderHomeContent: View {
                 .foregroundStyle(AppGlassColor.ink)
                 .fixedSize(horizontal: true, vertical: false)
 
-            AppSegmentedControl(
-                options: CarryOrderDispatchMode.allCases.map {
-                    AppSegmentedControl<CarryOrderDispatchMode>.Option(id: $0, label: $0.title)
-                },
-                selection: draft.dispatchMode,
-                glass: true,
-                onSelect: onSelectDispatchMode
-            )
+            // T1073：与寄件 `HomeContent.sendAsRow` 完全同款的原生分段（不再自绘 AppSegmentedControl）。
+            Picker("", selection: Binding(
+                get: { draft.dispatchMode },
+                set: { onSelectDispatchMode($0) }
+            )) {
+                ForEach(CarryOrderDispatchMode.allCases, id: \.self) { option in
+                    Text(option.title).tag(option)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
             .frame(maxWidth: .infinity)
         }
         .padding(.top, AppSpacing.md)

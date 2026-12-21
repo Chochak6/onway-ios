@@ -146,7 +146,15 @@ final class T1000CarryHomeUnifiedTests: XCTestCase {
     func testDispatchRowKeptAndShortcutsRemoved() throws {
         let carry = try source("Sources/OnwayUI/Carry/CarryOrderHomeContent.swift")
         XCTAssertTrue(carry.contains("Text(CarryOrderCopy.dispatchLabel)"), "发车方式标签保留")
-        XCTAssertTrue(carry.contains("selection: draft.dispatchMode"), "发车方式分段保留")
+        // T1073：与寄件「寄送方式」统一为原生分段（不再自绘 AppSegmentedControl）。
+        XCTAssertTrue(carry.contains("Picker(\"\", selection: Binding("), "发车方式改原生 Picker（与寄件 sendAsRow 同款）")
+        XCTAssertTrue(carry.contains("get: { draft.dispatchMode }"), "Picker 选中绑定读 draft.dispatchMode（默认 .pooled）")
+        XCTAssertTrue(carry.contains("set: { onSelectDispatchMode($0) }"), "切段仍走 onSelectDispatchMode 回调")
+        XCTAssertTrue(carry.contains(".pickerStyle(.segmented)"), "原生分段样式")
+        XCTAssertTrue(carry.contains(".labelsHidden()"), "隐藏 Picker 自带标签（左侧已有文案）")
+        XCTAssertTrue(carry.contains("ForEach(CarryOrderDispatchMode.allCases, id: \\.self)"), "选项来自 CarryOrderDispatchMode.allCases")
+        XCTAssertTrue(carry.contains("Text(option.title).tag(option)"), "选项文案不变")
+        XCTAssertFalse(carry.contains("AppSegmentedControl("), "发车方式不再用自绘玻璃分段")
 
         for gone in ["shortcutsSection", "shortcutRow", "hasAnyShortcut", "onSwitchToSend", "onSavedRoutes", "onHistory", "compactForMatchingCard"] {
             XCTAssertFalse(carry.contains(gone), "快捷区相关成员应删除：\(gone)")
