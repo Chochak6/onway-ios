@@ -1,3 +1,5 @@
+> **v1 历史归档（2026-12-08）。当前唯一权威规格见 `docs/backend/README.md`。本文件不再维护，仅用于对照已上线接口的原始定义。**
+
 # 后端 API 规范（Backend API Specification）
 
 | 项 | 值 |
