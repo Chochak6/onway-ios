@@ -171,14 +171,52 @@ public enum AppTabBarController {
     ///
     /// `tabBar.isHidden` + 去掉进行中的动画 + 清 layer 动画，三者一起做才能做到
     /// 「不滑入、不淡入、不留半透明残影」。
+    ///
+    /// T1082：布局用**整窗** `layoutIfNeeded()`（原来只布局 `tabBar.superview`，
+    /// 包不住导航转场之后系统对整棵视图层级做的布局）。
     public static func setHidden(_ hidden: Bool) {
         guard let tabBar = current()?.tabBar, tabBar.isHidden != hidden else { return }
         UIView.performWithoutAnimation {
             tabBar.layer.removeAllAnimations()
             tabBar.isHidden = hidden
             tabBar.alpha = hidden ? 0 : 1
-            tabBar.superview?.layoutIfNeeded()
+            if let window = tabBar.window { window.layoutIfNeeded() } else { tabBar.superview?.layoutIfNeeded() }
         }
+    }
+
+    // MARK: - T1082：在 pop **开始前**就恢复底栏
+
+    /// 给每个 Tab 的 `UINavigationController` 挂上 delegate，
+    /// 在 `willShow`（转场开始那一刻）就按「目标是否是根页」设置底栏显隐。
+    ///
+    /// 为什么不能只靠 SwiftUI 偏好：偏好要等新树布局完才回调，那时 pop 转场已经在跑，
+    /// 系统自己的转场/布局动画又把 tabBar 推向显示，`performWithoutAnimation` 只包住我们那一次赋值。
+    /// `willShow` 是 UIKit 在转场**开始前**的钩子，此时改 `isHidden` 并清动画，转场首帧就是终态。
+    public static func installNavigationObservers() {
+        guard let tab = current() else { return }
+        for case let nav as UINavigationController in tab.children {
+            if nav.delegate is TabBarNavigationDelegate { continue }
+            nav.delegate = TabBarNavigationDelegate.shared
+        }
+    }
+}
+
+/// T1082：导航转场前的底栏显隐。
+///
+/// `willShow` 里目标控制器是导航栈根（`viewControllers.first`，即 pop 的目标）→ 立即显示；
+/// 否则（push）→ 立即隐藏。全部包在 `performWithoutAnimation` 里，并清掉 layer 上的动画，
+/// 让转场首帧就是终态，而不是转场结束后再补。
+final class TabBarNavigationDelegate: NSObject, UINavigationControllerDelegate {
+
+    static let shared = TabBarNavigationDelegate()
+
+    func navigationController(
+        _ navigationController: UINavigationController,
+        willShow viewController: UIViewController,
+        animated: Bool
+    ) {
+        let isRoot = viewController === navigationController.viewControllers.first
+        AppTabBarController.setHidden(!isRoot)
     }
 }
 #endif

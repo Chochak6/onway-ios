@@ -307,8 +307,12 @@ struct MainTabView: View {
         // T1076：底栏常驻、不重建。推入页到来时把「有推入页」偏好收起来，
         // 直接无动画设置 `UITabBar.isHidden`（不写 SwiftUI 的 toolbar 隐藏，
         // 那样 pop 回来要等转场结束才恢复，真机实测 ~0.43s）。
+        // T1082：首选 willShow 时机（转场开始前）恢复；偏好作为兜底。
         .onPreferenceChange(PushedPageKey.self) { pushed in
             AppTabBarController.setHidden(pushed)
+        }
+        .onAppear {
+            AppTabBarController.installNavigationObservers()
         }
     }
 
