@@ -815,6 +815,9 @@ public struct HomeView: View {
                 // T995：底部菜单改回系统原生 TabView（Liquid Glass 系统栏）→ 原生栏的高度
                 // 已由系统计入 safe area，这里不再自让 94pt（T940 的旧自绘浮条避让已删除，
                 // 否则会在原生栏上方多出一大截空白）。
+                // T1048：底栏与悬浮卡必须在返回首帧同时到位 —— 关掉 footer 内容切换的隐式动画，
+                // 避免「先只有浮卡、底栏稍后才弹上来」的过渡观感。
+                .transaction { $0.animation = nil }
         }
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
@@ -1711,10 +1714,10 @@ enum UITestProgressStatus {
 struct HidesTabBarOnPush: ViewModifier {
     func body(content: Content) -> some View {
         #if os(iOS)
-        // T868：除了隐藏系统栏（旧 TabView 时代），还给 `MainTabView` 的悬浮玻璃栏发偏好信号
-        // —— 自绘 `AppGlassTabBar` 不受 `.toolbar(.hidden, for: .tabBar)` 管，只能靠这个。
+        // T747/T995：原生 TabView 下只需隐藏系统底栏。
+        // T1048：去掉 T868 时代给自绘浮条发的 `AppTabBarHiddenKey` 偏好 —— T995 换回原生栏后
+        // 已无消费端，留着只会让每次推入/返回都多写一次偏好状态（可能参与底栏显隐的过渡）。
         content.toolbar(.hidden, for: .tabBar)
-            .preference(key: AppTabBarHiddenKey.self, value: true)
         #else
         content
         #endif

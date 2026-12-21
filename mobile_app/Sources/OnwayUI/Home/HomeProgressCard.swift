@@ -165,9 +165,10 @@ public struct HomeProgressCard: View {
             .glassSurface(.glassStrong, radius: AppGlassRadius.card)
             .contentShape(RoundedRectangle(cornerRadius: AppGlassRadius.card, style: .continuous))
         }
+        // T1048：整卡已是 `AppPlainButton`（原生 Button）→ isButton 角色由系统按钮自动提供，
+        // 不再手写 trait（与 T800 口径一致：项目统一不手写 .isButton）。
         .accessibilityElement(children: .combine)
         .accessibilityLabel(HomeProgressCardCopy.stepLabel(model.title, step: model.step))
-        .accessibilityAddTraits(.isButton)
     }
 
     // MARK: 头部：图标托 + 标题/摘要 + chevron
@@ -266,6 +267,8 @@ public struct HomeProgressStepBar: View {
                 }
             }
         }
+        // T1048：动画只作用于本步条内部的节点点亮（value: current），
+        // 不会连带动画 footer 插入 / TabBar 安全区变化。
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: current)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(HomeProgressCardCopy.stepLabel(HomeProgressCardCopy.steps[current - 1], step: current))
