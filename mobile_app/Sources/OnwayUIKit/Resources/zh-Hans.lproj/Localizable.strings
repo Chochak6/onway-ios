@@ -1274,6 +1274,20 @@
 	<string>登录后账号信息将显示在此处。</string>
 	<key>placeholder.me.title</key>
 	<string>尚未登录</string>
+	<key>progress.card.a11y</key>
+	<string>%@，第 %d 步，共 4 步</string>
+	<key>progress.card.candidates</key>
+	<string>已有 %d 位候选人</string>
+	<key>progress.card.delivered.title</key>
+	<string>已送达</string>
+	<key>progress.card.pickedUp.title</key>
+	<string>已取件 · 运送中</string>
+	<key>progress.card.sender.accepted.title</key>
+	<string>司机已接单</string>
+	<key>progress.card.sender.delivered.note</key>
+	<string>已送达，感谢使用</string>
+	<key>progress.step.published</key>
+	<string>已发布</string>
 	<key>savedRoutes.empty.body</key>
 	<string>发布过的路线将显示在此处。</string>
 	<key>savedRoutes.empty.title</key>

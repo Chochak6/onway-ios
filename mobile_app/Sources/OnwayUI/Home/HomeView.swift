@@ -72,6 +72,8 @@ public struct HomeView: View {
 
     @State private var carryOrderDraft: CarryOrderDraft = CarryOrderDraft()
     @State private var carryMatchingCardVisible = false
+    /// T1045：已接受的承运订单（C2–C4 的统一卡用；状态来自 `advancedStatusByOrder`）。
+    @State private var carryActiveOrderId: String?
     /// T958：27 可接任务列表（数据源 = `requests.fetchAvailableRequests`，与 `acceptRequest` 同一仓储；
     /// 不再硬编码 GP-2614 / GP-2609）。`.loaded(route:, jobs: [])` → 30 空态。
     @State private var carryAvailableState: CarryAvailableState = .loading
@@ -95,14 +97,9 @@ public struct HomeView: View {
 
     @State private var isMatchCardCollapsed = false
 
-    @State private var matchCardDragX: CGFloat = 0
 
     // MARK: T714 M1 呼吸光环动效状态
 
-    @State private var matchCardEntranceOn = false
-    @State private var matchCardHasEntered = false
-    @State private var matchCardBodyBreathing = false
-    @State private var matchCardShadowBloom: Double = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -538,6 +535,7 @@ public struct HomeView: View {
                 //   · 用 `.carryOrderProgress` 替换 28 的 destination：返回即回 27 列表（此时已空 → 30 空态）。
                 registerAcceptedOrderForProgress(accepted)
                 advancedStatusByOrder[accepted.orderId] = accepted.status
+                carryActiveOrderId = accepted.orderId
                 if let last = path.last, case .carryTaskDetail = last {
                     path[path.count - 1] = .carryOrderProgress(accepted.orderId)
                 } else {
@@ -823,301 +821,164 @@ public struct HomeView: View {
         #endif
     }
 
-    /// T967：首页承运段「正在匹配订单」浮卡是否在场（= 底部 safeAreaInset 里那张 `CarryMatchingCard`）。
-    /// 与 `homeFooter` 的显示条件同一判据；布局用它收紧内容，避免浮卡压住快捷区第三行「历史」。
+    /// 首页承运段「正在匹配订单」浮卡是否在场（底部 safeAreaInset 里的 C1 统一卡）。
+    /// 与 `homeFooter` 的显示条件同一判据。
     private var showsCarryMatchingCard: Bool {
         carryMatchingCardVisible && segmentState == .carry
     }
 
-    /// T860：首页底部悬浮条（进行中小卡 / 承运匹配卡）。
+    /// 首页底部悬浮条（T1045 统一卡）。**每段最多一张卡**：
+    ///
+    /// 寄件段：有进行中订单 → 统一卡（S1–S4，按该单真实状态）；否则 → `HomeSendFooter`。
+    /// 承运段：有已接订单 → 统一卡（C2–C4）；否则匹配中 → 统一卡（C1）；否则 → `HomeCarryFooter`。
     @ViewBuilder
     private var homeFooter: some View {
-        if submittedOrderId != nil {
-            inProgressCard
-        }
-        // T922（设计 04/05）：寄件段「下一步」+ 空态提示固定贴底（TabBar 上方），不再紧跟寄送方式。
-        if segmentState == .send, submittedOrderId == nil {
-            HomeSendFooter(
-                pickup: pickupAddress,
-                dropoff: dropoffAddress,
-                onNext: {
-                    onSendEntry()
-                    path.append(.sendParcel)
-                }
-            )
-        }
-        if carryMatchingCardVisible, segmentState == .carry {
-            CarryMatchingCard(draft: carryOrderDraft, onTap: { path.append(.carryAvailable) })
-        }
-        // T1000：承运段「下一步」+ 提示固定贴底（与寄件 HomeSendFooter 同款位置）；
-        // 发布后匹配浮卡在场时让位给浮卡，不叠加。
-        if segmentState == .carry, !showsCarryMatchingCard, submittedOrderId == nil {
-            HomeCarryFooter(draft: carryOrderDraft, onNext: advanceToCarryOrderCapacity)
+        if segmentState == .send {
+            if submittedOrderId != nil {
+                HomeProgressCard(model: senderProgressModel, onTap: senderProgressTap)
+            } else {
+                HomeSendFooter(
+                    pickup: pickupAddress,
+                    dropoff: dropoffAddress,
+                    onNext: {
+                        onSendEntry()
+                        path.append(.sendParcel)
+                    }
+                )
+            }
+        } else {
+            if let carryActiveOrderId {
+                HomeProgressCard(
+                    model: carrierProgressModel(orderId: carryActiveOrderId),
+                    onTap: { path.append(.carryOrderProgress(carryActiveOrderId)) }
+                )
+            } else if carryMatchingCardVisible {
+                HomeProgressCard(
+                    model: carrierMatchingModel,
+                    onTap: { path.append(.carryAvailable) }
+                )
+            } else {
+                HomeCarryFooter(draft: carryOrderDraft, onNext: advanceToCarryOrderCapacity)
+            }
         }
     }
 
-    /// 匹配悬浮卡（T697 拆层，T707 放大/可收窗）：状态标题 + 单号路线副行。
-    @ViewBuilder
-    private var inProgressCard: some View {
-        let candidateCount: Int = {
+    // MARK: - T1045：统一卡的两个角色 × 四态
+
+    /// 寄件进行中订单的当前状态（仓储优先，退回详情样例）。
+    private var activeSenderStatus: OrderStatus {
+        guard let id = submittedOrderId else { return .pending }
+        return advancedStatusByOrder[id] ?? detail(for: id).status
+    }
+
+    /// 寄件 S1–S4。
+    private var senderProgressModel: HomeProgressCardModel {
+        let status = activeSenderStatus
+        let step = HomeProgressCardModel.step(for: status)
+        let id = submittedOrderId ?? ""
+        let route = CarryOrderDisplay.routeLine(origin: pickupAddress.name, destination: dropoffAddress.name)
+        let candidates: Int = {
             if case .candidates(let pool) = matchResult { return pool.count }
             return 0
         }()
-        let hasCandidates = candidateCount > 0
-        let titleText = hasCandidates
-            ? HomeCopy.activeCandidates(count: candidateCount)
-            : HomeCopy.activeWaiting
-        let metaText: String? = {
-            guard let orderId = submittedOrderId, !orderId.isEmpty else { return nil }
-            let routeParts = [pickupAddress.name, dropoffAddress.name]
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
-            let route = routeParts.joined(separator: " → ")
-            return route.isEmpty
-                ? orderId
-                : HomeCopy.activeMeta(orderId: orderId, route: route)
-        }()
-        let fullLabel = metaText.map { "\(titleText) · \($0)" } ?? titleText
 
-        if isMatchCardCollapsed {
-            collapsedMatchCard(hasCandidates: hasCandidates, label: fullLabel)
-        } else {
-            expandedMatchCard(
-                hasCandidates: hasCandidates,
-                titleText: titleText,
-                metaText: metaText,
-                label: fullLabel
+        switch step {
+        case 1:
+            return HomeProgressCardModel(
+                role: .sender, step: 1,
+                title: HomeProgressCardCopy.matchingTitle,
+                line1: route,
+                line2: L10n.text("carry.order.matching.departingAt", [CarryOrderDisplay.dateTimeText(draftOrNow)]),
+                badge: candidates > 0 ? HomeProgressCardCopy.candidates(candidates) : nil,
+                glyph: .retry
             )
-            .scaleEffect(
-                reduceMotion ? 1 : (matchCardEntranceOn ? 1 : Self.matchCardEnterScaleFrom),
-                anchor: .bottom
+        case 2:
+            return HomeProgressCardModel(
+                role: .sender, step: 2,
+                title: HomeProgressCardCopy.senderAcceptedTitle,
+                line1: id,
+                line2: L10n.text("carry.progress.hint.pickup", [pickupAddress.name]),
+                glyph: .car
             )
-            .offset(y: reduceMotion ? 0 : (matchCardEntranceOn ? 0 : Self.matchCardEnterOffsetY))
-            .opacity(matchCardEntranceOn ? 1 : 0)
-            .scaleEffect(reduceMotion ? 1 : (matchCardBodyBreathing ? Self.matchCardBreathScaleTo : 1))
-            .offset(x: matchCardDragX)
-            .highPriorityGesture(matchCardDragGesture)
-            .transition(expandedMatchCardTransition)
-            .onAppear { matchCardDidAppear() }
+        case 3:
+            return HomeProgressCardModel(
+                role: .sender, step: 3,
+                title: HomeProgressCardCopy.pickedUpTitle,
+                line1: route,
+                line2: L10n.text("carry.progress.hint.deliver", [dropoffAddress.name]),
+                glyph: .box
+            )
+        default:
+            return HomeProgressCardModel(
+                role: .sender, step: 4,
+                title: HomeProgressCardCopy.deliveredTitle,
+                line1: route,
+                line2: HomeProgressCardCopy.senderDeliveredNote,
+                glyph: .checkCircle
+            )
         }
     }
 
-    // MARK: - T714 M1 动效（T720 去框后：不再有 halo 描边层）
+    private var draftOrNow: Date { sendTime.exact ?? Date() }
 
-    private var expandedMatchCardTransition: AnyTransition {
-        if reduceMotion { return .opacity }
-        return .asymmetric(
-            insertion: .scale(scale: Self.matchCardCollapseScale, anchor: .leading)
-                .combined(with: .opacity),
-            removal: .scale(scale: Self.matchCardCollapseScale, anchor: .leading)
-                .combined(with: .opacity)
-        )
-    }
-
-    private var collapsedMatchCardTransition: AnyTransition {
-        if reduceMotion { return .opacity }
-        return .asymmetric(
-            insertion: .scale(scale: Self.matchCardCollapseScale, anchor: .leading)
-                .combined(with: .opacity),
-            removal: .opacity
-        )
-    }
-
-    private func matchCardDidAppear() {
-        if !matchCardHasEntered {
-            matchCardHasEntered = true
-            if reduceMotion {
-                withAnimation(.easeInOut(duration: Self.matchCardCrossfadeDuration)) {
-                    matchCardEntranceOn = true
-                }
-            } else {
-                withAnimation(.spring(
-                    response: Self.matchCardEnterResponse,
-                    dampingFraction: Self.matchCardEnterDamping
-                )) {
-                    matchCardEntranceOn = true
-                }
-            }
-        }
-        guard !reduceMotion else { return }
-        matchCardBodyBreathing = false
-        DispatchQueue.main.async {
-            withAnimation(.easeInOut(duration: Self.matchCardBodyBreathPeriod).repeatForever(autoreverses: true)) {
-                matchCardBodyBreathing = true
-            }
-        }
-    }
-
-    // MARK: - T707 悬浮卡两态（展开大卡 / 左侧小窗）
-
-    private func matchCardIcon(hasCandidates: Bool) -> some View {
-        Image(systemName: hasCandidates ? AppIcon.Field.checkmarkCircle : AppIcon.Field.clock)
-            .font(AppFont.body)
-            .foregroundStyle(AppColor.primary)
-            .frame(width: AppTile.size, height: AppTile.size)
-            .background(
-                AppColor.tileFill,
-                in: RoundedRectangle(cornerRadius: AppTile.radius, style: .continuous)
-            )
-            .accessibilityHidden(true)
-    }
-
-    private func expandedMatchCard(
-        hasCandidates: Bool,
-        titleText: String,
-        metaText: String?,
-        label: String
-    ) -> some View {
-        AppPlainButton(action: {
+    /// 寄件卡点击（用户定稿）：状态 1 → 匹配列表；其余 → 订单详情页。
+    private func senderProgressTap() {
+        guard let id = submittedOrderId else { return }
+        if activeSenderStatus == .pending {
             path.append(.matches)
-        }) {
-            HStack(alignment: .top, spacing: AppSpacing.md) {
-                matchCardIcon(hasCandidates: hasCandidates)
+        } else {
+            path.append(.orderDetail(id))
+        }
+    }
 
-                VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                    Text(titleText)
-                        .font(AppFont.body.weight(.semibold))
-                        .foregroundStyle(AppColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+    /// 承运 C1（正在匹配订单）：摘要沿用原匹配卡字段（路线 / 出发时间·车型·载重）。
+    private var carrierMatchingModel: HomeProgressCardModel {
+        HomeProgressCardModel(
+            role: .carrier, step: 1,
+            title: HomeProgressCardCopy.matchingTitle,
+            line1: CarryOrderDisplay.routeLine(origin: carryOrderDraft.origin, destination: carryOrderDraft.destination),
+            line2: [
+                CarryOrderDisplay.departureText(carryOrderDraft),
+                CarryOrderDisplay.vehicleSummaryText(type: carryOrderDraft.vehicleType, size: carryOrderDraft.vehicleSize),
+                CarryOrderDisplay.capacityText(carryOrderDraft.capacity),
+            ].joined(separator: " · "),
+            glyph: .retry
+        )
+    }
 
-                    if let metaText {
-                        Text(metaText)
-                            .font(AppFont.subheadline)
-                            .foregroundStyle(AppColor.textSecondary)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .multilineTextAlignment(.leading)
-                    }
-                }
-
-                Spacer(minLength: AppSpacing.xs)
-
-                Image(systemName: AppIcon.Nav.forward)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textDisabled)
-                    .accessibilityHidden(true)
-            }
-            .frame(minHeight: AppTouchTarget.minimum, alignment: .leading)
-            .padding(.horizontal, AppSpacing.lg)
-            .padding(.vertical, AppSpacing.lg)
-            .background(AppColor.surface)
-            .clipShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
-            .shadow(
-                color: AppShadow.mdColor,
-                radius: expandedMatchCardShadowRadius,
-                x: 0,
-                y: AppShadow.mdOffsetY
+    /// 承运 C2–C4：状态来自 `advancedStatusByOrder`（`confirmAdvance` 更新），默认已接单。
+    private func carrierProgressModel(orderId: String) -> HomeProgressCardModel {
+        let status = advancedStatusByOrder[orderId] ?? .accepted
+        let step = HomeProgressCardModel.step(for: status)
+        let job = progressJob(for: orderId)
+        switch step {
+        case 2:
+            return HomeProgressCardModel(
+                role: .carrier, step: 2,
+                title: L10n.text("carry.progress.status.accepted"),
+                line1: "\(job.orderNumber) · \(job.senderName)",
+                line2: L10n.text("carry.progress.hint.pickup", [job.pickup]),
+                glyph: .car
             )
-            .contentShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
-        }
-        .padding(.bottom, AppSpacing.sm)
-        .accessibilityLabel(label)
-    }
-
-    private func collapsedMatchCard(hasCandidates: Bool, label: String) -> some View {
-        AppPlainButton(action: { expandMatchCard() }) {
-            HStack(spacing: AppSpacing.xs) {
-                matchCardIcon(hasCandidates: hasCandidates)
-
-                Image(systemName: AppIcon.Nav.forward)
-                    .font(AppFont.caption)
-                    .foregroundStyle(AppColor.textDisabled)
-                    .accessibilityHidden(true)
-            }
-            .frame(minWidth: AppTouchTarget.minimum, minHeight: AppTouchTarget.minimum)
-            .padding(.horizontal, AppSpacing.sm)
-            .padding(.vertical, AppSpacing.sm)
-            .background(AppColor.surface)
-            .clipShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
-            .shadow(
-                color: AppShadow.mdColor,
-                radius: AppShadow.mdRadius,
-                x: 0,
-                y: AppShadow.mdOffsetY
+        case 3:
+            return HomeProgressCardModel(
+                role: .carrier, step: 3,
+                title: HomeProgressCardCopy.pickedUpTitle,
+                line1: "\(job.pickup) → \(job.dropoff)",
+                line2: L10n.text("carry.progress.hint.deliver", [job.dropoff]),
+                glyph: .box
             )
-            .contentShape(RoundedRectangle(cornerRadius: AppRadius.lg, style: .continuous))
-        }
-        .padding(.bottom, AppSpacing.sm)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityLabel(label)
-        .transition(collapsedMatchCardTransition)
-    }
-
-    private var matchCardDragGesture: some Gesture {
-        DragGesture(minimumDistance: Self.matchCardDragMinimum)
-            .onChanged { value in
-                matchCardDragX = min(0, value.translation.width)
-            }
-            .onEnded { value in
-                if value.translation.width <= -Self.matchCardCollapseThreshold {
-                    collapseMatchCard()
-                } else {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) {
-                        matchCardDragX = 0
-                    }
-                }
-            }
-    }
-
-    private func collapseMatchCard() {
-        if reduceMotion {
-            withAnimation(.easeInOut(duration: Self.matchCardCrossfadeDuration)) {
-                isMatchCardCollapsed = true
-                matchCardDragX = 0
-            }
-            return
-        }
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
-            isMatchCardCollapsed = true
-            matchCardDragX = 0
+        default:
+            return HomeProgressCardModel(
+                role: .carrier, step: 4,
+                title: HomeProgressCardCopy.deliveredTitle,
+                line1: "\(job.pickup) → \(job.dropoff)",
+                line2: (job.collectCash?.displayString).map { L10n.text("carry.progress.complete.message", [$0]) }
+                    ?? HomeProgressCardCopy.deliveredTitle,
+                glyph: .checkCircle
+            )
         }
     }
-
-    private func expandMatchCard() {
-        if reduceMotion {
-            withAnimation(.easeInOut(duration: Self.matchCardCrossfadeDuration)) {
-                isMatchCardCollapsed = false
-                matchCardDragX = 0
-            }
-            return
-        }
-        matchCardShadowBloom = 1
-        withAnimation(.easeOut(duration: Self.matchCardBloomDuration)) {
-            matchCardShadowBloom = 0
-        }
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.76)) {
-            isMatchCardCollapsed = false
-            matchCardDragX = 0
-        }
-    }
-
-    private var expandedMatchCardShadowRadius: CGFloat {
-        guard !reduceMotion else { return AppShadow.mdRadius }
-        let breath: CGFloat = matchCardBodyBreathing ? Self.matchCardShadowBreathDelta : 0
-        let bloom: CGFloat = CGFloat(matchCardShadowBloom) * Self.matchCardShadowBloomDelta
-        return AppShadow.mdRadius + breath + bloom
-    }
-
-    // MARK: T714 M1 动效参数（照 T711 README §3.1，全部具名）
-
-    private static var matchCardEnterScaleFrom: CGFloat { 0.94 }
-    private static var matchCardEnterOffsetY: CGFloat { 18 }
-    private static var matchCardEnterResponse: Double { 0.48 }
-    private static var matchCardEnterDamping: Double { 0.80 }
-    private static var matchCardBreathScaleTo: CGFloat { 1.012 }
-    private static var matchCardBodyBreathPeriod: Double { 1.6 }
-    private static var matchCardShadowBreathDelta: CGFloat { 4 }
-    private static var matchCardShadowBloomDelta: CGFloat { 6 }
-    private static var matchCardBloomDuration: Double { 0.24 }
-    private static var matchCardCrossfadeDuration: Double { 0.2 }
-
-    private static var matchCardCollapseThreshold: CGFloat { AppSpacing.xxl * 2 }
-
-    private static var matchCardDragMinimum: CGFloat { AppSpacing.lg }
-
-    private static var matchCardCollapseScale: CGFloat { 0.55 }
-
-
 
     @ViewBuilder
     private func destination(for route: HomeRoute) -> some View {

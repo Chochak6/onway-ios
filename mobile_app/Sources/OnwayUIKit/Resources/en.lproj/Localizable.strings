@@ -1274,6 +1274,20 @@ Share a trip or go solo — you pick the route.</string>
 	<string>Account details will appear here after sign-in.</string>
 	<key>placeholder.me.title</key>
 	<string>Not signed in yet</string>
+	<key>progress.card.a11y</key>
+	<string>%@, step %d of 4</string>
+	<key>progress.card.candidates</key>
+	<string>%d candidates found</string>
+	<key>progress.card.delivered.title</key>
+	<string>Delivered</string>
+	<key>progress.card.pickedUp.title</key>
+	<string>Picked up · On the way</string>
+	<key>progress.card.sender.accepted.title</key>
+	<string>Driver accepted</string>
+	<key>progress.card.sender.delivered.note</key>
+	<string>Delivered. Thanks for using Onway.</string>
+	<key>progress.step.published</key>
+	<string>Published</string>
 	<key>savedRoutes.empty.body</key>
 	<string>Published routes will appear here.</string>
 	<key>savedRoutes.empty.title</key>

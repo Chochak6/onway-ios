@@ -18,7 +18,6 @@ import OnwaySnapshotSupport
 ///   · `CarryOrderStep1Content` —— Step 1 运力（圆 chip / 胶囊 / 件数 / 虚线备注）
 ///   · `CarryOrderStep2Content` —— Step 2 时间（出发预约时间：单个日期）
 ///   · `CarryOrderStep3Content` —— Step 3 核对（Route thread / 地址卡 / 详情卡 / 推荐收益卡）
-///   · `CarryMatchingCard`      —— 发布后悬浮卡「正在匹配订单」
 ///
 /// 首录：`UPDATE_SNAPSHOTS=1 swift test --filter CarryOrderFlowSnapshotTests`
 final class CarryOrderFlowSnapshotTests: XCTestCase {
@@ -386,37 +385,6 @@ final class CarryOrderFlowSnapshotTests: XCTestCase {
             glassStage(CarryOrderStep3Content(draft: readyDraft()), scheme: .dark),
             name: "CarryOrderStep3Content_default_dark",
             size: CGSize(width: width, height: 760),
-            scheme: .dark
-        )
-    }
-
-    // MARK: - CarryMatchingCard
-
-    private func matchingDraft() -> CarryOrderDraft {
-        var draft = readyDraft()
-        draft.origin = "Pavilion KL"
-        draft.destination = "Mid Valley"
-        return draft
-    }
-
-    @MainActor
-    func testMatchingCardDefault() throws {
-        try SnapshotHarness.assert(
-            glassStage(CarryMatchingCard(draft: matchingDraft(), referenceDate: fixedDate(hour: 12))),
-            name: "CarryMatchingCard_default",
-            size: CGSize(width: width, height: 170)
-        )
-    }
-
-    @MainActor
-    func testMatchingCardDark() throws {
-        try SnapshotHarness.assert(
-            glassStage(
-                CarryMatchingCard(draft: matchingDraft(), referenceDate: fixedDate(hour: 12)),
-                scheme: .dark
-            ),
-            name: "CarryMatchingCard_default_dark",
-            size: CGSize(width: width, height: 170),
             scheme: .dark
         )
     }

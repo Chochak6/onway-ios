@@ -186,8 +186,8 @@ final class T1000CarryHomeUnifiedTests: XCTestCase {
         let home = try source("Sources/OnwayUI/Home/HomeView.swift")
         XCTAssertTrue(home.contains("HomeCarryFooter(draft: carryOrderDraft, onNext: advanceToCarryOrderCapacity)"),
                       "homeFooter 里固定贴底")
-        XCTAssertTrue(home.contains("if segmentState == .carry, !showsCarryMatchingCard, submittedOrderId == nil {"),
-                      "仅承运段、且没有匹配浮卡/进行中卡时显示（不与浮卡叠加）")
+        XCTAssertTrue(home.contains("} else {\n                HomeCarryFooter(draft: carryOrderDraft, onNext: advanceToCarryOrderCapacity)"),
+                      "承运段没有进行中/匹配中订单时才显示 Next footer（不与浮卡叠加）")
         XCTAssertTrue(home.contains("AppFooterBar { homeFooter }"), "footer 仍由 AppFooterBar 承载（原生 TabBar 上方）")
 
         // 行为：空草稿 disabled 且提示非空；填好两址后 enabled、无提示。
