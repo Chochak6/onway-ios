@@ -381,7 +381,7 @@ final class MapPickerSnapshotTests: XCTestCase {
     /// `AppSearchField(glassBody)` 原先把 `maxHeight: 280` 直接加在非滚动的
     /// `AppGlassSearchResultsCard` 上：候选多时卡片按 280 居中、内容上下溢出 →
     /// 第一行压住搜索框、最后一行画到「在地图上选点」行后面（用户实机深色截图）。
-    /// 修法：`ScrollView { glassList }.frame(maxHeight: 280)`。
+    /// 修法：`ScrollView { glassList }.frame(maxHeight: maxListHeight)`（默认 280）。
     func testGlassSearchListIsScrollableBeforeCappingHeight() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()   // Tests/OnwayUITests
@@ -401,7 +401,68 @@ final class MapPickerSnapshotTests: XCTestCase {
         }
         let block = String(code[range.lowerBound...].prefix(400))
         XCTAssertTrue(block.contains("ScrollView {"), "结果列表必须先包 ScrollView 再限高，否则内容会溢出卡片")
-        XCTAssertTrue(block.contains(".frame(maxHeight: 280)"), "限高仍保留在 ScrollView 上")
+        // T1013：限高改由可选参数控制（默认 280 保持其它调用方不变；地图搜索态传 nil = 占满可用高度）。
+        XCTAssertTrue(block.contains(".frame(maxHeight: maxListHeight)"), "限高仍保留在 ScrollView 上（参数化）")
+        XCTAssertTrue(source.contains("maxListHeight: CGFloat? = 280"), "默认值必须仍是 280（其它调用方零变化）")
+    }
+
+    // MARK: - T1013：搜索态底部操作区贴键盘上方（不悬空、不留大空白）
+
+    /// 搜索建议态：「＋ 在地图上选点」行与「使用此地点」卡放在底部操作区（`safeAreaInset(edge: .bottom)`，
+    /// sheet 内键盘会缩小 safe area → 贴键盘上方），候选区弹性占满其上方空间并可滚动。
+    func testSearchStateBottomActionsAreInsetAndListIsFlexible() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/OnwayUI/Map/MapPickerView.swift")
+        let source = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertTrue(source.contains(".safeAreaInset(edge: .bottom, spacing: AppSpacing.sm) {"),
+                      "底部操作区必须走 safeAreaInset(edge: .bottom) 才能贴键盘上方")
+        XCTAssertTrue(source.contains("private var searchBottomActions: some View"),
+                      "底部操作区应集中成一个 searchBottomActions")
+        guard let start = source.range(of: "private var searchBottomActions: some View {")?.lowerBound,
+              let end = source.range(of: "/// 输入非空且在展示候选/搜索状态卡", range: start..<source.endIndex)?.lowerBound else {
+            return XCTFail("找不到 searchBottomActions 切片")
+        }
+        let slice = source[start..<end]
+        XCTAssertTrue(slice.contains("pickOnMapRow"), "「＋在地图上选点」在底部操作区")
+        XCTAssertTrue(slice.contains("searchUsePlaceCard"), "「使用此地点」卡同在底部操作区（不再单独 bottom overlay）")
+        XCTAssertLessThanOrEqual(
+            slice.range(of: "pickOnMapRow")!.lowerBound, slice.range(of: "searchUsePlaceCard")!.lowerBound,
+            "两者纵向排列：选点行在卡上方（不重叠）"
+        )
+        // T1031：候选区高度由 GeometryReader 实测的可用高度决定（不再被 280 硬截断，
+        // 也不再只写 .frame(maxHeight:.infinity) 让无界列表溢出到操作区后面）。
+        XCTAssertTrue(source.contains("maxListHeight: isSearchSuggesting ? max(0, proxy.size.height - AppSpacing.sm * 2) : 280"),
+                      "搜索态候选列表高度必须来自实测可用高度（非搜索态仍 280）")
+        XCTAssertTrue(source.contains("GeometryReader { proxy in"),
+                      "搜索建议态需要量可用高度")
+        XCTAssertTrue(source.contains(".frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)"),
+                      "搜索建议态 searchEntry 必须在可用高度内顶部对齐")
+        // 旧的独立 bottom overlay 已移除（避免与底部操作区重复/重叠）。
+        let searchUseCardUsages = source.components(separatedBy: "searchUsePlaceCard").count - 1
+        XCTAssertEqual(searchUseCardUsages, 2, "searchUsePlaceCard 只应有定义 + 底部操作区一处使用（原 bottom overlay 已删）")
+    }
+
+    /// T1027（P1 回归守卫）：MapPicker 的承载页只能忽略**容器**安全区，不能连**键盘**一起忽略。
+    ///
+    /// `ignoresSafeArea(edges:)` 的 `regions` 默认是 `.all`（含 keyboard）→ sheet 内键盘弹起时
+    /// safe area 不缩小，`.safeAreaInset(edge: .bottom)` 的底部动作区留在屏幕底、被键盘盖住
+    /// （T1023 在 F39 iOS 26 实测「在地图上选点」底边比键盘顶低 217pt）。
+    /// 写成 `.ignoresSafeArea(.container, edges: .bottom)` 后键盘区域仍生效，动作区贴键盘上方。
+    func testMapPickerHostsIgnoreContainerOnlyNotKeyboard() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        for path in ["Sources/OnwayUI/Home/HomeView.swift", "Sources/OnwayUI/Send/SendPlaceView.swift"] {
+            let source = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+            XCTAssertFalse(source.contains(".ignoresSafeArea(edges: .bottom)"),
+                           "\(path)：裸 ignoresSafeArea(edges:) 默认连键盘一起忽略 → 底部动作区会被键盘盖住")
+            XCTAssertTrue(source.contains(".ignoresSafeArea(.container, edges: .bottom)"),
+                          "\(path)：MapPicker 承载处必须限定 .container（保留 keyboard 安全区）")
+        }
     }
 
     private func strippedCode() throws -> String {

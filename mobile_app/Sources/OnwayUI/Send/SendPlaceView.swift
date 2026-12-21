@@ -250,7 +250,9 @@ public struct SendPlaceContent: View {
                     mapField = nil
                 },
             )
-            .ignoresSafeArea(edges: .bottom)
+            // T1027：只忽略容器（地图铺到底），不忽略 keyboard 区域 —— 否则搜索态
+            // `.safeAreaInset(edge: .bottom)` 的底部动作区会被键盘盖住（T1023 实测低 217pt）。
+            .ignoresSafeArea(.container, edges: .bottom)
         }
         .presentationCornerRadius(AppRadius.sheet)
     }
