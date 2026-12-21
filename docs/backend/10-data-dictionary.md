@@ -188,6 +188,7 @@
 | 可空 | 「字段必有、值可空」优先于「键可缺省」 | `totalAmount: null` |
 | 布尔 | `is…` / `has…` 前缀，只用于真布尔 | `hasCandidates` |
 | 数组 | 复数名，空数组 `[]` 不用 `null` | `specialHandling: []` |
+
 ## 15. 金额口径 `Money`
 
 | 项 | 约定 |
