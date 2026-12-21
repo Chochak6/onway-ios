@@ -58,6 +58,22 @@ final class T868GlassClosureTests: XCTestCase {
         XCTAssertTrue(bar.contains("public struct AppTabBarHiddenKey: PreferenceKey"), "推入页隐藏偏好 key 在玻璃 TabBar 组件里")
     }
 
+    // MARK: - T1048：返回主页时底栏与悬浮卡同步（无延迟弹出）
+
+    /// `HidesTabBarOnPush` 只做系统底栏隐藏，不再写无消费端的偏好；
+    /// footer 切换时关闭隐式动画，底栏与浮卡在同一帧到位。
+    func testPopFromPushedPageKeepsTabBarInSync() throws {
+        let home = try source("Sources/OnwayUI/Home/HomeView.swift")
+        let modifierStart = try XCTUnwrap(home.range(of: "struct HidesTabBarOnPush: ViewModifier {")?.lowerBound)
+        let modifier = home[modifierStart...].prefix(700)
+        XCTAssertTrue(modifier.contains("content.toolbar(.hidden, for: .tabBar)"), "仍隐藏系统底栏")
+        XCTAssertFalse(modifier.contains(".preference(key: AppTabBarHiddenKey.self, value: true)"),
+                       "T1048：不再发无消费端的偏好（T868 遗留）")
+
+        XCTAssertTrue(home.contains(".transaction { $0.animation = nil }"),
+                      "T1048：footer 插入时不做隐式动画，避免底栏延迟弹出")
+    }
+
     func testPushedPagesHideNativeTabBar() throws {
         let home = try source("Sources/OnwayUI/Home/HomeView.swift")
         XCTAssertTrue(home.contains("content.toolbar(.hidden, for: .tabBar)"), "HidesTabBarOnPush 保留系统栏隐藏（原生 TabView 下即隐藏原生底栏）")

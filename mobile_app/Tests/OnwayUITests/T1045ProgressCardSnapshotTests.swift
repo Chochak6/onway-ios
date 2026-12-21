@@ -137,7 +137,8 @@ final class T1045ProgressCardSnapshotTests: XCTestCase {
                                 encoding: .utf8)
         XCTAssertTrue(source.contains("AppPlainButton(action: onTap)"), "整卡单一可点区域")
         XCTAssertTrue(source.contains(".accessibilityElement(children: .combine)"))
-        XCTAssertTrue(source.contains(".accessibilityAddTraits(.isButton)"))
+        // T800 口径：isButton 角色由原生 Button 自动提供，不手写 trait。
+        XCTAssertFalse(source.contains(".accessibilityAddTraits(.isButton)"))
         XCTAssertTrue(source.contains("HomeProgressCardCopy.stepLabel(model.title, step: model.step)"),
                       "label 含当前状态 + 第 X 步共 4 步")
         for gone in ["DragGesture", "onTapGesture", "repeatForever", "isCollapsed"] {
