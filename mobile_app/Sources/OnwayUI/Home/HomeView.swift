@@ -1716,13 +1716,10 @@ enum UITestProgressStatus {
 /// 推入页隐藏底部 TabBar（定稿「推入页无底栏」）。
 struct HidesTabBarOnPush: ViewModifier {
     func body(content: Content) -> some View {
-        #if os(iOS)
-        // T747/T995：原生 TabView 下只需隐藏系统底栏。
-        // T1048：去掉 T868 时代给自绘浮条发的 `AppTabBarHiddenKey` 偏好 —— T995 换回原生栏后
-        // 已无消费端，留着只会让每次推入/返回都多写一次偏好状态（可能参与底栏显隐的过渡）。
-        content.toolbar(.hidden, for: .tabBar)
-        #else
-        content
-        #endif
+        // T1076：不再走 SwiftUI 的 `.toolbar(.hidden, for: .tabBar)`（它的恢复要等转场结束）。
+        // 改为把「这里有推入页」这个事实传给根容器，由根容器直接无动画操作 `UITabBar.isHidden`
+        //（见 OnwayUIKit 的 `AppTabBarController`）。
+        content.preference(key: PushedPageKey.self, value: true)
     }
 }
+

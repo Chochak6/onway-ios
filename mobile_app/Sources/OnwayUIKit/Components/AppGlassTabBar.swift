@@ -119,3 +119,66 @@ private let previewTabs: [AppGlassTab<PreviewTab>] = [
     .frame(height: 200)
     .preferredColorScheme(.dark)
 }
+
+
+// MARK: - 原生 TabBar 的无动画显隐（T1076）
+
+/// 当前可见子树里是否有推入页（多页 reduce 取或）。
+///
+/// 推入页用 `HidesTabBarOnPush` 发这个偏好；`MainTabView` 收到后直接无动画设置
+/// `UITabBar.isHidden`（见 `AppTabBarController`），不再让 SwiftUI 的 toolbar 隐藏去驱动系统动画。
+public struct PushedPageKey: PreferenceKey {
+    public static let defaultValue: Bool = false
+    public static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
+#if canImport(UIKit)
+import UIKit
+
+/// 直接从 UIKit 层拿到当前 `UITabBarController` 的 tabBar 并**无动画**显隐。
+///
+/// 为什么不用 `.toolbar(.hidden, for: .tabBar)`：那是 SwiftUI 的状态驱动，
+/// pop 回根页时系统要到转场末尾（真机实测 ~0.43s）才把底栏恢复出来，
+/// 期间首页悬浮卡先贴底、随后被顶起。
+/// 这里改由根容器直接操作 `tabBar.isHidden`，包在 `performWithoutAnimation` 里，
+/// 并在 `path` 变化时立刻执行（pop 开始前就恢复），底栏因此**首帧原位出现、不重建**。
+@MainActor
+public enum AppTabBarController {
+
+    /// 从 key window 的视图层级里找 `UITabBarController`。
+    public static func current() -> UITabBarController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let windows = scenes.flatMap(\.windows)
+        let root = (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController
+        return find(in: root)
+    }
+
+    private static func find(in controller: UIViewController?) -> UITabBarController? {
+        guard let controller else { return nil }
+        if let tab = controller as? UITabBarController { return tab }
+        for child in controller.children {
+            if let tab = find(in: child) { return tab }
+        }
+        if let presented = controller.presentedViewController {
+            return find(in: presented)
+        }
+        return nil
+    }
+
+    /// 立即（无动画）设置底栏显隐。
+    ///
+    /// `tabBar.isHidden` + 去掉进行中的动画 + 清 layer 动画，三者一起做才能做到
+    /// 「不滑入、不淡入、不留半透明残影」。
+    public static func setHidden(_ hidden: Bool) {
+        guard let tabBar = current()?.tabBar, tabBar.isHidden != hidden else { return }
+        UIView.performWithoutAnimation {
+            tabBar.layer.removeAllAnimations()
+            tabBar.isHidden = hidden
+            tabBar.alpha = hidden ? 0 : 1
+            tabBar.superview?.layoutIfNeeded()
+        }
+    }
+}
+#endif

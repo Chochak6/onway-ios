@@ -304,6 +304,12 @@ struct MainTabView: View {
                 .tag(MainTab.me)
         }
         .tint(AppGlassColor.teal)
+        // T1076：底栏常驻、不重建。推入页到来时把「有推入页」偏好收起来，
+        // 直接无动画设置 `UITabBar.isHidden`（不写 SwiftUI 的 toolbar 隐藏，
+        // 那样 pop 回来要等转场结束才恢复，真机实测 ~0.43s）。
+        .onPreferenceChange(PushedPageKey.self) { pushed in
+            AppTabBarController.setHidden(pushed)
+        }
     }
 
     /// 一个 Tab 的根页面。字典/状态都由各页自己持有；这里只负责注入依赖与业务回调。
