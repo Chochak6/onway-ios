@@ -563,10 +563,11 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
             "AppFooterBar { homeFooter }",
             "scrollBounceBehavior(.basedOnSize)",
             "if submittedOrderId != nil",
-            "inProgressCard",
+            // T1045：旧可展开 inProgressCard → 统一四步四态卡（寄件 S1–S4）。
+            "HomeProgressCard(model: senderProgressModel, onTap: senderProgressTap)",
             // T922（设计 04/05）：寄件段「下一步」固定底栏（TabBar 上方）。
             "HomeSendFooter(",
-            "if segmentState == .send, submittedOrderId == nil",
+            "if segmentState == .send {",
         ] {
             XCTAssertTrue(body.contains(expected), "HomeView.swift 缺 \(expected)")
         }
@@ -639,7 +640,9 @@ final class HomeContentRedesignSnapshotTests: XCTestCase {
         XCTAssertFalse(body.contains("private var suggestedPrice"), "suggestedPrice 死属性已删")
         XCTAssertFalse(body.contains("private var greetingSubtitle"), "greetingSubtitle 死属性已删")
         // 悬浮卡 meta 与 matches 摘要改用地址卡草稿
-        XCTAssertTrue(body.contains("let routeParts = [pickupAddress.name, dropoffAddress.name]"))
+        // T1045：旧浮卡的 routeParts 拼装已随 inProgressCard 删除；统一卡的路线行改由
+        // CarryOrderDisplay.routeLine 生成（见 senderProgressModel）。
+        XCTAssertTrue(body.contains("CarryOrderDisplay.routeLine(origin: pickupAddress.name, destination: dropoffAddress.name)"))
         XCTAssertTrue(body.contains("pickupName: nonEmpty(pickupAddress.name)"))
         XCTAssertTrue(body.contains("dropoffName: nonEmpty(dropoffAddress.name)"))
         let matchSlice = try slice(lines, from: "case .matches:", to: "case .orderMatches")

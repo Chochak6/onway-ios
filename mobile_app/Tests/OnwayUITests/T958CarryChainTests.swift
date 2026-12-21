@@ -191,9 +191,9 @@ final class T958CarryChainTests: XCTestCase {
         XCTAssertTrue(step3.contains("value: CarryOrderDisplay.departureText(draft)"), "Step4 出发时间行走 departureText（时间段 → 窗口）")
         XCTAssertFalse(step3.contains("value: CarryOrderDisplay.dateTimeText(CarryOrderDisplay.departureMoment(draft))"), "Step4 不再只显示最早时刻")
 
-        let card = try source("Sources/OnwayUI/Carry/CarryMatchingCard.swift")
-        XCTAssertTrue(card.contains("if draft.timeMode == .window"), "浮卡按时间段模式分支")
-        XCTAssertTrue(card.contains("let range = CarryOrderDisplay.departureText(draft)"), "浮卡 detail 用窗口文本")
-        XCTAssertTrue(card.contains("String(format: L10n.text(\"carry.order.matching.departingAt\"), range)"), "浮卡沿用既有 departingAt 本地化模板")
+        // T1045：旧 CarryMatchingCard 退役 → 统一卡 C1 的摘要由 HomeView.carrierMatchingModel
+        // 用同一套显示辅助拼装（departureText 含时间段窗口）。
+        let home = try source("Sources/OnwayUI/Home/HomeView.swift")
+        XCTAssertTrue(home.contains("CarryOrderDisplay.departureText(carryOrderDraft)"), "承运匹配卡摘要用 departureText（含时间窗）")
     }
 }
