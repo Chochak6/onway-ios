@@ -115,6 +115,54 @@ final class OrderFlowSnapshotTests: XCTestCase {
         )
     }
 
+    // MARK: - T1038：时间段非法时与承运 22 同款行内错误
+
+    /// 最早改晚于最晚：最晚字段下方出现错误说明（与承运 22 同一条校验/文案），且「继续」不可点。
+    @MainActor
+    func testSendTimeWindowInvalidShowsInlineError() throws {
+        let draft = SendTimeDraft(
+            mode: .window,
+            earliest: fixedDate(hour: 15),
+            latest: fixedDate(hour: 9)
+        )
+        XCTAssertNotNil(draft.validate(), "最早晚于最晚必须校验不通过")
+        try SnapshotHarness.assert(
+            stage(SendTimeContent(initial: draft)),
+            name: "SendTimeContent_windowInvalid",
+            size: CGSize(width: width, height: 480)
+        )
+    }
+
+    @MainActor
+    func testSendTimeWindowInvalidDark() throws {
+        let draft = SendTimeDraft(
+            mode: .window,
+            earliest: fixedDate(hour: 15),
+            latest: fixedDate(hour: 9)
+        )
+        try SnapshotHarness.assert(
+            stage(SendTimeContent(initial: draft)),
+            name: "SendTimeContent_windowInvalid_dark",
+            size: CGSize(width: width, height: 480),
+            scheme: .dark
+        )
+    }
+
+    /// 合法时间段不出现该错误；exact 模式永远不受影响。
+    func testSendTimeInlineErrorOnlyForInvalidWindow() {
+        XCTAssertNil(SendTimeDraft(
+            mode: .window,
+            earliest: fixedDate(hour: 9),
+            latest: fixedDate(hour: 15)
+        ).validate(), "合法时间段不该报错")
+        XCTAssertNil(SendTimeDraft(mode: .exact, exact: fixedDate(hour: 15)).validate(), "exact 模式不受窗口校验影响")
+        XCTAssertEqual(
+            SendTimeDraft(mode: .window, earliest: fixedDate(hour: 15), latest: fixedDate(hour: 9)).validate(),
+            SendTimeCopy.errorLatestBeforeEarliest,
+            "与承运 22 同一句校验文案"
+        )
+    }
+
     // MARK: - T478 共享时间步骤（显式 role，不吃默认）
 
     /// 寄件角色（.send）：分段文案应为 Pickup appointment / Pickup window。

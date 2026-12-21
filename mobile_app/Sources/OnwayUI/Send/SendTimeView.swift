@@ -162,6 +162,13 @@ public struct TimeModeContent: View {
         didAttemptSubmit ? draft.validate() : nil
     }
 
+    /// T1038：时间段模式下「最晚 ≤ 最早」是**即时**行内错误（不等点继续），
+    /// 与承运 22（`CarryOrderStep2Content` 的 `timeErrorMessage`）对齐：同一条校验、同一位置。
+    private var latestBeforeEarliest: String? {
+        guard draft.mode == .window, draft.latest <= draft.earliest else { return nil }
+        return SendTimeCopy.errorLatestBeforeEarliest
+    }
+
     private var stepBar: (current: Int, total: Int) {
         switch role {
         case .send: return (2, 3)
@@ -222,7 +229,8 @@ public struct TimeModeContent: View {
             label: SendTimeCopy.latestLabel,
             selection: $draft.latest,
             mode: .dateTime,
-            errorMessage: blocker,
+            // T1038：即时行内错误（与承运 22 同文案同位置）；点「继续」后再叠加提交校验的面板提示。
+            errorMessage: latestBeforeEarliest ?? blocker,
             glass: true
         )
     }

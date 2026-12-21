@@ -19,5 +19,5 @@
 # 格式：Sources/OnwayUI/...swift:行号  # 理由｜到期｜跟踪卡
 Sources/OnwayUI/Home/HomeContent.swift:270  # T1028 Hybrid 预览 A 明确要求首页分段用原生 Picker(.segmented)｜2027-03-31｜T1028
 Sources/OnwayUI/Home/HomeContent.swift:533  # T1028 Hybrid 预览 A 明确要求寄送方式用原生 Picker(.segmented)｜2027-03-31｜T1028
-Sources/OnwayUI/Send/SendTimeView.swift:175  # T1028 Hybrid 预览 C 明确要求时间模式用原生 Picker(.segmented)｜2027-03-31｜T1028
+Sources/OnwayUI/Send/SendTimeView.swift:182  # T1028 Hybrid 预览 C 明确要求时间模式用原生 Picker(.segmented)｜2027-03-31｜T1028
 Sources/OnwayUI/Carry/CarryOrderStep2View.swift:67  # T1028 Hybrid 预览 C 明确要求时间模式用原生 Picker(.segmented)｜2027-03-31｜T1028
