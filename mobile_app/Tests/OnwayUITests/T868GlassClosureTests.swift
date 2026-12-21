@@ -65,10 +65,21 @@ final class T868GlassClosureTests: XCTestCase {
     func testPopFromPushedPageKeepsTabBarInSync() throws {
         let home = try source("Sources/OnwayUI/Home/HomeView.swift")
         let modifierStart = try XCTUnwrap(home.range(of: "struct HidesTabBarOnPush: ViewModifier {")?.lowerBound)
+        // 只检查代码（注释里会写「不再用 .toolbar(.hidden, for: .tabBar)」，不能算命中）。
         let modifier = home[modifierStart...].prefix(700)
-        XCTAssertTrue(modifier.contains("content.toolbar(.hidden, for: .tabBar)"), "仍隐藏系统底栏")
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { line -> String in
+                guard let range = line.range(of: "//") else { return String(line) }
+                return String(line[line.startIndex..<range.lowerBound])
+            }
+            .joined(separator: "\n")
+        // T1079：改用偏好驱动 UIKit 无动画显隐（不再走 SwiftUI 的 toolbar 隐藏）。
+        XCTAssertTrue(modifier.contains(".preference(key: PushedPageKey.self, value: true)"),
+                      "推入页发 PushedPageKey 偏好")
+        XCTAssertFalse(modifier.contains(".toolbar(.hidden, for: .tabBar)"),
+                       "T1079：不再用 SwiftUI toolbar 隐藏（恢复要等转场结束）")
         XCTAssertFalse(modifier.contains(".preference(key: AppTabBarHiddenKey.self, value: true)"),
-                       "T1048：不再发无消费端的偏好（T868 遗留）")
+                       "不发无消费端的旧偏好（T868 遗留）")
 
         XCTAssertTrue(home.contains(".transaction { $0.animation = nil }"),
                       "T1048：footer 插入时不做隐式动画，避免底栏延迟弹出")
@@ -76,10 +87,23 @@ final class T868GlassClosureTests: XCTestCase {
 
     func testPushedPagesHideNativeTabBar() throws {
         let home = try source("Sources/OnwayUI/Home/HomeView.swift")
-        XCTAssertTrue(home.contains("content.toolbar(.hidden, for: .tabBar)"), "HidesTabBarOnPush 保留系统栏隐藏（原生 TabView 下即隐藏原生底栏）")
+        XCTAssertFalse(home.contains("content.toolbar(.hidden, for: .tabBar)"),
+                       "T1079：不再由 SwiftUI toolbar 驱动底栏隐藏")
 
         let app = try source("OnwayApp/OnwayApp.swift")
-        XCTAssertFalse(app.contains(".onPreferenceChange(AppTabBarHiddenKey.self)"), "T995：MainTabView 不再消费偏好（系统栏由 .toolbar(.hidden) 控制）")
+        XCTAssertFalse(app.contains(".onPreferenceChange(AppTabBarHiddenKey.self)"), "旧浮条偏好不消费")
+        XCTAssertTrue(app.contains(".onPreferenceChange(PushedPageKey.self)"),
+                      "MainTabView 消费 PushedPageKey，驱动 UIKit 无动画显隐")
+        XCTAssertTrue(app.contains("AppTabBarController.setHidden(pushed)"),
+                      "通过 UITabBar.isHidden 直接控制（无动画）")
+
+        // 内省与无动画实现本身
+        let tabbar = try source("Sources/OnwayUIKit/Components/AppGlassTabBar.swift")
+        for expected in ["public enum AppTabBarController", "UITabBarController",
+                         "UIView.performWithoutAnimation", "tabBar.layer.removeAllAnimations()",
+                         "tabBar.isHidden = hidden"] {
+            XCTAssertTrue(tabbar.contains(expected), "AppTabBarController 缺 \(expected)")
+        }
 
         // Carry 两处页壳仍走 HidesTabBarOnPush（隐藏系统栏）。
         for path in ["Sources/OnwayUI/Carry/OrderProgressView.swift", "Sources/OnwayUI/Carry/TaskDetailView.swift"] {

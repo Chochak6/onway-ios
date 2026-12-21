@@ -494,11 +494,11 @@ final class SendParcelStructureTests: XCTestCase {
         let home = try codeLines(of: "Sources/OnwayUI/Home/HomeView.swift")
         XCTAssertTrue(
             home.contains { $0.contains("HidesTabBarOnPush()") },
-            "Review 推入页必须挂 HidesTabBarOnPush（iOS 上 .toolbar(.hidden, for: .tabBar)）"
+            "Review 推入页必须挂 HidesTabBarOnPush（发 PushedPageKey 偏好）"
         )
         XCTAssertTrue(
-            home.contains { $0.contains("content.toolbar(.hidden, for: .tabBar)") },
-            "隐藏逻辑本体要在 modifier 里（带 #if os(iOS) 守卫，macOS 宿主编译需要）"
+            home.contains { $0.contains(".preference(key: PushedPageKey.self, value: true)") },
+            "T1079：隐藏逻辑改为发偏好，由根容器 UIKit 无动画处理"
         )
     }
 
