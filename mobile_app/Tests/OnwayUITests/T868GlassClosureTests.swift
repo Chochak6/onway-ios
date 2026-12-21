@@ -113,6 +113,12 @@ final class T868GlassClosureTests: XCTestCase {
         let appSource = try source("OnwayApp/OnwayApp.swift")
         XCTAssertTrue(appSource.contains("AppTabBarController.installNavigationObservers()"),
                       "MainTabView 必须安装导航观察者")
+        // T1097：底栏要跟随交互式 pop 手势进度，而不是只在 willShow 里一次性置位。
+        for expected in ["interactivePopGestureRecognizer", "handlePopGesture",
+                         "case .began", "setHiddenForInteractiveTransition(false)",
+                         "setHiddenForInteractiveTransition(true)"] {
+            XCTAssertTrue(tabbar.contains(expected), "手势驱动实现缺 \(expected)")
+        }
 
         // Carry 两处页壳仍走 HidesTabBarOnPush（隐藏系统栏）。
         for path in ["Sources/OnwayUI/Carry/OrderProgressView.swift", "Sources/OnwayUI/Carry/TaskDetailView.swift"] {
