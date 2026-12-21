@@ -130,10 +130,10 @@
 |---|---|
 | 路径前缀 | 无 `/api` |
 | 鉴权 | `Authorization: Bearer <accessToken>` |
-| 时间 | ISO 8601 UTC 带 `Z` |
-| 金额 | `{cents, currencyCode}` 整数分 |
-| 分页 | `page`(1 起) / `pageSize`(默认 20，上限 20) / `{items,page,pageSize,total}` |
-| 错误信封 | `{status, code, message, fieldErrors?, currentState?, traceId}` |
+| 时间 | ISO 8601 UTC 带 `Z`（秒精度，毫秒可选；禁止时区偏移与 Unix 时间戳）|
+| 金额 | `{cents, currencyCode}` 整数分（`null` = 未知/未定价，**不得当 0**）|
+| 分页 | `page`(1 起) / `pageSize`(默认 20，上限 20，超过截断不报错) / `{items,page,pageSize,total}`；空结果 `200` 不是 404 |
+| 错误信封 | `{status, code, message, fieldErrors?, currentState?, traceId?}`。`traceId` 可选、仅 4xx 排障用；**500 `INTERNAL_ERROR` 必须严格等于三字段样例**（`{status, code, message}`），**不得带 `traceId`** —— 见 `00-conventions.md` §7 |
 | 状态 | 六值，见 `10-data-dictionary.md` §1 |
 
 细节见 `00-conventions.md`。
