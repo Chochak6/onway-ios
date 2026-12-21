@@ -184,19 +184,32 @@ public enum AppTabBarController {
         }
     }
 
-    // MARK: - T1082：在 pop **开始前**就恢复底栏
+    // MARK: - T1097：底栏跟随交互式 pop 手势
 
-    /// 给每个 Tab 的 `UINavigationController` 挂上 delegate，
-    /// 在 `willShow`（转场开始那一刻）就按「目标是否是根页」设置底栏显隐。
-    ///
-    /// 为什么不能只靠 SwiftUI 偏好：偏好要等新树布局完才回调，那时 pop 转场已经在跑，
-    /// 系统自己的转场/布局动画又把 tabBar 推向显示，`performWithoutAnimation` 只包住我们那一次赋值。
-    /// `willShow` 是 UIKit 在转场**开始前**的钩子，此时改 `isHidden` 并清动画，转场首帧就是终态。
+    /// 给每个 Tab 的 `UINavigationController` 装上观察：
+    ///   · delegate（`willShow`）负责 push 隐藏 / pop 目标准备；
+    ///   · `interactivePopGestureRecognizer` 的状态决定底栏在**拖动过程中**是否可见。
     public static func installNavigationObservers() {
         guard let tab = current() else { return }
         for case let nav as UINavigationController in tab.children {
             if nav.delegate is TabBarNavigationDelegate { continue }
             nav.delegate = TabBarNavigationDelegate.shared
+            nav.interactivePopGestureRecognizer?.addTarget(
+                TabBarNavigationDelegate.shared,
+                action: #selector(TabBarNavigationDelegate.handlePopGesture(_:))
+            )
+        }
+    }
+
+    /// 交互式 pop 期间直接设置底栏（不带跳变）。
+    ///
+    /// 与 `setHidden` 的区别：这里**不清 layer 动画**，也不强制整窗布局，
+    /// 好让底栏跟着转场进度自然露出；只在状态变化的那一帧无动画地赋值。
+    public static func setHiddenForInteractiveTransition(_ hidden: Bool) {
+        guard let tabBar = current()?.tabBar, tabBar.isHidden != hidden else { return }
+        UIView.performWithoutAnimation {
+            tabBar.isHidden = hidden
+            tabBar.alpha = hidden ? 0 : 1
         }
     }
 }
@@ -215,8 +228,34 @@ final class TabBarNavigationDelegate: NSObject, UINavigationControllerDelegate {
         willShow viewController: UIViewController,
         animated: Bool
     ) {
+        // pop 目标是根页时**先不显示**：交给下面的手势观察，按拖动进度露出。
+        // （非交互式 pop 没有手势，ended 分支会兜底显示。）
         let isRoot = viewController === navigationController.viewControllers.first
-        AppTabBarController.setHidden(!isRoot)
+        if isRoot { return }
+        AppTabBarController.setHidden(true)
+    }
+
+    /// 交互式 pop 手势（系统右滑返回）。
+    ///
+    /// 用户录屏基准：手势一开始底栏就出现，并随一级页面滑入被逐步露出；
+    /// 取消时不得残留。这里按手势状态驱动：
+    ///   · `.began`  → 立即无动画显示（转场此时才启动，底栏与内容同步）
+    ///   · `.ended`  → 手势完成：保持显示；被取消：无动画重隐藏
+    @objc func handlePopGesture(_ gesture: UIGestureRecognizer) {
+        switch gesture.state {
+        case .began:
+            AppTabBarController.setHiddenForInteractiveTransition(false)
+        case .ended:
+            // 转场结束后系统会把根页真正显示出来；这里按是否完成收尾。
+            let finished = gesture.transitionCoordinator?.isCancelled != true
+            if !finished {
+                AppTabBarController.setHiddenForInteractiveTransition(true)
+            }
+        case .cancelled, .failed:
+            AppTabBarController.setHiddenForInteractiveTransition(true)
+        default:
+            break
+        }
     }
 }
 #endif
