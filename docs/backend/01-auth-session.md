@@ -27,6 +27,7 @@
 |---|---|---|---|---|---|
 | 1 | POST | `/auth/register` | 注册新用户 | 201 | 否 |
 | 2 | POST | `/auth/login` | 登录换取 access token | 200 | 否 |
+| — | GET/PATCH | `/users/me` | **资料读写定义在 `09-profile-settings.md`**，本文件不重复 | 200 | 是 |
 
 **除这两个接口外，全部接口都需要** `Authorization: Bearer <accessToken>`。
 

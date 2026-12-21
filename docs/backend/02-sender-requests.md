@@ -114,7 +114,7 @@
 | `result` | 含义 | 附带字段 |
 |---|---|---|
 | `OK` | 路线服务正常，已算出距离/建议价 | `distance: {meters}`（> 0） |
-| `FAILED` | 路线服务失败 | `reason`：`TIMEOUT` / `MALFORMED_RESPONSE` / `PROVIDER_UNAVAILABLE` / `NETWORK`；`retryable: boolean` |
+| `FAILED` | 路线服务失败 | `reason`：`TIMEOUT` / `MALFORMED_RESPONSE` / `PROVIDER_UNAVAILABLE` / `QUOTA_EXCEEDED`；`retryable: boolean` |
 
 ```json
 {
@@ -319,10 +319,23 @@
 | `detourMeters` | integer | 是 | 绕行距离 |
 | `offeredPrice` | object | 是 | `{cents,currencyCode}` |
 | `totalAmount` | object | 是 | 订单金额；`PENDING` 为 `null` |
-| `sender` | object | 否 | `{displayName, phone?}` —— **`phone` 仅接单后出现** |
-| `counterpartyPhone` | string | 是 | **掩码**，如 `+60 12-*** 6789`；**接单前省略**（Q6） |
+| `sender` | object | 否 | `{displayName}` —— **不含电话**。对方电话只从 `counterpartyPhone` 取（下方），避免两处电话字段一真一假 |
+| `carrier` | object \| null | 是 | 承运方展示信息；**未接单时为 `null`**。见下表 |
+| `counterpartyPhone` | string | 是 | **唯一**的对方电话字段：**掩码**，如 `+60 12-*** 6789`；**接单前省略**（Q6）。寄件方看到的是承运方电话，承运方看到的是寄件方电话 |
 | `matchResult` | object | 是 | 匹配结果，四态；见下 |
 | `createdAt` | string | 否 | ISO 8601 UTC 带 `Z` |
+
+`carrier`（`object | null`，未接单为 `null`）：
+
+| 字段 | 类型 | 可空 | 说明 |
+|---|---|---|---|
+| `userId` | string | 否 | `U-xxxxxxxx` |
+| `displayName` | string | 否 | 承运方姓名（进度卡 S2 / C2 用） |
+| `vehicleModel` | string | 是 | 车型名称，如 `Cold Van 4.2m`（第二级具体型号） |
+| `plateNumber` | string | 是 | 车牌；步行类无车牌时为 `null` |
+| `phone` | string | 是 | **掩码**，同 `counterpartyPhone` 的口径；**接单后才出现**，且不得与 `counterpartyPhone` 矛盾 |
+
+> `counterpartyPhone` 与 `carrier.phone` 是**同一个号码**的两种位置（前者是通用字段、后者挂在对象上）。两者要么都出现且值相同，要么都不出现 —— 不得一个有值一个没有。
 
 `matchResult`：
 
@@ -330,7 +343,7 @@
 |---|---|---|---|
 | `type` | string | 必有 | `CANDIDATES` / `NO_ELIGIBLE_CANDIDATE` / `ROUTE_SERVICE_FAILED` |
 | `candidates` | array | 仅 `CANDIDATES` | 元素见 `04-matching.md`（`requestId`、`carrierId`、`score`、`detour?`、`timeWindowFit?` + 展示字段） |
-| `reason` | string | 仅 `ROUTE_SERVICE_FAILED` | `TIMEOUT` / `MALFORMED_RESPONSE` / `PROVIDER_UNAVAILABLE` / `NETWORK` |
+| `reason` | string | 仅 `ROUTE_SERVICE_FAILED` | `TIMEOUT` / `MALFORMED_RESPONSE` / `PROVIDER_UNAVAILABLE` / `QUOTA_EXCEEDED`（与 `04-matching.md`、客户端 `FailureReason` 一致） |
 | `retryable` | boolean | 仅 `ROUTE_SERVICE_FAILED` | |
 
 **不返回 `breakdown`**（Q5）：只给 `score` + `detour` + `timeWindowFit`，不下发四个打分分量。
@@ -352,6 +365,7 @@
   "offeredPrice": { "cents": 1500, "currencyCode": "MYR" },
   "totalAmount": null,
   "sender": { "displayName": "Meng" },
+  "carrier": null,
   "matchResult": {
     "type": "CANDIDATES",
     "candidates": [
@@ -387,7 +401,8 @@
 |---|---|---|---|---|
 | `matchResult` | ✅ | ✅（只给自己的那条） | ✅ | ✅ |
 | `sender.displayName` | ✅ | ✅ | ✅ | ✅ |
-| `sender.phone` / `counterpartyPhone` | 对方电话 | 对方电话 | ❌ **省略** | ✅ 掩码 |
+| `counterpartyPhone` / `carrier.phone` | 对方电话 | 对方电话 | ❌ **省略** | ✅ 掩码（两者同值） |
+| `carrier` 对象 | ✅ | ✅ | ❌ **`null`** | ✅ |
 | `pickup.contactName` | ✅ | ✅ | ✅ | ✅ |
 | `pickupDistanceMeters` / `fitsRoute` / `detourMeters` | `null` | ✅ | ✅ | ✅ |
 

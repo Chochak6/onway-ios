@@ -45,7 +45,7 @@
 | `departureTime` | string | 是 | ISO 8601 UTC 带 `Z` | — | **不得早于当前时刻** |
 | `arrivalWindow` | object | 是 | `{start,end}` | — | `start >= departureTime`；`end > start` |
 | `vehicleCategory` | string | 是 | 10 值，见 `10-data-dictionary.md` | — | 权威字段 |
-| `transportMode` | string | 否 | `car` / `motorcycle` / `van` / `bicycle` / `walking` | — | **兼容旧字段**：过渡期可传，服务端按映射表折算成 `vehicleCategory`；两者同时传时**以 `vehicleCategory` 为准** |
+| `transportMode` | string | 否 | `car` / `motorcycle` / `van`（**仅这 3 值**） | — | **兼容旧字段**：过渡期可传，服务端折算成 `vehicleCategory`：`car`→`CAR`、`motorcycle`→`MOTORCYCLE`、`van`→`VAN`。**`bicycle` / `walking` → `400 VALIDATION_FAILED`**（`fieldErrors: [{field:"transportMode", message:…}]`，无对应大级）。两者同时传时**以 `vehicleCategory` 为准** |
 | `capacityLiters` | integer | 是 | 1–5000 | — | 单位**升** |
 | `capacityKg` | integer | 否 | 1–5000 | 由 `capacityLiters` 派生 | 单位 kg |
 | `restrictions` | string[] | 否 | `fragile` / `food` / `liquid` / `chilled` / `oversized` | `[]` | 可承接限制 |
@@ -57,6 +57,8 @@
 **服务端忽略**：`carrierId` / `carrierUserId` / `routeId` / `status` / `createdAt` / `matchSummary`。
 
 > **与客户端现状的关系**：客户端 `RoutePublishBody` 目前只发 `origin`、`destination`、`departureTime`、`arrivalWindow`、`transportMode`、`capacityLiters`、`restrictions`。`vehicleCategory`、`contactName`、`contactPhone`、`plateNumber` 是**新增字段**，客户端尚未发送（草稿里已有前三项中的联系信息）。服务端必须**同时接受**旧字段与新字段。
+>
+> **客户端待迁移（重要）**：客户端 `TransportMode` 目前仍有 `bicycle` / `walking` 两值（`Repositories.swift:420-422`），而按 `10-data-dictionary.md` 它们**没有对应的 `vehicleCategory` 大级**。本期服务端一律 400。客户端需**移除或禁用**步行 / 骑行选项，否则用户选中后发布必失败。
 
 ```json
 {
@@ -120,7 +122,7 @@
 | 2 | 必填字段齐全 | `400 VALIDATION_FAILED` + `fieldErrors` |
 | 3 | 坐标范围；`origin != destination` | 400 |
 | 4 | `departureTime` 不早于当前；`arrivalWindow.start >= departureTime`；`end > start` | 400 |
-| 5 | `vehicleCategory` 合法（或 `transportMode` 可映射） | 400 |
+| 5 | `vehicleCategory` 合法（或 `transportMode` ∈ {`car`,`motorcycle`,`van`} 可映射）；`bicycle`/`walking` 直接 400 | 400 |
 | 6 | `capacityLiters` 1–5000 | 400 |
 | 7 | 同一承运方已有 `ACTIVE` 路线是否允许并存 | **允许**（多路线），但同一时间窗高度重叠时给出提示字段（不拒绝） |
 | 8 | 插入路线，`status = ACTIVE` | 500 |

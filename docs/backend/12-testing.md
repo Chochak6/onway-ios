@@ -93,7 +93,7 @@ INSERT INTO orders (...) VALUES (...);   -- 故意违反 ck_orders_carrier_state
 
 - [ ] `CANDIDATES`：有候选、按 `score` 严格降序（同分按 `carrierId` 升序）
 - [ ] `NO_ELIGIBLE_CANDIDATE`：空态、`isRetryable=false`（**不是错误**）
-- [ ] `ROUTE_SERVICE_FAILED`：四类 `reason` 各一例（`TIMEOUT` / `MALFORMED_RESPONSE` / `PROVIDER_UNAVAILABLE` / `NETWORK`），均可重试
+- [ ] `ROUTE_SERVICE_FAILED`：四类 `reason` 各一例（`TIMEOUT` / `MALFORMED_RESPONSE` / `PROVIDER_UNAVAILABLE` / `QUOTA_EXCEEDED`），均可重试
 - [ ] 未知 `type` → 客户端报错（服务端不得返回四态之外的值）
 - [ ] 候选**不含** `breakdown`（Q5：不下发打分分量）
 - [ ] 候选**不含**真实电话
@@ -105,6 +105,7 @@ INSERT INTO orders (...) VALUES (...);   -- 故意违反 ck_orders_carrier_state
 - [ ] `arrivalWindow.start < departureTime` → 400
 - [ ] `departureTime` 在过去 → 400
 - [ ] `capacityLiters = 0` / `5001` → 400
+- [ ] `transportMode=bicycle` / `walking` → **400 `VALIDATION_FAILED`**，`fieldErrors[0].field = transportMode`
 - [ ] `GET /routes/mine` 只返回自己的（传别人的 `carrierId` 被忽略）
 - [ ] 关闭路线 → 200 `CLOSED`；**再关一次仍 200**（幂等）
 - [ ] 别人关闭我的路线 → **403 `NOT_ROUTE_OWNER`**
@@ -161,7 +162,7 @@ INSERT INTO orders (...) VALUES (...);   -- 故意违反 ck_orders_carrier_state
 
 - [ ] `GET /orders/{id}`：本人（寄件/承运）可看；无关方 → 404
 - [ ] `GET /orders/{id}/history`：时间线只追加、按时间升序、字段 `{fromStatus,toStatus,at,actorId?,note?}`
-- [ ] 接单前 `carrier.phone` 不存在；接单后为掩码
+- [ ] 接单前 `carrier` 为 `null` 且无任何电话；接单后 `carrier.phone` 与 `counterpartyPhone` 同为掩码且值一致
 - [ ] 取消原因是否写入 history `note`（口径需固定并断言）
 
 ### 3.9 进度卡数据来源（`08-progress-card.md`）
