@@ -80,6 +80,18 @@
 
 > **两个容易混的详情接口**：`GET /delivery-requests/{id}`（第 7 条）返回**请求实体 + 匹配结果**，是「这一单的包裹信息与候选承运方」，寄件方用来看候选、承运方用来做接单前的任务判断；`GET /orders/{id}`（第 10 条）返回**订单实体 + 状态时间线**，是「这一单成交后的状态、承运方、金额与历史」，接单之后才有承运方信息。前者按 `requestId` 查，后者按 `orderId` 查；两者一一对应但不是同一个资源，不要互相替代。
 
+## 客户端已接 / 待接 / 不用（对照 `6c0dcb0`）
+
+`6c0dcb0` 是审计基线。全量逐接口差异见 `~/.dsh/evidence/T1083/backend-spec-audit.md`；这里只给后端开工时最容易误判的三类。
+
+| 类别 | 含义 | 当前清单 |
+|---|---|---|
+| **已接** | 客户端 Live 已在调用，后端必须按规格实现 | `POST /auth/register`、`POST /auth/login`、`POST /delivery-requests`、`GET /delivery-requests/available`、`GET /delivery-requests/{id}`、`POST /delivery-requests/{id}/accept`、`POST /routes`、`GET /orders/mine`、`GET /orders/{id}`、`POST /orders/{id}/cancel`、`PATCH /orders/{id}/status` |
+| **待接** | 规格已定义、客户端还没接（后端可先做，但要标清） | `GET /orders/{id}/history`（客户端目前用详情内嵌 `history`）、`GET /routes/mine`、`GET /routes/{id}`、`POST /routes/{id}/close`、`POST/DELETE /routes/{id}/save`、`GET /users/me`、`PATCH /users/me`、`GET /carriers/{id}`、`GET /carriers/me/earnings`、`GET /notifications`、`POST /notifications/{id}/read`、`GET /payment-methods`、`GET/POST/PATCH/DELETE /addresses` |
+| **不用** | 移动端无入口（保留给后端/运维） | `GET /admin/users`、`GET /admin/orders` |
+
+> **不要因为「十值是权威」就只实现 `vehicleCategory`**：客户端 `RouteRepositoryLive` 现在发的是 `transportMode`，服务端必须接受 `car`/`motorcycle`/`van`（`bicycle`/`walking` 本期 400）。详见 `10-data-dictionary.md` §4。
+
 ## v1 → 当前映射（`docs/api/BACKEND-SPEC.md`，12 接口）
 
 | v1 接口 | 现状 | 说明 |

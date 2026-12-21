@@ -73,8 +73,7 @@ step(status):
 | HTTP | code | 触发条件 | 卡片表现 |
 |---|---|---|---|
 | 401 | `UNAUTHENTICATED` | token 失效 | 隐藏卡片并跳登录 |
-| 403 | `FORBIDDEN` | 无权限查看该单 | 隐藏卡片（不显示错误） |
-| 404 | `ORDER_NOT_FOUND` / `REQUEST_NOT_FOUND` | 单已不存在 | 隐藏卡片，静默移除 |
+| 404 | `ORDER_NOT_FOUND` / `REQUEST_NOT_FOUND` | 单不存在**或无权查看**（查看类越权统一 404，与 `02`/`06` 一致；不用 403，避免确认该单存在） | 隐藏卡片（不显示错误） |
 | 409 | `CONFLICT` | 仅点击后的详情页写操作 | 卡片不受影响；详情页用 `currentState` 刷新 |
 | 500 | `INTERNAL_ERROR` | 服务端异常 | 卡片区故障态 + Retry，**不清空已有内容** |
 | 503 | `ROUTE_SERVICE_UNAVAILABLE` | 路线服务不可用 | S1 候选数显示「暂不可用」，不显示 0 |
