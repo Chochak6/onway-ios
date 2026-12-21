@@ -95,9 +95,12 @@ final class T861SendGlassTests: XCTestCase {
 
     func testSendTimeGlassWiring() throws {
         let lines = try codeLines(time)
-        XCTAssertTrue(lines.contains { $0.contains("glass: true,") }, "分段/日期等控件传 glass: true")
+        // T1028：分段已改原生（无 glass 参数）；日期/按钮等控件仍传 glass: true。
+        XCTAssertTrue(lines.contains { $0.contains("glass: true") }, "日期等控件传 glass: true")
         XCTAssertTrue(lines.contains { $0.contains("CardContainer(glass: .glass)") }, "日期卡走玻璃 CardContainer(.glass)")
-        XCTAssertTrue(lines.contains { $0.contains("AppSegmentedControl(") }, "模式分段仍在")
+        // T1028：模式分段改原生 Picker(.segmented)（Hybrid 预览 C），不再是 AppSegmentedControl。
+        XCTAssertTrue(lines.contains { $0.contains(".pickerStyle(.segmented)") }, "模式分段仍在（原生）")
+        XCTAssertFalse(lines.contains { $0.contains("AppSegmentedControl(") }, "T1028 后不再用自绘分段")
         XCTAssertTrue(lines.contains { $0.contains("AppDatePicker(") }, "日期仍走 AppDatePicker")
         XCTAssertTrue(lines.contains { $0.contains("AppButton(SendTimeCopy.next, style: .primary, isEnabled: isNextEnabled, glass: true)") },
                       "B3 footer「继续」走玻璃 AppButton 且仍接校验")
@@ -105,7 +108,8 @@ final class T861SendGlassTests: XCTestCase {
         let datePickerLines = lines.filter { $0.contains("AppDatePicker(") }
         XCTAssertEqual(datePickerLines.count, 3, "exact / earliest / latest 三处 AppDatePicker")
         let glassDateCount = lines.filter { $0.contains("glass: true") }.count
-        XCTAssertGreaterThanOrEqual(glassDateCount, 6, "segmented(1) + CardContainer(1) + pickers(3) + nextButton(1) 的玻璃传参")
+        // T1028：分段改原生后少一处 glass 传参 → CardContainer(1) + pickers(3) + nextButton(1) = 5。
+        XCTAssertGreaterThanOrEqual(glassDateCount, 5, "CardContainer(1) + pickers(3) + nextButton(1) 的玻璃传参")
     }
 
     // MARK: - B4 核对：玻璃卡 / 图标 / 金额

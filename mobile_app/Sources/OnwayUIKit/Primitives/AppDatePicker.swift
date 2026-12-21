@@ -190,16 +190,16 @@ public struct AppDatePicker: View {
                     .foregroundStyle(isEnabled ? AppGlassColor.ink2 : AppGlassColor.ink3)
                     .lineLimit(1)
 
+                // T1028（Hybrid 预览 C）：字段外观 = 真实原生 `DatePicker(.compact)` 渲染出的
+                // 系统日期/时间胶囊（不再用 Text(formattedValue) 手绘假胶囊）。
+                // 原生控件本身可见但不可交互；整块由外层 AppPlainButton 打开 T1012 的原生 sheet。
                 HStack(spacing: AppSpacing.sm) {
                     AppGlyphView(glyphIcon, size: 20, weight: .medium)
                         .foregroundStyle(isEnabled ? AppGlassColor.teal : AppGlassColor.ink3)
                         .accessibilityHidden(true)
-                    Text(formattedValue)
-                        .appGlassType(.t15)
-                        .foregroundStyle(isEnabled ? AppGlassColor.ink : AppGlassColor.ink3)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    compactNativePicker
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, AppGlassControlMetrics.fieldHorizontalPadding)
@@ -306,6 +306,20 @@ public struct AppDatePicker: View {
         #else
         content.datePickerStyle(.graphical)
         #endif
+    }
+
+    /// T1028：可见但只作外观的原生 compact DatePicker（跟 `selection`/`range`/`mode` 同步）。
+    @ViewBuilder
+    private var compactNativePicker: some View {
+        if let range {
+            DatePicker("", selection: $selection, in: range, displayedComponents: displayedComponents)
+                .datePickerStyle(.compact)
+                .labelsHidden()
+        } else {
+            DatePicker("", selection: $selection, displayedComponents: displayedComponents)
+                .datePickerStyle(.compact)
+                .labelsHidden()
+        }
     }
 
     @ViewBuilder
