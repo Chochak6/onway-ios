@@ -273,23 +273,6 @@
         }
       }
     },
-    "me.stat.rating": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rating"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "评分"
-          }
-        }
-      }
-    },
     "me.stat.sent": {
       "extractionState": "manual",
       "localizations": {

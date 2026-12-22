@@ -962,8 +962,6 @@
 	<string>额外绕行</string>
 	<key>matches.detail.from</key>
 	<string>出发地</string>
-	<key>matches.detail.onTimeRate</key>
-	<string>准时率 %@</string>
 	<key>matches.detail.profileSubtitle</key>
 	<string>承运人资料</string>
 	<key>matches.detail.request</key>
@@ -986,8 +984,6 @@
 	<string>车辆</string>
 	<key>matches.detail.vehicleColorSilver</key>
 	<string>银色</string>
-	<key>matches.detail.verifiedRating</key>
-	<string>已实名认证 · 评分 %@</string>
 	<key>matches.detail.waiting</key>
 	<string>接单由承运方在任务详情中完成，分配后将通知你。</string>
 	<key>matches.detail.yourWindow</key>
@@ -1110,8 +1106,6 @@
 	<string>退出登录？</string>
 	<key>me.stat.completed</key>
 	<string>已完成</string>
-	<key>me.stat.rating</key>
-	<string>评分</string>
 	<key>me.stat.sent</key>
 	<string>已寄出</string>
 	<key>me.title</key>

@@ -9,14 +9,8 @@ import OnwayUIKit
 public enum CandidateDetailCopy {
 
     public static var profileSubtitle: String { L10n.text("matches.detail.profileSubtitle") }
-    public static func verifiedRating(_ rating: String) -> String {
-        L10n.text("matches.detail.verifiedRating", [rating])
-    }
     public static func completedOrders(_ count: String) -> String {
         L10n.text("matches.detail.completedOrders", [count])
-    }
-    public static func onTimeRate(_ value: String) -> String {
-        L10n.text("matches.detail.onTimeRate", [value])
     }
 
     public static var vehicleLabel: String { L10n.text("matches.detail.vehicle") }
@@ -52,9 +46,7 @@ public enum CandidateDetailCopy {
     public static var allStrings: [String] {
         [
             profileSubtitle,
-            verifiedRating("4.9"),
             completedOrders("128"),
-            onTimeRate("98%"),
             vehicleLabel,
             capacityTitle,
             routeTitle,
@@ -78,13 +70,12 @@ public enum CandidateDetailCopy {
 
 // MARK: - 样例资料（Send 层 mock，不改 Domain）
 
-/// 设计 11 需要的承运人资料字段；`MatchCandidate` 目前没有评分/单数/准时率/容量等，
+/// 设计 11 需要的承运人资料字段；`MatchCandidate` 目前没有完成单数/容量等，
 /// 按 T960 口径在 Send 层放确定性样例，等后端字段到位后替换。真实字段（姓名、车型、
 /// 报价、绕行）仍取自 `MatchCandidate`，不重复编造。
+/// T1136：评分与准时率已按用户要求从 UI 删除（项目没有该机制），不再保留样例。
 enum CandidateDetailSample {
-    static let rating = "4.9"
     static let completedOrders = "128"
-    static let onTimeRate = "98%"
 }
 
 // MARK: - 选择状态（本地，无后端申请接口；T960）
@@ -229,13 +220,8 @@ public struct CandidateDetailContent: View {
                         .foregroundStyle(AppGlassColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Text(CandidateDetailCopy.verifiedRating(CandidateDetailSample.rating))
-                        .appGlassType(.t13)
-                        .foregroundStyle(AppGlassColor.ink2)
-
                     HStack(spacing: AppSpacing.sm) {
                         pill(CandidateDetailCopy.completedOrders(CandidateDetailSample.completedOrders), highlighted: true)
-                        pill(CandidateDetailCopy.onTimeRate(CandidateDetailSample.onTimeRate), highlighted: false)
                     }
                 }
 

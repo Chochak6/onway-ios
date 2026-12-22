@@ -204,7 +204,7 @@ final class CandidateDetailSnapshotTests: XCTestCase {
     /// `matches.detail.title` 这种东西，而代码不报错。
     func testAllStringsAreResolved() {
         let strings = CandidateDetailCopy.allStrings
-        XCTAssertEqual(strings.count, 21, "T960 设计 11 文案条数：增删层都要同步更新这条断言")
+        XCTAssertEqual(strings.count, 19, "T960 设计 11 文案条数（T1136 删评分/准时率后 19）：增删层都要同步更新这条断言")
         for text in strings {
             XCTAssertFalse(text.isEmpty, "有一条文案解析成了空串")
             XCTAssertFalse(
@@ -214,11 +214,10 @@ final class CandidateDetailSnapshotTests: XCTestCase {
         }
     }
 
-    /// 新设计的格式串（认证评分/完成单数/准时率/绕行/主按钮价格）走 catalog 参数替换。
+    /// 新设计的格式串（完成单数/绕行/主按钮价格）走 catalog 参数替换。
+    /// T1136：评分与准时率已从 UI 删除，项目没有该机制，不再有对应格式串。
     func testProfileFormatStringsUseCatalogArguments() {
-        XCTAssertTrue(CandidateDetailCopy.verifiedRating("4.9").contains("4.9"))
         XCTAssertTrue(CandidateDetailCopy.completedOrders("128").contains("128"))
-        XCTAssertTrue(CandidateDetailCopy.onTimeRate("98%").contains("98"))
         XCTAssertTrue(CandidateDetailCopy.detourOnly("0.8 km").contains("0.8 km"))
         XCTAssertTrue(CandidateDetailCopy.requestTitle(price: "RM 18.00").contains("RM 18.00"))
         XCTAssertNotEqual(CandidateDetailCopy.selectedTitle(price: "RM 18.00"), CandidateDetailCopy.requestTitle(price: "RM 18.00"))

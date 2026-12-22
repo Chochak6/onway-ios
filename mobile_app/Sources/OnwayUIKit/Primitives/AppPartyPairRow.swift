@@ -6,10 +6,11 @@ public struct PartyBrief: Equatable, Sendable {
     public let displayName: String
     /// 头像 SF Symbol（必须来自 AppIcon）。
     public let avatarSymbol: String
-    /// 评分文案（如 `4.8`）；`nil` 时不渲染星级行。
-    public let ratingText: String?
-    /// 车型/补充行（如 `Cold Van`）；与评分合一行渲染，`nil` 时不渲染该部分。
+    /// 车型/补充行（如 `Cold Van`）；`nil` 时不渲染该部分。
     public let metaText: String?
+    /// 旧评分文案。T1136 起**不再渲染**（UI 不显示评分/星级）；
+    /// 仅为 `OnwayUIKitTests` 既有样例保持 API 兼容，后续卡随测试一起删。
+    public let ratingText: String?
 
     public init(
         displayName: String,
@@ -69,18 +70,6 @@ public struct AppPartyPairRow: View {
                         .foregroundStyle(glass ? AppGlassColor.ink : AppColor.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(glass ? 0.85 : 1)
-
-                    if let ratingText = party.ratingText, !ratingText.isEmpty {
-                        HStack(spacing: 2) {
-                            Image(systemName: "star.fill")
-                                .font(AppFont.captionSmall)
-                                .foregroundStyle(glass ? AppGlassColor.ink2 : AppColor.textSecondary)
-                                .accessibilityHidden(true)
-                            Text(ratingText)
-                                .font(glass ? AppGlassType.t13.font : AppFont.caption)
-                                .foregroundStyle(glass ? AppGlassColor.ink2 : AppColor.textSecondary)
-                        }
-                    }
                 }
 
                 if let metaText = party.metaText, !metaText.isEmpty {

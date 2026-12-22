@@ -43,7 +43,7 @@ final class OrderProgressSnapshotTests: XCTestCase {
             parcel: "Birthday gift · 2 kg",
             collectCash: cash,
             senderName: "Meng Z.",
-            senderDetail: "Sender · 4.9 ★",
+            senderDetail: "Sender · Siti Aminah",
             // 演示号（T594）：与样本/详情页样例同口径（`01112345678`），非真号。
             // 带号才能渲染 Call 行——旧基线本有 Call，无号时新守卫不画（正好反证）。
             senderPhone: "01112345678",

@@ -962,8 +962,6 @@ Share a trip or go solo — you pick the route.</string>
 	<string>Additional detour</string>
 	<key>matches.detail.from</key>
 	<string>From</string>
-	<key>matches.detail.onTimeRate</key>
-	<string>%@ on time</string>
 	<key>matches.detail.profileSubtitle</key>
 	<string>Carrier profile</string>
 	<key>matches.detail.request</key>
@@ -986,8 +984,6 @@ Share a trip or go solo — you pick the route.</string>
 	<string>Vehicle</string>
 	<key>matches.detail.vehicleColorSilver</key>
 	<string>Silver</string>
-	<key>matches.detail.verifiedRating</key>
-	<string>ID verified · Rating %@</string>
 	<key>matches.detail.waiting</key>
 	<string>Acceptance is completed by the carrier in the job details. We will notify you once assigned.</string>
 	<key>matches.detail.yourWindow</key>
@@ -1110,8 +1106,6 @@ Share a trip or go solo — you pick the route.</string>
 	<string>Sign out?</string>
 	<key>me.stat.completed</key>
 	<string>Completed</string>
-	<key>me.stat.rating</key>
-	<string>Rating</string>
 	<key>me.stat.sent</key>
 	<string>Sent</string>
 	<key>me.title</key>

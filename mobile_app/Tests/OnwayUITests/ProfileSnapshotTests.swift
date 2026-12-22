@@ -111,7 +111,7 @@ final class ProfileSnapshotTests: XCTestCase {
         }
     }
 
-    /// 清单本身要覆盖 20 条 key（原 16 + T919 退出确认 4 条），且不重复。
+    /// 清单本身要覆盖 19 条 key（原 20 − T1136 删掉的评分 1 条），且不重复。
     ///
     /// 这条防的是「加了 key 却没进 allKeys」：那种情况下
     /// `testMeCopyKeysResolveToTranslations` 会静默地少测一条，
@@ -119,7 +119,7 @@ final class ProfileSnapshotTests: XCTestCase {
     func testMeCopyKeyListIsComplete() {
         let expected = [
             "me.title",
-            "me.stat.sent", "me.stat.completed", "me.stat.rating",
+            "me.stat.sent", "me.stat.completed",
             "me.section.account",
             "me.row.orderHistory", "me.row.paymentMethod", "me.row.notifications",
             "me.section.support",

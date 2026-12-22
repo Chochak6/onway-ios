@@ -109,7 +109,7 @@ public struct OrderProgressJob: Equatable, Sendable {
     public let collectCash: Money?
     /// 寄件人姓名。
     public let senderName: String
-    /// 寄件人副标题（星级等），如 `Sender · 4.9 ★`。
+    /// 寄件人副标题，如 `Sender · Siti Aminah`（T1136 起不再显示星级/评分）。
     public let senderDetail: String
     /// 寄件人电话（T594）。只有已接单后由服务端下发（与 `CarrierBrief.phone` 同口径）；nil 时内容层不渲染「Call」行——画一个点了没反应的按钮比没有更糟。
     public let senderPhone: String?
@@ -608,7 +608,7 @@ public enum OrderProgressSampleData {
             parcel: "Birthday gift · 2 kg",
             collectCash: Money(cents: 1_800),
             senderName: "Siti Aminah",
-            senderDetail: "Sender · 4.9 ★",
+            senderDetail: "Sender · Siti Aminah",
             senderPhone: "01112345678",
             arrivalText: "15:40"
         )
