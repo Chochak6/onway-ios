@@ -147,6 +147,8 @@ struct RootView: View {
     /// 重新登录会新建一份 Tab 壳（默认回到首页 Tab，状态干净）。
     private func signOut() {
         try? dependencies.tokenStore.clear()
+        // T1127（P1-3）：进程级单例里的「已选择候选人」不能带到下一个会话。
+        CandidateSelectionStore.shared.reset()
         didBootstrapUITestSession = false
         isAuthenticated = false
     }

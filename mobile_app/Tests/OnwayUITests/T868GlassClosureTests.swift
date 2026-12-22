@@ -69,13 +69,18 @@ final class T868GlassClosureTests: XCTestCase {
         let tabBarSource = try source("Sources/OnwayUIKit/Components/AppGlassTabBar.swift")
         XCTAssertTrue(tabBarSource.contains("public struct HidesTabBarOnPush: ViewModifier"),
                       "真实实现定义在 OnwayUIKit")
-        // T1114：布尔锁改深度计数（appear +1 / disappear −1，>0 才隐藏）。
+        // T1114/T1127：深度计数保留（1c7782e9 已验证能隐藏），并加了非破坏性校正防护。
         XCTAssertTrue(tabBarSource.contains("AppTabBarController.depth += 1"),
                       "推入页出现时计数 +1")
         XCTAssertTrue(tabBarSource.contains("AppTabBarController.depth = max(0, AppTabBarController.depth - 1)"),
                       "推入页消失时计数 −1（嵌套推入不会误显示）")
         XCTAssertTrue(tabBarSource.contains("let shouldHide = depth > 0 || count > 1"),
                       "按深度 + 栈深兜底决定隐藏")
+        // P1-1 防护：计数残留时也要能回到「根页显示」。
+        XCTAssertTrue(tabBarSource.contains("AppTabBarController.depth = isRoot ? 0 : max(AppTabBarController.depth, 1)"),
+                      "Tab 切换时按目标栈深校正计数")
+        XCTAssertTrue(tabBarSource.contains("depth = count > 1 ? max(depth, 1) : 0"),
+                      "安装时按当前栈深校正计数")
 
         XCTAssertTrue(home.contains(".transaction { $0.animation = nil }"),
                       "T1048：footer 插入时不做隐式动画")
