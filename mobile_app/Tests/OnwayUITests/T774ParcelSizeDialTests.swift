@@ -221,6 +221,7 @@ final class T774ParcelSizeDialTests: XCTestCase {
 
         // 圆钮处说明句下面紧接 AppParcelOptions（caption 在主表顶部）。
         // 03 帧：进 Next 流程后 TabBar 消失（推入页无底栏）；不隐藏时 TabBar 压住 footer 的 Next。
+        // T1109：HidesTabBarOnPush 现为真实内省实现（无动画锁 UITabBarController.tabBar）。
         XCTAssertTrue(
             page.contains { $0.contains(".modifier(HidesTabBarOnPush())") },
             "T774：Parcel 推入页必须挂 HidesTabBarOnPush（T767 03 帧全屏无底栏）"

@@ -428,7 +428,6 @@ public struct CarryOrderStep3View: View {
                 )
             }
         )
-        .modifier(HidesTabBarOnPush())
     }
 }
 
@@ -477,5 +476,6 @@ struct CarryOrderStep3Footer: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .modifier(HidesTabBarOnPush())
     }
 }

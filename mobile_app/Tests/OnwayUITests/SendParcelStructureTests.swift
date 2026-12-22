@@ -492,14 +492,15 @@ final class SendParcelStructureTests: XCTestCase {
     /// 推入页隐藏 TabBar（定稿「推入页无底栏」），且首页根视图**不能**隐藏。
     func testPushedReviewHidesTabBar() throws {
         let home = try codeLines(of: "Sources/OnwayUI/Home/HomeView.swift")
-        XCTAssertTrue(
-            home.contains { $0.contains("HidesTabBarOnPush()") },
-            "Review 推入页必须挂 HidesTabBarOnPush（发 PushedPageKey 偏好）"
+        // T1103：底栏显隐改由系统原生 hidesBottomBarWhenPushed 驱动（导航 delegate），
+        // 页面侧不再声明隐藏；这里守「页面没有回退到手动隐藏」。
+        XCTAssertFalse(
+            home.contains { $0.contains(".toolbar(.hidden, for: .tabBar)") },
+            "页面不得再手动隐藏底栏（交给原生 hidesBottomBarWhenPushed）"
         )
-        XCTAssertTrue(
-            home.contains { $0.contains(".preference(key: PushedPageKey.self, value: true)") },
-            "T1079：隐藏逻辑改为发偏好，由根容器 UIKit 无动画处理"
-        )
+        let tabbar = try codeLines(of: "Sources/OnwayUIKit/Components/AppGlassTabBar.swift").joined(separator: "\n")
+        XCTAssertTrue(tabbar.contains("viewController.hidesBottomBarWhenPushed = !isRoot"),
+                      "原生方案：willShow 里给目标控制器设置 hidesBottomBarWhenPushed")
     }
 
     /// 一屏化：Review 内容层的段间距必须是压缩后的 `AppSpacing.lg`（16），

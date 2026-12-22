@@ -403,8 +403,9 @@ public struct HomeView: View {
         NavigationStack(path: $path) {
             homeScreen
                 .navigationDestination(for: HomeRoute.self) { route in
-                    // T1072：底栏只在 Tab 根页显示 —— 在**唯一的推入出口**统一挂隐藏，
-                    // 不依赖每个推入页自己记得挂（订单 Tab / 我的子页等处就是漏挂的）。
+                    // T1072/T1109：底栏只在 Tab 根页显示 —— 在**唯一的推入出口**统一挂隐藏。
+                    // T1109（P1）：HidesTabBarOnPush 现在是「出现即无动画锁隐藏 / 消失即锁显示」的真实实现
+                    //（直接操作 UITabBarController.tabBar），不再是 no-op。
                     destination(for: route)
                         .modifier(HidesTabBarOnPush())
                 }
@@ -1012,7 +1013,6 @@ public struct HomeView: View {
             ) {
                 submitSendRequest()
             }
-            .modifier(HidesTabBarOnPush())
 
         case .editParcel(let orderId):
             SendParcelView(
@@ -1196,11 +1196,9 @@ public struct HomeView: View {
             SavedRoutesLoader(repository: routes)
                 // T938：Home 栈 destination 层显式发浮条隐藏偏好（T931 实测：只挂在
                 // SavedRoutesView 内部时该路径偏好未传到 MainTabView）。子页内仍保留同名 modifier。
-                .modifier(HidesTabBarOnPush())
         case .history:
             HistoryView(orders: OrdersListSampleData.orders(in: .completed))
                 // T938：同上 —— Home 栈推入的历史页也要收起悬浮玻璃浮条。
-                .modifier(HidesTabBarOnPush())
         }
     }
 
@@ -1671,6 +1669,8 @@ struct SavedRoutesLoader: View {
                 )
             }
         }
+        // T1114：加载/失败态同样是推入页，必须隐藏底栏（原先只有 loaded 态的子页挂了）。
+        .modifier(HidesTabBarOnPush())
         .task(id: attempt) {
             do {
                 state = .loaded(try await repository.fetchMyRoutes())
@@ -1710,16 +1710,3 @@ enum UITestProgressStatus {
     }
 }
 #endif
-
-// MARK: - 推入页隐藏 TabBar（T747）
-
-/// 推入页隐藏底部 TabBar（定稿「推入页无底栏」）。
-struct HidesTabBarOnPush: ViewModifier {
-    func body(content: Content) -> some View {
-        // T1076：不再走 SwiftUI 的 `.toolbar(.hidden, for: .tabBar)`（它的恢复要等转场结束）。
-        // 改为把「这里有推入页」这个事实传给根容器，由根容器直接无动画操作 `UITabBar.isHidden`
-        //（见 OnwayUIKit 的 `AppTabBarController`）。
-        content.preference(key: PushedPageKey.self, value: true)
-    }
-}
-

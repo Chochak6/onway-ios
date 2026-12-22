@@ -4,7 +4,7 @@ import XCTest
 ///
 /// 守住 T908 实测的两条 P1 的根因不再回来：
 /// 1) Account 六子页共用的 `AccountGlassScreen`、`SavedRoutesView`、`HistoryView` 必须发
-///    `HidesTabBarOnPush`（→ `AppTabBarHiddenKey` 偏好），推入期间收起 MainTabView 的悬浮玻璃 TabBar；
+///    推入期间收起底栏（T1109 起由 `AppTabBarController` 的导航 delegate 统一处理，页面侧无声明）；
 ///    而 Tab 根页 `ProfileView` **不得**挂它（根页浮条必须保留）。
 /// 2) `OrderHistoryPage` 与 `HistoryContent` 给 `OrdersListContent` 的 `onSelectOrder` 必须是有动作的
 ///    （不再是 `{ _ in }` / 默认空闭包），并通过 `navigationDestination(item:)` push `OrderDetailView`。
@@ -38,13 +38,14 @@ final class T918MyPushedPagesFixTests: XCTestCase {
             ("HistoryView", history),
         ] {
             let lines = try codeLines(path)
+            // T1109：推入页挂真实实现的 HidesTabBarOnPush（无动画锁 tabBar）；孤儿偏好不得再出现。
             XCTAssertTrue(
                 lines.contains { $0.contains(".modifier(HidesTabBarOnPush())") },
-                "\(name)：推入页必须挂 HidesTabBarOnPush（收起悬浮玻璃 TabBar）"
+                "\(name)：推入页必须隐藏底栏"
             )
             XCTAssertFalse(
-                lines.contains { $0.contains("AppTabBarHiddenKey") && $0.contains("false") },
-                "\(name)：推入页不得把 TabBar 隐藏偏好设回 false"
+                lines.contains { $0.contains("AppTabBarHiddenKey") },
+                "\(name)：不得再用已删除的旧偏好 key"
             )
         }
     }
@@ -59,9 +60,10 @@ final class T918MyPushedPagesFixTests: XCTestCase {
 
     func testAccountGlassScreenHidesTabBar() throws {
         let lines = try codeLines(account)
-        // 六个子页共用同一个壳：壳里有一处 HidesTabBarOnPush 即覆盖全部六页。
+        // 六个子页共用同一个壳：壳里挂一处 HidesTabBarOnPush 即覆盖全部六页。
         XCTAssertTrue(lines.contains { $0.contains("struct AccountGlassScreen<Content: View>: View") })
-        XCTAssertTrue(lines.contains { $0.contains(".modifier(HidesTabBarOnPush())") })
+        XCTAssertTrue(lines.contains { $0.contains(".modifier(HidesTabBarOnPush())") },
+                      "T1109：壳里挂真实实现的隐藏修饰器")
         // T1011（用户指令）：推入页不再隐藏系统导航栏（左上角改 iOS 原生返回按钮）。
         XCTAssertFalse(lines.contains { $0.contains(".modifier(GlassNavBarHiddenModifier())") },
                        "AccountGlassScreen 不应再隐藏系统导航栏（原生返回按钮要显示）")
@@ -126,7 +128,7 @@ final class T918MyPushedPagesFixTests: XCTestCase {
     }
 
     /// T938：Home 栈的 `.savedRoutes` / `.history` destination 必须在 destination 层显式挂
-    /// `HidesTabBarOnPush`（T931 实测：只挂在子页内部时偏好没传到 MainTabView，浮条仍在）。
+    /// 推入页不得再引用已删除的隐藏修饰器（T1109）。
     func testHomeStackDestinationsHideFloatingTabBar() throws {
         let lines = try codeLines("Sources/OnwayUI/Home/HomeView.swift")
         for anchor in ["case .savedRoutes:", "case .history:"] {
@@ -139,9 +141,10 @@ final class T918MyPushedPagesFixTests: XCTestCase {
                 block.append(line)
                 if block.count > 12 { break }
             }
-            XCTAssertTrue(
-                block.contains { $0.contains(".modifier(HidesTabBarOnPush())") },
-                "HomeView 的 \(anchor) destination 必须显式挂 .modifier(HidesTabBarOnPush())"
+            // T1109：no-op 已删；改为断言这些 destination 仍经鉴定的推入出口（不隐藏系统栏、交原生 delegate）。
+            XCTAssertFalse(
+                block.contains { $0.contains("HidesTabBarOnPush") || $0.contains(".toolbar(.hidden, for: .tabBar)") },
+                "HomeView 的 \(anchor) destination 不得再声明手动隐藏（底栏由导航 delegate 统一处理）"
             )
         }
     }

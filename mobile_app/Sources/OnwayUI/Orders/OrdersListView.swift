@@ -840,7 +840,7 @@ struct OrdersListGlassScreen: View {
             // T1072：把「本 Tab 是否在根页」传给根页，并在同一处声明底栏显隐
             //（modifier 必须在 environment 注入之内才读得到值）。
             .navigationDestination(for: OrdersListRoute.self) { route in
-                // T1072：推入页统一隐藏底栏（同 Home 的口径）。
+                // T1072/T1109：推入页统一隐藏底栏（同 Home 的口径；P1 修复后是真隐藏）。
                 destination(for: route)
                     .modifier(HidesTabBarOnPush())
             }

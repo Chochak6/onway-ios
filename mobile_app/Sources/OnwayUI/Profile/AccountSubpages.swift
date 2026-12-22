@@ -126,8 +126,7 @@ struct AccountGlassScreen<Content: View>: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        // T918：推入页收起 MainTabView 的悬浮玻璃 TabBar（AppTabBarHiddenKey 偏好；T747 口径）。
-        // 返回根页后本页出栈 → 偏好消失，根页浮条自动恢复（根页 ProfileView 不挂这个）。
+        // T1109：出现即无动画锁隐藏底栏 / 消失即锁显示。
         .modifier(HidesTabBarOnPush())
     }
 }
@@ -161,9 +160,7 @@ public struct OrderHistoryPage: View {
         )
         .navigationDestination(item: $selectedOrderId) { orderId in
             // 复用订单详情页（自带玻璃页头/返回圆钮 → dismiss 回到本子页）。
-            // HidesTabBarOnPush：详情页也继续收起浮条；返回本子页仍收起（本子页自己也有偏好）。
             OrderDetailView(detail: OrderDetailSampleData.detail(for: orderId))
-                .modifier(HidesTabBarOnPush())
         }
     }
 }
