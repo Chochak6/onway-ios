@@ -282,6 +282,19 @@ final class AuthViewModelTests: XCTestCase {
         XCTAssertEqual(vm.phase, .idle)
     }
 
+    /// 清 token 失败不得静默（T1128 / 审计 P2-1）：失败记到 stderr，不崩；
+    /// 本轮会话结果仍是未登录（token 已被判定不可用）。
+    func testRestoreSessionWithClearFailureStillEndsUnauthenticated() {
+        let store = ClearFailingTokenStore(initialToken: "not-a-jwt")
+        let vm = AuthViewModel(repository: AuthRepositoryMock(), tokenStore: store)
+
+        // 只验证「不崩 + 状态正确」：失败记录走 stderr，不影响本轮会话判定。
+        vm.restoreSession()
+
+        XCTAssertEqual(vm.session, .unauthenticated)
+        XCTAssertEqual(vm.phase, .idle)
+    }
+
     /// 有 token 且未过期 → 已登录，userId 来自 token 的 sub。
     func testRestoreSessionWithValidTokenIsAuthenticated() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -481,6 +494,18 @@ private final class ReadFailingTokenStore: AuthTokenStore, @unchecked Sendable {
     func read() throws -> String? { throw LockedDevice() }
     func write(_ token: String) throws { }
     func clear() throws { }
+}
+
+/// 读得到、但清不掉的存储（模拟 Keychain 锁定），用于 P2-1 回归。
+private final class ClearFailingTokenStore: AuthTokenStore, @unchecked Sendable {
+    struct LockedDevice: Error {}
+
+    private let token: String?
+    init(initialToken: String?) { self.token = initialToken }
+
+    func read() throws -> String? { token }
+    func write(_ token: String) throws { }
+    func clear() throws { throw LockedDevice() }
 }
 
 /// 把 `register` 卡在 await 上，用于验证「请求中不得重复提交」。

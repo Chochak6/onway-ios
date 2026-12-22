@@ -615,6 +615,9 @@ struct OrdersListGlassScreen: View {
     @State private var cancelReasons: [String: CancelOrderReason] = [:]
 
     @State private var refreshedStatuses: [String: OrderStatus] = [:]
+    /// 状态刷新失败（T1128 / 审计 P2-4）：不再静默跳过，用页面既有 toast 提示。
+    /// 列表内容保留旧状态（宁旧勿错），用户可以切分段或重进而重试。
+    @State private var showStatusRefreshFailed = false
 
     @State private var isCancelling = false
 
@@ -860,6 +863,11 @@ struct OrdersListGlassScreen: View {
                 message: L10n.text("common.loadFailed"),
                 tone: .info
             )
+            .appToast(
+                isPresented: $showStatusRefreshFailed,
+                message: L10n.text("common.loadFailed"),
+                tone: .info
+            )
         }
         }
     }
@@ -906,15 +914,23 @@ struct OrdersListGlassScreen: View {
 
     private func reloadStatuses() async {
         var fresh: [String: OrderStatus] = refreshedStatuses
+        var didFail = false
         for group in section.queryGroups {
             guard let page1 = PositiveInt(1), let size = PositiveInt(50) else { continue }
             let query = OrderQuery(relationship: .all, group: group, page: page1, pageSize: size)
-            guard let result = try? await orderRepository.fetchOrders(query) else { continue }
-            for item in result.items {
-                fresh[item.orderId] = item.status
+            do {
+                let result = try await orderRepository.fetchOrders(query)
+                for item in result.items {
+                    fresh[item.orderId] = item.status
+                }
+            } catch {
+                didFail = true
             }
         }
         refreshedStatuses = fresh
+        if didFail {
+            showStatusRefreshFailed = true
+        }
     }
 
     private func cancelSheet(for orderId: String) -> some View {

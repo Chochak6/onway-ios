@@ -205,14 +205,14 @@ public final class AuthViewModel {
         let subject = JWTPayloadReader.subject(of: token)
 
         guard let expiration, let subject else {
-            try? tokenStore.clear()
+            clearStoredToken(why: "stored token is not decodable")
             session = .unauthenticated
             phase = .idle
             return
         }
 
         guard expiration > now() else {
-            try? tokenStore.clear()
+            clearStoredToken(why: "stored token has expired")
             session = .unauthenticated
             phase = .idle
             return
@@ -220,6 +220,22 @@ public final class AuthViewModel {
 
         session = .authenticated(userId: UserId(subject))
         phase = .idle
+    }
+
+    /// 清掉本地 token，并把失败如实记录下来（T1128 / 审计 P2-1）。
+    ///
+    /// 为什么不再 `try?`：清 token 失败（Keychain 锁定等）意味着**下次冷启动还会读到
+    /// 同一枚坏 token**，用户会反复被踢回这里却看不到原因。清不掉不改变本轮的会话结果
+    /// （仍然进登录页，因为 token 已判定不可用），但必须留下可查的痕迹，不能静默。
+    ///
+    /// 不用 `assertionFailure`：它在测试/调试进程里会直接终止，把一个「记录问题」变成崩溃。
+    private func clearStoredToken(why reason: String) {
+        do {
+            try tokenStore.clear()
+        } catch {
+            // 无日志框架依赖的 UI 层：stderr 一行，Debug/Release 都可查且不影响流程。
+            print("[AuthViewModel] failed to clear stored token (\(reason)): \(error)")
+        }
     }
 
     // MARK: - 错误映射

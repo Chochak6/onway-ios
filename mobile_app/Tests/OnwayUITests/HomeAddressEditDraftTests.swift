@@ -151,3 +151,37 @@ final class HomeAddressEditDraftTests: XCTestCase {
         XCTAssertNotEqual(HomeAddressEditRoute.search(.pickup), .map(.pickup))
     }
 }
+
+
+// MARK: - T1128：地图反查失败 ≠ 无地址
+
+/// `MapPickerPoint` 的失败标记（审计 P2-5）。
+///
+/// 反查失败（服务不可用）与「此处确实没有地址」在旧实现里都变成 `address = nil`，
+/// 用户只看到坐标，不知道是没地址还是没查成、更不知道可以重试。
+final class MapPickerPointResolveStateTests: XCTestCase {
+
+    private let coordinate = GeoPoint(latitude: 3.139, longitude: 101.6869)!
+
+    /// 失败：保留坐标、标记 failed、展示仍退回坐标串。
+    func testFailedResolutionKeepsCoordinateAndFlags() {
+        let point = MapPickerPoint(coordinate: coordinate, address: nil, resolveFailed: true)
+        XCTAssertTrue(point.resolveFailed)
+        XCTAssertNil(point.address)
+        XCTAssertEqual(point.displayText, point.coordinateText, "失败时仍显示坐标，不编地名")
+    }
+
+    /// 正常无地址：不标记失败。
+    func testNoAddressIsNotMarkedFailed() {
+        let point = MapPickerPoint(coordinate: coordinate, address: nil)
+        XCTAssertFalse(point.resolveFailed)
+        XCTAssertEqual(point.displayText, point.coordinateText)
+    }
+
+    /// 成功：地址优先，不标记失败。
+    func testResolvedAddressIsNotMarkedFailed() {
+        let point = MapPickerPoint(coordinate: coordinate, address: "Pavilion KL")
+        XCTAssertFalse(point.resolveFailed)
+        XCTAssertEqual(point.displayText, "Pavilion KL")
+    }
+}

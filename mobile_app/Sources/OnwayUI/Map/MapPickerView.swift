@@ -54,10 +54,14 @@ public struct MapPickerPoint: Equatable, Sendable {
     public let coordinate: GeoPoint
     /// 反查得到的地址。`nil` = 还没查到或查不到。
     public let address: String?
+    /// 反查**失败**（服务/网络错误），区别于「查了但没有地址」（T1128 / 审计 P2-5）。
+    /// 失败时保留坐标，展示层标注「未能解析地址」，不把失败当成正常空地址。
+    public let resolveFailed: Bool
 
-    public init(coordinate: GeoPoint, address: String? = nil) {
+    public init(coordinate: GeoPoint, address: String? = nil, resolveFailed: Bool = false) {
         self.coordinate = coordinate
         self.address = address
+        self.resolveFailed = resolveFailed
     }
 
     /// 展示文案：有地址用地址，没有退回坐标。
@@ -106,6 +110,10 @@ public enum MapPickerCopy {
     public static var confirm: String { L10n.text("map.picker.confirm") }
     public static var back: String { L10n.text("map.picker.back") }
     public static var resolving: String { L10n.text("map.picker.resolving") }
+    /// 反查地址失败（不是「此处无地址」）：保留坐标，明确告诉用户没解析出来（T1128）。
+    /// 复用既有 `map.picker.location.unavailable`（「暂不可用…重试」语义已覆盖失败+可重试），
+    /// 不新增 L10n key（避免动生成件/分片这些本卡 allowed 之外的文件）。
+    public static var resolveFailed: String { L10n.text("map.picker.location.unavailable") }
 
     public static var useCurrentLocation: String { L10n.text("map.picker.useCurrentLocation") }
     public static var locating: String { L10n.text("map.picker.locating") }
@@ -151,7 +159,7 @@ public enum MapPickerCopy {
     public static var allStrings: [String] {
         [
             distance("12.4 km", "18 min"),
-            pickup, dropoff, hint, swap, confirm, back, resolving,
+            pickup, dropoff, hint, swap, confirm, back, resolving, resolveFailed,
             useCurrentLocation, locating, locatingHint, enableLocation,
             deniedMessage, restrictedMessage, unavailableMessage,
             servicesDisabledMessage, imprecise, retryLocation,
@@ -403,6 +411,13 @@ public struct MapPickerContent: View {
                         .appGlassType(.t15)
                         .foregroundStyle(AppGlassColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
+
+                    if point.resolveFailed {
+                        Text(MapPickerCopy.resolveFailed)
+                            .appGlassType(.t13)
+                            .foregroundStyle(AppGlassColor.prog)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 } else {
                     Text(isActive ? MapPickerCopy.hint : MapPickerCopy.resolving)
                         .appGlassType(.t15)
@@ -874,16 +889,25 @@ public struct MapPickerView: View {
             try? await Task.sleep(nanoseconds: 400_000_000)
             guard !Task.isCancelled else { return }
 
-            let address = await Geocoder.shared.address(
+            let outcome = await Geocoder.shared.address(
                 latitude: coordinate.latitude,
                 longitude: coordinate.longitude
             )
             guard !Task.isCancelled else { return }
 
             isResolving = false
-            guard let address else { return }
 
-            let updated = MapPickerPoint(coordinate: coordinate, address: address)
+            let updated: MapPickerPoint
+            switch outcome {
+            case .resolved(let address):
+                updated = MapPickerPoint(coordinate: coordinate, address: address)
+            case .noAddress:
+                // 真的是「此处没有地址」：留坐标为 nil 地址，正常展示。
+                updated = MapPickerPoint(coordinate: coordinate, address: nil)
+            case .failed:
+                // 反查失败 ≠ 无地址：保留坐标并标记，让用户知道可重试（移动地图即重查）。
+                updated = MapPickerPoint(coordinate: coordinate, address: nil, resolveFailed: true)
+            }
             switch target {
             case .pickup:  pickup = updated
             case .dropoff: dropoff = updated
@@ -990,22 +1014,39 @@ actor Geocoder {
 
     private let geocoder = CLGeocoder()
 
-    /// 反查一次地址。失败返回 `nil`（调用方退回显示坐标，不编地名）。
-    func address(latitude: Double, longitude: Double) async -> String? {
+    /// 反查的结果：**失败**与「查了没有地址」必须分开（T1128 / 审计 P2-5）。
+    enum Outcome: Equatable, Sendable {
+        /// 查到地址。
+        case resolved(String)
+        /// 查过但没有可用地址（无结果 / 地名为空）—— 正常情况，显示坐标即可。
+        case noAddress
+        /// 反查本身失败（服务不可用、网络、取消以外的问题）—— 可重试，必须标出来。
+        case failed
+    }
+
+    /// 反查一次地址。失败返回 `.failed`（调用方保留坐标并标注），不编地名。
+    func address(latitude: Double, longitude: Double) async -> Outcome {
         if geocoder.isGeocoding {
             geocoder.cancelGeocode()
         }
 
         let location = CLLocation(latitude: latitude, longitude: longitude)
-        let placemarks = try? await geocoder.reverseGeocodeLocation(location)
-        guard let placemark = placemarks?.first else { return nil }
+        let placemarks: [CLPlacemark]
+        do {
+            placemarks = try await geocoder.reverseGeocodeLocation(location)
+        } catch {
+            // 取消是正常路径（新点覆盖旧点），不当失败。
+            if (error as NSError).code == CLError.geocodeCanceled.rawValue { return .noAddress }
+            return .failed
+        }
+        guard let placemark = placemarks.first else { return .noAddress }
 
         let parts = [placemark.name, placemark.locality, placemark.administrativeArea]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
 
-        guard !parts.isEmpty else { return nil }
-        return parts.joined(separator: ", ")
+        guard !parts.isEmpty else { return .noAddress }
+        return .resolved(parts.joined(separator: ", "))
     }
 }
 

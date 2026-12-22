@@ -259,12 +259,27 @@ public struct AuthenticatedHTTPClient: Sendable {
         self.tokenStore = tokenStore
     }
 
+    /// 读出当前 token，用于请求头。
+    ///
+    /// 三种结果必须分开（T1128 / 审计 P2-6）：
+    ///   · `nil`         —— 确实没有 token（未登录）：请求照发，由服务端回 401 引导登录；
+    ///   · 字符串         —— 正常带上 `Bearer`；
+    ///   · 读取抛错       —— **不是未登录**（Keychain 锁定 / 设备问题）。静默吞掉会变成
+    ///     「莫名被登出」，所以在这里显式抛成不可重试的依赖错误，让上层提示而不是清会话。
+    private func currentToken() throws -> String? {
+        do {
+            return try tokenStore.read()
+        } catch {
+            throw AppError.dependencyUnavailable(retryable: false)
+        }
+    }
+
     public func get<Response: Decodable>(
         _ path: String,
         query: [String: String]? = nil,
         as type: Response.Type = Response.self
     ) async throws -> Response {
-        let token = try? tokenStore.read()
+        let token = try currentToken()
         return try await client.get(path, query: query, token: token, as: type)
     }
 
@@ -274,7 +289,7 @@ public struct AuthenticatedHTTPClient: Sendable {
         idempotencyKey: String? = nil,
         as type: Response.Type = Response.self
     ) async throws -> Response {
-        let token = try? tokenStore.read()
+        let token = try currentToken()
         return try await client.post(
             path, body: body, token: token,
             idempotencyKey: idempotencyKey, as: type
@@ -286,7 +301,7 @@ public struct AuthenticatedHTTPClient: Sendable {
         body: Body,
         as type: Response.Type = Response.self
     ) async throws -> Response {
-        let token = try? tokenStore.read()
+        let token = try currentToken()
         return try await client.patch(path, body: body, token: token, as: type)
     }
 }
