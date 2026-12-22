@@ -91,25 +91,31 @@ enum CandidateDetailSample {
 
 /// 寄件方的「选择承运人」本地状态：详情页按钮给出已选择态与确认提示，返回匹配列表
 /// 该候选也显示已选择。当前没有申请/分配接口（不伪造后端），所以只在会话内保持。
+/// 会话内的「已选择候选人」状态。
+///
+/// T1127：`public` 是因为登出点（`OnwayApp` 的 `RootView.signOut`）在另一个模块，
+/// 必须能在那里 `reset()`；否则旧的 requestId→carrierId 会跨账号残留。
 @Observable
-final class CandidateSelectionStore {
-    static let shared = CandidateSelectionStore()
+public final class CandidateSelectionStore {
+    public static let shared = CandidateSelectionStore()
 
-    private(set) var selectedByRequest: [String: String] = [:]
+    public private(set) var selectedByRequest: [String: String] = [:]
 
-    func select(_ candidate: MatchCandidate) {
+    public init() {}
+
+    public func select(_ candidate: MatchCandidate) {
         selectedByRequest[candidate.requestId] = candidate.carrierId
     }
 
-    func selectedCarrierId(forRequestId requestId: String) -> String? {
+    public func selectedCarrierId(forRequestId requestId: String) -> String? {
         selectedByRequest[requestId]
     }
 
-    func isSelected(_ candidate: MatchCandidate) -> Bool {
+    public func isSelected(_ candidate: MatchCandidate) -> Bool {
         selectedByRequest[candidate.requestId] == candidate.carrierId
     }
 
-    func reset() {
+    public func reset() {
         selectedByRequest.removeAll()
     }
 }

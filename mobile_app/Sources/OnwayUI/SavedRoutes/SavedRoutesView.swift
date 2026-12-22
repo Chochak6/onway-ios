@@ -114,11 +114,20 @@ public struct SavedRoutesContent: View {
     }
 
     /// 出发时间行：日期 + 时间，与全站时间行同一格式化口径。
-    static func departureText(for route: RouteSummary) -> String {
+    ///
+    /// T1127：`DateFormatter` 建一次缓存复用 —— 原来在每行每帧新建（滚动掉帧）。
+    /// `DateFormatter` 非 Sendable，因而限定在主线程；调用点是 SwiftUI body（主线程）。
+    @MainActor
+    private static let departureFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
-        return formatter.string(from: route.departureTime)
+        return formatter
+    }()
+
+    @MainActor
+    static func departureText(for route: RouteSummary) -> String {
+        departureFormatter.string(from: route.departureTime)
     }
 
     /// 单个坐标点：`lat, lon`，四位小数（与样例种子坐标精度一致）。

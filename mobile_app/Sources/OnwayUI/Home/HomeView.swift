@@ -1262,8 +1262,16 @@ public struct HomeView: View {
         defer { if showSkeleton { isLoadingMatches = false } }
 
         let targetId = requestId ?? effectiveMatchRequestId
+        // T1127（P1-3）：换了匹配请求就清掉上一单的「已选择」状态（不跨订单保留），
+        // 并记下这份结果属于哪个 requestId（V1 串单防护）。
+        if matchRequestId != targetId {
+            CandidateSelectionStore.shared.reset()
+            matchRequestId = targetId
+        }
         do {
             let result = try await routes.matchCandidates(requestId: targetId)
+            // 结果回来了但期间又切到别的 requestId → 丢弃，避免把 A 的候选显示成 B。
+            guard matchRequestId == targetId else { return false }
             matchResult = result
             hasLoadedMatches = true
             return true
