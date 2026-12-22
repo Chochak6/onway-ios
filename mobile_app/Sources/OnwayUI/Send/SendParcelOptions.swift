@@ -790,6 +790,8 @@ struct SendParcelGlassGlyph: View {
         } else {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: weight))
+                // 纯装饰：语义由调用方的文案/无障碍标签承担，避免读屏念出符号名。
+                .accessibilityHidden(true)
         }
     }
 }
@@ -917,6 +919,8 @@ private struct SendParcelStepper: View {
             Image(systemName: symbol)
                 .font(AppFont.body.weight(.semibold))
                 .foregroundStyle(disabled ? AppColor.textDisabled : AppColor.primary)
+                // 按钮语义由下面的 .accessibilityLabel(label) 提供，图标本身不单独朗读。
+                .accessibilityHidden(true)
                 .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
                 .background {
                     Circle().fill(AppColor.segmentTrack)

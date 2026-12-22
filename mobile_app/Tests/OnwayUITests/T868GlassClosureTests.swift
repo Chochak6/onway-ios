@@ -32,9 +32,14 @@ final class T868GlassClosureTests: XCTestCase {
         let app = try source("OnwayApp/OnwayApp.swift")
         // T995：用户要求原生玻璃底栏 → 系统 TabView + tabItem，不再自绘。
         XCTAssertTrue(app.contains("TabView(selection: $selection)"), "MainTabView 必须用系统原生 TabView(selection:)")
-        XCTAssertTrue(app.contains(".tabItem { Label(L10n.text(MainTab.home.titleKey), systemImage: MainTab.home.systemImage) }"))
-        XCTAssertTrue(app.contains(".tabItem { Label(L10n.text(MainTab.orders.titleKey), systemImage: MainTab.orders.systemImage) }"))
-        XCTAssertTrue(app.contains(".tabItem { Label(L10n.text(MainTab.me.titleKey), systemImage: MainTab.me.systemImage) }"))
+        // T1129：不再钉一整行精确拼接（换行/提取局部变量就误报）；字段各自存在即语义成立。
+        XCTAssertTrue(app.contains(".tabItem {"), "三个 Tab 必须用原生 .tabItem")
+        for key in ["MainTab.home.titleKey", "MainTab.orders.titleKey", "MainTab.me.titleKey"] {
+            XCTAssertTrue(app.contains("L10n.text(\(key))"), "\(key)：Tab 文案必须走 L10n")
+        }
+        for image in ["MainTab.home.systemImage", "MainTab.orders.systemImage", "MainTab.me.systemImage"] {
+            XCTAssertTrue(app.contains(image), "\(image)：Tab 图标必须集中定义")
+        }
         XCTAssertTrue(app.contains(".tag(MainTab.home)") && app.contains(".tag(MainTab.orders)") && app.contains(".tag(MainTab.me)"))
         XCTAssertTrue(app.contains(".tint(AppGlassColor.teal)"), "选中项用现有 teal token（不写死色值）")
         XCTAssertFalse(app.contains("AppGlassTabBar(items:"), "不得再用自绘 AppGlassTabBar 作底栏")
@@ -69,11 +74,15 @@ final class T868GlassClosureTests: XCTestCase {
         let tabBarSource = try source("Sources/OnwayUIKit/Components/AppGlassTabBar.swift")
         XCTAssertTrue(tabBarSource.contains("public struct HidesTabBarOnPush: ViewModifier"),
                       "真实实现定义在 OnwayUIKit")
+        // T1114：布尔锁改深度计数（appear +1 / disappear −1，>0 才隐藏）。
         // T1114/T1127：深度计数保留（1c7782e9 已验证能隐藏），并加了非破坏性校正防护。
+        // T1129：拆成片段断言，重排/换行不误报，仍守住「appear +1 / disappear −1 且不为负」。
         XCTAssertTrue(tabBarSource.contains("AppTabBarController.depth += 1"),
                       "推入页出现时计数 +1")
-        XCTAssertTrue(tabBarSource.contains("AppTabBarController.depth = max(0, AppTabBarController.depth - 1)"),
-                      "推入页消失时计数 −1（嵌套推入不会误显示）")
+        XCTAssertTrue(tabBarSource.contains("AppTabBarController.depth = max(0,"),
+                      "推入页消失时计数 −1 且夹到非负（嵌套推入不会误显示）")
+        XCTAssertTrue(tabBarSource.contains("AppTabBarController.depth - 1)"),
+                      "推入页消失时计数 −1")
         XCTAssertTrue(tabBarSource.contains("let shouldHide = depth > 0 || count > 1"),
                       "按深度 + 栈深兜底决定隐藏")
         // P1-1 防护：计数残留时也要能回到「根页显示」。
@@ -107,9 +116,17 @@ final class T868GlassClosureTests: XCTestCase {
             XCTAssertFalse(tabbar.contains(gone), "旧手动显隐残留：\(gone)")
         }
         // willShow 里不得再无条件把 isHidden 写回 false（那正是 P1 的根因）。
+        // T1129：不再用 prefix(900) 的字符窗口（加一行注释就可能把断言挤出窗口而假绿），
+        // 改为切出 willShow 方法体（到下一个方法声明或文件末）再断言。
         let willShowRange = try XCTUnwrap(tabbar.range(of: "willShow viewController: UIViewController"))
-        let willShowTail = String(tabbar[willShowRange.lowerBound...].prefix(900))
-        XCTAssertFalse(willShowTail.contains("restoreSystemTabBar()"),
+        let afterWillShow = tabbar[willShowRange.lowerBound...]
+        let willShowBody: Substring
+        if let nextDeclaration = afterWillShow.range(of: "\n    public func ", options: [], range: afterWillShow.index(afterWillShow.startIndex, offsetBy: 1)..<afterWillShow.endIndex) {
+            willShowBody = afterWillShow[..<nextDeclaration.lowerBound]
+        } else {
+            willShowBody = afterWillShow
+        }
+        XCTAssertFalse(willShowBody.contains("restoreSystemTabBar()"),
                        "willShow 不得再把底栏强制显示（P1 根因）")
         let appSource = try source("OnwayApp/OnwayApp.swift")
         XCTAssertFalse(appSource.contains("onPreferenceChange(PushedPageKey.self)"), "偏好链路已移除")
