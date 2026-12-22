@@ -389,7 +389,6 @@ me.section.account	1	1
 me.section.support	1	1
 me.settings.comingSoon	1	1
 me.stat.completed	1	1
-me.stat.rating	1	1
 me.stat.sent	1	1
 me.title	1	1
 me.version	1	1
@@ -589,3 +588,4 @@ vehicle.label.volume	1	1
 # removed 2026-12-17 home.section.seeAll
 # removed 2026-12-17 home.send.entry.body
 # removed 2026-12-17 home.send.entry.title
+# removed 2026-12-23 me.stat.rating

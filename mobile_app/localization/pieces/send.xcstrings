@@ -2528,22 +2528,6 @@
         }
       }
     },
-    "matches.detail.verifiedRating": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ID verified · Rating %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已实名认证 · 评分 %@"
-          }
-        }
-      }
-    },
     "matches.detail.completedOrders": {
       "localizations": {
         "en": {
@@ -2556,22 +2540,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已完成 %@ 单"
-          }
-        }
-      }
-    },
-    "matches.detail.onTimeRate": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ on time"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "准时率 %@"
           }
         }
       }

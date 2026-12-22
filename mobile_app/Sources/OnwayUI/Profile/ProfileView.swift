@@ -10,7 +10,6 @@ public enum MeCopy {
 
     public static var statSent: String { L10n.text("me.stat.sent") }
     public static var statCompleted: String { L10n.text("me.stat.completed") }
-    public static var statRating: String { L10n.text("me.stat.rating") }
 
     public static var sectionAccount: String { L10n.text("me.section.account") }
     public static var sectionSupport: String { L10n.text("me.section.support") }
@@ -39,7 +38,7 @@ public enum MeCopy {
     /// 本页依赖的全部 key。顺序即渲染顺序。
     public static let allKeys: [String] = [
         "me.title",
-        "me.stat.sent", "me.stat.completed", "me.stat.rating",
+        "me.stat.sent", "me.stat.completed",
         "me.section.account",
         "me.row.orderHistory", "me.row.paymentMethod", "me.row.notifications",
         "me.section.support",
@@ -69,9 +68,6 @@ enum ProfileSampleData {
 
     /// 已完成单数。**待接**：同上 completed。
     static let completed = "18"
-
-    /// 评分。**待接**：同上 rating。
-    static let rating = "4.9"
 
     /// 头像首字母。
     static var initial: String {
@@ -142,8 +138,6 @@ public struct ProfileContent: View {
             stat(label: MeCopy.statSent, value: ProfileSampleData.sent)
             statSeparator
             stat(label: MeCopy.statCompleted, value: ProfileSampleData.completed)
-            statSeparator
-            stat(label: MeCopy.statRating, value: ProfileSampleData.rating)
         }
     }
 
