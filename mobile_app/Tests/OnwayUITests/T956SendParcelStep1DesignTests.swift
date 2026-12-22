@@ -149,3 +149,65 @@ final class T956SendParcelStep1DesignTests: XCTestCase {
         XCTAssertTrue(options.contains("private func glassStepButton"), "glass 步进圆钮（15pt glyph / 44 触盒）")
     }
 }
+
+/// T1129（批次 3 无障碍 + 批次 4 测试质量）的回归守卫。
+///
+/// ## 防的是什么
+/// - `SendParcelOptions` 里的图形若没有隐藏，读屏会逐个念出符号名（如「text bubble」），
+///   在表单里形成噪音；反过来，**带语义的图标不能盲目隐藏**，那会把信息一起删掉。
+/// - catalog 结构测试在资源路径变化时曾用 `XCTSkip` 静默失效（保护假绿）。
+final class T1129AccessibilityAndTestQualityTests: XCTestCase {
+
+    private var packageRoot: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+    }
+
+    private func source(_ path: String) throws -> String {
+        try String(contentsOf: packageRoot.appendingPathComponent(path), encoding: .utf8)
+    }
+
+    /// 纯装饰的 fallback 图标必须隐藏。
+    func testGlassGlyphFallbackIconIsHiddenFromAccessibility() throws {
+        let options = try source("Sources/OnwayUI/Send/SendParcelOptions.swift")
+        let start = try XCTUnwrap(options.range(of: "struct SendParcelGlassGlyph: View"))
+        let body = options[start.lowerBound...]
+        let end = try XCTUnwrap(body.range(of: "\n}\n"))
+        let glyphBody = body[..<end.lowerBound]
+        XCTAssertTrue(glyphBody.contains("Image(systemName: symbol)"), "fallback 仍用系统符号")
+        XCTAssertTrue(
+            glyphBody.contains(".accessibilityHidden(true)"),
+            "纯装饰 fallback 图标必须 accessibilityHidden，否则读屏念出符号名"
+        )
+    }
+
+    /// 圆形步进按钮：图标不单独朗读，但**按钮的语义标签必须保留**。
+    func testClassicStepButtonIconHiddenButKeepsLabel() throws {
+        let options = try source("Sources/OnwayUI/Send/SendParcelOptions.swift")
+        let start = try XCTUnwrap(options.range(of: "private func classicStepButton("))
+        let rest = options[start.lowerBound...]
+        let end = try XCTUnwrap(rest.range(of: "\n    }\n"))
+        let buttonBody = rest[..<end.lowerBound]
+        XCTAssertTrue(
+            buttonBody.contains(".accessibilityHidden(true)"),
+            "按钮里的图标不应单独朗读"
+        )
+        XCTAssertTrue(
+            buttonBody.contains(".accessibilityLabel(label)"),
+            "带语义的按钮必须保留 accessibilityLabel（不能只 hidden 了事）"
+        )
+    }
+
+    /// catalog 缺失时必须失败而不是跳过。
+    func testCatalogLookupFailsInsteadOfSkipping() throws {
+        let tests = try source("Tests/OnwayDataTests/AuthRepositoryLiveErrorTests.swift")
+        let start = try XCTUnwrap(tests.range(of: "private static func catalogText(forKey key: String)"))
+        let rest = tests[start.lowerBound...]
+        let end = try XCTUnwrap(rest.range(of: "\n    }\n"))
+        let helper = rest[..<end.lowerBound]
+        XCTAssertFalse(helper.contains("XCTSkip"), "catalog 路径/解析失败不得静默跳过")
+        XCTAssertTrue(helper.contains("XCTFail("), "找不到 catalog 必须让测试失败")
+    }
+}
