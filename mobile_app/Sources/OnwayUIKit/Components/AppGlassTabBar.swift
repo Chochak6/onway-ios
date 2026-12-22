@@ -156,6 +156,22 @@ public enum AppTabBarController {
         return nil
     }
 
+    /// 给每个 Tab 的 `UINavigationController` 与 `UITabBarController` 装上 delegate。
+    ///
+    /// T1103：delegate 只做一件事 —— 在 `willShow` / `didSelect` 时给**目标控制器**设置
+    /// 原生的 `hidesBottomBarWhenPushed`，让系统转场把底栏一起滑动（手势期间即露出）。
+    public static func installNavigationObservers() {
+        guard let tab = current() else { return }
+        for case let nav as UINavigationController in tab.children {
+            if nav.delegate is TabBarNavigationDelegate { continue }
+            nav.delegate = TabBarNavigationDelegate.shared
+        }
+        if tab.delegate !== TabBarNavigationDelegate.shared {
+            tab.delegate = TabBarNavigationDelegate.shared
+        }
+        restoreSystemTabBar()
+    }
+
     /// 把底栏交回系统：清掉我们以前手动设置的状态（`isHidden` / `alpha` / 残留动画）。
     ///
     /// T1103：之后底栏完全由 `hidesBottomBarWhenPushed` 的原生转场驱动，
