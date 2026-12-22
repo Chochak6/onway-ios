@@ -1669,6 +1669,8 @@ struct SavedRoutesLoader: View {
                 )
             }
         }
+        // T1114：加载/失败态同样是推入页，必须隐藏底栏（原先只有 loaded 态的子页挂了）。
+        .modifier(HidesTabBarOnPush())
         .task(id: attempt) {
             do {
                 state = .loaded(try await repository.fetchMyRoutes())

@@ -182,6 +182,17 @@ public enum AppTabBarController {
     ///
     /// 同时保留 `hidesBottomBarWhenPushed`（在 willShow 里设），让**交互式 pop 时系统把底栏纳入转场**、
     /// 随手势进度滑入、取消自动复原。
+    /// 当前可见推入页的数量（T1114）。
+    @MainActor public static var depth: Int = 0
+
+    /// 按深度应用：有推入页就隐藏，回根（0）就显示。
+    public static func applyFromDepth() {
+        // 回根时用 path/栈深兜底，避免计数因异常路径残留。
+        let count = (current()?.selectedViewController as? UINavigationController)?.viewControllers.count ?? 1
+        let shouldHide = depth > 0 || count > 1
+        apply(hidden: shouldHide)
+    }
+
     public static func apply(hidden: Bool) {
         guard let tabBar = current()?.tabBar else { return }
         UIView.performWithoutAnimation {
@@ -250,9 +261,12 @@ public struct HidesTabBarOnPush: ViewModifier {
 
     public func body(content: Content) -> some View {
         #if canImport(UIKit)
+        // T1114：深度计数，而不是布尔锁。
+        // 布尔锁在嵌套推入时会错：A 推 B，从 B 返回 A 时 B.onDisappear 锁「显示」，
+        // 但 A 仍是推入页 → 底栏错误出现。计数 >0 就隐藏，归零才显示。
         content
-            .onAppear { AppTabBarController.apply(hidden: true) }
-            .onDisappear { AppTabBarController.apply(hidden: false) }
+            .onAppear { AppTabBarController.depth += 1; AppTabBarController.applyFromDepth() }
+            .onDisappear { AppTabBarController.depth = max(0, AppTabBarController.depth - 1); AppTabBarController.applyFromDepth() }
         #else
         content
         #endif
