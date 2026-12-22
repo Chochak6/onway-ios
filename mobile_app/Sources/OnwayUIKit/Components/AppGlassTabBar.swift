@@ -123,17 +123,6 @@ private let previewTabs: [AppGlassTab<PreviewTab>] = [
 
 // MARK: - 原生 TabBar 的无动画显隐（T1076）
 
-/// 当前可见子树里是否有推入页（多页 reduce 取或）。
-///
-/// 推入页用 `HidesTabBarOnPush` 发这个偏好；`MainTabView` 收到后直接无动画设置
-/// `UITabBar.isHidden`（见 `AppTabBarController`），不再让 SwiftUI 的 toolbar 隐藏去驱动系统动画。
-public struct PushedPageKey: PreferenceKey {
-    public static let defaultValue: Bool = false
-    public static func reduce(value: inout Bool, nextValue: () -> Bool) {
-        value = value || nextValue()
-    }
-}
-
 #if canImport(UIKit)
 import UIKit
 
@@ -167,153 +156,55 @@ public enum AppTabBarController {
         return nil
     }
 
-    /// 立即（无动画）设置底栏显隐。
+    /// 把底栏交回系统：清掉我们以前手动设置的状态（`isHidden` / `alpha` / 残留动画）。
     ///
-    /// `tabBar.isHidden` + 去掉进行中的动画 + 清 layer 动画，三者一起做才能做到
-    /// 「不滑入、不淡入、不留半透明残影」。
-    ///
-    /// T1082：布局用**整窗** `layoutIfNeeded()`（原来只布局 `tabBar.superview`，
-    /// 包不住导航转场之后系统对整棵视图层级做的布局）。
-    public static func setHidden(_ hidden: Bool) {
-        guard let tabBar = current()?.tabBar, tabBar.isHidden != hidden else { return }
+    /// T1103：之后底栏完全由 `hidesBottomBarWhenPushed` 的原生转场驱动，
+    /// 不再在转场之外改这些属性（那会被系统快照/结束帧覆盖，表现为结束才出现）。
+    public static func restoreSystemTabBar() {
+        guard let tabBar = current()?.tabBar else { return }
         UIView.performWithoutAnimation {
             tabBar.layer.removeAllAnimations()
-            tabBar.isHidden = hidden
-            tabBar.alpha = hidden ? 0 : 1
-            if let window = tabBar.window { window.layoutIfNeeded() } else { tabBar.superview?.layoutIfNeeded() }
-        }
-    }
-
-    // MARK: - T1097：底栏跟随交互式 pop 手势
-
-    /// 给每个 Tab 的 `UINavigationController` 装上观察：
-    ///   · delegate（`willShow`）负责 push 隐藏 / pop 目标准备；
-    ///   · `interactivePopGestureRecognizer` 的状态决定底栏在**拖动过程中**是否可见。
-    public static func installNavigationObservers() {
-        guard let tab = current() else { return }
-        for case let nav as UINavigationController in tab.children {
-            if nav.delegate is TabBarNavigationDelegate { continue }
-            nav.delegate = TabBarNavigationDelegate.shared
-            nav.interactivePopGestureRecognizer?.addTarget(
-                TabBarNavigationDelegate.shared,
-                action: #selector(TabBarNavigationDelegate.handlePopGesture(_:))
-            )
-        }
-        // T1100：Tab 切换不会触发 willShow/didShow，需要单独同步一次当前 Tab 栈顶的状态。
-        if tab.delegate !== TabBarNavigationDelegate.shared {
-            tab.delegate = TabBarNavigationDelegate.shared
-        }
-    }
-
-    /// 立即（无动画）设置**指定** UITabBarController 的底栏（测试/多窗口用）。
-    public static func setHidden(_ hidden: Bool, in tab: UITabBarController) {
-        let tabBar = tab.tabBar
-        guard tabBar.isHidden != hidden else { return }
-        UIView.performWithoutAnimation {
-            tabBar.layer.removeAllAnimations()
-            tabBar.isHidden = hidden
-            tabBar.alpha = hidden ? 0 : 1
-            if let window = tabBar.window { window.layoutIfNeeded() } else { tabBar.superview?.layoutIfNeeded() }
-        }
-    }
-
-    /// 当前 Tab 的导航栈是否在根页（没有则视为根）。
-    public static func selectedTabIsAtRoot() -> Bool {
-        guard let tab = current() else { return true }
-        guard let nav = tab.selectedViewController as? UINavigationController else { return true }
-        return nav.viewControllers.count <= 1
-    }
-
-    /// 立即同步当前 Tab 的栈深到底栏（无动画）。
-    public static func syncTabBarToSelectedStack() {
-        setHidden(!selectedTabIsAtRoot())
-    }
-
-    /// 交互式 pop 期间直接设置底栏（不带跳变）。
-    ///
-    /// 与 `setHidden` 的区别：这里**不清 layer 动画**，也不强制整窗布局，
-    /// 好让底栏跟着转场进度自然露出；只在状态变化的那一帧无动画地赋值。
-    public static func setHiddenForInteractiveTransition(_ hidden: Bool) {
-        guard let tabBar = current()?.tabBar, tabBar.isHidden != hidden else { return }
-        UIView.performWithoutAnimation {
-            tabBar.isHidden = hidden
-            tabBar.alpha = hidden ? 0 : 1
+            tabBar.isHidden = false
+            tabBar.alpha = 1
         }
     }
 }
 
-/// T1082：导航转场前的底栏显隐。
+/// T1103：交给系统原生的 `hidesBottomBarWhenPushed` 驱动底栏，而不是在转场之外手改 `isHidden/alpha`。
 ///
-/// `willShow` 里目标控制器是导航栈根（`viewControllers.first`，即 pop 的目标）→ 立即显示；
-/// 否则（push）→ 立即隐藏。全部包在 `performWithoutAnimation` 里，并清掉 layer 上的动画，
-/// 让转场首帧就是终态，而不是转场结束后再补。
+/// 背景（用户真机录屏实证）：手动置位 `UITabBar.isHidden` 后，系统在转场中仍用快照/结束帧重新布局了
+/// chrome，底栏整段不可见、到结束帧才一次性出现（亮度 32.2 → 45.3 一帧跳变）。
+/// 参考 App 的表现是「底栏作为转场的一部分随页面滑入」，这正是 `hidesBottomBarWhenPushed` 的原生行为：
+/// 系统把 tabBar 纳入转场，交互式 pop 时随进度露出，取消时自动复原。
+///
+/// 做法：在 `willShow` 里给**目标控制器**设置 `hidesBottomBarWhenPushed = !isRoot`（库自己的属性），
+/// 并清掉我们以前手动设过的 `isHidden/alpha`，让系统重新接管。
 public final class TabBarNavigationDelegate: NSObject, UINavigationControllerDelegate, UITabBarControllerDelegate {
 
     public static let shared = TabBarNavigationDelegate()
 
-    /// T1100：最近一次转场的导航控制器（判断手势取消用它的 transitionCoordinator）。
-    private weak var activeNavigation: UINavigationController?
-
     public override init() { super.init() }
 
-    // MARK: UITabBarControllerDelegate（T1100：Tab 切换不同步）
+    // MARK: UITabBarControllerDelegate
 
     public func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
-        // 切到的 Tab 可能正停在推入页：按其栈深立即同步底栏。
-        let isRoot = ((viewController as? UINavigationController)?.viewControllers.count ?? 1) <= 1
-        AppTabBarController.setHidden(!isRoot)
+        // Tab 切换不触发 willShow：按目标 Tab 栈深给栈顶控制器设置原生属性。
+        guard let nav = viewController as? UINavigationController, let top = nav.viewControllers.last else { return }
+        top.hidesBottomBarWhenPushed = nav.viewControllers.count > 1
+        AppTabBarController.restoreSystemTabBar()
     }
+
+    // MARK: UINavigationControllerDelegate
 
     public func navigationController(
         _ navigationController: UINavigationController,
         willShow viewController: UIViewController,
         animated: Bool
     ) {
-        activeNavigation = navigationController
-        // pop 目标是根页时**先不显示**：交给手势观察按进度露出；
-        // 非交互式 pop（左上返回按钮 / 程序化）没有手势，由下面的 didShow 兜底。
         let isRoot = viewController === navigationController.viewControllers.first
-        if isRoot { return }
-        AppTabBarController.setHidden(true)
-    }
-
-    /// T1100：所有 pop 的兜底（含非交互式：点左上返回按钮、程序化 `popViewController`）。
-    ///
-    /// `willShow` 在根页时故意不置位（让手势按进度露出），但非手势 pop 没有手势回调，
-    /// 若不在这里兜底，底栏就只剩 SwiftUI 偏好那条「太晚」的路径，偏好不回落时甚至永久隐藏。
-    public func navigationController(
-        _ navigationController: UINavigationController,
-        didShow viewController: UIViewController,
-        animated: Bool
-    ) {
-        let isRoot = navigationController.viewControllers.count <= 1
-        AppTabBarController.setHidden(!isRoot)
-    }
-
-    /// 交互式 pop 手势（系统右滑返回）。
-    ///
-    /// 用户录屏基准：手势一开始底栏就出现，并随一级页面滑入被逐步露出；
-    /// 取消时不得残留。这里按手势状态驱动：
-    ///   · `.began`  → 立即无动画显示（转场此时才启动，底栏与内容同步）
-    ///   · `.ended`  → 手势完成：保持显示；被取消：无动画重隐藏
-    @objc func handlePopGesture(_ gesture: UIGestureRecognizer) {
-        switch gesture.state {
-        case .began:
-            AppTabBarController.setHiddenForInteractiveTransition(false)
-        case .ended:
-            // T1100：取消判断改读**转场所属的导航控制器**的 transitionCoordinator
-            // （原来从 rootViewController 取，取不到时会把「已取消」当成「已完成」，底栏残留）。
-            let cancelled = activeNavigation?.transitionCoordinator?.isCancelled ?? false
-            if cancelled {
-                AppTabBarController.setHiddenForInteractiveTransition(true)
-            } else {
-                AppTabBarController.setHiddenForInteractiveTransition(false)
-            }
-        case .cancelled, .failed:
-            AppTabBarController.setHiddenForInteractiveTransition(true)
-        default:
-            break
-        }
+        // 关键：设在被展示的控制器上，系统才会在转场里带它一起滑。
+        viewController.hidesBottomBarWhenPushed = !isRoot
+        AppTabBarController.restoreSystemTabBar()
     }
 }
 #endif

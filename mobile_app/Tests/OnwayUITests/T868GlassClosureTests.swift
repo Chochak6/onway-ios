@@ -73,13 +73,9 @@ final class T868GlassClosureTests: XCTestCase {
                 return String(line[line.startIndex..<range.lowerBound])
             }
             .joined(separator: "\n")
-        // T1079：改用偏好驱动 UIKit 无动画显隐（不再走 SwiftUI 的 toolbar 隐藏）。
-        XCTAssertTrue(modifier.contains(".preference(key: PushedPageKey.self, value: true)"),
-                      "推入页发 PushedPageKey 偏好")
-        XCTAssertFalse(modifier.contains(".toolbar(.hidden, for: .tabBar)"),
-                       "T1079：不再用 SwiftUI toolbar 隐藏（恢复要等转场结束）")
-        XCTAssertFalse(modifier.contains(".preference(key: AppTabBarHiddenKey.self, value: true)"),
-                       "不发无消费端的旧偏好（T868 遗留）")
+        // T1103：底栏显隐交给系统原生 hidesBottomBarWhenPushed，页面侧不再声明隐藏。
+        XCTAssertFalse(modifier.contains(".toolbar(.hidden, for: .tabBar)"), "不再用 SwiftUI toolbar 隐藏")
+        XCTAssertFalse(modifier.contains("PushedPageKey"), "不再发偏好（改由导航 delegate 设原生属性）")
 
         XCTAssertTrue(home.contains(".transaction { $0.animation = nil }"),
                       "T1048：footer 插入时不做隐式动画，避免底栏延迟弹出")
@@ -88,37 +84,24 @@ final class T868GlassClosureTests: XCTestCase {
     func testPushedPagesHideNativeTabBar() throws {
         let home = try source("Sources/OnwayUI/Home/HomeView.swift")
         XCTAssertFalse(home.contains("content.toolbar(.hidden, for: .tabBar)"),
-                       "T1079：不再由 SwiftUI toolbar 驱动底栏隐藏")
+                       "不再由 SwiftUI toolbar 驱动底栏隐藏")
 
-        let app = try source("OnwayApp/OnwayApp.swift")
-        XCTAssertFalse(app.contains(".onPreferenceChange(AppTabBarHiddenKey.self)"), "旧浮条偏好不消费")
-        XCTAssertTrue(app.contains(".onPreferenceChange(PushedPageKey.self)"),
-                      "MainTabView 消费 PushedPageKey，驱动 UIKit 无动画显隐")
-        XCTAssertTrue(app.contains("AppTabBarController.setHidden(pushed)"),
-                      "通过 UITabBar.isHidden 直接控制（无动画）")
-
-        // 内省与无动画实现本身
+        // T1103：改用系统原生 hidesBottomBarWhenPushed（TabBar 随转场滑动，手势期间即露出）。
         let tabbar = try source("Sources/OnwayUIKit/Components/AppGlassTabBar.swift")
-        for expected in ["public enum AppTabBarController", "UITabBarController",
-                         "UIView.performWithoutAnimation", "tabBar.layer.removeAllAnimations()",
-                         "tabBar.isHidden = hidden"] {
-            XCTAssertTrue(tabbar.contains(expected), "AppTabBarController 缺 \(expected)")
-        }
-        // T1082：底栏必须在 pop **开始前**（willShow）就恢复，而不是等偏好回调。
-        for expected in ["func installNavigationObservers()", "UINavigationController",
+        for expected in ["viewController.hidesBottomBarWhenPushed = !isRoot",
                          "willShow viewController: UIViewController",
-                         "viewController === navigationController.viewControllers.first"] {
-            XCTAssertTrue(tabbar.contains(expected), "willShow 时序实现缺 \(expected)")
+                         "UITabBarControllerDelegate",
+                         "restoreSystemTabBar()"] {
+            XCTAssertTrue(tabbar.contains(expected), "原生方案缺 \(expected)")
+        }
+        for gone in ["setHiddenForInteractiveTransition", "handlePopGesture",
+                     "interactivePopGestureRecognizer", "tabBar.isHidden = hidden"] {
+            XCTAssertFalse(tabbar.contains(gone), "旧手动显隐残留：\(gone)")
         }
         let appSource = try source("OnwayApp/OnwayApp.swift")
+        XCTAssertFalse(appSource.contains("onPreferenceChange(PushedPageKey.self)"), "偏好链路已移除")
         XCTAssertTrue(appSource.contains("AppTabBarController.installNavigationObservers()"),
                       "MainTabView 必须安装导航观察者")
-        // T1097：底栏要跟随交互式 pop 手势进度，而不是只在 willShow 里一次性置位。
-        for expected in ["interactivePopGestureRecognizer", "handlePopGesture",
-                         "case .began", "setHiddenForInteractiveTransition(false)",
-                         "setHiddenForInteractiveTransition(true)"] {
-            XCTAssertTrue(tabbar.contains(expected), "手势驱动实现缺 \(expected)")
-        }
 
         // Carry 两处页壳仍走 HidesTabBarOnPush（隐藏系统栏）。
         for path in ["Sources/OnwayUI/Carry/OrderProgressView.swift", "Sources/OnwayUI/Carry/TaskDetailView.swift"] {
