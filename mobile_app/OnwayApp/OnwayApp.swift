@@ -279,53 +279,62 @@ struct MainTabView: View {
         // T995（用户直接指令 · 实体机体验后）：「帮我底部菜单换成原生玻璃的，不要用自绘的」。
         //
         // 由 T868 的「三页常驻 ZStack + safeAreaInset(AppGlassTabBar) 自绘悬浮胶囊」改回
-        // **系统原生 `TabView(selection:)` + `.tabItem`**：底栏完全由系统渲染
-        // （iOS 26/27 = Liquid Glass 原生玻璃胶囊；iOS 17–25 = 标准系统栏），
-        // 本项目不再自绘任何 tab bar 背景/胶囊/图标条。
-        //
-        // · `.tint(AppGlassColor.teal)` 让选中项用 App 主色（现有 token，不写死色值）；
-        //   不写 `.toolbarBackground`/`toolbarVisibility` 去改系统材质，保留系统玻璃原样。
-        // · 部署目标 iOS 17：`.tabItem { Label(...) }` 是 17 起通用的原生写法
-        //   （iOS 18 起标 deprecated 但仍原生渲染）；不用只在 18+ 存在的 `Tab {}` 以免分叉两套。
-        // · 保活：系统 TabView 默认保留各页视图与状态（各页 NavigationStack path / @State 不销毁）。
-        // · 推入页隐藏底栏：仍靠 `HidesTabBarOnPush` 的 `.toolbar(.hidden, for: .tabBar)`
-        //   （T747 口径），不再需要 AppTabBarHiddenKey 偏好消费端。
-        TabView(selection: $selection) {
-            page(.home)
-                .tabItem { Label(L10n.text(MainTab.home.titleKey), systemImage: MainTab.home.systemImage) }
-                .tag(MainTab.home)
-
-            page(.orders)
-                .tabItem { Label(L10n.text(MainTab.orders.titleKey), systemImage: MainTab.orders.systemImage) }
-                .tag(MainTab.orders)
-
-            page(.me)
-                .tabItem { Label(L10n.text(MainTab.me.titleKey), systemImage: MainTab.me.systemImage) }
-                .tag(MainTab.me)
+        // T1117：系统 TabView 只负责「三页保活 + selection」，底栏永久隐藏，
+        // 由自绘 `AppGlassTabBar` 放进**每个 Tab 的 NavigationStack 根内容**里驱动 selection。
+        // 这样推入页整页滑入盖住它、左滑返回时底栏随一级页一起滑入（用户参考 App 的效果）。
+        // T1117：不用系统 TabView（iOS 26/27 上它的 Liquid Glass 底栏即使 `.toolbar(.hidden)`
+        // 也会留一层残影，且显隐由系统在转场外管理）。改用 ZStack 三页常驻保活 + 自绘玻璃栏。
+        ZStack {
+            tabPage(.home, isActive: selection == .home)
+            tabPage(.orders, isActive: selection == .orders)
+            tabPage(.me, isActive: selection == .me)
         }
         .tint(AppGlassColor.teal)
-        // T1076：底栏常驻、不重建。推入页到来时把「有推入页」偏好收起来，
-        // 直接无动画设置 `UITabBar.isHidden`（不写 SwiftUI 的 toolbar 隐藏，
-        // 那样 pop 回来要等转场结束才恢复，真机实测 ~0.43s）。
-
-        .onAppear {
-            AppTabBarController.installNavigationObservers()
-        }
+        // T1117：系统底栏已永久隐藏，自绘玻璃栏在根内容里驱动 selection；
+        // 不再需要 T1076/T1082 那套手动显隐与 delegate 观察。
     }
 
     /// 一个 Tab 的根页面。字典/状态都由各页自己持有；这里只负责注入依赖与业务回调。
     @ViewBuilder
     private func page(_ tab: MainTab) -> some View {
+        // T1117：底栏由各页挂在自己的 NavigationStack **根内容**上（见 HomeView/OrdersListView/
+        // ProfileView 的 `appGlassTabBar(selection:)`），不能挂在栈外面，否则推入页仍会显示它。
+        rootPage(tab)
+    }
+
+    /// 自绘玻璃底栏（供各 Tab 根内容用 `safeAreaInset` 挂载）。
+    var glassTabBar: some View {
+        AppGlassTabBar(items: glassTabs, selection: $selection)
+    }
+
+    /// 保活：三页都留在层级里，非选中页只做透明 + 不接收触摸/读屏（与 T503 同一套做法）。
+    @ViewBuilder
+    private func tabPage(_ tab: MainTab, isActive: Bool) -> some View {
+        page(tab)
+            .opacity(isActive ? 1 : 0)
+            .allowsHitTesting(isActive)
+            .accessibilityHidden(!isActive)
+    }
+
+    /// 三 Tab 的玻璃底栏描述（图标走 AppGlyph，文案走 L10n）。
+    private var glassTabs: [AppGlassTab<MainTab>] {
+        MainTab.allCases.map { tab in
+            AppGlassTab(id: tab, glyph: tab.glyph, title: L10n.text(tab.titleKey))
+        }
+    }
+
+    @ViewBuilder
+    private func rootPage(_ tab: MainTab) -> some View {
         switch tab {
         case .home:
-            HomeView(requests: dependencies.requests, routes: dependencies.routes)
+            HomeView(requests: dependencies.requests, routes: dependencies.routes, customTabBar: AnyView(glassTabBar))
         case .orders:
-            OrdersListView(routes: dependencies.routes)
+            OrdersListView(routes: dependencies.routes, customTabBar: AnyView(glassTabBar))
         case .me:
             // T919：必须把 onSignOut 传下去（原来写 `ProfileView()` 用默认空闭包，
             // 「退出登录」点了没反应）。点按钮 → 只开居中系统原义 `.alert`：
             // 「取消」留原页，「退出登录」（destructive）才真正登出。
-            ProfileView(onSignOut: { isShowingSignOutConfirmation = true })
+            ProfileView(onSignOut: { isShowingSignOutConfirmation = true }, customTabBar: AnyView(glassTabBar))
                 .alert(
                     MeCopy.signOutConfirmTitle,
                     isPresented: $isShowingSignOutConfirmation,

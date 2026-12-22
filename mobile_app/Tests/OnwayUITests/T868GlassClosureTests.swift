@@ -30,22 +30,22 @@ final class T868GlassClosureTests: XCTestCase {
 
     func testMainTabViewUsesNativeTabView() throws {
         let app = try source("OnwayApp/OnwayApp.swift")
-        // T995：用户要求原生玻璃底栏 → 系统 TabView + tabItem，不再自绘。
-        XCTAssertTrue(app.contains("TabView(selection: $selection)"), "MainTabView 必须用系统原生 TabView(selection:)")
-        XCTAssertTrue(app.contains(".tabItem { Label(L10n.text(MainTab.home.titleKey), systemImage: MainTab.home.systemImage) }"))
-        XCTAssertTrue(app.contains(".tabItem { Label(L10n.text(MainTab.orders.titleKey), systemImage: MainTab.orders.systemImage) }"))
-        XCTAssertTrue(app.contains(".tabItem { Label(L10n.text(MainTab.me.titleKey), systemImage: MainTab.me.systemImage) }"))
-        XCTAssertTrue(app.contains(".tag(MainTab.home)") && app.contains(".tag(MainTab.orders)") && app.contains(".tag(MainTab.me)"))
-        XCTAssertTrue(app.contains(".tint(AppGlassColor.teal)"), "选中项用现有 teal token（不写死色值）")
-        XCTAssertFalse(app.contains("AppGlassTabBar(items:"), "不得再用自绘 AppGlassTabBar 作底栏")
-        XCTAssertFalse(app.contains("hidesGlassTabBar"), "旧自绘浮条的隐藏状态已移除")
-        XCTAssertFalse(app.contains(".onPreferenceChange(AppTabBarHiddenKey.self)"), "旧浮条偏好消费端已移除")
-        // 不自绘任何 tab bar 背景/胶囊。
-        XCTAssertFalse(app.contains("glassSurface(.floating)"), "不得自绘浮条玻璃底")
+        // T1117：系统 TabView 仍负责三页保活，但底栏永久隐藏，改由自绘 AppGlassTabBar 驱动。
+        XCTAssertTrue(app.contains("TabView(selection: $selection)"), "保留系统 TabView 做保活/selection")
+        XCTAssertTrue(app.contains(".toolbar(.hidden, for: .tabBar)"), "系统底栏永久隐藏")
+        XCTAssertTrue(app.contains("AppGlassTabBar(items: glassTabs, selection: $selection)"),
+                      "自绘玻璃底栏驱动 selection")
+        XCTAssertTrue(app.contains(".safeAreaInset(edge: .bottom, spacing: 0) {"),
+                      "底栏放在每个 Tab 根内容的 safeAreaInset 里（推入页可整页盖住）")
+        let appCode = app.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { line -> String in
+                guard let range = line.range(of: "//") else { return String(line) }
+                return String(line[line.startIndex..<range.lowerBound])
+            }
+            .joined(separator: "\n")
+        XCTAssertFalse(appCode.contains(".tabItem {"), "不再使用系统 tabItem 外观")
 
-        // 三页仍是各自根（保活交给系统 TabView 默认行为）。
         XCTAssertTrue(app.contains("page(.home)") && app.contains("page(.orders)") && app.contains("page(.me)"))
-        XCTAssertTrue(app.contains("private func page(_ tab: MainTab) -> some View"), "page(_:) 仍是各 Tab 根页面的唯一入口")
         XCTAssertTrue(app.contains("@State private var selection: MainTab = .home"), "重登后默认回首页")
     }
 
@@ -54,7 +54,12 @@ final class T868GlassClosureTests: XCTestCase {
         XCTAssertTrue(bar.contains("AppGlyphView(item.glyph"), "图标走 AppGlyphView（换图标就绪）")
         XCTAssertTrue(bar.contains(".foregroundStyle(isSelected ? AppGlassColor.teal : AppGlassColor.ink3)"), "选中 teal / 未选中 ink3")
         XCTAssertTrue(bar.contains(".accessibilityLabel(item.title)"))
-        XCTAssertTrue(bar.contains(".accessibilityAddTraits(isSelected ? .isSelected : [])"))
+        XCTAssertTrue(bar.contains(".accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : [.isButton])"),
+                      "无障碍：选中态 selected + 始终 Button 角色")
+        // T1117：iOS 26+ 真玻璃，旧系统材质回退。
+        XCTAssertTrue(bar.contains(".glassEffect(.regular, in: .capsule)"), "iOS 26+ 用系统 glassEffect")
+        XCTAssertTrue(bar.contains(".glassSurface(.floating, radius: AppRadius.capsule)"), "旧系统回退材质")
+        XCTAssertTrue(bar.contains("#available(iOS 26.0, *)"), "按可用性分支")
         // T1109：孤儿的 AppTabBarHiddenKey 已删（无发送方/消费方）。
         XCTAssertFalse(bar.contains("AppTabBarHiddenKey"), "旧偏好 key 应已删除")
     }

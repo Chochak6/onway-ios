@@ -277,8 +277,12 @@ public struct ProfileView: View {
 
     private let onSignOut: () -> Void
 
-    public init(onSignOut: @escaping () -> Void = {}) {
+    /// T1117：自绘玻璃底栏（MainTabView 注入）。
+    private let customTabBar: AnyView
+
+    public init(onSignOut: @escaping () -> Void = {}, customTabBar: AnyView = AnyView(EmptyView())) {
         self.onSignOut = onSignOut
+        self.customTabBar = customTabBar
     }
 
     public var body: some View {
@@ -295,13 +299,16 @@ public struct ProfileView: View {
                         ProfileContent(onSignOut: onSignOut)
                     }
                     .padding(.horizontal, AppSpacing.pageHorizontal)
-                    .padding(.bottom, AppSpacing.xl + AppSpacing.xxl)
+                    // T1117：自绘底栏占位（列表滚到底不被它盖住）。
+                    .padding(.bottom, AppSpacing.xl + AppSpacing.xxl + AppGlassTabBar<Int>.totalHeight)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .scrollIndicators(.hidden)
                 .scrollBounceBehavior(.basedOnSize)
             }
             .modifier(GlassNavBarHiddenModifier())
+            // T1117：底栏挂在栈根内容上（子页推入后盖住它）。
+            .safeAreaInset(edge: .bottom, spacing: 0) { customTabBar }
         }
     }
 }

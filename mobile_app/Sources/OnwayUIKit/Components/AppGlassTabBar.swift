@@ -23,6 +23,8 @@ public struct AppGlassTabBar<ID: Hashable>: View {
     public static var horizontalInset: CGFloat { AppSpacing.pageHorizontal }
     /// 距底部安全区 18pt。
     public static var bottomInset: CGFloat { 18 }
+    /// 整条底栏占位（含底部间距）：`safeAreaInset` 之外的页面内容要用它让位（T1117）。
+    public static var totalHeight: CGFloat { height + bottomInset }
 
     private let items: [AppGlassTab<ID>]
     @Binding private var selection: ID
@@ -39,14 +41,29 @@ public struct AppGlassTabBar<ID: Hashable>: View {
     }
 
     public var body: some View {
-        HStack(spacing: 0) {
+        let content = HStack(spacing: 0) {
             ForEach(items) { item in
                 tabButton(item)
             }
         }
         .padding(6)
         .frame(height: Self.height)
-        .glassSurface(.floating, radius: AppRadius.capsule)
+
+        // T1117：iOS 26+ 用系统真 Liquid Glass（`.glassEffect`），17–25 回退材质 + 既有描边/阴影。
+        Group {
+            #if os(iOS)
+            if #available(iOS 26.0, *) {
+                content
+                    .glassEffect(.regular, in: .capsule)
+            } else {
+                content
+                    .glassSurface(.floating, radius: AppRadius.capsule)
+            }
+            #else
+            content
+                .glassSurface(.floating, radius: AppRadius.capsule)
+            #endif
+        }
         .padding(.horizontal, Self.horizontalInset)
         .padding(.bottom, Self.bottomInset)
     }
@@ -75,8 +92,9 @@ public struct AppGlassTabBar<ID: Hashable>: View {
             .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
+        .frame(minHeight: AppTouchTarget.minimum)
         .accessibilityLabel(item.title)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : [.isButton])
     }
 }
 

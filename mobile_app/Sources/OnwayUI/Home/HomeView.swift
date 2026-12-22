@@ -42,6 +42,8 @@ public struct HomeView: View {
     // MARK: 依赖
 
     private let onSendEntry: () -> Void
+    /// T1117：自绘玻璃底栏（MainTabView 注入；默认空视图保既有构造/预览/快照不变）。
+    private let customTabBar: AnyView
 
     @Environment(\.locationProvider) private var locationProvider
 
@@ -142,9 +144,11 @@ public struct HomeView: View {
         onSendEntry: @escaping () -> Void = {},
         orders: any OrderRepository = OrderDetailSampleData.seededRepository,
         requests: any RequestRepository = RequestRepositoryMock.seeded(),
-        routes: any RouteRepository = RouteRepositoryMock.seeded()
+        routes: any RouteRepository = RouteRepositoryMock.seeded(),
+        customTabBar: AnyView = AnyView(EmptyView())
     ) {
         self.onSendEntry = onSendEntry
+        self.customTabBar = customTabBar
         self.orders = orders
         self.requests = requests
         self.routes = routes
@@ -402,6 +406,9 @@ public struct HomeView: View {
     public var body: some View {
         NavigationStack(path: $path) {
             homeScreen
+                // T1117：自绘玻璃底栏挂在本 Tab 的栈**根内容**上（推入页整页盖住它，
+                // 左滑返回时随一级页一起滑入）。由 MainTabView 通过 `glassTabBar` 注入。
+                .safeAreaInset(edge: .bottom, spacing: 0) { customTabBar }
                 .navigationDestination(for: HomeRoute.self) { route in
                     // T1072/T1109：底栏只在 Tab 根页显示 —— 在**唯一的推入出口**统一挂隐藏。
                     // T1109（P1）：HidesTabBarOnPush 现在是「出现即无动画锁隐藏 / 消失即锁显示」的真实实现
@@ -822,6 +829,9 @@ public struct HomeView: View {
                 // T1048：底栏与悬浮卡必须在返回首帧同时到位 —— 关掉 footer 内容切换的隐式动画，
                 // 避免「先只有浮卡、底栏稍后才弹上来」的过渡观感。
                 .transaction { $0.animation = nil }
+                // T1117：底栏改为自绘栏放在根内容 safeAreaInset 里（不再由系统计入安全区）
+                // → footer 必须自己让出它的高度，否则 Next/进度卡与底栏重叠。
+                .padding(.bottom, AppGlassTabBar<Int>.totalHeight)
         }
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
