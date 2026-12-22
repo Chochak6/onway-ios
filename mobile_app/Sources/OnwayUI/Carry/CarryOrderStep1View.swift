@@ -17,6 +17,7 @@ private enum CarryVehicleKind: Hashable, CaseIterable {
 
 // MARK: - 内容层（可离屏快照）
 
+/// 承运下单第 1 步（运力）的内容层：纯视觉 + 回调，不含导航/滚动容器，供离屏快照。
 public struct CarryOrderStep1Content: View {
 
     @Binding private var draft: CarryOrderDraft

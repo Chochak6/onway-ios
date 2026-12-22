@@ -404,8 +404,8 @@ public struct HomeView: View {
             homeScreen
                 .navigationDestination(for: HomeRoute.self) { route in
                     // T1072/T1109：底栏只在 Tab 根页显示 —— 在**唯一的推入出口**统一挂隐藏。
-                    // T1109（P1）：HidesTabBarOnPush 现在是「出现即无动画锁隐藏 / 消失即锁显示」的真实实现
-                    //（直接操作 UITabBarController.tabBar），不再是 no-op。
+                    // T1109/T1114：HidesTabBarOnPush 通过推入深度计数在 UIKit 层锁定底栏显隐
+                    //（深度 > 0 或栈深 > 1 即隐藏，嵌套推入也正确），不再是 no-op。
                     destination(for: route)
                         .modifier(HidesTabBarOnPush())
                 }

@@ -46,7 +46,8 @@ struct SendParcelOptions: View {
 
     // MARK: T732 可选顺序参数（默认 nil = 既有旧序，Carry/旧调用/旧基线零变化）
 
-    /// 三段纵向顺序。`nil` = 旧序 size → weight → kind（Carry 等既有调用保持）；
+    /// 三段纵向顺序。`nil` = 默认 size → weight → kind（Carry 等既有调用保持）；
+    /// 传数组时按数组顺序渲染列出的段，未列出的段按默认顺序追加在后。
     public enum SectionOrder: String, Sendable, Hashable {
         case size, weight, kind
     }

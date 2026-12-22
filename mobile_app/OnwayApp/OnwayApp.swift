@@ -288,8 +288,8 @@ struct MainTabView: View {
         // · 部署目标 iOS 17：`.tabItem { Label(...) }` 是 17 起通用的原生写法
         //   （iOS 18 起标 deprecated 但仍原生渲染）；不用只在 18+ 存在的 `Tab {}` 以免分叉两套。
         // · 保活：系统 TabView 默认保留各页视图与状态（各页 NavigationStack path / @State 不销毁）。
-        // · 推入页隐藏底栏：仍靠 `HidesTabBarOnPush` 的 `.toolbar(.hidden, for: .tabBar)`
-        //   （T747 口径），不再需要 AppTabBarHiddenKey 偏好消费端。
+        // · 推入页隐藏底栏：`HidesTabBarOnPush`（T747 口径）+ UIKit 层的 `AppTabBarController`
+        //   锁定显隐（见 OnwayUIKit/Components/AppGlassTabBar.swift）。
         TabView(selection: $selection) {
             page(.home)
                 .tabItem { Label(L10n.text(MainTab.home.titleKey), systemImage: MainTab.home.systemImage) }
@@ -437,17 +437,8 @@ struct AuthFlowRoot: View {
         case .login(let prefillEmail):
             // 登录用**一屏两字段**的 `LoginView`（Email + Password 同屏 + Sign in 固定底栏）。
             //
-            // 2026-12-11 改回：推翻 2026-12-10 的「两步登录」（先账号 → 下一页密码）。
-            // 基准回到 DesignPreview/DesignPreview/Screens/A3LoginScreen.swift ——
-            // 设计图就是一屏两字段，改动前 Owner 明确要求整体以 DesignPreview 为准。
-            //
-            // ⚠ 这里曾经接的是 `LoginStepView`（两步版），而 T169 重做的
-            // `LoginView` 新形态（AppFormRow + footer）**没有任何入口** ——
-            // 用户在真机上根本看不到它。这是真机验证（VERIFY-20261211）抓出来的：
-            // 「T169 标了 verified，但真机看不到它的成果」。
-            //
-            // `LoginStepView` 文件仍然保留（它有自己的测试），但不再是产品路径。
-            // 是否删除另开卡判断 —— 删它要先处理它那批 LoginStep* 测试。
+            // 一屏两字段，基准是 DesignPreview/DesignPreview/Screens/A3LoginScreen.swift（Owner 要求以它为准）。
+            // `LoginStepView`（两步版）仍保留文件与测试，但已不是产品路径；是否删除另开卡判断。
             //
             // **注册入口必须带过来。** 它是 `case .register` 的唯一入口；
             // 漏掉的话新用户无法注册（T158 踩过一次）。
