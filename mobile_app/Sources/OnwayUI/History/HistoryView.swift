@@ -67,11 +67,9 @@ public struct HistoryView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         // T918：推入页收起 MainTabView 的悬浮玻璃 TabBar（T747 口径）；返回根页自动恢复。
-        .modifier(HidesTabBarOnPush())
         .navigationDestination(item: $selectedOrderId) { orderId in
             // 复用订单详情页（玻璃页头/返回圆钮 → dismiss 回历史页）；详情页同样收起浮条。
             OrderDetailView(detail: OrderDetailSampleData.detail(for: orderId))
-                .modifier(HidesTabBarOnPush())
         }
     }
 }

@@ -55,30 +55,20 @@ final class T868GlassClosureTests: XCTestCase {
         XCTAssertTrue(bar.contains(".foregroundStyle(isSelected ? AppGlassColor.teal : AppGlassColor.ink3)"), "选中 teal / 未选中 ink3")
         XCTAssertTrue(bar.contains(".accessibilityLabel(item.title)"))
         XCTAssertTrue(bar.contains(".accessibilityAddTraits(isSelected ? .isSelected : [])"))
-        XCTAssertTrue(bar.contains("public struct AppTabBarHiddenKey: PreferenceKey"), "推入页隐藏偏好 key 在玻璃 TabBar 组件里")
+        // T1109：孤儿偏好已删，改成负向守卫。
+        XCTAssertFalse(bar.contains("AppTabBarHiddenKey"), "AppTabBarHiddenKey 定义必须已删除（无发送方/消费方）")
     }
 
     // MARK: - T1048：返回主页时底栏与悬浮卡同步（无延迟弹出）
 
-    /// `HidesTabBarOnPush` 只做系统底栏隐藏，不再写无消费端的偏好；
-    /// footer 切换时关闭隐式动画，底栏与浮卡在同一帧到位。
+    /// T1109：旧 no-op 修饰器已删除，底栏显隐交给原生 `hidesBottomBarWhenPushed`；
+    /// footer 切换仍关闭隐式动画（T1048）。
     func testPopFromPushedPageKeepsTabBarInSync() throws {
         let home = try source("Sources/OnwayUI/Home/HomeView.swift")
-        let modifierStart = try XCTUnwrap(home.range(of: "struct HidesTabBarOnPush: ViewModifier {")?.lowerBound)
-        // 只检查代码（注释里会写「不再用 .toolbar(.hidden, for: .tabBar)」，不能算命中）。
-        let modifier = home[modifierStart...].prefix(700)
-            .split(separator: "\n", omittingEmptySubsequences: false)
-            .map { line -> String in
-                guard let range = line.range(of: "//") else { return String(line) }
-                return String(line[line.startIndex..<range.lowerBound])
-            }
-            .joined(separator: "\n")
-        // T1103：底栏显隐交给系统原生 hidesBottomBarWhenPushed，页面侧不再声明隐藏。
-        XCTAssertFalse(modifier.contains(".toolbar(.hidden, for: .tabBar)"), "不再用 SwiftUI toolbar 隐藏")
-        XCTAssertFalse(modifier.contains("PushedPageKey"), "不再发偏好（改由导航 delegate 设原生属性）")
-
+        XCTAssertFalse(home.contains("struct HidesTabBarOnPush"), "死代码类型必须已删除")
+        XCTAssertFalse(home.contains(".toolbar(.hidden, for: .tabBar)"), "页面不再手动隐藏底栏")
         XCTAssertTrue(home.contains(".transaction { $0.animation = nil }"),
-                      "T1048：footer 插入时不做隐式动画，避免底栏延迟弹出")
+                      "T1048：footer 插入时不做隐式动画")
     }
 
     func testPushedPagesHideNativeTabBar() throws {
@@ -103,10 +93,11 @@ final class T868GlassClosureTests: XCTestCase {
         XCTAssertTrue(appSource.contains("AppTabBarController.installNavigationObservers()"),
                       "MainTabView 必须安装导航观察者")
 
-        // Carry 两处页壳仍走 HidesTabBarOnPush（隐藏系统栏）。
+        // T1109：`HidesTabBarOnPush` 是 no-op 死代码，已连同调用点一起删除。
         for path in ["Sources/OnwayUI/Carry/OrderProgressView.swift", "Sources/OnwayUI/Carry/TaskDetailView.swift"] {
             let view = try source(path)
-            XCTAssertTrue(view.contains(".modifier(HidesTabBarOnPush())"), "\(path) 推入页要隐藏底栏")
+            XCTAssertFalse(view.contains("HidesTabBarOnPush"), "\(path)：死代码必须已删除")
         }
+        XCTAssertFalse(tabbar.contains("struct HidesTabBarOnPush"), "类型定义已删除")
     }
 }

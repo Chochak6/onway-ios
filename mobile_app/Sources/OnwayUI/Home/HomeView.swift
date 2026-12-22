@@ -406,7 +406,6 @@ public struct HomeView: View {
                     // T1072：底栏只在 Tab 根页显示 —— 在**唯一的推入出口**统一挂隐藏，
                     // 不依赖每个推入页自己记得挂（订单 Tab / 我的子页等处就是漏挂的）。
                     destination(for: route)
-                        .modifier(HidesTabBarOnPush())
                 }
                 .sheet(item: $cancellingOrderId) { target in
                     cancelSheet(for: target.orderId)
@@ -1012,7 +1011,6 @@ public struct HomeView: View {
             ) {
                 submitSendRequest()
             }
-            .modifier(HidesTabBarOnPush())
 
         case .editParcel(let orderId):
             SendParcelView(
@@ -1196,11 +1194,9 @@ public struct HomeView: View {
             SavedRoutesLoader(repository: routes)
                 // T938：Home 栈 destination 层显式发浮条隐藏偏好（T931 实测：只挂在
                 // SavedRoutesView 内部时该路径偏好未传到 MainTabView）。子页内仍保留同名 modifier。
-                .modifier(HidesTabBarOnPush())
         case .history:
             HistoryView(orders: OrdersListSampleData.orders(in: .completed))
                 // T938：同上 —— Home 栈推入的历史页也要收起悬浮玻璃浮条。
-                .modifier(HidesTabBarOnPush())
         }
     }
 
@@ -1712,13 +1708,3 @@ enum UITestProgressStatus {
 #endif
 
 // MARK: - 推入页隐藏 TabBar（T747）
-
-/// 推入页隐藏底部 TabBar（定稿「推入页无底栏」）。
-struct HidesTabBarOnPush: ViewModifier {
-    func body(content: Content) -> some View {
-        // T1103：底栏显隐完全交给系统原生 `hidesBottomBarWhenPushed`（由 AppTabBarController 的
-        // 导航 delegate 在 willShow 里设在目标控制器上），页面侧不再需要声明任何隐藏。
-        content
-    }
-}
-

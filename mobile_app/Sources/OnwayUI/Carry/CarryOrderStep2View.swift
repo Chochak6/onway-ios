@@ -176,6 +176,5 @@ public struct CarryOrderStep2View: View {
                 }
             }
         )
-        .modifier(HidesTabBarOnPush())
     }
 }

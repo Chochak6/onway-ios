@@ -708,7 +708,6 @@ public struct SendParcelView: View {
                 glass: true
             )
         }
-        .modifier(HidesTabBarOnPush())
     }
 }
 

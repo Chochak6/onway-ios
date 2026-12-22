@@ -842,7 +842,6 @@ struct OrdersListGlassScreen: View {
             .navigationDestination(for: OrdersListRoute.self) { route in
                 // T1072：推入页统一隐藏底栏（同 Home 的口径）。
                 destination(for: route)
-                    .modifier(HidesTabBarOnPush())
             }
             .sheet(item: $cancellingOrderId) { target in
                 cancelSheet(for: target.orderId)

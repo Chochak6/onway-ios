@@ -573,7 +573,6 @@ public struct CarryOrderStep1View: View {
                 glass: true
             )
         }
-        .modifier(HidesTabBarOnPush())
     }
 
     private func submitNext() {

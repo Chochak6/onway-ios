@@ -351,7 +351,7 @@ final class CarryOrderFlowTests: XCTestCase {
 
     /// T865：Step 2 / Step 3（→Step 4 核对）/ 新 Step 3 联系信息 全部走 `SendGlassScreen`
     /// 玻璃外壳（T861 下沉的通用壳：AppGlassCanvas + ScrollView + AppGlassPageHeader/自绘 inline 页头），
-    /// 不再用 `AppScreen`；推入页隐藏 TabBar 的约定不变。
+    /// 不再用 `AppScreen`；T1109 起旧 no-op 修饰器已删除（底栏由原生 hidesBottomBarWhenPushed 驱动）。
     func testStepViewsAreGlassShellsHidingTabBar() throws {
         for (file, content) in [
             ("Sources/OnwayUI/Carry/CarryOrderStep2View.swift", "CarryOrderStep2Content"),
@@ -360,7 +360,7 @@ final class CarryOrderFlowTests: XCTestCase {
         ] {
             let text = try source(file)
             XCTAssertTrue(text.contains("SendGlassScreen("), "\(file) 页面外壳应套 SendGlassScreen 玻璃壳")
-            XCTAssertTrue(text.contains(".modifier(HidesTabBarOnPush())"), "\(file) 推入页隐藏 TabBar")
+            XCTAssertFalse(text.contains("HidesTabBarOnPush"), "\(file)：死代码必须已删除")
             XCTAssertTrue(text.contains(content), "\(file) 应包含内容层 \(content)")
             XCTAssertFalse(text.contains("AppScreen("), "\(file) 不应再回到 AppScreen")
             XCTAssertFalse(text.contains("total: 3"), "\(file) 不得再有 3 步步骤条")
@@ -384,7 +384,7 @@ final class CarryOrderFlowTests: XCTestCase {
         XCTAssertTrue(text.contains("AppGlassPageHeader("), "Step 1 玻璃页头（返回圆钮 + t34 标题 + 4 段步骤条）")
         XCTAssertTrue(text.contains("AppGlassPageStep(current: 1, total: 4)"), "T864：4 步流程，第 1 步")
         XCTAssertTrue(text.contains("CarryOrderStep1Content"), "Step 1 应包含内容层 CarryOrderStep1Content")
-        XCTAssertTrue(text.contains(".modifier(HidesTabBarOnPush())"), "推入页隐藏 TabBar")
+        XCTAssertFalse(text.contains("HidesTabBarOnPush"), "死代码必须已删除")
         XCTAssertFalse(text.contains("total: 3"), "T864：不得再有 3 步步骤条")
     }
 
