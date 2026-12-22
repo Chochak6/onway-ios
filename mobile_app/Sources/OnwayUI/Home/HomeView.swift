@@ -403,9 +403,11 @@ public struct HomeView: View {
         NavigationStack(path: $path) {
             homeScreen
                 .navigationDestination(for: HomeRoute.self) { route in
-                    // T1072：底栏只在 Tab 根页显示 —— 在**唯一的推入出口**统一挂隐藏，
-                    // 不依赖每个推入页自己记得挂（订单 Tab / 我的子页等处就是漏挂的）。
+                    // T1072/T1109：底栏只在 Tab 根页显示 —— 在**唯一的推入出口**统一挂隐藏。
+                    // T1109（P1）：HidesTabBarOnPush 现在是「出现即无动画锁隐藏 / 消失即锁显示」的真实实现
+                    //（直接操作 UITabBarController.tabBar），不再是 no-op。
                     destination(for: route)
+                        .modifier(HidesTabBarOnPush())
                 }
                 .sheet(item: $cancellingOrderId) { target in
                     cancelSheet(for: target.orderId)
@@ -1706,5 +1708,3 @@ enum UITestProgressStatus {
     }
 }
 #endif
-
-// MARK: - 推入页隐藏 TabBar（T747）

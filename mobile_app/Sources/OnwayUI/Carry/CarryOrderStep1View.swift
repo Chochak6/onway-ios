@@ -573,6 +573,7 @@ public struct CarryOrderStep1View: View {
                 glass: true
             )
         }
+        .modifier(HidesTabBarOnPush()) // T1109：出现即锁隐藏 / 消失即锁显示
     }
 
     private func submitNext() {

@@ -708,6 +708,7 @@ public struct SendParcelView: View {
                 glass: true
             )
         }
+        .modifier(HidesTabBarOnPush()) // T1109：出现即锁隐藏 / 消失即锁显示
     }
 }
 

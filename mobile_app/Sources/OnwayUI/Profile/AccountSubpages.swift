@@ -126,7 +126,8 @@ struct AccountGlassScreen<Content: View>: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        // 返回根页后本页出栈 → 偏好消失，根页浮条自动恢复（根页 ProfileView 不挂这个）。
+        // T1109：出现即无动画锁隐藏底栏 / 消失即锁显示。
+        .modifier(HidesTabBarOnPush())
     }
 }
 

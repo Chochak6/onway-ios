@@ -15,7 +15,6 @@ public struct AppGlassTab<ID: Hashable>: Identifiable {
     }
 }
 
-
 public struct AppGlassTabBar<ID: Hashable>: View {
 
     /// 整条胶囊高 68pt（含 6pt 内边距 → Tab 选中胶囊高 56）。
@@ -162,14 +161,34 @@ public enum AppTabBarController {
 
     /// 把底栏交回系统：清掉我们以前手动设置的状态（`isHidden` / `alpha` / 残留动画）。
     ///
-    /// T1103：之后底栏完全由 `hidesBottomBarWhenPushed` 的原生转场驱动，
-    /// 不再在转场之外改这些属性（那会被系统快照/结束帧覆盖，表现为结束才出现）。
+    /// T1109（P1）：**只在安装时调用**，用来清掉历史版本留下的残留。转场中不再调用它 ——
+    /// 之前 willShow 里无条件写回 `isHidden = false`，等于把推入页刚隐藏的底栏又显示出来
+    /// （87B 实测订单详情/关于页仍有 TabBar）。转场期间的显隐由 `apply(hidden:)` 负责。
     public static func restoreSystemTabBar() {
         guard let tabBar = current()?.tabBar else { return }
         UIView.performWithoutAnimation {
             tabBar.layer.removeAllAnimations()
             tabBar.isHidden = false
             tabBar.alpha = 1
+        }
+    }
+
+    /// T1109（P1）：无动画地把底栏锁到目标状态。
+    ///
+    /// 为什么不能只靠 `hidesBottomBarWhenPushed`：那个属性设在被展示的 VC 上，而 SwiftUI 的推入页
+    /// 由 `NavigationStack` 管理、承载 VC 与 `UITabBarController` 的层级关系并不保证属性生效；
+    /// 同时 iOS 26/27 在转场里会用结束帧重新布局 chrome。直接在真正生效的 `UITabBarController.tabBar`
+    /// 上无动画赋值（T1076 已验证能隐藏），转场首帧即终态。
+    ///
+    /// 同时保留 `hidesBottomBarWhenPushed`（在 willShow 里设），让**交互式 pop 时系统把底栏纳入转场**、
+    /// 随手势进度滑入、取消自动复原。
+    public static func apply(hidden: Bool) {
+        guard let tabBar = current()?.tabBar else { return }
+        UIView.performWithoutAnimation {
+            tabBar.layer.removeAllAnimations()
+            tabBar.isHidden = hidden
+            tabBar.alpha = hidden ? 0 : 1
+            tabBar.superview?.layoutIfNeeded()
         }
     }
 }
@@ -194,8 +213,10 @@ public final class TabBarNavigationDelegate: NSObject, UINavigationControllerDel
     public func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
         // Tab 切换不触发 willShow：按目标 Tab 栈深给栈顶控制器设置原生属性。
         guard let nav = viewController as? UINavigationController, let top = nav.viewControllers.last else { return }
-        top.hidesBottomBarWhenPushed = nav.viewControllers.count > 1
-        AppTabBarController.restoreSystemTabBar()
+        let isRoot = nav.viewControllers.count <= 1
+        top.hidesBottomBarWhenPushed = !isRoot
+        // 切到停在推入页的 Tab 时必须立刻隐藏；切回根页必须立刻显示。
+        AppTabBarController.apply(hidden: !isRoot)
     }
 
     // MARK: UINavigationControllerDelegate
@@ -208,7 +229,32 @@ public final class TabBarNavigationDelegate: NSObject, UINavigationControllerDel
         let isRoot = viewController === navigationController.viewControllers.first
         // 关键：设在被展示的控制器上，系统才会在转场里带它一起滑。
         viewController.hidesBottomBarWhenPushed = !isRoot
-        AppTabBarController.restoreSystemTabBar()
+        // T1109（P1）：同一时机无动画锁定终态（推入隐藏 / 回根显示）。
+        // 顺序：先设属性再锁 isHidden，避免系统在属性变化时把 isHidden 拉回 false。
+        AppTabBarController.apply(hidden: !isRoot)
     }
 }
 #endif
+
+/// T1109（P1）：推入页出现时把真正生效的 `UITabBarController.tabBar` 无动画锁到隐藏，消失时锁回显示。
+///
+/// 为什么还要这一层：`hidesBottomBarWhenPushed` 设在被展示的 VC 上，而 SwiftUI 的推入页由
+/// `NavigationStack` 管理、承载 VC 与 `UITabBarController` 的层级不保证属性生效（87B 实测订单详情、
+/// 关于页仍有 TabBar）。这里在页面真正出现/消失的时机直接操作 tabBar（T1076 已验证能隐藏），
+/// 且不清除 `hidesBottomBarWhenPushed`（手势返回时系统仍可把底栏纳入转场）。
+///
+/// 定义放在 `#if canImport(UIKit)` 之外：所有平台都要能引用它，内部再按平台处理。
+public struct HidesTabBarOnPush: ViewModifier {
+
+    public init() {}
+
+    public func body(content: Content) -> some View {
+        #if canImport(UIKit)
+        content
+            .onAppear { AppTabBarController.apply(hidden: true) }
+            .onDisappear { AppTabBarController.apply(hidden: false) }
+        #else
+        content
+        #endif
+    }
+}

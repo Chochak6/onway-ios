@@ -507,6 +507,7 @@ struct TaskDetailGlassScreen: View {
         // T1011（用户指令）：不再隐藏系统导航栏 —— 左上角用 iOS 原生返回按钮，不自绘圆钮。
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .modifier(HidesTabBarOnPush())
     }
 
     private var pageContent: some View {

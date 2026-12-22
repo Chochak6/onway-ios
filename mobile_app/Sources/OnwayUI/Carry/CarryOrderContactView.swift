@@ -229,5 +229,6 @@ public struct CarryOrderContactView: View {
                 }
             }
         )
+        .modifier(HidesTabBarOnPush())
     }
 }

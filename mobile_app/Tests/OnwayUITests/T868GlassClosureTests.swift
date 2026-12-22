@@ -55,8 +55,8 @@ final class T868GlassClosureTests: XCTestCase {
         XCTAssertTrue(bar.contains(".foregroundStyle(isSelected ? AppGlassColor.teal : AppGlassColor.ink3)"), "选中 teal / 未选中 ink3")
         XCTAssertTrue(bar.contains(".accessibilityLabel(item.title)"))
         XCTAssertTrue(bar.contains(".accessibilityAddTraits(isSelected ? .isSelected : [])"))
-        // T1109：孤儿偏好已删，改成负向守卫。
-        XCTAssertFalse(bar.contains("AppTabBarHiddenKey"), "AppTabBarHiddenKey 定义必须已删除（无发送方/消费方）")
+        // T1109：孤儿的 AppTabBarHiddenKey 已删（无发送方/消费方）。
+        XCTAssertFalse(bar.contains("AppTabBarHiddenKey"), "旧偏好 key 应已删除")
     }
 
     // MARK: - T1048：返回主页时底栏与悬浮卡同步（无延迟弹出）
@@ -65,8 +65,13 @@ final class T868GlassClosureTests: XCTestCase {
     /// footer 切换仍关闭隐式动画（T1048）。
     func testPopFromPushedPageKeepsTabBarInSync() throws {
         let home = try source("Sources/OnwayUI/Home/HomeView.swift")
-        XCTAssertFalse(home.contains("struct HidesTabBarOnPush"), "死代码类型必须已删除")
-        XCTAssertFalse(home.contains(".toolbar(.hidden, for: .tabBar)"), "页面不再手动隐藏底栏")
+        // T1109：HidesTabBarOnPush 现在是真实实现（在 OnwayUIKit 内省 tabBar），不再是 no-op。
+        let tabBarSource = try source("Sources/OnwayUIKit/Components/AppGlassTabBar.swift")
+        XCTAssertTrue(tabBarSource.contains("public struct HidesTabBarOnPush: ViewModifier"),
+                      "真实实现定义在 OnwayUIKit")
+        XCTAssertTrue(tabBarSource.contains("AppTabBarController.apply(hidden: true)"),
+                      "推入页出现时无动画隐藏")
+
         XCTAssertTrue(home.contains(".transaction { $0.animation = nil }"),
                       "T1048：footer 插入时不做隐式动画")
     }
@@ -76,28 +81,37 @@ final class T868GlassClosureTests: XCTestCase {
         XCTAssertFalse(home.contains("content.toolbar(.hidden, for: .tabBar)"),
                        "不再由 SwiftUI toolbar 驱动底栏隐藏")
 
-        // T1103：改用系统原生 hidesBottomBarWhenPushed（TabBar 随转场滑动，手势期间即露出）。
+        // T1109（P1）：原生 hidesBottomBarWhenPushed + 无动画锁定 isHidden/alpha 两者并存。
+        //   · 只靠 hidesBottomBarWhenPushed 时 87B 实测推入页仍有 TabBar（属性未生效），
+        //     所以 willShow 里同时无动画锁定终态；restoreSystemTabBar 只在安装时清残留。
         let tabbar = try source("Sources/OnwayUIKit/Components/AppGlassTabBar.swift")
         for expected in ["viewController.hidesBottomBarWhenPushed = !isRoot",
                          "willShow viewController: UIViewController",
                          "UITabBarControllerDelegate",
-                         "restoreSystemTabBar()"] {
-            XCTAssertTrue(tabbar.contains(expected), "原生方案缺 \(expected)")
+                         "AppTabBarController.apply(hidden: !isRoot)",
+                         "public static func apply(hidden: Bool)"] {
+            XCTAssertTrue(tabbar.contains(expected), "原生+锁定方案缺 \(expected)")
         }
         for gone in ["setHiddenForInteractiveTransition", "handlePopGesture",
-                     "interactivePopGestureRecognizer", "tabBar.isHidden = hidden"] {
+                     "interactivePopGestureRecognizer"] {
             XCTAssertFalse(tabbar.contains(gone), "旧手动显隐残留：\(gone)")
         }
+        // willShow 里不得再无条件把 isHidden 写回 false（那正是 P1 的根因）。
+        let willShowRange = try XCTUnwrap(tabbar.range(of: "willShow viewController: UIViewController"))
+        let willShowTail = String(tabbar[willShowRange.lowerBound...].prefix(900))
+        XCTAssertFalse(willShowTail.contains("restoreSystemTabBar()"),
+                       "willShow 不得再把底栏强制显示（P1 根因）")
         let appSource = try source("OnwayApp/OnwayApp.swift")
         XCTAssertFalse(appSource.contains("onPreferenceChange(PushedPageKey.self)"), "偏好链路已移除")
         XCTAssertTrue(appSource.contains("AppTabBarController.installNavigationObservers()"),
                       "MainTabView 必须安装导航观察者")
 
-        // T1109：`HidesTabBarOnPush` 是 no-op 死代码，已连同调用点一起删除。
-        for path in ["Sources/OnwayUI/Carry/OrderProgressView.swift", "Sources/OnwayUI/Carry/TaskDetailView.swift"] {
+        // T1109：推入页必须挂真实实现的 HidesTabBarOnPush（内省 UITabBarController.tabBar）。
+        for path in ["Sources/OnwayUI/Carry/OrderProgressView.swift", "Sources/OnwayUI/Carry/TaskDetailView.swift",
+                     "Sources/OnwayUI/Home/HomeView.swift"] {
             let view = try source(path)
-            XCTAssertFalse(view.contains("HidesTabBarOnPush"), "\(path)：死代码必须已删除")
+            XCTAssertTrue(view.contains(".modifier(HidesTabBarOnPush())"), "\(path)：推入页要隐藏底栏")
         }
-        XCTAssertFalse(tabbar.contains("struct HidesTabBarOnPush"), "类型定义已删除")
+        XCTAssertTrue(tabbar.contains("public struct HidesTabBarOnPush: ViewModifier"), "类型定义在 OnwayUIKit")
     }
 }
