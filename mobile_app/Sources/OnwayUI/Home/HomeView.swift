@@ -60,6 +60,9 @@ public struct HomeView: View {
     @State private var addressSearchSide: HomeAddressSide?
     @State private var addressMapSide: HomeAddressSide?
     @State private var pendingAddressMapSide: HomeAddressSide?
+    /// 搜索抽屉收起后延迟打开地图的接力任务（T1128 / 审计 P2-2）。
+    /// 必须保存并取消：页面离开或再次触发时，旧任务若继续跑会改掉新的 addressMapSide。
+    @State private var pendingAddressMapTask: Task<Void, Never>?
     @State private var mapPickerTarget: HomeMapTarget?
     @State private var userOfferedPrice: Money?
 
@@ -156,7 +159,7 @@ public struct HomeView: View {
         addressDraft = HomeAddressDetailDraft(
             address: side == .pickup ? pickupAddress : dropoffAddress
         )
-        pendingAddressMapSide = nil
+        cancelPendingAddressMap()
         addressSearchSide = nil
         addressMapSide = nil
         addressEditTarget = side
@@ -165,7 +168,7 @@ public struct HomeView: View {
     private func dismissAddressEdit() {
         addressSearchSide = nil
         addressMapSide = nil
-        pendingAddressMapSide = nil
+        cancelPendingAddressMap()
         addressEditTarget = nil
     }
 
@@ -303,10 +306,26 @@ public struct HomeView: View {
     private func presentPendingAddressMap() {
         guard let side = pendingAddressMapSide else { return }
         pendingAddressMapSide = nil
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(350))
+        // 上一次的接力还没跑完就再来一次：取消旧的，只让最后一次生效。
+        pendingAddressMapTask?.cancel()
+        pendingAddressMapTask = Task { @MainActor in
+            do {
+                try await Task.sleep(for: .milliseconds(350))
+            } catch {
+                // 被取消：页面已离开或有更新的请求，什么都不做。
+                return
+            }
+            guard !Task.isCancelled else { return }
             addressMapSide = side
+            pendingAddressMapTask = nil
         }
+    }
+
+    /// 离开页面 / 编辑流程关闭时，取消尚未执行的接力任务。
+    private func cancelPendingAddressMap() {
+        pendingAddressMapTask?.cancel()
+        pendingAddressMapTask = nil
+        pendingAddressMapSide = nil
     }
 
     private func addressMapPicker(for side: HomeAddressSide) -> some View {
@@ -579,8 +598,14 @@ public struct HomeView: View {
     }
 
     private func refreshAdvancedStatus(orderNumber: String) async {
-        guard let fresh = try? await orders.fetchOrderDetail(id: orderNumber) else { return }
-        advancedStatusByOrder[orderNumber] = fresh.status
+        do {
+            let fresh = try await orders.fetchOrderDetail(id: orderNumber)
+            advancedStatusByOrder[orderNumber] = fresh.status
+        } catch {
+            // T1128（审计 P2-3）：刷新失败不再静默 —— 复用 29 页既有的错误行（不新造 UI）。
+            // 这里不改已缓存的状态（宁旧勿错），只把失败告诉用户。
+            advanceError = OrderProgressCopy.advanceFailed
+        }
     }
 
     private func detail(for orderId: String) -> OrderDetail {
@@ -826,6 +851,9 @@ public struct HomeView: View {
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
+        // T1128（审计 P2-2）：离开首页时取消尚未执行的「搜索抽屉→地图」接力，
+        // 避免延迟任务在页面消失后仍改状态。
+        .onDisappear { cancelPendingAddressMap() }
     }
 
     /// 首页承运段「正在匹配订单」浮卡是否在场（底部 safeAreaInset 里的 C1 统一卡）。

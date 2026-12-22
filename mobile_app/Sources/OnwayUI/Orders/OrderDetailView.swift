@@ -464,6 +464,9 @@ public struct OrderDetailContent: View {
 public struct OrderDetailView: View {
 
     @State private var detail: OrderDetail
+    /// 详情刷新失败的可见标记（T1128 / 审计 P2-3）。
+    /// 用页面已有的 AppBanner 形态，不新造弹窗；成功后自动消失。
+    @State private var showsRefreshFailed = false
 
     private let orders: (any OrderRepository)?
 
@@ -500,14 +503,26 @@ public struct OrderDetailView: View {
             subtitle: OrderDetailCopy.subtitle(detail.orderId, detail.cargoName),
             showsBack: true,
             content: {
-            OrderDetailContent(
-                detail: detail,
-                onViewTimeline: onViewTimeline,
-                onCancel: onCancel,
-                onCallCarrier: onCallCarrier,
-                onViewMatches: onViewMatches,
-                onEdit: onEdit
-            )
+            VStack(alignment: .leading, spacing: AppSpacing.md) {
+                if showsRefreshFailed {
+                    AppBanner(
+                        model: AppBannerModel(
+                            symbol: AppIcon.Field.warning,
+                            message: L10n.text("common.loadFailed"),
+                            tint: AppColor.danger
+                        )
+                    )
+                    .accessibilityLabel(L10n.text("common.loadFailed"))
+                }
+                OrderDetailContent(
+                    detail: detail,
+                    onViewTimeline: onViewTimeline,
+                    onCancel: onCancel,
+                    onCallCarrier: onCallCarrier,
+                    onViewMatches: onViewMatches,
+                    onEdit: onEdit
+                )
+            }
             }
         )
         .task(id: detail.orderId) {
@@ -520,7 +535,15 @@ public struct OrderDetailView: View {
 
     private func reloadStatus() async {
         guard let orders else { return }
-        guard let fresh = try? await orders.fetchOrderDetail(id: detail.orderId) else { return }
+        let fresh: OrderSummary
+        do {
+            fresh = try await orders.fetchOrderDetail(id: detail.orderId)
+            showsRefreshFailed = false
+        } catch {
+            // T1128（审计 P2-3）：失败不再静默；保留旧详情并给可重试的提示。
+            showsRefreshFailed = true
+            return
+        }
         guard fresh.status != detail.status else { return }
         detail = OrderDetail(
             orderId: detail.orderId,
