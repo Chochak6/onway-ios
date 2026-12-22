@@ -726,19 +726,24 @@ final class AuthRepositoryLiveErrorTests: XCTestCase {
             .deletingLastPathComponent()   // mobile_app
             .appendingPathComponent("Sources/OnwayUIKit/Resources/en.lproj/Localizable.strings")
 
+        // 保护不能静默失效（T1129）：catalog 路径变了/解析失败必须红，不能 skip。
+        // 失败后仍返回 key 本身，让调用方的「非空 / 不是 key」断言给出具体原因。
         guard let data = try? Data(contentsOf: url) else {
-            throw XCTSkip("找不到 catalog：\(url.path)")
+            XCTFail("找不到 catalog：\(url.path)")
+            return key
         }
 
         let plist: Any
         do {
             plist = try PropertyListSerialization.propertyList(from: data, format: nil)
         } catch {
-            throw XCTSkip("catalog 解析失败：\(error)")
+            XCTFail("catalog 解析失败：\(error)")
+            return key
         }
 
         guard let strings = plist as? [String: String] else {
-            throw XCTSkip("catalog 不是 [String: String]")
+            XCTFail("catalog 不是 [String: String]")
+            return key
         }
         return strings[key] ?? ""
     }
