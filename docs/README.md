@@ -15,7 +15,7 @@
 | [mobile/README.md](mobile/README.md) | 客户端一页概览：分层、领域模型、页面流程、验收 |
 | [backend/README.md](backend/README.md) | **后端接口契约的唯一权威**：索引 + 阅读顺序（同目录 `_TEMPLATE.md` 与 `00`–`12` 共 15 份规格） |
 
-机读配置（不是文档）：`team/roles.json` —— CI 的审批可见性检查直接读它，勿删。
+机读配置（不是文档）：`agentTeamConfig/roles.json` —— CI 的审批可见性检查直接读它，勿删。
 
 ## 怎么改
 

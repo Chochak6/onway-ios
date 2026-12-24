@@ -35,7 +35,7 @@
 
 - **G 系列静态规则**：禁止类型绕过（`as!` / `try!` / `unsafeBitCast`）、禁止废弃状态词（`MATCHED` / `COMPLETED` 作为状态值）、Domain 层不得 import UI、无硬编码颜色与固定字号（`Font.system(size:)`）、页面不得裸写 `Button`/`TextField`/`Color(`、表单键盘验证矩阵等等。
 - **文档类检查**：必需文档存在（4 份，见 `docs/README.md`）、后端文档不得把本地时区偏移写成正确做法（G-29，时间一律 ISO 8601 UTC，以 Z 结尾）。
-- **CI 数据源**：`docs/team/roles.json` 存在（G-24；CI 审批可见性 job 直接读它）。
+- **CI 数据源**：`agentTeamConfig/roles.json` 存在（G-24；CI 审批可见性 job 直接读它）。
 - 门禁红就用改代码解决，**不许降低判据、不许跳过**。
 
 ## 4. PR 与评审
