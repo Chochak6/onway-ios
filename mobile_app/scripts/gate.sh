@@ -1066,7 +1066,7 @@ check_g23
 # 禁止：删掉 .github/workflows/ 里被裸读（readFileSync 固定路径）的文件
 #
 # 为什么：.github/workflows/code-review-approve.yml:121-123 用固定路径
-#         `readFileSync('docs/team/roles.json')` 读团队名单，没有 try/catch。
+#         `readFileSync('agentTeamConfig/roles.json')` 读团队名单，没有 try/catch。
 #         文件不在 → 那个 job 直接抛异常 → 每个 PR 的「审批可见性」检查都是红的。
 #
 #         这个文件已经出过两次事：PR #57 打算删它、本轮又问一次。
@@ -1077,7 +1077,7 @@ check_g23
 #   · 真要移除 → 同时改 CI，把裸读换成带兜底的读取，再来删
 #
 CI_REQUIRED_FILES=(
-  "docs/team/roles.json"
+  "agentTeamConfig/roles.json"
 )
 
 check_ci_required_files() {

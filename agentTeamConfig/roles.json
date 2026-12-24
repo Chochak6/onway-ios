@@ -2,7 +2,8 @@
   "_说明": "由 dsh-orchestrator-agent-team 自动生成。group 决定 wf 的同组判定；改成空会让这个角色无法参与评审。",
   "_主Agent": {
     "name": "lead",
-    "session": "session-1a273495-f8c9-4d54-979f-d4846c86df23"
+    "session": "session-1a273495-f8c9-4d54-979f-d4846c86df23",
+    "title": "开发团队"
   },
   "groups": [
     "产品组",
@@ -108,6 +109,38 @@
     "自动化测试工程师 2": {
       "bot_id": "bot_mxhwqlo72ks35",
       "group": "CI测试组"
+    },
+    "Lead 前端开发": {
+      "bot_id": "bot_mxhwpv0qhl25q",
+      "group": "移动开发组"
+    },
+    "Senior 前端开发 1": {
+      "bot_id": "bot_mxhwpv0qirx86",
+      "group": "移动开发组"
+    },
+    "Senior 前端开发 2": {
+      "bot_id": "bot_mxhwq7xchh3dd",
+      "group": "移动开发组"
+    },
+    "Junior 前端开发 1": {
+      "bot_id": "bot_mxhwq7xcw7jze",
+      "group": "移动开发组"
+    },
+    "Junior 前端开发 2": {
+      "bot_id": "bot_mxhwq7xcdyl07",
+      "group": "移动开发组"
+    },
+    "Junior 前端开发 3": {
+      "bot_id": "bot_mxhwq7xcqouk2",
+      "group": "移动开发组"
+    },
+    "Junior 前端开发 4": {
+      "bot_id": "bot_mxhwq7xcjihqi",
+      "group": "移动开发组"
+    },
+    "Junior 前端开发 5": {
+      "bot_id": "bot_mxhwq7xcvu19a",
+      "group": "移动开发组"
     }
   }
 }
