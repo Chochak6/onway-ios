@@ -2,7 +2,8 @@
   "_说明": "由 dsh-orchestrator-agent-team 自动生成。group 决定 wf 的同组判定；改成空会让这个角色无法参与评审。",
   "_主Agent": {
     "name": "lead",
-    "session": "session-1a273495-f8c9-4d54-979f-d4846c86df23"
+    "session": "session-1a273495-f8c9-4d54-979f-d4846c86df23",
+    "title": "开发团队"
   },
   "groups": [
     "产品组",

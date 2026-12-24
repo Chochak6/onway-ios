@@ -5,8 +5,8 @@ name: 审批可见性
 #
 # **定位：CI 可见层。只负责在 PR 页面显示红/绿，不参与合并裁决。**
 #
-# 唯一的裁决方是仓库外的 `wf merge`（/Users/Chochak/Documents/wf/lib/gate.mjs
-# 的九条规则）。本文件是它的**语义副本**，存在理由只有一个：
+# 唯一的裁决方是仓库外的 `wf merge`（wf/lib/gate.mjs 的九条规则）。
+# 本文件是它的**语义副本**，存在理由只有一个：
 #
 #   T94 拦下了 PR #19（删旧检查器），理由是删掉后 PR 页面没有任何审批状态
 #   显示，可见性从「公开事实」变成「私有事实」。Owner 裁决的补救就是本卡：
@@ -14,15 +14,14 @@ name: 审批可见性
 #
 # ── 语义唯一来源与漂移风险（必须知道）──────────────────────────────
 #
-#   唯一来源：/Users/Chochak/Documents/wf/lib/gate.mjs
+#   唯一来源：wf/lib/gate.mjs
 #   本文件：  CI 可见层副本（仓库内不留独立工具文件，是 Owner 的约束）
 #
 #   **改 gate.mjs 时必须同步改本文件。** 两边语义漂移是已知风险：
 #   漂移后会出现「PR 页显示绿、wf merge 拒绝」或反过来 —— 那时以 wf 为准，
-#   并开卡查因（见 wf/REMOVAL-PLAN.md 的归属裁决）。
+#   并开卡查因。
 #
-#   退役时间：见 /Users/Chochak/Documents/wf/REMOVAL-PLAN.md。
-#   本文件不是长期资产，是过渡期的可见性补丁。
+#   本文件与 wf/lib/gate.mjs 同步维护。
 #
 # ── 两条刚修过的 P0，本文件不得复刻（都写在下面的实现注释里）──
 #
@@ -118,10 +117,23 @@ jobs:
             const authorLogin = pr.user?.login;
 
             // ── 角色表 ──
-            // 路径固定 docs/team/roles.json（仓库内，checkout 后就有）。
-            const rolesDoc = JSON.parse(
-              fs.readFileSync('docs/team/roles.json', 'utf8')
-            );
+            // 角色表在 agentTeamConfig/roles.json，**入库**。
+            //
+            // 早前它被搬进 .wf/，而 .wf 被 .gitignore 忽略 —— 于是 CI 读不到，
+            // 这里只能降级成「读不到就跳过判定」，还加了个双路径兜底。
+            // 那是把配置当成了运行时产物：名册是团队配置，CI 要读、变更要被
+            // review、clone 下来就该有，所以它必须进 git。
+            //
+            // 现在只有一份、只有一条路径。读不到就是真错误 —— 保留原来的
+            // 降级行为只会在名册丢了的候场悄悄失效，那比报错更难发现。
+            const ROLES_PATH = 'agentTeamConfig/roles.json';
+            let rolesDoc = null;
+            try {
+              rolesDoc = JSON.parse(fs.readFileSync(ROLES_PATH, 'utf8'));
+            } catch (error) {
+              core.setFailed(`缺少 ${ROLES_PATH}（${error.message}）：无法判定审批可见性。请先开启自动 MR 生成角色表并提交到仓库；真正的合并门禁在本地 wf merge。`);
+              return;
+            }
             const byBotId = {};
             for (const [name, info] of Object.entries(rolesDoc.roles ?? {})) {
               if (info?.bot_id) byBotId[info.bot_id] = { name, ...info };
